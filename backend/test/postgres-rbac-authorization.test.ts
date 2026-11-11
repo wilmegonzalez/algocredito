@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import type { Request, RequestHandler, Response } from 'express';
 import { seedCashTenant, withBranch, type CashFixture } from './helpers/cash-fixture.js';
-import { purgeTenant } from './helpers/purge-tenant.js';
+import { purgeAsOwner } from './helpers/owner-cleanup.js';
 import { insertAssignment } from '../src/modules/business-officers/business-officers.repository.js';
 
 /*
@@ -109,16 +109,10 @@ test('PostgreSQL: RBAC, alcance de recursos y escalamiento', { skip: !enabled },
   }
 
   t.after(async () => {
-    const cleanup = await pool.connect();
     try {
-      for (const fixture of [f, other]) {
-        await purgeTenant(cleanup, fixture.tenantId);
-        await cleanup.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [[fixture.ownerId, fixture.officerId, fixture.cashierId]]);
-      }
-    } finally {
-      cleanup.release();
-      await pool.end();
-    }
+      await purgeAsOwner(pool, [f.tenantId, other.tenantId],
+        [f.ownerId, f.officerId, f.cashierId, other.ownerId, other.officerId, other.cashierId]);
+    } finally { await pool.end(); }
   });
 
   const companyContext = { ...f.branchContext, allowedBranchIds: [f.branchId, north] };

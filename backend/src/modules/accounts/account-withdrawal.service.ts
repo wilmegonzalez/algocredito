@@ -16,7 +16,7 @@ import { assertDecisionAllowed } from './accounts.service.js';
 import { balanceSnapshot, postMovement, releaseReserve, reserveFunds } from './account-ledger.service.js';
 import {
   executionFingerprint, withdrawalCreateSchema, withdrawalDecisionSchema, withdrawalExecuteSchema,
-  withdrawalFingerprint, withdrawalListSchema, withdrawalRejectSchema, type WithdrawalCreate
+  withdrawalFingerprint, withdrawalListSchema, withdrawalRejectSchema, type WithdrawalCreate, type WithdrawalExecute
 } from './account-withdrawal.rules.js';
 
 /**
@@ -40,14 +40,14 @@ import {
  * cuenta → reserva.
  */
 
-interface AccountRow {
+export interface WithdrawalAccount {
   id: string; account_number: string; status: string; restriction: string; currency: string;
   branch_id: string; branch_name: string; regulatory_class: string; product_name: string;
   dual_control_threshold: string | null; max_withdrawal_per_operation: string | null;
   max_withdrawal_per_day: string | null; holder_client_id: string | null;
 }
 
-interface WithdrawalRow {
+export interface WithdrawalRow {
   id: string; account_id: string; client_id: string; status: string; amount: string; currency: string;
   requires_approval: boolean; hold_id: string | null; expires_at: string | null; requested_by: string;
   decided_by: string | null; decided_at: string | null; version: number; description: string | null;
@@ -67,8 +67,8 @@ function moneyText(value: bigint) {
   return `${negative ? '-' : ''}${abs / 100n}.${(abs % 100n).toString().padStart(2, '0')}`;
 }
 
-async function readAccount(client: PoolClient, tenantId: string, accountId: string): Promise<AccountRow> {
-  const result = await client.query<AccountRow>(`SELECT a.id, a.account_number, a.status, a.restriction, a.currency,
+export async function readAccount(client: PoolClient, tenantId: string, accountId: string): Promise<WithdrawalAccount> {
+  const result = await client.query<WithdrawalAccount>(`SELECT a.id, a.account_number, a.status, a.restriction, a.currency,
         a.branch_id, b.name AS branch_name, t.regulatory_class, v.name AS product_name,
         v.dual_control_threshold::text AS dual_control_threshold,
         v.max_withdrawal_per_operation::text AS max_withdrawal_per_operation,
@@ -86,7 +86,7 @@ async function readAccount(client: PoolClient, tenantId: string, accountId: stri
 }
 
 /** Las reglas que valen al solicitar y al entregar; la base las vuelve a exigir. */
-async function assertWithdrawable(client: PoolClient, tenantId: string, account: AccountRow, holderClientId: string, amount: string) {
+export async function assertWithdrawable(client: PoolClient, tenantId: string, account: WithdrawalAccount, holderClientId: string, amount: string) {
   if (account.status !== 'ACTIVE') fail(409, 'ACCOUNT_NOT_OPERABLE', 'La cuenta no admite retiros en su estado actual.');
   if (account.restriction === 'NO_DEBITS' || account.restriction === 'TOTAL') {
     fail(409, 'ACCOUNT_RESTRICTED', 'La restricción vigente de la cuenta no permite retiros.');
@@ -112,7 +112,7 @@ async function assertWithdrawable(client: PoolClient, tenantId: string, account:
   }
 }
 
-function requiresApproval(account: AccountRow, amount: string) {
+export function requiresApproval(account: WithdrawalAccount, amount: string) {
   return account.dual_control_threshold !== null && minor(amount) >= minor(account.dual_control_threshold);
 }
 
@@ -128,7 +128,7 @@ async function dailyUsage(client: PoolClient, tenantId: string, accountId: strin
   return result.rows[0] ?? { executed: '0.00', committed: '0.00', today: '' };
 }
 
-async function assertDailyLimit(client: PoolClient, tenantId: string, account: AccountRow, amount: string, includeCommitted: boolean) {
+async function assertDailyLimit(client: PoolClient, tenantId: string, account: WithdrawalAccount, amount: string, includeCommitted: boolean) {
   if (account.max_withdrawal_per_day === null) return;
   const usage = await dailyUsage(client, tenantId, account.id);
   const used = minor(usage.executed) + (includeCommitted ? minor(usage.committed) : 0n);
@@ -157,7 +157,7 @@ async function roleAccount(client: PoolClient, tenantId: string, branchId: strin
 }
 
 /** Vencimiento de solicitudes y sus reservas; se confirma en su propia transacción. */
-async function expireDue(tenantId: string) {
+export async function expireDue(tenantId: string) {
   await repository.withTenant(tenantId, client =>
     client.query('SELECT customer_account_withdrawals_expire_164($1)', [tenantId]));
 }
@@ -213,7 +213,7 @@ async function withdrawalById(client: PoolClient, auth: ReturnType<typeof authOf
   return present(result.rows[0], auth);
 }
 
-async function lockedWithdrawal(client: PoolClient, tenantId: string, withdrawalId: string): Promise<WithdrawalRow> {
+export async function lockedWithdrawal(client: PoolClient, tenantId: string, withdrawalId: string): Promise<WithdrawalRow> {
   const result = await client.query<WithdrawalRow>(`SELECT w.id, w.account_id, w.client_id, w.status, w.amount::text AS amount,
       w.currency, w.requires_approval, w.hold_id, w.expires_at, w.requested_by, w.decided_by, w.decided_at, w.version,
       w.description, w.execution_key, w.execution_fingerprint, w.request_fingerprint,
@@ -237,7 +237,7 @@ async function withdrawalAccountId(tenantId: string, withdrawalId: string) {
 
 /** Lo que el comprobante muestra, copiado una vez y nunca reconstruido. */
 async function voucherSnapshot(client: PoolClient, input: {
-  tenantId: string; withdrawalId: string; voucherNumber: string; cashOperationCode: string; account: AccountRow;
+  tenantId: string; withdrawalId: string; voucherNumber: string; cashOperationCode: string; account: WithdrawalAccount;
   holderClientId: string; amount: string; operationalDate: string; cashRegisterId: string; custodianUserId: string;
   branchId: string; actorId: string; description: string | null; journalEntryId: string; accountMovementId: string;
 }) {
@@ -305,7 +305,7 @@ async function voucherSnapshot(client: PoolClient, input: {
  * el depósito: si falta una pieza, la transacción del llamador se revierte.
  */
 async function deliver(client: PoolClient, input: {
-  tenantId: string; actorId: string; withdrawalId: string; account: AccountRow; amount: string; holdId: string | null;
+  tenantId: string; actorId: string; withdrawalId: string; account: WithdrawalAccount; amount: string; holdId: string | null;
   cashSessionId: string | null; deliveredLines: ReadonlyArray<{ denominationId: string; quantity: number }>;
   description: string | null;
 }) {
@@ -401,43 +401,53 @@ export async function createWithdrawal(req: Request) {
     if (requiresApproval(account, data.amount)) {
       return requestApproval(client, auth, account, data, withdrawalId, print);
     }
-    if (!hasPermission(auth, 'accounts.withdrawals.execute')) {
-      fail(403, 'ACCOUNT_WITHDRAWAL_EXECUTE_FORBIDDEN', 'Entregar efectivo de un retiro requiere el permiso de entrega en caja.');
-    }
-    await assertDailyLimit(client, auth.tenantId, account, data.amount, false);
-    await assertAvailable(client, auth.tenantId, accountId, data.amount);
-    const pieces = await deliver(client, {
-      tenantId: auth.tenantId, actorId: auth.userId, withdrawalId, account, amount: data.amount, holdId: null,
-      cashSessionId: data.cashSessionId, deliveredLines: data.deliveredLines, description: data.description
-    });
-    await client.query(`INSERT INTO customer_account_withdrawals(id,tenant_id,account_id,client_id,account_branch_id,currency,
-        amount,requires_approval,approval_threshold,status,description,requested_by,executed_by,cash_branch_id,operational_date,
-        cash_session_id,cash_register_id,custodian_user_id,cash_movement_id,cash_sequence_code,accounting_event_id,
-        journal_entry_id,account_movement_id,idempotency_key,request_fingerprint,execution_key,execution_fingerprint)
-      VALUES($1,$2,$3,$4,$5,$6,$7::numeric,false,NULL,'EXECUTED',$8,$9,$9,$10,$11::date,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$20,$21)`,
-    [withdrawalId, auth.tenantId, accountId, data.holderClientId, account.branch_id, account.currency, data.amount,
-      data.description, auth.userId, pieces.cash.branchId, pieces.cash.operationalDate, pieces.cash.cashSessionId,
-      pieces.cash.cashRegisterId, pieces.cash.custodianUserId, pieces.cash.cashMovementId, pieces.cash.sequenceCode,
-      pieces.accounting.eventId, pieces.accounting.entryId, pieces.movementId, data.idempotencyKey, print]);
-    await issueVoucher(client, {
-      tenantId: auth.tenantId, withdrawalId, voucherNumber: pieces.voucherNumber, cashOperationCode: pieces.cash.sequenceCode,
-      account, holderClientId: data.holderClientId, amount: data.amount, operationalDate: pieces.cash.operationalDate,
-      cashRegisterId: pieces.cash.cashRegisterId, custodianUserId: pieces.cash.custodianUserId, branchId: pieces.cash.branchId,
-      actorId: auth.userId, description: data.description, journalEntryId: pieces.accounting.entryId,
-      accountMovementId: pieces.movementId
-    });
-    await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_WITHDRAWAL_EXECUTED', 'customer-account', accountId, {
-      withdrawalId, amount: data.amount, currency: account.currency, requiresApproval: false,
-      cashOperationCode: pieces.cash.sequenceCode, voucherNumber: pieces.voucherNumber, cashMovementId: pieces.cash.cashMovementId,
-      accountingEventId: pieces.accounting.eventId, journalEntryId: pieces.accounting.entryId,
-      accountMovementId: pieces.movementId, cashSessionId: pieces.cash.cashSessionId
-    });
+    await withdrawDirect(client, auth, account, data, withdrawalId, print);
     return withdrawalId;
   });
   return { replayed: false, ...await repository.withTenant(auth.tenantId, client => withdrawalById(client, auth, id)) };
 }
 
-async function requestApproval(client: PoolClient, auth: ReturnType<typeof authOf>, account: AccountRow, data: WithdrawalCreate,
+/**
+ * Retiro directo bajo el umbral: entrega, registro, comprobante y auditoría en la
+ * transacción del llamador. También lo usa el cierre en un paso (187).
+ */
+export async function withdrawDirect(client: PoolClient, auth: ReturnType<typeof authOf>, account: WithdrawalAccount,
+  data: WithdrawalCreate, withdrawalId: string, print: string) {
+  const accountId = account.id;
+  if (!hasPermission(auth, 'accounts.withdrawals.execute')) {
+    fail(403, 'ACCOUNT_WITHDRAWAL_EXECUTE_FORBIDDEN', 'Entregar efectivo de un retiro requiere el permiso de entrega en caja.');
+  }
+  await assertDailyLimit(client, auth.tenantId, account, data.amount, false);
+  await assertAvailable(client, auth.tenantId, accountId, data.amount);
+  const pieces = await deliver(client, {
+    tenantId: auth.tenantId, actorId: auth.userId, withdrawalId, account, amount: data.amount, holdId: null,
+    cashSessionId: data.cashSessionId, deliveredLines: data.deliveredLines, description: data.description
+  });
+  await client.query(`INSERT INTO customer_account_withdrawals(id,tenant_id,account_id,client_id,account_branch_id,currency,
+      amount,requires_approval,approval_threshold,status,description,requested_by,executed_by,cash_branch_id,operational_date,
+      cash_session_id,cash_register_id,custodian_user_id,cash_movement_id,cash_sequence_code,accounting_event_id,
+      journal_entry_id,account_movement_id,idempotency_key,request_fingerprint,execution_key,execution_fingerprint)
+    VALUES($1,$2,$3,$4,$5,$6,$7::numeric,false,NULL,'EXECUTED',$8,$9,$9,$10,$11::date,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$20,$21)`,
+  [withdrawalId, auth.tenantId, accountId, data.holderClientId, account.branch_id, account.currency, data.amount,
+    data.description, auth.userId, pieces.cash.branchId, pieces.cash.operationalDate, pieces.cash.cashSessionId,
+    pieces.cash.cashRegisterId, pieces.cash.custodianUserId, pieces.cash.cashMovementId, pieces.cash.sequenceCode,
+    pieces.accounting.eventId, pieces.accounting.entryId, pieces.movementId, data.idempotencyKey, print]);
+  await issueVoucher(client, {
+    tenantId: auth.tenantId, withdrawalId, voucherNumber: pieces.voucherNumber, cashOperationCode: pieces.cash.sequenceCode,
+    account, holderClientId: data.holderClientId, amount: data.amount, operationalDate: pieces.cash.operationalDate,
+    cashRegisterId: pieces.cash.cashRegisterId, custodianUserId: pieces.cash.custodianUserId, branchId: pieces.cash.branchId,
+    actorId: auth.userId, description: data.description, journalEntryId: pieces.accounting.entryId,
+    accountMovementId: pieces.movementId
+  });
+  await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_WITHDRAWAL_EXECUTED', 'customer-account', accountId, {
+    withdrawalId, amount: data.amount, currency: account.currency, requiresApproval: false,
+    cashOperationCode: pieces.cash.sequenceCode, voucherNumber: pieces.voucherNumber, cashMovementId: pieces.cash.cashMovementId,
+    accountingEventId: pieces.accounting.eventId, journalEntryId: pieces.accounting.entryId,
+    accountMovementId: pieces.movementId, cashSessionId: pieces.cash.cashSessionId
+  });
+}
+
+export async function requestApproval(client: PoolClient, auth: ReturnType<typeof authOf>, account: WithdrawalAccount, data: WithdrawalCreate,
   withdrawalId: string, print: string) {
   if (data.deliveredLines.length || data.cashSessionId) {
     fail(409, 'ACCOUNT_WITHDRAWAL_APPROVAL_REQUIRED',
@@ -471,7 +481,7 @@ async function requestApproval(client: PoolClient, auth: ReturnType<typeof authO
 function assertVersion(row: WithdrawalRow, version: number) {
   if (row.version !== version) fail(409, 'ACCOUNT_WITHDRAWAL_VERSION_CONFLICT', 'El retiro cambió mientras lo revisabas.');
 }
-function assertPending(row: WithdrawalRow, allowed: string[]) {
+export function assertPending(row: WithdrawalRow, allowed: string[]) {
   if (row.status === 'EXPIRED' || (row.expired && ['PENDING_APPROVAL', 'APPROVED'].includes(row.status))) {
     fail(409, 'ACCOUNT_WITHDRAWAL_EXPIRED', 'La solicitud de retiro venció.');
   }
@@ -582,37 +592,47 @@ export async function executeWithdrawal(req: Request) {
     if (row.decided_by === auth.userId) {
       fail(403, 'ACCOUNT_WITHDRAWAL_APPROVER_CANNOT_EXECUTE', 'Quien aprobó el retiro no puede entregar el efectivo: corresponde a otra persona.');
     }
-    const account = await readAccount(client, auth.tenantId, row.account_id);
-    await assertWithdrawable(client, auth.tenantId, account, row.client_id, row.amount);
-    await assertDailyLimit(client, auth.tenantId, account, row.amount, false);
-    const pieces = await deliver(client, {
-      tenantId: auth.tenantId, actorId: auth.userId, withdrawalId, account, amount: row.amount, holdId: row.hold_id,
-      cashSessionId: data.cashSessionId, deliveredLines: data.deliveredLines, description: row.description
-    });
-    await client.query(`UPDATE customer_account_withdrawals SET status='EXECUTED', executed_by=$3, cash_branch_id=$4,
-        operational_date=$5::date, cash_session_id=$6, cash_register_id=$7, custodian_user_id=$8, cash_movement_id=$9,
-        cash_sequence_code=$10, accounting_event_id=$11, journal_entry_id=$12, account_movement_id=$13, execution_key=$14,
-        execution_fingerprint=$15, executed_at=CURRENT_TIMESTAMP, version=version+1
-      WHERE tenant_id=$1 AND id=$2`,
-    [auth.tenantId, withdrawalId, auth.userId, pieces.cash.branchId, pieces.cash.operationalDate, pieces.cash.cashSessionId,
-      pieces.cash.cashRegisterId, pieces.cash.custodianUserId, pieces.cash.cashMovementId, pieces.cash.sequenceCode,
-      pieces.accounting.eventId, pieces.accounting.entryId, pieces.movementId, data.idempotencyKey, print]);
-    await issueVoucher(client, {
-      tenantId: auth.tenantId, withdrawalId, voucherNumber: pieces.voucherNumber, cashOperationCode: pieces.cash.sequenceCode,
-      account, holderClientId: row.client_id, amount: row.amount, operationalDate: pieces.cash.operationalDate,
-      cashRegisterId: pieces.cash.cashRegisterId, custodianUserId: pieces.cash.custodianUserId, branchId: pieces.cash.branchId,
-      actorId: auth.userId, description: row.description, journalEntryId: pieces.accounting.entryId,
-      accountMovementId: pieces.movementId
-    });
-    await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_WITHDRAWAL_EXECUTED', 'customer-account', row.account_id, {
-      withdrawalId, amount: row.amount, currency: row.currency, requiresApproval: true, holdId: row.hold_id,
-      approvedBy: row.decided_by, cashOperationCode: pieces.cash.sequenceCode, voucherNumber: pieces.voucherNumber,
-      cashMovementId: pieces.cash.cashMovementId, accountingEventId: pieces.accounting.eventId,
-      journalEntryId: pieces.accounting.entryId, accountMovementId: pieces.movementId, cashSessionId: pieces.cash.cashSessionId
-    });
+    await deliverApproved(client, auth, row, data, print);
     return false;
   });
   return { replayed, ...await repository.withTenant(auth.tenantId, client => withdrawalById(client, auth, withdrawalId)) };
+}
+
+/**
+ * Entrega de una solicitud aprobada (ya bloqueada y comprobada por el llamador) en su
+ * transacción. También la usa el cierre en un paso (187).
+ */
+export async function deliverApproved(client: PoolClient, auth: ReturnType<typeof authOf>, row: WithdrawalRow,
+  data: WithdrawalExecute, print: string) {
+  const withdrawalId = row.id;
+  const account = await readAccount(client, auth.tenantId, row.account_id);
+  await assertWithdrawable(client, auth.tenantId, account, row.client_id, row.amount);
+  await assertDailyLimit(client, auth.tenantId, account, row.amount, false);
+  const pieces = await deliver(client, {
+    tenantId: auth.tenantId, actorId: auth.userId, withdrawalId, account, amount: row.amount, holdId: row.hold_id,
+    cashSessionId: data.cashSessionId, deliveredLines: data.deliveredLines, description: row.description
+  });
+  await client.query(`UPDATE customer_account_withdrawals SET status='EXECUTED', executed_by=$3, cash_branch_id=$4,
+      operational_date=$5::date, cash_session_id=$6, cash_register_id=$7, custodian_user_id=$8, cash_movement_id=$9,
+      cash_sequence_code=$10, accounting_event_id=$11, journal_entry_id=$12, account_movement_id=$13, execution_key=$14,
+      execution_fingerprint=$15, executed_at=CURRENT_TIMESTAMP, version=version+1
+    WHERE tenant_id=$1 AND id=$2`,
+  [auth.tenantId, withdrawalId, auth.userId, pieces.cash.branchId, pieces.cash.operationalDate, pieces.cash.cashSessionId,
+    pieces.cash.cashRegisterId, pieces.cash.custodianUserId, pieces.cash.cashMovementId, pieces.cash.sequenceCode,
+    pieces.accounting.eventId, pieces.accounting.entryId, pieces.movementId, data.idempotencyKey, print]);
+  await issueVoucher(client, {
+    tenantId: auth.tenantId, withdrawalId, voucherNumber: pieces.voucherNumber, cashOperationCode: pieces.cash.sequenceCode,
+    account, holderClientId: row.client_id, amount: row.amount, operationalDate: pieces.cash.operationalDate,
+    cashRegisterId: pieces.cash.cashRegisterId, custodianUserId: pieces.cash.custodianUserId, branchId: pieces.cash.branchId,
+    actorId: auth.userId, description: row.description, journalEntryId: pieces.accounting.entryId,
+    accountMovementId: pieces.movementId
+  });
+  await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_WITHDRAWAL_EXECUTED', 'customer-account', row.account_id, {
+    withdrawalId, amount: row.amount, currency: row.currency, requiresApproval: true, holdId: row.hold_id,
+    approvedBy: row.decided_by, cashOperationCode: pieces.cash.sequenceCode, voucherNumber: pieces.voucherNumber,
+    cashMovementId: pieces.cash.cashMovementId, accountingEventId: pieces.accounting.eventId,
+    journalEntryId: pieces.accounting.entryId, accountMovementId: pieces.movementId, cashSessionId: pieces.cash.cashSessionId
+  });
 }
 
 export async function accountWithdrawals(req: Request) {

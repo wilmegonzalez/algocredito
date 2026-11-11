@@ -1,3 +1,4 @@
+import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
 import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
@@ -101,4 +102,33 @@ describe('formulario de empleado', () => {
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.calls.mostRecent().args[0]['baseSalary']).toBe(18000.5);
   });
+});
+
+
+describe('accesibilidad del diálogo laboral',()=>{
+ it('enfoca, contiene Tab/Shift+Tab, tramita Escape y restaura el origen',async()=>{
+  const opener=document.createElement('button');document.body.appendChild(opener);opener.focus();
+  try{
+   const {fixture}=await mount();const dialog=fixture.nativeElement.querySelector('[role=dialog]') as HTMLElement;
+   const close=dialog.querySelector('[data-dialog-close]') as HTMLButtonElement;const last=dialog.querySelector('button[type=submit]') as HTMLButtonElement;
+   expect(document.activeElement).toBe(close);
+   close.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',shiftKey:true,bubbles:true,cancelable:true}));expect(document.activeElement).toBe(last);
+   last.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true}));expect(document.activeElement).toBe(close);
+   const closed=jasmine.createSpy();fixture.componentInstance.closed.subscribe(closed);
+   close.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await fixture.whenStable();expect(closed).toHaveBeenCalledTimes(1);
+   fixture.destroy();expect(document.activeElement).toBe(opener);
+  }finally{opener.remove();}
+ });
+ it('respeta el descarte rechazado y bloquea cierre durante guardado; errores conservan datos',async()=>{
+  const {fixture,create}=await mount();const c=fixture.componentInstance;const closed=jasmine.createSpy();c.closed.subscribe(closed);
+  const discard=spyOn(TestBed.inject(UnsavedChangesService),'confirmDiscard').and.resolveTo(false);
+  c.form={...createEmptyEmployeeForm(),firstName:'Ana',lastName:'Pérez',position:'Gestora',hiredOn:'2026-01-15',baseSalary:25000};
+  await c.requestClose();expect(closed).not.toHaveBeenCalled();expect(c.form.firstName).toBe('Ana');discard.calls.reset();
+  const pending=new Subject();create.and.returnValue(pending);c.save();fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();fixture.detectChanges();
+  const close=fixture.nativeElement.querySelector('[data-dialog-close]') as HTMLButtonElement;expect(close.disabled).toBeTrue();
+  await c.requestClose();expect(discard).not.toHaveBeenCalled();expect(closed).not.toHaveBeenCalled();
+  pending.error({error:{message:'Revisa el expediente.'}});fixture.detectChanges();expect(c.form.firstName).toBe('Ana');expect(close.disabled).toBeFalse();
+  expect(fixture.nativeElement.querySelector('[role=alert]')?.textContent).toContain('Revisa el expediente.');
+  discard.and.resolveTo(true);await c.requestClose();expect(closed).toHaveBeenCalledTimes(1);
+ });
 });

@@ -735,7 +735,7 @@ test('PostgreSQL 164: retiros en efectivo de cuentas de clientes', { skip: !enab
     const types = (await pool.query(`SELECT string_agg(code||':'||status, ',' ORDER BY code) AS s FROM account_movement_types
       WHERE code NOT LIKE 'TEST\\_%'`)).rows[0].s;
     // 169 habilita las transferencias internas, 170 los pagos de préstamos y 173 los intereses; las comisiones siguen reservadas.
-    assert.equal(types, 'CASH_DEPOSIT:ENABLED,CASH_WITHDRAWAL:ENABLED,FEE_DEBIT:RESERVED,INTEREST_CREDIT:ENABLED,LOAN_PAYMENT:ENABLED,LOAN_PRINCIPAL_PAYMENT:ENABLED,TRANSFER_IN:ENABLED,TRANSFER_OUT:ENABLED');
+    assert.equal(types, 'BANK_TRANSFER_IN:ENABLED,CASH_DEPOSIT:ENABLED,CASH_WITHDRAWAL:ENABLED,CHECK_DEPOSIT:ENABLED,FEE_DEBIT:ENABLED,INTEREST_CREDIT:ENABLED,LOAN_PAYMENT:ENABLED,LOAN_PRINCIPAL_PAYMENT:ENABLED,TRANSFER_IN:ENABLED,TRANSFER_OUT:ENABLED');
   });
 
   await t.test('contexto y bandeja: saldos del servidor, política, jornadas con billetes y solicitudes vigentes', async () => {

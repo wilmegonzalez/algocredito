@@ -142,6 +142,10 @@ async function plan(client: PoolClient, tenantId: string, code: CommunicationEve
   if (code === 'ACCOUNT_DEPOSIT' && typeof m.depositId === 'string') {
     return { ...base, entityType: 'account-deposit', entityId: m.depositId, dedupKey: `account-deposit:${m.depositId}`, payload: movement };
   }
+  if (code === 'ACCOUNT_DEPOSIT' && typeof m.bankDepositId === 'string') {
+    return { ...base, entityType: 'account-bank-deposit', entityId: m.bankDepositId, dedupKey: `account-bank-deposit:${m.bankDepositId}`,
+      payload: movement };
+  }
   if (code === 'ACCOUNT_WITHDRAWAL' && typeof m.withdrawalId === 'string') {
     return { ...base, entityType: 'account-withdrawal', entityId: m.withdrawalId, dedupKey: `account-withdrawal:${m.withdrawalId}`, payload: movement };
   }

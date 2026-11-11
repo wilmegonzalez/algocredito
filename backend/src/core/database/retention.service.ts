@@ -345,7 +345,7 @@ export type NotificationRetentionSummary = {
 };
 
 const TERMINAL_ATTEMPTS = 8;
-const REMINDER_KEY_PATTERN = '^(installment-overdue|installment-due-soon|payment-promise-due|collection-follow-up):';
+const REMINDER_KEY_PATTERN = '^(installment-overdue|installment-due-soon|payment-promise-due|collection-follow-up|account-dormancy-soon|account-dormant):';
 
 function emptyCounts(): NotificationRetentionCounts {
   return {

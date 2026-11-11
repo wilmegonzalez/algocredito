@@ -1,6 +1,6 @@
 @for (context of [sensitiveState.contextVersion()]; track context) {
 @if (sensitiveState.blocked()) {
-  <main class="page">
+  <main class="page" appAccessibleTables>
     <p class="notice warning" role="status">La sesión de trabajo cambió o terminó. Recarga la página para continuar con tu acceso vigente.</p>
     <a class="button secondary" href="/inicio">Volver a cargar</a>
   </main>
@@ -173,11 +173,11 @@
             <app-quick-access-menu />
             <!-- Fecha operativa y contexto de caja/cajero; la sucursal múltiple tiene selector propio. -->
             @if (contextParts.length) {
-              <div class="context-chip" aria-label="Fecha y contexto operativo" [title]="contextTitle">
+              <div class="context-chip" role="group" [attr.aria-label]="contextTitle" [title]="contextTitle">
                 <lucide-icon [img]="icons.CalendarDays" [size]="14" />
                 @for (part of contextParts; track part.label) {
                   @if (!(part.label === 'Sucursal' && branchContext && branchContext.branches.length > 1)) {
-                    <span class="context-part"><small>{{ part.label }}</small><strong>{{ part.value }}</strong></span>
+                    <span class="context-part" [title]="part.label + ': ' + part.value"><small>{{ part.label }}</small><strong>{{ part.value }}</strong></span>
                   }
                 }
               </div>
@@ -275,7 +275,7 @@
             }
           </div>
         }
-        <main class="page">
+        <main class="page" appAccessibleTables>
           @if (session.session()?.deployment?.deploymentMode === 'CLOUD' && session.hasPermission('organization.manage')) { <app-onboarding-banner /> }
           @if (routedViewVisible) { <router-outlet /> }
         </main>

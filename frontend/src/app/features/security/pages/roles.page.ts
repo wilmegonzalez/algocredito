@@ -1,5 +1,7 @@
+import { RowActionsMenuComponent, type RowAction } from '../../../shared/ui/row-actions-menu.component';
+import { RoleMembershipsComponent, type MembershipSnapshot } from '../components/role-memberships.component';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnInit, ViewChild } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { finalize } from 'rxjs';
 import {
@@ -21,7 +23,7 @@ import {
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
-import type { PermissionGroup, RoleDefinition, TeamMember } from '../models/security.models';
+import type { PermissionGroup, RoleDefinition } from '../models/security.models';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { SecurityApiService } from '../data-access/security-api.service';
@@ -46,7 +48,7 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   standalone: true,
-  imports: [PageHeaderComponent, CommonModule, FormsModule, IconComponent, AccessibleDialogDirective],
+  imports: [PageHeaderComponent, CommonModule, FormsModule, IconComponent, AccessibleDialogDirective, RoleMembershipsComponent, RowActionsMenuComponent],
   templateUrl: './roles.page.html',
   styleUrl: './roles.page.scss'
 })
@@ -83,13 +85,60 @@ export class RolesPage implements OnInit {
   saving = false;
   formError = '';
   editingRole: RoleDefinition | null = null;
-  assigningRole: RoleDefinition | null = null;
-  assignableMembers: TeamMember[] = [];
-  assignmentSearch = '';
-  selectedMembershipId = '';
-  assignmentLoading = false;
-  assignmentSaving = false;
-  assignmentError = '';
+  detailRole: RoleDefinition | null = null;
+  detailSection: 'users' | 'permissions' = 'users';
+  membershipPending = false;
+  @ViewChild(RoleMembershipsComponent) private detailMembers?: RoleMembershipsComponent;
+  private closingDetail = false;
+  openDetail(role: RoleDefinition, section: 'users' | 'permissions' = 'users', event?: Event): void {
+    if (event?.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+    this.detailRole = role; this.detailSection = section;
+  }
+  async closeDetail(): Promise<void> {
+    if (this.membershipPending || this.closingDetail) return;
+    this.closingDetail = true;
+    try { if (!this.detailMembers || await this.detailMembers.confirmDiscardSelection()) this.detailRole = null; }
+    finally { this.closingDetail = false; this.cdr.markForCheck(); }
+  }
+  async editDetail(role: RoleDefinition): Promise<void> {
+    await this.closeDetail(); if (!this.detailRole) this.openEdit(role);
+  }
+  detailTabKey(event: KeyboardEvent): void {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    this.detailSection = event.key === 'Home' ? 'users' : event.key === 'End' ? 'permissions'
+      : this.detailSection === 'users' ? 'permissions' : 'users';
+    (event.currentTarget as HTMLElement).querySelector<HTMLButtonElement>(`#role-${this.detailSection}-tab`)?.focus();
+  }
+  roleActions(role: RoleDefinition): RowAction[] {
+    const actions: RowAction[] = [{id: 'members', label: 'Ver usuarios', icon: Users},
+      {id: 'permissions', label: 'Ver permisos', icon: ShieldCheck}];
+    if (this.canManage && !role.isOwner) {
+      actions.push({id: 'edit', label: 'Editar permisos', icon: Pencil, disabled: !this.canManageRole(role),
+        disabledReason: 'No puedes administrar permisos superiores a los tuyos.'});
+      if (!role.isSystem) actions.push({id: 'delete', label: 'Eliminar rol', icon: Trash2, danger: true,
+        disabled: role.userCount > 0 || !this.canManageRole(role),
+        disabledReason: role.userCount ? 'Retira o reasigna sus usuarios antes de eliminarlo.' : 'No puedes administrar permisos superiores a los tuyos.'});
+    }
+    return actions;
+  }
+  roleAction(action: string, role: RoleDefinition): void {
+    if (action === 'members') this.openDetail(role);
+    else if (action === 'permissions') this.openDetail(role, 'permissions');
+    else if (action === 'edit') this.openEdit(role);
+    else if (action === 'delete') void this.deleteRole(role);
+  }
+  membershipsChanged(snapshot: MembershipSnapshot): void {
+    if (snapshot.roles.length) { this.roles = snapshot.roles; this.detailRole = this.roles.find(r => r.id === this.detailRole?.id) ?? this.detailRole; }
+  }
+  rolePreset = 'CUSTOM';
+  readonly businessOfficerPermissions = ['dashboard.view', 'clients.view', 'loans.view', 'payments.view', 'collections.view', 'agenda.view', 'notifications.view', 'branches.view', 'portfolio.assigned'];
+  get canUseBusinessPreset(): boolean { return this.businessOfficerPermissions.every(p => this.canGrantPermission(p)); }
+  applyRolePreset(value: string): void {
+    if (value === 'BUSINESS_OFFICER' && !this.canUseBusinessPreset) return;
+    this.model = value === 'BUSINESS_OFFICER' ? {name: 'Oficial de negocios', description: 'Consulta y seguimiento de la cartera asignada. La función operativa se nombra por separado.', permissions: [...this.businessOfficerPermissions]} : this.emptyModel();
+    this.formError = '';
+  }
   model = this.emptyModel();
   private readonly permissionDependencies: Record<string, string[]> = {
     'clients.create': ['clients.view'],
@@ -253,79 +302,16 @@ export class RolesPage implements OnInit {
     return this.isOwner || this.session.hasRolePermission(permission);
   }
 
-  get filteredAssignableMembers(): TeamMember[] {
-    const query = this.assignmentSearch.trim().toLowerCase();
-    if (!query) return this.assignableMembers;
-    return this.assignableMembers.filter((member) => [
-      member.name, member.email, member.username, member.roleName,
-      ...(member.roles ?? []).map((role) => role.roleName)
-    ].join(' ').toLowerCase().includes(query));
+  get detailGroups(): PermissionGroup[] {
+    const role = this.detailRole;
+    if (!role) return [];
+    return this.permissionCatalog.map(group => ({...group,
+      permissions: group.permissions.filter(permission => role.permissions.includes(permission.key))
+    })).filter(group => group.permissions.length > 0);
   }
 
   assignUser(role: RoleDefinition): void {
-    if (!this.canAssignRole(role)) return;
-    this.assigningRole = role;
-    this.assignableMembers = [];
-    this.assignmentSearch = '';
-    this.selectedMembershipId = '';
-    this.assignmentError = '';
-    this.assignmentLoading = true;
-    this.securityApi.users().pipe(finalize(() => {
-      this.assignmentLoading = false;
-      this.cdr.detectChanges();
-    })).subscribe({
-      next: (members) => {
-        this.assignableMembers = members.filter((member) =>
-          member.isActive
-          && member.roleCode !== 'OWNER'
-          && member.roleId !== role.id
-          && !(member.roles ?? []).some((assigned) => assigned.roleId === role.id)
-        );
-      },
-      error: (error) => {
-        this.assignmentError = apiErrorMessage(error, 'No pudimos cargar los usuarios disponibles.');
-      }
-    });
-  }
-
-  closeAssignment(): void {
-    if (this.assignmentSaving) return;
-    this.assigningRole = null;
-    this.assignableMembers = [];
-    this.assignmentSearch = '';
-    this.selectedMembershipId = '';
-    this.assignmentError = '';
-  }
-
-  saveAssignment(): void {
-    const role = this.assigningRole;
-    const member = this.assignableMembers.find((item) => item.id === this.selectedMembershipId);
-    if (!role || !member || this.assignmentSaving) return;
-
-    const additionalRoleIds = (member.roles ?? [])
-      .filter((assigned) => !assigned.isPrimary)
-      .map((assigned) => assigned.roleId);
-    if (!additionalRoleIds.includes(role.id)) additionalRoleIds.push(role.id);
-
-    this.assignmentSaving = true;
-    this.assignmentError = '';
-    this.securityApi.updateMember(member.id, { additionalRoleIds }).pipe(finalize(() => {
-      this.assignmentSaving = false;
-      this.cdr.detectChanges();
-    })).subscribe({
-      next: () => {
-        this.roles = this.roles.map((item) =>
-          item.id === role.id ? { ...item, userCount: item.userCount + 1 } : item
-        );
-        this.toast.success(`${role.name} fue asignado a ${member.name}.`);
-        this.assigningRole = null;
-        this.assignableMembers = [];
-        this.selectedMembershipId = '';
-      },
-      error: (error) => {
-        this.assignmentError = apiErrorMessage(error, 'No pudimos asignar el rol.');
-      }
-    });
+    if (this.canAssignRole(role)) this.openDetail(role);
   }
 
   get permissionCount(): number {
@@ -354,6 +340,7 @@ export class RolesPage implements OnInit {
   openCreate(): void {
     if (!this.canManage) return;
     this.editingRole = null;
+    this.rolePreset = 'CUSTOM';
     this.model = this.emptyModel();
     this.formError = '';
     // El buscador no arrastra lo de la vez anterior: abrir en «Seleccionados»
@@ -515,9 +502,7 @@ export class RolesPage implements OnInit {
     if ((event.target as HTMLElement).classList.contains('modal-backdrop')) this.closeForm();
   }
 
-  assignmentBackdrop(event: MouseEvent): void {
-    if ((event.target as HTMLElement).classList.contains('modal-backdrop')) this.closeAssignment();
-  }
+
 
   private emptyModel() {
     return { name: '', description: '', permissions: [] as string[] };

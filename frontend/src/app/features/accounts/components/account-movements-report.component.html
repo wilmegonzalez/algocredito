@@ -1,0 +1,162 @@
+<section class="surface movements-report" aria-labelledby="movements-report-title">
+  <div class="surface-header">
+    <div>
+      <h2 id="movements-report-title">Movimientos del período</h2>
+      <p>Cada movimiento cuenta en su fecha. Un reverso aparece como corrección en la fecha en que se hizo: los períodos ya revisados no cambian.</p>
+    </div>
+    @if (canExport) {
+      <button type="button" class="button secondary" (click)="exportFile()" [disabled]="exporting || periodInvalid || accountInvalid || !detail?.total" data-testid="movements-export">
+        {{ exporting ? 'Preparando…' : 'Exportar CSV' }}
+      </button>
+    }
+  </div>
+
+  <form class="movements-filters surface-body" (ngSubmit)="load()" aria-label="Filtros del reporte de movimientos">
+    <label>Desde
+      <input type="date" name="from" [(ngModel)]="filters.from" required data-testid="movements-from" />
+    </label>
+    <label>Hasta
+      <input type="date" name="to" [(ngModel)]="filters.to" required data-testid="movements-to" />
+    </label>
+    <label class="wide">Producto
+      <select name="productId" [(ngModel)]="filters.productId" data-testid="movements-product">
+        <option value="">Todos</option>
+        @for (product of products; track product.id) { <option [value]="product.id">{{ product.name }} ({{ product.code }})</option> }
+      </select>
+    </label>
+    @if (branchOptions.length > 1) {
+      <label>Sucursal
+        <select name="branchId" [(ngModel)]="filters.branchId" data-testid="movements-branch">
+          <option value="">Todas</option>
+          @for (branch of branchOptions; track branch.id) { <option [value]="branch.id">{{ branch.name }}</option> }
+        </select>
+      </label>
+    }
+    <label>Cuenta
+      <input name="account" [(ngModel)]="filters.account" maxlength="40" placeholder="Número de cuenta" autocomplete="off"
+        [attr.aria-invalid]="accountInvalid" data-testid="movements-account" />
+    </label>
+    @if (currencyOptions.length > 1) {
+      <label>Moneda
+        <select name="currency" [(ngModel)]="filters.currency" data-testid="movements-currency">
+          <option value="">Todas</option>
+          @for (currency of currencyOptions; track currency) { <option [value]="currency">{{ currency }}</option> }
+        </select>
+      </label>
+    }
+    <button type="submit" class="button primary" [disabled]="loading" data-testid="movements-apply">{{ loading ? 'Consultando…' : 'Consultar' }}</button>
+  </form>
+
+  @if (error) { <div class="form-error movements-message" role="alert" data-testid="movements-error">{{ error }}</div> }
+  @if (exportError) { <div class="form-error movements-message" role="alert" data-testid="movements-export-error">{{ exportError }}</div> }
+
+  @if (summary && !error) {
+    @if (empty) {
+      <p class="muted movements-message" data-testid="movements-empty">Sin movimientos entre el {{ calendar(summary.from) }} y el {{ calendar(summary.to) }}.</p>
+    }
+    @for (total of summary.totals; track total.currency) {
+      <div class="movements-currency" [attr.data-testid]="'movements-total-' + total.currency">
+        <dl class="movements-totals" [attr.aria-label]="'Totales en ' + total.currency">
+          <div><dt>Saldo inicial</dt><dd>{{ money(total.openingBalance) }} {{ total.currency }}</dd><small>antes del {{ calendar(summary.from) }}</small></div>
+          <div><dt>Entradas</dt><dd>{{ money(total.credits) }}</dd></div>
+          <div><dt>Salidas</dt><dd>{{ money(total.debits) }}</dd></div>
+          <div><dt>Neto</dt><dd [class.negative]="total.net.startsWith('-')">{{ money(total.net) }}</dd><small>{{ plural(total.movements, 'movimiento', 'movimientos') }}</small></div>
+          <div><dt>Saldo final</dt><dd>{{ money(total.closingBalance) }} {{ total.currency }}</dd><small>al {{ calendar(summary.to) }} · {{ plural(total.accounts, 'cuenta', 'cuentas') }}</small></div>
+        </dl>
+        @if (groupsOf(total.currency).length) {
+          <div class="table-wrap">
+            <table class="data-table" [attr.aria-label]="'Movimientos por tipo en ' + total.currency">
+              <thead><tr><th scope="col">Movimiento</th><th scope="col" class="amount">Cantidad</th><th scope="col" class="amount">Entradas</th>
+                <th scope="col" class="amount">Salidas</th><th scope="col" class="amount">Neto</th></tr></thead>
+              <tbody>
+                @for (group of groupsOf(total.currency); track group.group) {
+                  <tr data-testid="movements-group">
+                    <td>{{ group.concept }}@if (group.reversal) { <span class="tag correction-tag">Corrección</span> }</td>
+                    <td class="amount">{{ group.count }}</td>
+                    <td class="amount">{{ group.credits === '0.00' ? '—' : money(group.credits) }}</td>
+                    <td class="amount">{{ group.debits === '0.00' ? '—' : money(group.debits) }}</td>
+                    <td class="amount" [class.negative]="group.net.startsWith('-')">{{ money(group.net) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    }
+  } @else if (loading) {
+    <div class="loading-state movements-message" role="status"><span class="skeleton"></span>Consultando movimientos…</div>
+  }
+
+  @if (!error) {
+    <div class="movements-detail" data-testid="movements-detail">
+      <div class="detail-header">
+        <div>
+          <h3>Detalle de movimientos</h3>
+          <p>Tipo y estado acotan el detalle y el archivo; el resumen de arriba no cambia.</p>
+        </div>
+        <div class="detail-filters" role="group" aria-label="Filtros del detalle">
+          <label>Tipo
+            <select name="type" [(ngModel)]="detailFilters.type" (ngModelChange)="loadDetail(1)" data-testid="movements-type">
+              <option value="">Todos</option>
+              @for (option of typeOptions; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
+            </select>
+          </label>
+          <label>Estado
+            <select name="state" [(ngModel)]="detailFilters.state" (ngModelChange)="loadDetail(1)" data-testid="movements-state">
+              <option value="">Todos</option>
+              @for (option of stateOptions; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
+            </select>
+          </label>
+          @if (detailFiltered) {
+            <button type="button" class="button ghost small" (click)="clearDetailFilters()">Quitar</button>
+          }
+        </div>
+      </div>
+      @if (detailError) { <div class="form-error" role="alert" data-testid="movements-detail-error">{{ detailError }}</div> }
+      @if (detail; as d) {
+        @if (d.items.length) {
+          <div class="table-wrap">
+            <table class="data-table" aria-label="Detalle de movimientos" data-testid="movements-detail-table">
+              <thead><tr><th scope="col">Fecha</th><th scope="col">Cuenta</th><th scope="col">Movimiento</th>
+                <th scope="col" class="amount">Entrada</th><th scope="col" class="amount">Salida</th>
+                <th scope="col" class="amount">Saldo posterior</th><th scope="col">Comprobante</th></tr></thead>
+              <tbody>
+                @for (item of d.items; track item.id) {
+                  <tr data-testid="movements-detail-row">
+                    <td>{{ calendar(item.operationalDate) }}<small>{{ item.recordedAt }}</small></td>
+                    <td><a class="collection-title" [routerLink]="['/cuentas', item.accountId]">{{ item.accountNumber || 'Sin número' }}</a>
+                      <small>@if (item.holderName) { {{ item.holderName }} · }{{ item.product }}</small></td>
+                    <td>{{ item.concept }}
+                      @if (item.state === 'CORRECTION') { <span class="tag correction-tag">Corrección</span> }
+                      @if (item.state === 'REVERSED') { <span class="tag reversed-tag">Revertido</span> }
+                      @if (item.correctsVoucher) { <small>Corrige {{ item.correctsVoucher }} del {{ calendar(item.correctsDate!) }}</small> }
+                      @if (item.reversedByVoucher) { <small>Revertido por {{ item.reversedByVoucher }} el {{ calendar(item.reversedOn!) }}</small> }
+                      @if (item.loan) { <small>{{ item.loan }}</small> }
+                      @if (item.counterpart) { <small>Contraparte {{ item.counterpart }}</small> }</td>
+                    <td class="amount">{{ item.direction === 'CREDIT' ? money(item.amount) : '—' }}</td>
+                    <td class="amount">{{ item.direction === 'DEBIT' ? money(item.amount) : '—' }}</td>
+                    <td class="amount">{{ money(item.balanceAfter) }} <small>{{ item.currency }}</small></td>
+                    <td>{{ item.voucher || '—' }}@if (item.cashOperation) { <small>{{ item.cashOperation }}</small> }</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span data-testid="movements-detail-count">{{ plural(d.total, 'movimiento', 'movimientos') }}</span>
+            @if (lastPage > 1) {
+              <button type="button" class="button ghost small" [disabled]="detailLoading || page <= 1" (click)="go(-1)">Anterior</button>
+              <span>Página {{ page }} de {{ lastPage }}</span>
+              <button type="button" class="button ghost small" [disabled]="detailLoading || page >= lastPage" (click)="go(1)" data-testid="movements-next">Siguiente</button>
+            }
+          </div>
+        } @else {
+          <p class="muted" data-testid="movements-detail-empty">{{ detailFiltered ? 'Ningún movimiento con ese tipo o estado.' : 'Sin movimientos en el período.' }}</p>
+        }
+      } @else if (detailLoading) {
+        <div class="loading-state" role="status"><span class="skeleton"></span>Consultando el detalle…</div>
+      }
+    </div>
+  }
+</section>

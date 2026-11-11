@@ -1,0 +1,62 @@
+:host { display: block; min-width: 0; }
+.membership-heading, .picker-heading { display: flex; justify-content: space-between; align-items: start; gap: 16px; margin-bottom: 18px; }
+.membership-heading h3 { margin: 0 0 6px; font-size: 15px; }
+.membership-heading p, .picker-heading p { margin: 0; color: var(--text-neutral-muted); font-size: 12px; line-height: 1.5; }
+.membership-heading .button { flex-shrink: 0; }
+.membership-notice, .membership-note { padding: 12px 14px; border-radius: 9px; background: var(--bg-accent-subtle); color: var(--text-neutral-muted); font-size: 12px; line-height: 1.6; }
+.membership-loading { font-size: 12px; color: var(--text-neutral-muted); }
+.membership-error { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.members-toolbar { display: flex; align-items: end; gap: 14px; margin-bottom: 12px; }
+.members-toolbar label { flex: 1; }
+.members-toolbar > span { font-size: 12px; color: var(--text-neutral-muted); white-space: nowrap; padding-bottom: 12px; }
+.memberships label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; min-width: 0; }
+.membership-row { display: flex; align-items: center; gap: 16px; padding: 14px 0; min-width: 0; }
+.membership-row + .membership-row { border-top: 1px solid var(--border); }
+.member-copy { display: grid; gap: 4px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.member-copy strong { font-size: 13px; color: var(--text-neutral-strong); line-height: 1.4; }
+.member-copy small { font-size: 12px; color: var(--text-neutral-muted); line-height: 1.4; }
+.member-state { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: end; }
+.primary-badge { display: inline-flex; }
+.membership-empty { display: grid; gap: 6px; padding: 30px 16px; text-align: center; border: 1px dashed var(--border); border-radius: 12px; }
+.membership-empty strong { font-size: 14px; }
+.membership-empty p { font-size: 12px; color: var(--text-neutral-muted); line-height: 1.6; margin: 0; }
+.member-picker { border: 1px solid var(--border-accent-border); border-radius: 12px; background: var(--bg-neutral-surface); }
+.picker-heading { margin: 0; padding: 16px 16px 12px; }
+.picker-heading h4 { margin: 0 0 5px; font-size: 14px; }
+.picker-close { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; padding: 0; border: 1px solid var(--border); border-radius: 8px; color: var(--text-neutral-muted); background: var(--bg-neutral-surface); cursor: pointer; }
+.picker-search { margin: 0 16px 12px; }
+.candidate-filters { display: flex; flex-wrap: wrap; margin: 0 16px 12px; }
+.candidate-filters button { flex: 1; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.candidate-filters span { font-variant-numeric: tabular-nums; }
+.candidate-list { max-height: min(36vh,340px); overflow-y: auto; padding: 0 16px 12px; display: grid; gap: 6px; }
+.memberships .candidate { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.candidate input { flex-shrink: 0; }
+.candidate:hover { background: var(--bg-accent-surface); }
+.candidate:focus-within, .candidate.selected { border-color: var(--text-accent-strong); background: var(--bg-accent-subtle); }
+.memberships .candidate.unavailable { cursor: default; background: var(--bg-accent-surface); }
+.candidate .eligibility-reason { color: var(--text-neutral-strong); font-weight: 600; }
+.picker-footer { position: sticky; bottom: -22px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-top: 1px solid var(--border); background: var(--bg-neutral-surface); border-radius: 0 0 12px 12px; }
+.selection-summary { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 4px 10px; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
+.selection-summary :is(strong,small) { grid-column: 1; }
+.selection-summary small { color: var(--text-neutral-muted); }
+.selection-summary button { grid-column: 2; grid-row: 1 / 3; justify-self: end; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text-neutral-muted); padding: 0; cursor: pointer; }
+.picker-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.membership-add { display: flex; align-items: end; gap: 12px; margin-top: 16px; }
+.membership-add label { flex: 1; }
+.remove-role { color: var(--text-danger-strong); }
+button:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: 2px; }
+button:disabled { cursor: not-allowed; }
+[data-members-heading]:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: 4px; border-radius: 4px; }
+@media(max-width:600px) {
+ .membership-heading { flex-wrap: wrap; gap: 12px; }
+ .membership-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+ .membership-row > .member-state { grid-column: 1; justify-content: start; grid-row: 2; }
+ .membership-row > app-row-actions-menu { grid-row: 1; grid-column: 2; }
+ .membership-add { align-items: stretch; flex-direction: column; }
+ .membership-row .remove-role { justify-self: end; }
+ .candidate-filters button { flex: 1 1 auto; }
+ .picker-footer { bottom: -16px; }
+ .picker-actions { width: 100%; }
+ .picker-actions .button { flex: 1; }
+ .picker-close { flex-basis: 44px; width: 44px; height: 44px; }
+}

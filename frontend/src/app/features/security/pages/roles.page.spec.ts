@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { RoleMembershipsComponent } from '../components/role-memberships.component';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { RolesPage } from './roles.page';
@@ -75,9 +77,10 @@ async function montar(): Promise<ComponentFixture<RolesPage>> {
       {
         provide: SecurityApiService,
         useValue: {
-          roles: () => of({ roles: ROLES, permissionCatalog: CATALOGO }),
+          roles: jasmine.createSpy('roles').and.returnValue(of({ roles: ROLES, permissionCatalog: CATALOGO })),
           users: jasmine.createSpy('users').and.returnValue(of(MEMBERS)),
-          updateMember: jasmine.createSpy('updateMember').and.returnValue(of(MEMBERS[0]))
+          updateMember: jasmine.createSpy('updateMember').and.returnValue(of(MEMBERS[0])),
+          changeMemberRole: jasmine.createSpy('changeMemberRole').and.returnValue(of(MEMBERS[0]))
         }
       },
       {
@@ -154,17 +157,15 @@ describe('roles y permisos', () => {
 
   it('permite iniciar la asignación del rol desde la propia sección', async () => {
     const fixture = await montar();
-    pulsar(fixture, '.role-card-footer button', 'Asignar usuario');
+    pulsar(fixture, '.role-stats button', '2 usuarios');
     expect(apiOf().users).toHaveBeenCalled();
-    expect(texto(fixture)).toContain('Asignar Administrador');
-    expect(texto(fixture)).toContain('Ana Pérez');
-
-    fixture.componentInstance.selectedMembershipId = 'membership-1';
-    fixture.componentInstance.saveAssignment();
-    expect(apiOf().updateMember).toHaveBeenCalledWith('membership-1', {
-      additionalRoleIds: ['existing-extra', 'rol-1']
-    });
-    expect(fixture.componentInstance.roles.find((item) => item.id === 'rol-1')?.userCount).toBe(3);
+    expect(fixture.componentInstance.detailRole?.name).toBe('Administrador');
+    expect(texto(fixture)).toContain('Usuarios asignados');
+    const panel = fixture.debugElement.query(By.directive(RoleMembershipsComponent)).componentInstance as RoleMembershipsComponent;
+    expect(panel.availableMembers.map(m => m.id)).toContain('membership-1');
+    fixture.componentInstance.membershipsChanged({members: MEMBERS, roles: ROLES.map(r => r.id === 'rol-1' ? {...r,userCount:3} : r)});
+    expect(fixture.componentInstance.roles.find(r => r.id === 'rol-1')?.userCount).toBe(3);
+    expect(apiOf().updateMember).not.toHaveBeenCalled();
   });
 
   it('el propietario puede asignar todo rol no protegido sin filtros del plan', async () => {
@@ -177,13 +178,17 @@ describe('roles y permisos', () => {
 
   it('filtra usuarios dentro del modal de asignación', async () => {
     const fixture = await montar();
-    fixture.componentInstance.assignUser(ROLES[1]);
+    pulsar(fixture, '.role-stats button', '2 usuarios');
     await fixture.whenStable();
-    fixture.componentInstance.assignmentSearch = 'ana@';
-    expect(fixture.componentInstance.filteredAssignableMembers.map((item) => item.id))
-      .toEqual(['membership-1']);
-    fixture.componentInstance.assignmentSearch = 'no existe';
-    expect(fixture.componentInstance.filteredAssignableMembers).toEqual([]);
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    const panel = fixture.debugElement.query(By.directive(RoleMembershipsComponent)).componentInstance as RoleMembershipsComponent;
+    panel.search = 'ana@';
+    // Miembro asignado a Auditor: el buscador de la relación usa la misma identidad.
+    panel.role = { ...ROLES[1], id: 'existing-extra' };
+    expect(panel.assignedMembers.map(item => item.id)).toEqual(['membership-1']);
+    panel.search = 'no existe';
+    expect(panel.assignedMembers).toEqual([]);
   });
 
   it('la vista elegida se recuerda para la próxima visita', async () => {
@@ -296,4 +301,28 @@ describe('roles y permisos', () => {
     expect(componente.permissionScope).toBe('ALL');
     expect(componente.activeGroup).toBe('');
   });
+  it('el contador abre miembros y los permisos abren su propia pestaña', async () => {
+    const fixture = await montar();
+    pulsar(fixture, '.role-stats button', '2 usuarios');
+    expect(fixture.componentInstance.detailSection).toBe('users');
+    expect(fixture.componentInstance.detailRole?.id).toBe('rol-1');
+    fixture.componentInstance.openDetail(ROLES[1], 'permissions');
+    expect(fixture.componentInstance.detailSection).toBe('permissions');
+  });
+  it('el menú consolida acciones y mantiene propietario y rol en uso protegidos', async () => {
+    const c = (await montar()).componentInstance;
+    expect(c.roleActions(ROLES[0]).map(a => a.id)).toEqual(['members', 'permissions']);
+    const inUse = {...ROLES[2], userCount: 2};
+    expect(c.roleActions(inUse).find(a => a.id === 'delete')?.disabled).toBeTrue();
+    expect(c.roleActions(ROLES[2]).find(a => a.id === 'delete')?.disabled).toBeFalse();
+  });
+
+  it('el perfil inicial de Oficial de negocios es un borrador de mínimos, sin asignaciones ni cobros', async () => {
+    const c = (await montar()).componentInstance;
+    c.openCreate(); c.rolePreset = 'BUSINESS_OFFICER'; c.applyRolePreset(c.rolePreset);
+    expect(c.model.name).toBe('Oficial de negocios');expect(c.model.permissions).toContain('portfolio.assigned');
+    for (const key of ['*','payments.create','loans.approve','portfolio.officers.manage','cash.sessions.operate']) expect(c.model.permissions).not.toContain(key);
+    expect(apiOf().updateMember).not.toHaveBeenCalled();expect(apiOf().changeMemberRole).not.toHaveBeenCalled();
+  });
+
 });

@@ -66,6 +66,8 @@ export class LoanDocumentsComponent {
   @Output() readonly documentTypeChange = new EventEmitter<'ADDENDUM' | 'ADDITIONAL'>();
   @Output() readonly documentTitleChange = new EventEmitter<string>();
   @Output() readonly supportingFileSelected = new EventEmitter<Event>();
+  /** Descarta el archivo elegido y no enviado. */
+  @Output() readonly supportingFileCleared = new EventEmitter<void>();
   @Output() readonly supportingUploadRequested = new EventEmitter<void>();
   @Output() readonly documentFileRequested = new EventEmitter<LoanDocumentRequest>();
   @Output() readonly documentPrintRequested = new EventEmitter<LoanDocument>();

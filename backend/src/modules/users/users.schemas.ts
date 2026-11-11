@@ -25,3 +25,6 @@ export const operationalFunctionChangeSchema = z.object({
     context.addIssue({ code: z.ZodIssueCode.custom, path: ['effectiveUntil'], message: 'La vigencia hasta no puede ser anterior a la vigencia desde.' });
   }
 });
+
+/** La relación se identifica por la ruta; no admite cambios de perfil encubiertos. */
+export const roleMembershipMutationSchema = z.object({}).strict();

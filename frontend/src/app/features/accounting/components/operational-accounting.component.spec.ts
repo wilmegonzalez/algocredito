@@ -40,4 +40,36 @@ describe('Contabilidad operativa (141)', () => {
     component.startReconciliation();
     expect(opened).toEqual([{bankAccountId:'b1',statementDate:'2026-09-27',statementBalance:'-100.00'}]);
   });
+
+  it('C-07: solo ofrece registrar un gasto ya pagado por banco a quien puede pagar', async () => {
+    const api={
+      bankAccounts:()=>of([{id:'b1',name:'Banco',branchId:'s1',currency:'DOP',glAccountId:'a1',glAccountCode:'1120',isActive:true}]),
+      operationalExpenses:()=>of([{id:'e1',status:'PENDING',businessDate:'2026-09-27',description:'Luz',currency:'DOP',amountDue:'10.00',branchId:'s1'}]),
+      payrollPayables:()=>of([]),bankReconciliations:()=>of([])
+    };
+    const mount = async (mayPayPayables: boolean) => {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports:[OperationalAccountingComponent],
+        providers:[
+          {provide:AccountingApiService,useValue:api},
+          {provide:AccountingOverviewFacade,useValue:{branches:[{id:'s1',name:'Principal'}],accounts:[],mayPayPayables}},
+          {provide:OperationalContextService,useValue:{context:()=>({branch:{id:'s1'}}),operationalDate:()=> '2026-09-27'}},
+          {provide:ToastService,useValue:{success:()=>undefined}}
+        ]
+      }).compileComponents();
+      const fixture=TestBed.createComponent(OperationalAccountingComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    const preparer = await mount(false);
+    expect([...preparer.querySelectorAll('select[name="expenseMode"] option')].map(o => (o as HTMLOptionElement).value)).toEqual(['PENDING']);
+    expect(preparer.querySelector('select[aria-label="Banco para pagar el gasto"]')).toBeNull();
+    expect(preparer.textContent).toContain('lo paga quien puede asentar pagos');
+    const payer = await mount(true);
+    expect([...payer.querySelectorAll('select[name="expenseMode"] option')].map(o => (o as HTMLOptionElement).value)).toEqual(['PENDING', 'BANK']);
+    expect(payer.querySelector('select[aria-label="Banco para pagar el gasto"]')).not.toBeNull();
+  });
 });

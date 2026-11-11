@@ -325,3 +325,12 @@ describe('auditoría', () => {
     expect(opciones).toEqual(['Todas', 'Sucursal principal']);
   });
 });
+
+
+describe('nombre persistente de búsqueda de auditoría',()=>{
+ it('asocia la etiqueta sin cambiar el modelo search',async()=>{
+  permisos=['audit.view'];const fixture=await montar([]);const input=fixture.nativeElement.querySelector('input[name=search]') as HTMLInputElement;
+  expect(input.id).toBe('audit-search-query');expect(Array.from(input.labels??[]).map(l=>l.textContent).join('')).toContain('Buscar acción, usuario o identificador');
+  input.value='consulta';input.dispatchEvent(new Event('input',{bubbles:true}));await fixture.whenStable();expect(fixture.componentInstance.filters.search).toBe('consulta');
+ });
+});

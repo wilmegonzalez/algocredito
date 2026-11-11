@@ -579,46 +579,60 @@ export async function settleAccountInterest(req: Request) {
       if (replay.rows[0].metadata.accountId !== accountId) fail(409, 'IDEMPOTENCY_CONFLICT', 'Esa clave ya se usó para otra cuenta.');
       return { replayed: true, postingId: replay.rows[0].metadata.postingId };
     }
-    const today = await localToday(client, auth.tenantId);
-    const yesterday = addDays(today, -1);
-    const peek = await interestAccount(client, auth.tenantId, accountId);
-    if (!peek) fail(404, 'ACCOUNT_NOT_FOUND', 'La cuenta no existe.');
-    const reason = await blockReason(client, auth.tenantId, peek);
-    if (reason) fail(409, `ACCOUNT_INTEREST_${reason}`, INTEREST_BLOCK_LABELS[reason]);
-    try { await lockAccountingDate(client, auth.tenantId, today); } catch (error) {
-      if (error instanceof InterestBlocked) fail(409, 'ACCOUNTING_PERIOD_CLOSED', 'El período contable de hoy no admite operaciones.');
-      throw error;
-    }
-    const expected = await settlementAmount(client, auth.tenantId, accountId, yesterday);
-    const voucherNumber = await reserveVoucher(client, auth.tenantId, expected, today);
-    const account = (await interestAccount(client, auth.tenantId, accountId, 'UPDATE'))!;
-    if (!creditable(account)) fail(409, 'ACCOUNT_INTEREST_ACCOUNT_NOT_CREDITABLE', INTEREST_BLOCK_LABELS.ACCOUNT_NOT_CREDITABLE);
-    if (await settlementAmount(client, auth.tenantId, accountId, yesterday) !== expected) {
-      fail(409, 'ACCOUNT_INTEREST_CHANGED', 'Los intereses de la cuenta cambiaron mientras se liquidaban: vuelve a intentarlo.');
-    }
-    const roles = (await interestRoles(client, auth.tenantId, account.branch_id, account.currency))!;
-    const cursor = await accrualCursor(client, auth.tenantId, accountId);
-    if (cursor) {
-      for (const segment of accrualSegments(cursor, yesterday, yesterday)) {
-        await lockAccountingDate(client, auth.tenantId, segment.end).catch(error => {
-          if (error instanceof InterestBlocked) fail(409, 'ACCOUNTING_PERIOD_CLOSED', `El período contable de ${segment.end} no admite el devengo.`);
-          throw error;
-        });
-        await accrueSegment(client, { tenantId: auth.tenantId, account, start: segment.start, end: segment.end,
-          kind: 'EARLY', actorId: auth.userId, roles });
-      }
-    }
-    const postingStart = await postingCursor(client, auth.tenantId, accountId);
-    if (!postingStart || postingStart > yesterday) {
-      fail(409, 'ACCOUNT_INTEREST_NOTHING_TO_SETTLE', 'No hay intereses pendientes de liquidar hasta ayer.');
-    }
-    const posting = await creditPeriod(client, { tenantId: auth.tenantId, account, start: postingStart, end: yesterday,
-      kind: 'EARLY', actorId: auth.userId, today, roles, voucherNumber });
-    await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_INTEREST_SETTLED', 'customer-account', accountId,
-      { postingId: posting.id, accountId, amount: posting.amount, reason: data.reason, idempotencyKey: data.idempotencyKey,
-        periodStart: postingStart, periodEnd: yesterday });
-    return { replayed: false, postingId: posting.id, amount: posting.amount, voucherNumber: posting.voucherNumber ?? null };
+    return settleInterestInTransaction(client, auth, accountId, data);
   });
+}
+
+/**
+ * Liquidación anticipada hasta ayer en la transacción del llamador (sin replay; lo hace
+ * quien llama). También la usa el cierre en un paso (187) antes de entregar el saldo.
+ */
+export async function settleInterestInTransaction(client: PoolClient, auth: ReturnType<typeof authOf>, accountId: string,
+  data: { reason: string; idempotencyKey: string }) {
+  const today = await localToday(client, auth.tenantId);
+  const yesterday = addDays(today, -1);
+  const peek = await interestAccount(client, auth.tenantId, accountId);
+  if (!peek) fail(404, 'ACCOUNT_NOT_FOUND', 'La cuenta no existe.');
+  const reason = await blockReason(client, auth.tenantId, peek);
+  if (reason) fail(409, `ACCOUNT_INTEREST_${reason}`, INTEREST_BLOCK_LABELS[reason]);
+  try { await lockAccountingDate(client, auth.tenantId, today); } catch (error) {
+    if (error instanceof InterestBlocked) fail(409, 'ACCOUNTING_PERIOD_CLOSED', 'El período contable de hoy no admite operaciones.');
+    throw error;
+  }
+  const expected = await settlementAmount(client, auth.tenantId, accountId, yesterday);
+  const voucherNumber = await reserveVoucher(client, auth.tenantId, expected, today);
+  const account = (await interestAccount(client, auth.tenantId, accountId, 'UPDATE'))!;
+  if (!creditable(account)) fail(409, 'ACCOUNT_INTEREST_ACCOUNT_NOT_CREDITABLE', INTEREST_BLOCK_LABELS.ACCOUNT_NOT_CREDITABLE);
+  if (await settlementAmount(client, auth.tenantId, accountId, yesterday) !== expected) {
+    fail(409, 'ACCOUNT_INTEREST_CHANGED', 'Los intereses de la cuenta cambiaron mientras se liquidaban: vuelve a intentarlo.');
+  }
+  const roles = (await interestRoles(client, auth.tenantId, account.branch_id, account.currency))!;
+  const cursor = await accrualCursor(client, auth.tenantId, accountId);
+  if (cursor) {
+    for (const segment of accrualSegments(cursor, yesterday, yesterday)) {
+      await lockAccountingDate(client, auth.tenantId, segment.end).catch(error => {
+        if (error instanceof InterestBlocked) fail(409, 'ACCOUNTING_PERIOD_CLOSED', `El período contable de ${segment.end} no admite el devengo.`);
+        throw error;
+      });
+      await accrueSegment(client, { tenantId: auth.tenantId, account, start: segment.start, end: segment.end,
+        kind: 'EARLY', actorId: auth.userId, roles });
+    }
+  }
+  const postingStart = await postingCursor(client, auth.tenantId, accountId);
+  if (!postingStart || postingStart > yesterday) {
+    fail(409, 'ACCOUNT_INTEREST_NOTHING_TO_SETTLE', 'No hay intereses pendientes de liquidar hasta ayer.');
+  }
+  const posting = await creditPeriod(client, { tenantId: auth.tenantId, account, start: postingStart, end: yesterday,
+    kind: 'EARLY', actorId: auth.userId, today, roles, voucherNumber });
+  await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_INTEREST_SETTLED', 'customer-account', accountId,
+    { postingId: posting.id, accountId, amount: posting.amount, reason: data.reason, idempotencyKey: data.idempotencyKey,
+      periodStart: postingStart, periodEnd: yesterday });
+  return { replayed: false, postingId: posting.id, amount: posting.amount, voucherNumber: posting.voucherNumber ?? null };
+}
+
+/** Intereses por liquidar hasta ayer (devengado sin acreditar más lo aún no devengado). */
+export async function pendingInterestUntilYesterday(client: PoolClient, tenantId: string, accountId: string) {
+  return settlementAmount(client, tenantId, accountId, addDays(await localToday(client, tenantId), -1));
 }
 
 // ------------------------------------------------------------------ reversos

@@ -46,7 +46,7 @@ export const routes: Routes = [
       { path: 'cuentas/:id', canActivate: [permissionGuard('accounts.view')], loadComponent: () => import('./features/accounts/pages/account-detail.page').then((m) => m.AccountDetailPage) },
       { path: 'prestamos', canDeactivate: [unsavedChangesGuard], canActivate: [permissionGuard('loans.view')], loadComponent: () => import('./features/loans/pages/loans.page').then((m) => m.LoansPage) },
       { path: 'prestamos/:id/operaciones', canDeactivate: [unsavedChangesGuard], canActivate: [permissionGuard('loans.view')], loadComponent: () => import('./features/loans/pages/loan-operations.page').then((m) => m.LoanOperationsPage) },
-      { path: 'prestamos/:id', canActivate: [permissionGuard('loans.view')], loadComponent: () => import('./features/loans/pages/loan-detail.page').then((m) => m.LoanDetailPage) },
+      { path: 'prestamos/:id', canDeactivate: [unsavedChangesGuard], canActivate: [permissionGuard('loans.view')], loadComponent: () => import('./features/loans/pages/loan-detail.page').then((m) => m.LoanDetailPage) },
       { path: 'productos-prestamo', canDeactivate: [unsavedChangesGuard], canActivate: [permissionGuard('loan-products.view')], loadComponent: () => import('./features/loans/pages/loan-products.page').then((m) => m.LoanProductsPage) },
       { path: 'pagos', canActivate: [permissionGuard('payments.view')], loadComponent: () => import('./features/payments/pages/payments.page').then((m) => m.PaymentsPage) },
       { path: 'caja', canActivate: [permissionGuard('cash.view'), cashModuleGuard], loadComponent: () => import('./features/cash/pages/cash.page').then((m) => m.CashPage) },
@@ -104,6 +104,7 @@ export const routes: Routes = [
       { path: 'horarios-acceso', canActivate: [permissionGuard('team.view')], loadComponent: () => import('./features/security/pages/access-schedules.page').then((m) => m.AccessSchedulesPage) },
       { path: 'roles', canActivate: [permissionGuard('roles.view')], loadComponent: () => import('./features/security/pages/roles.page').then((m) => m.RolesPage) },
       { path: 'auditoria', canActivate: [permissionGuard('audit.view')], loadComponent: () => import('./features/security/pages/audit.page').then((m) => m.AuditPage) },
+      { path: 'auditoria/segregacion', canActivate: [permissionGuard('audit.view')], loadComponent: () => import('./features/security/pages/sod-supervision.page').then((m) => m.SodSupervisionPage) },
       { path: 'operaciones', loadComponent: () => import('./features/operations/pages/operations.page').then((m) => m.OperationsPage) },
       // «Mis tareas» no lleva guardia de permiso: cada grupo se filtra por
       // el suyo en el backend, así que quien no pueda atender ninguno ve

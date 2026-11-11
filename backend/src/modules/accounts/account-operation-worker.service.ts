@@ -6,6 +6,8 @@ import { expireAccountTransfers } from './account-transfer.service.js';
 import { expireAccountLoanPayments } from './account-loan-payment.service.js';
 import { runAutoDebits } from './account-autodebit-runner.service.js';
 import { runInterest } from './account-interest-runner.service.js';
+import { runFees } from './account-fee-runner.service.js';
+import { expireAccountBankDeposits } from './account-bank-deposit.service.js';
 export async function processAccountExpirations() {
     const tenants = await accountsRepository.query<{
         id: string;
@@ -18,6 +20,7 @@ export async function processAccountExpirations() {
             await expireAccountOperations(tenant.id);
             await expireAccountTransfers(tenant.id);
             await expireAccountLoanPayments(tenant.id);
+            await expireAccountBankDeposits(tenant.id);
         }
         catch (error) {
             if (isShutdownNoise(error))
@@ -67,9 +70,28 @@ export async function processSavingsInterest() {
         console.error('No se pudieron procesar los intereses de ahorro.', { code: workerErrorCode(error) });
     }
 }
+/**
+ * 188: comisión de mantenimiento mensual. Cada pasada confirma el schema antes de escribir y
+ * registra los meses cerrados; la base impide registrar dos veces el mismo mes de una cuenta.
+ */
+export async function processAccountFees() {
+    annotateWorkerContext({ operation: 'account-fees' });
+    try {
+        await runFees();
+    }
+    catch (error) {
+        if (isShutdownNoise(error))
+            return;
+        if (isDatabaseUnavailable(error))
+            throw error;
+        reportWorkerIssue(error);
+        console.error('No se pudieron procesar las comisiones de cuentas.', { code: workerErrorCode(error) });
+    }
+}
 export function startAccountOperationsWorker() {
     const loop = startWorkerLoop({ name: 'account-operations-expiry', intervalMs: 60000, run: processAccountExpirations });
     const autodebit = startWorkerLoop({ name: 'account-autodebit', intervalMs: 5 * 60000, run: processAutoDebits });
     const interest = startWorkerLoop({ name: 'account-interest', intervalMs: 30 * 60000, run: processSavingsInterest });
-    return () => Promise.all([loop.stop(), autodebit.stop(), interest.stop()]).then(() => undefined);
+    const fees = startWorkerLoop({ name: 'account-fees', intervalMs: 60 * 60000, run: processAccountFees });
+    return () => Promise.all([loop.stop(), autodebit.stop(), interest.stop(), fees.stop()]).then(() => undefined);
 }

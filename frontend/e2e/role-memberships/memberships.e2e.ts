@@ -1,0 +1,58 @@
+import {test,expect} from '@playwright/test';
+import {readFileSync,mkdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {randomUUID} from 'node:crypto';
+import pg from 'pg';
+import {seedTenant,purgeTenant,type E2ETenant} from '../seed';
+const work=process.env['ONBOARDING_E2E_WORK'];
+if(!work?.startsWith('/tmp/algocredito-onboarding-e2e.'))throw Error('Disposable harness required');
+const ready=JSON.parse(readFileSync(resolve(work,'ready.json'),'utf8'));
+const db=process.env['APP_E2E_DISPOSABLE_DATABASE_URL']!;
+if(!/^postgresql:\/\/[^@]+@127\.0\.0\.1:\d+\/onboarding_e2e_test$/.test(db))throw Error('Disposable database required');
+let tenant:E2ETenant;let userId:string;
+const out=resolve('../artifacts/role-memberships');mkdirSync(out,{recursive:true});
+test.beforeAll(async()=>{tenant=await seedTenant();const pool=new pg.Pool({connectionString:db});try{const c=await pool.connect();try{await c.query('BEGIN');await c.query("SELECT set_config('app.tenant_id',$1,true)",[tenant.tenantId]);
+ const primary=randomUUID(),extra=randomUUID();userId=randomUUID();
+ await c.query("INSERT INTO roles(id,tenant_id,code,name,permissions) VALUES($1,$2,'MEMBER_BASE','Acceso base',ARRAY['dashboard.view']),($3,$2,'MEMBER_EXTRA','Consulta adicional',ARRAY['clients.view'])",[primary,tenant.tenantId,extra]);
+ await c.query("INSERT INTO users(id,name,username,email,password_hash) VALUES($1,'Miembro de prueba',$2,$3,'integration-test')",[userId,`member-${userId}`,`${userId}@example.test`]);
+ await c.query("INSERT INTO memberships(tenant_id,user_id,role,role_id) VALUES($1,$2,'CUSTOM',$3)",[tenant.tenantId,userId,primary]);await c.query('COMMIT');}finally{c.release();}}finally{await pool.end();}});
+test.afterAll(async()=>{await purgeTenant(tenant.tenantId);});
+test('Roles → Usuarios → Roles: alta/baja real y detalle protegido',async({page},info)=>{
+ await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
+ await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/).fill(tenant.username);await page.locator('input[name=password]').fill(tenant.password);await page.getByRole('button',{name:/Entrar a mi cuenta/}).click();await page.waitForURL(/\/inicio/);
+ await page.goto(ready.uiOrigin+'/roles');
+ const card=page.locator('.role-card').filter({has:page.getByText('Consulta adicional',{exact:true})});
+ await card.getByRole('button',{name:'Ver 0 usuarios de Consulta adicional'}).click();
+ const dialog=page.getByRole('dialog',{name:'Consulta adicional',exact:true});await expect(dialog).toBeVisible();
+ await dialog.getByRole('button',{name:'Agregar usuarios',exact:true}).click();
+ await dialog.getByLabel('Buscar usuarios para agregar').fill('Miembro de prueba');
+ await dialog.getByRole('radio',{name:'Seleccionar Miembro de prueba',exact:true}).check();
+ await dialog.getByRole('button',{name:'Agregar miembro',exact:true}).click();
+ await page.getByRole('alertdialog').getByRole('button',{name:'Agregar rol',exact:true}).click();
+ await expect(dialog.locator('.membership-row').filter({hasText:'Miembro de prueba'})).toBeVisible();
+ await dialog.getByRole('tab',{name:/Permisos/}).click();await expect(dialog.getByText('Ver clientes',{exact:true})).toBeVisible();
+ await dialog.getByRole('tab',{name:/Usuarios/}).click();
+ await page.screenshot({path:resolve(out,`${info.project.name}-role.png`)});
+ await dialog.getByRole('button',{name:'Cerrar detalle del rol'}).click();
+ await page.goto(ready.uiOrigin+'/usuarios');await page.getByRole('button',{name:/Miembro de prueba/}).first().click();
+ const profile=page.getByRole('dialog',{name:'Miembro de prueba',exact:true});
+ await expect(profile.getByRole('heading',{name:'Roles asignados'})).toBeVisible();
+ const row=profile.locator('.membership-row').filter({hasText:'Consulta adicional'});await expect(row).toBeVisible();
+ await row.getByRole('button',{name:'Retirar rol'}).click();await page.getByRole('alertdialog').getByRole('button',{name:'Retirar rol',exact:true}).click();
+ await expect(profile.locator('.membership-row').filter({hasText:'Consulta adicional'})).toHaveCount(0);
+ await expect(profile.getByText('Principal',{exact:true})).toBeVisible();
+ // Sentido inverso: agregar desde la ficha y retirar desde el detalle del rol.
+ await profile.getByLabel('Rol para agregar').selectOption({label:'Consulta adicional'});
+ await profile.getByRole('button',{name:'Agregar rol',exact:true}).click();await page.getByRole('alertdialog').getByRole('button',{name:'Agregar rol',exact:true}).click();
+ await expect(profile.locator('.membership-row').filter({hasText:'Consulta adicional'})).toBeVisible();
+
+ await page.setViewportSize({width:375,height:812});await page.screenshot({path:resolve(out,`${info.project.name}-user-mobile.png`)});
+ await profile.getByRole('button',{name:'Cerrar perfil del usuario'}).click();
+ await page.goto(ready.uiOrigin+'/roles');const updatedCard=page.locator('.role-card').filter({has:page.getByText('Consulta adicional',{exact:true})});await expect(updatedCard).toContainText('1 usuario');
+ await updatedCard.getByRole('button',{name:'Ver 1 usuario de Consulta adicional'}).click();const updatedDialog=page.getByRole('dialog',{name:'Consulta adicional',exact:true});
+ await updatedDialog.getByLabel('Buscar usuarios asignados').fill('no existe');await expect(updatedDialog.getByText('No hay usuarios con estos criterios.')).toBeVisible();await updatedDialog.getByLabel('Buscar usuarios asignados').fill('Miembro de prueba');
+ await updatedDialog.locator('.membership-row').getByRole('button',{name:/Acciones de/}).click();await page.getByRole('menuitem',{name:'Retirar miembro'}).click();await page.getByRole('alertdialog').getByRole('button',{name:'Retirar rol',exact:true}).click();await expect(updatedDialog.getByText('No hay usuarios con estos criterios.')).toBeVisible();
+ await updatedDialog.getByRole('button',{name:'Cerrar detalle del rol'}).click();await expect(updatedCard).toContainText('0 usuarios');
+
+ await page.locator('.role-card').filter({has:page.getByText('Propietario',{exact:true})}).getByRole('button',{name:'Ver 1 usuario de Propietario'}).click();await expect(page.getByRole('dialog').getByText(/transferencia/)).toBeVisible();
+});

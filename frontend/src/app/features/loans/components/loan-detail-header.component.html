@@ -2,21 +2,31 @@
   <lucide-icon [img]="icons.ArrowLeft" [size]="15" /> Volver a préstamos
 </a>
 
+<!--
+  Identidad y decisiones del préstamo. El estado se nombra una sola vez, junto al título;
+  el bloque de abajo explica el siguiente paso sin repetir el botón que ya está aquí.
+-->
 <div class="detail-heading">
-  <div>
-    <span class="eyebrow">EXPEDIENTE DEL PRÉSTAMO</span>
+  <div class="identity">
+    <span class="eyebrow">Préstamo {{ loan.loanNumber }}</span>
     <div class="title-line">
       <h1>{{ loan.clientName }}</h1>
       <app-status-badge [value]="loan.status" />
+      <ng-content select="[favorite]" />
     </div>
-    <p>
-      {{ loan.loanNumber }} ·
-      @if (loan.disbursementDate) {
-        Desembolsado el {{ dateOnly(loan.disbursementDate) }}
-      } @else {
-        Aún no desembolsado · primera cuota planificada {{ dateOnly(loan.plannedFirstPaymentDate) }}
+    <ul class="facts" aria-label="Datos del préstamo">
+      <li>
+        @if (loan.disbursementDate) {
+          Desembolsado el {{ dateOnly(loan.disbursementDate) }}
+        } @else {
+          Sin desembolsar · primera cuota planificada {{ dateOnly(loan.plannedFirstPaymentDate) }}
+        }
+      </li>
+      <li>Administra {{ loan.servicingBranchName || 'Sucursal principal' }}</li>
+      @if (canViewClient) {
+        <li><a [routerLink]="['/clientes', loan.clientId]">Ver ficha del cliente</a></li>
       }
-    </p>
+    </ul>
   </div>
   <div class="heading-buttons">
     @if (canViewOperations) {
@@ -25,21 +35,21 @@
       </a>
     }
     @if (canEdit && editable) {
-      <button class="button secondary" (click)="actionRequested.emit('EDIT')">
+      <button class="button secondary" type="button" (click)="actionRequested.emit('EDIT')">
         <lucide-icon [img]="icons.PenLine" [size]="16" /> Modificar
       </button>
     }
     @if ((canApprove || canReject) && reviewable) {
-      <button class="button secondary" (click)="actionRequested.emit('REJECT')">Rechazar</button>
+      <button class="button secondary" type="button" (click)="actionRequested.emit('REJECT')">Rechazar</button>
     }
     @if (canApprove && approvable) {
-      <button class="button primary" (click)="actionRequested.emit('APPROVE')">Aprobar crédito</button>
+      <button class="button primary" type="button" (click)="actionRequested.emit('APPROVE')">Aprobar crédito</button>
     }
     @if (canDisburse && loan.status === 'READY_FOR_DISBURSEMENT') {
-      <button class="button primary" (click)="actionRequested.emit('DISBURSE')">Confirmar desembolso</button>
+      <button class="button primary" type="button" (click)="actionRequested.emit('DISBURSE')">Confirmar desembolso</button>
     }
-    @if (canRegisterPayment && isLiveLoanStatus(loan.status) && loan.balance > 0) {
-      <a class="button primary" routerLink="/pagos" [queryParams]="{ loanId: loan.id }">
+    @if (showsPayment) {
+      <a class="button primary" routerLink="/pagos" [queryParams]="{ loanId: loan.id, returnTo: '/prestamos/' + loan.id }">
         <lucide-icon [img]="icons.HandCoins" [size]="17" /> Registrar pago
       </a>
     }
@@ -47,15 +57,17 @@
 </div>
 
 <!--
-  Estado, motivo y siguiente paso en un solo bloque. Los botones de arriba
-  hacen; este bloque explica qué toca y por qué, también cuando no se puede.
+  Motivo y siguiente paso. Si la acción que propone ya es un botón de arriba, no se repite:
+  antes «Registrar pago» aparecía tres veces en la misma pantalla.
 -->
+@if (workflow.reason || workflow.waiting || workflow.nextStep || workflowAction) {
 <app-workflow-status
   class="loan-workflow"
-  [status]="loan.status"
+  [showStatus]="false"
   [tone]="workflow.tone"
   [reason]="workflow.reason"
   [waiting]="workflow.waiting"
   [nextStep]="workflow.nextStep"
-  [action]="workflow.action"
+  [action]="workflowAction"
   (act)="actionRequested.emit($any($event))" />
+}

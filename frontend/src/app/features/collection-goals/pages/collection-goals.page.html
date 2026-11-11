@@ -10,13 +10,22 @@
     </button>
     @if (canManage) {
       <button id="new-goal-button" class="button primary" type="button"
-        (click)="openCreate()">
+        (click)="openCreate($event)">
         <lucide-icon [img]="icons.Plus" [size]="17" />
         Nueva meta
       </button>
     }
 </div>
 </app-page-header>
+
+@if (createdGoal; as created) {
+  <div class="notice success" role="status">
+    <span>Meta creada: {{ created.name }}.</span>
+    <button type="button" class="button secondary small" (click)="openDetails(created)">
+      Ver meta creada
+    </button>
+  </div>
+}
 
 @if (operationalDate) {
   <div class="basis-note">
@@ -215,7 +224,7 @@
     <h2>No hay metas para estos filtros</h2>
     <p>Define una meta mensual o prueba otro mes y estado.</p>
     @if (canManage) {
-      <button class="button primary" type="button" (click)="openCreate()">
+      <button class="button primary" type="button" (click)="openCreate($event)">
         Crear primera meta
       </button>
     }

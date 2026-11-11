@@ -126,10 +126,16 @@ import {
     .filter-tabs button.active .tab-count { background: var(--bg-accent-subtle); color: var(--text-accent-strong); }
 
     .task-list { overflow: hidden; }
-    .task-list ol { list-style: none; margin: 0; padding: 0; }
-    .task-row {
+    /* Las columnas pertenecen a la lista, no a cada fila: así la acción más ancha fija una sola columna y todas las
+       filas quedan alineadas, aunque sus botones tengan textos de distinto largo. */
+    .task-list ol {
+      list-style: none; margin: 0; padding: 0;
       display: grid; grid-template-columns: minmax(150px, .9fr) minmax(0, 1.6fr) minmax(130px, .8fr) auto;
-      align-items: center; gap: 14px; padding: 12px 18px; border-top: 1px solid var(--border-neutral-subtle);
+      column-gap: 14px;
+    }
+    .task-row {
+      grid-column: 1 / -1; display: grid; grid-template-columns: subgrid;
+      align-items: center; row-gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border-neutral-subtle);
     }
     .task-row:first-child { border-top: 0; }
     .task-row[data-status="OVERDUE"] { box-shadow: inset 3px 0 var(--bg-danger-muted); }
@@ -141,10 +147,16 @@ import {
     .task-entity strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .task-row[data-priority="CRITICAL"] .task-kind small { color: var(--text-danger-muted); font-weight: 700; }
     .task-when { justify-items: start; }
+    /* Todos los estados miden lo mismo: el ancho de «Completada», el más largo de esta lista. Solo aquí; el
+       componente de estado conserva su tamaño en el resto de la aplicación. */
+    :host ::ng-deep .task-when .status { min-width: 10.5em; justify-content: center; }
     .task-action { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+    /* Todos los botones miden lo mismo: ocupan la columna, cuyo ancho fija la acción más larga. */
+    .task-action .button { flex: 1 1 0; justify-content: center; text-align: center; white-space: nowrap; }
 
     @media (max-width: 760px) {
-      .task-row { grid-template-columns: minmax(0, 1fr) auto; }
+      .task-list ol { display: block; }
+      .task-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; }
       .task-kind { grid-column: 1 / -1; }
       .task-when { grid-column: 1; }
       .task-action { grid-column: 2; }

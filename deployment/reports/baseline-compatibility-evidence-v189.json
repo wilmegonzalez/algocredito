@@ -1,0 +1,16 @@
+{
+  "date": "2026-11-10",
+  "target": 189,
+  "executed": [
+    "canonical189 build/restore (build-baseline-from-history.sh)",
+    "original baseline188→189 with historical data (upgrade-188-189-customer-account-bank-deposits.test.sh)",
+    "baseline188→189 and189→189 repetition through the official migrator (baseline-compatibility.test.sh)",
+    "compatibility negative guards (baseline-compatibility.test.sh, baseline-compatibility-unit.test.py)"
+  ],
+  "routes": [
+    { "source": 188, "target": 189, "kind": "baseline", "status": "PASS", "dataPreserved": true, "runtimeNonOwner": true, "rls": true },
+    { "source": 189, "target": 189, "kind": "baseline", "status": "PASS", "dataPreserved": true, "runtimeNonOwner": true, "rls": true }
+  ],
+  "historicalRoutes": "Earlier routes retain their immutable188 certification and compose through verified188→189. Not all earlier sources rerun directly.",
+  "persistentDatabaseTouched": false
+}

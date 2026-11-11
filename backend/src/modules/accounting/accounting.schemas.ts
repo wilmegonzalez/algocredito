@@ -54,7 +54,9 @@ export const accountingEntryOperationTypes = [
   // 170: cobro de préstamo desde una cuenta del cliente (débito al pasivo).
   'LOAN_PAYMENT_ACCOUNT',
   // 173: devengo (gasto contra intereses por pagar) y acreditación de intereses de ahorro.
-  'ACCOUNT_INTEREST_ACCRUAL', 'ACCOUNT_INTEREST_CREDIT'
+  'ACCOUNT_INTEREST_ACCRUAL', 'ACCOUNT_INTEREST_CREDIT', 'ACCOUNT_FEE_CHARGE',
+  // 189: depósito por transferencia bancaria o cheque (débito al banco receptor, crédito al pasivo).
+  'CUSTOMER_ACCOUNT_BANK_DEPOSIT'
 ] as const;
 
 /** Tipo y módulo de origen de un asiento del diario (139). */
@@ -164,7 +166,7 @@ export const accountingAccountRoles = [
   // 163: pasivo de depósitos de clientes.
   'CUSTOMER_DEPOSITS_LIABILITY',
   // 173: gasto por intereses de ahorro e intereses por pagar a los titulares.
-  'CUSTOMER_SAVINGS_INTEREST_EXPENSE', 'CUSTOMER_SAVINGS_INTEREST_PAYABLE'
+  'CUSTOMER_SAVINGS_INTEREST_EXPENSE', 'CUSTOMER_SAVINGS_INTEREST_PAYABLE', 'CUSTOMER_ACCOUNT_FEE_INCOME'
 ] as const;
 export const saveAccountRoleSchema = z.object({
   branchId: z.preprocess(emptyToUndefined, uuid.optional()),

@@ -1,0 +1,115 @@
+<section class="surface" aria-labelledby="product-fee-title" data-testid="product-fee-terms">
+  <div class="surface-header">
+    <div><h2 id="product-fee-title"><lucide-icon [img]="icons.Receipt" [size]="16" aria-hidden="true" />
+      Comisión de mantenimiento@if (productName) { · {{ productName }} }</h2>
+      <p>Se cobra al cerrar cada mes. Rige desde el primer día de un mes, nunca hacia atrás, y la aprueba otra persona.</p></div>
+    <div class="header-actions">
+      @if (view && view.capabilities.canRequest && !editing && !view.pending.length) {
+        <button type="button" class="button secondary small" (click)="edit()" data-testid="fee-terms-new">Nueva comisión</button>
+      }
+      <button type="button" class="button ghost small icon-only" (click)="closed.emit()" aria-label="Cerrar comisión del producto">
+        <lucide-icon [img]="icons.X" [size]="15" aria-hidden="true" /></button>
+    </div>
+  </div>
+  @if (error) { <p class="notice error inner" role="alert">{{ error }}</p> }
+  @if (loading && !view) { <p class="empty" role="status">Consultando comisión…</p> }
+
+  @if (view; as v) {
+    <div class="current" data-testid="fee-terms-current">
+      @if (v.current; as t) {
+        <dl>
+          <div><dt>Comisión vigente</dt><dd><strong>{{ describe(t) }}</strong></dd></div>
+          @if (t.monthlyFee !== '0.00') {
+            <div><dt>Exenta si el saldo al cierre del mes llega a</dt><dd>{{ t.waiverBalance ? money(t.waiverBalance) : 'Sin exención por saldo' }}</dd></div>
+            <div><dt>Tratamiento fiscal</dt><dd>Exenta · {{ t.taxBasis }}</dd></div>
+          }
+          <div><dt>Rige desde</dt><dd>{{ monthLabel(t.effectiveFrom) }}</dd></div>
+        </dl>
+      } @else {
+        <p class="empty flat">El producto no cobra comisión de mantenimiento.</p>
+      }
+    </div>
+
+    @if (v.next; as t) {
+      <p class="hint inner" data-testid="fee-terms-next"><lucide-icon [img]="icons.Info" [size]="14" aria-hidden="true" />
+        Programada desde {{ monthLabel(t.effectiveFrom) }}: {{ describe(t).toLowerCase() }}.</p>
+    }
+
+    @for (t of v.pending; track t.id) {
+      <div class="request" data-testid="fee-terms-pending">
+        <div class="request-head">
+          <strong>{{ describe(t) }} desde {{ monthLabel(t.effectiveFrom) }}</strong>
+          <app-status-badge [label]="statusLabels[t.status]" tone="WARNING" />
+        </div>
+        <p>Solicitó {{ t.requestedByName || '—' }} el {{ t.requestedAt | date:'dd/MM/yyyy HH:mm' }} · {{ t.requestReason }}</p>
+        @if (t.monthlyFee !== '0.00') {
+          <p>Exenta con saldo de {{ t.waiverBalance ? money(t.waiverBalance) : '—' }} · exención fiscal declarada: {{ t.taxBasis }}</p>
+        }
+        @if (t.capabilities.selfDecisionBlocked) {
+          <p class="muted" data-testid="fee-terms-self">Solicitaste esta comisión: debe decidirla otra persona.</p>
+        }
+        <div class="action-row">
+          @if (t.capabilities.canDecide) {
+            <button type="button" class="button primary small" [disabled]="busy" (click)="decide(t, 'approve')" data-testid="fee-terms-approve">Aprobar</button>
+            <button type="button" class="button ghost small" [disabled]="busy" (click)="decide(t, 'reject')">Rechazar</button>
+          }
+          @if (t.capabilities.canCancel) {
+            <button type="button" class="button ghost small" [disabled]="busy" (click)="decide(t, 'cancel')">Cancelar solicitud</button>
+          }
+        </div>
+      </div>
+    }
+
+    @if (editing) {
+      <form class="terms-form" (ngSubmit)="submit()" data-testid="fee-terms-form">
+        <div class="grid">
+          <label>Comisión mensual
+            <input name="monthlyFee" inputmode="decimal" [(ngModel)]="form.monthlyFee" placeholder="50.00" [attr.aria-invalid]="!feeValid"
+              data-testid="fee-terms-amount" /></label>
+          <label>Exenta si el saldo al cierre del mes llega a (opcional)
+            <input name="waiverBalance" inputmode="decimal" [(ngModel)]="form.waiverBalance" placeholder="5000.00" [disabled]="!charges"
+              [attr.aria-invalid]="!waiverValid" data-testid="fee-terms-waiver" /></label>
+          <label>Rige desde
+            <select name="effectiveFrom" [(ngModel)]="form.effectiveFrom" [attr.aria-invalid]="!dateValid" data-testid="fee-terms-from">
+              @for (m of months; track m) { <option [value]="m">{{ monthLabel(m) }}</option> }
+            </select></label>
+        </div>
+        <p class="hint flat"><lucide-icon [img]="icons.Info" [size]="14" aria-hidden="true" />
+          Usa 0 para dejar de cobrar desde ese mes. Si una cuenta no tiene disponible suficiente sin bajar del saldo mínimo, ese mes no se cobra y queda anotado; nunca se genera deuda.</p>
+        @if (charges) {
+          <fieldset class="tax">
+            <legend>Tratamiento fiscal</legend>
+            <label class="toggle"><input type="checkbox" name="taxDeclared" [(ngModel)]="form.taxDeclared" data-testid="fee-terms-tax" />
+              Declaro que esta comisión está exenta de impuestos, según el respaldo indicado</label>
+            <label>Respaldo (norma, resolución o consulta)
+              <input name="taxBasis" [(ngModel)]="form.taxBasis" maxlength="500" data-testid="fee-terms-tax-basis" /></label>
+            <p class="hint flat"><lucide-icon [img]="icons.Info" [size]="14" aria-hidden="true" />
+              La aplicación no calcula impuestos sobre comisiones. Si el impuesto es exigible, el producto no debe cobrar comisión hasta disponer de ese contrato fiscal.</p>
+          </fieldset>
+        }
+        <label class="wide-label">Motivo
+          <input name="reason" [(ngModel)]="form.reason" maxlength="1000" data-testid="fee-terms-reason" /></label>
+        @if (formError) { <p class="notice error" role="alert">{{ formError }}</p> }
+        <div class="action-row">
+          <button type="button" class="button ghost small" (click)="editing = false">Cancelar</button>
+          <button type="submit" class="button primary small" [disabled]="!ready || busy" data-testid="fee-terms-submit">Solicitar</button>
+        </div>
+      </form>
+    }
+
+    @if (v.history.length) {
+      <details class="history">
+        <summary>Historial de comisiones ({{ v.history.length }})</summary>
+        <ul>
+          @for (t of v.history; track t.id) {
+            <li>
+              <span><strong>{{ describe(t) }}</strong> desde {{ monthLabel(t.effectiveFrom) }}</span>
+              <app-status-badge [label]="statusLabels[t.status]" [tone]="t.status === 'APPROVED' ? 'POSITIVE' : t.status === 'PENDING' ? 'WARNING' : 'NEUTRAL'" />
+              <small>Solicitó {{ t.requestedByName || '—' }}@if (t.decidedByName) { · decidió {{ t.decidedByName }} el {{ t.decidedAt | date:'dd/MM/yyyy' }} }@if (t.decisionReason) { · {{ t.decisionReason }} }</small>
+            </li>
+          }
+        </ul>
+      </details>
+    }
+  }
+</section>

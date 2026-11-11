@@ -1,0 +1,16 @@
+{
+  "date": "2026-11-10",
+  "target": 187,
+  "executed": [
+    "canonical187 build/restore (build-baseline-from-history.sh)",
+    "original baseline186→187 with historical data (upgrade-186-187-customer-account-closings.test.sh)",
+    "baseline186→187 and187→187 repetition through the official migrator (baseline-compatibility.test.sh)",
+    "compatibility negative guards (baseline-compatibility.test.sh, baseline-compatibility-unit.test.py)"
+  ],
+  "routes": [
+    { "source": 186, "target": 187, "kind": "baseline", "status": "PASS", "dataPreserved": true, "runtimeNonOwner": true, "rls": true },
+    { "source": 187, "target": 187, "kind": "baseline", "status": "PASS", "dataPreserved": true, "runtimeNonOwner": true, "rls": true }
+  ],
+  "historicalRoutes": "Earlier routes retain their immutable186 certification and compose through verified186→187. Not all earlier sources rerun directly.",
+  "persistentDatabaseTouched": false
+}

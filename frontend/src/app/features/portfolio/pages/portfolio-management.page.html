@@ -25,7 +25,7 @@
       @if (canAssign) {
         <button type="button" data-portfolio-section="ASSIGNMENT"
           [class.active]="activeSection === 'ASSIGNMENT'"
-          [disabled]="!preview?.pagination?.total"
+          [disabled]="!preview?.pagination?.total || criteriaChanged || previewLoading"
           [attr.aria-current]="activeSection === 'ASSIGNMENT' ? 'page' : null"
           (click)="setActiveSection('ASSIGNMENT')">
           <strong><lucide-icon [img]="icons.UsersRound" [size]="16" /> Asignación</strong>
@@ -56,7 +56,7 @@
         </select>
       </label>
       @if (canManageSegments) {
-        <label class="segment-name">
+        <details class="save-view"><summary>Guardar estos criterios como vista</summary><div class="save-view-fields">        <label class="segment-name">
           <span>Nombre del segmento</span>
           <input [(ngModel)]="segmentName" maxlength="120"
             placeholder="Ej. Mora temprana zona norte" />
@@ -67,176 +67,131 @@
           <lucide-icon [img]="icons.Save" [size]="16" />
           {{ savingSegment ? 'Guardando…' : 'Guardar segmento' }}
         </button>
+</div></details>
       }
     </section>
 
-    <details class="surface filters" [open]="filtersOpenInitially">
-      <summary>
-        <span><lucide-icon [img]="icons.Filter" [size]="17" /> Criterios de selección</span>
-        <small>Los filtros se ejecutan en PostgreSQL.</small>
-      </summary>
-      <div class="filter-grid">
-        <label class="wide"><span>Cliente, documento, teléfono, correo o préstamo</span>
-          <input [(ngModel)]="criteria.search" placeholder="Buscar cartera…" />
-        </label>
-        <label><span>Monto original mínimo</span>
-          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.originalAmountMin" />
-        </label>
-        <label><span>Monto original máximo</span>
-          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.originalAmountMax" />
-        </label>
-        <label><span>Capital mínimo</span>
-          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.principalBalanceMin" />
-        </label>
-        <label><span>Capital máximo</span>
-          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.principalBalanceMax" />
-        </label>
-        <label><span>Vencido mínimo</span>
-          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.overdueAmountMin" />
-        </label>
-        <label><span>Vencido máximo</span>
-          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.overdueAmountMax" />
-        </label>
-        <label><span>Antigüedad</span>
-          <select multiple [(ngModel)]="criteria.agingBucketCodes">
-            @for (bucket of options?.agingBuckets || []; track bucket.code) {
-              <option [value]="bucket.code">{{ bucket.name }}</option>
-            }
-          </select>
-        </label>
-        <label><span>Productos</span>
-          <select multiple [(ngModel)]="criteria.productIds">
-            @for (product of options?.products || []; track product.id) {
-              <option [value]="product.id">{{ product.name }}</option>
-            }
-          </select>
-        </label>
-        <label><span>Garantía</span>
-          <select [(ngModel)]="criteria.guaranteeMode">
-            <option value="ANY">Cualquiera</option>
-            <option value="WITH">Con garantía</option>
-            <option value="WITHOUT">Sin garantía</option>
-          </select>
-        </label>
-        <label><span>Tipos de garantía</span>
-          <select multiple [(ngModel)]="criteria.guaranteeTypes">
-            @for (type of options?.guaranteeTypes || []; track type) {
-              <option [value]="type">{{ guaranteeLabel(type) }}</option>
-            }
-          </select>
-        </label>
-        <label><span>Valor garantía mínimo</span>
-          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.collateralValueMin" />
-        </label>
-        <label><span>Valor garantía máximo</span>
-          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.collateralValueMax" />
-        </label>
-        <label><span>Relación saldo/garantía mínima (%)</span>
-          <input type="number" min="0" step="0.01"
-            [(ngModel)]="criteria.balanceToCollateralRatioMin" />
-        </label>
-        <label><span>Relación saldo/garantía máxima (%)</span>
-          <input type="number" min="0" step="0.01"
-            [(ngModel)]="criteria.balanceToCollateralRatioMax" />
-        </label>
-        <label><span>Provincia</span><input [(ngModel)]="criteria.province" /></label>
-        <label><span>Municipio</span><input [(ngModel)]="criteria.municipality" /></label>
-        <label><span>Sector</span><input [(ngModel)]="criteria.sector" /></label>
-        <label><span>Cobrador actual</span>
-          <select multiple [(ngModel)]="criteria.collectorIds">
-            @for (user of options?.users || []; track user.id) {
-              <option [value]="user.id">{{ user.name }}</option>
-            }
-          </select>
-        </label>
-        <label><span>Estado del préstamo</span>
-          <select multiple [(ngModel)]="criteria.loanStatuses">
-            <option value="DISBURSED">Desembolsado</option>
-            <option value="ACTIVE">Activo</option>
-            <option value="DEFAULTED">Incumplimiento formal</option>
-          </select>
-        </label>
-        <label><span>Nivel de riesgo</span>
-          <select multiple [(ngModel)]="criteria.riskLevels">
-            <option value="CURRENT">Al día</option>
-            <option value="LOW">Bajo</option>
-            <option value="MEDIUM">Medio</option>
-            <option value="HIGH">Alto</option>
-            <option value="CRITICAL">Crítico</option>
-          </select>
-        </label>
-        <label><span>Moneda</span>
-          <select multiple [(ngModel)]="criteria.currencies">
-            <option value="DOP">Peso dominicano (RD$)</option>
-            <option value="USD">Dólar estadounidense (US$)</option>
-            <option value="EUR">Euro (€)</option>
-          </select>
-        </label>
-        <label><span>Desembolsado desde</span>
-          <input type="date" [(ngModel)]="criteria.disbursedFrom" />
-        </label>
-        <label><span>Desembolsado hasta</span>
-          <input type="date" [(ngModel)]="criteria.disbursedTo" />
-        </label>
-        <label><span>Próximo vencimiento desde</span>
-          <input type="date" [(ngModel)]="criteria.nextDueFrom" />
-        </label>
-        <label><span>Próximo vencimiento hasta</span>
-          <input type="date" [(ngModel)]="criteria.nextDueTo" />
-        </label>
-        <label><span>Promesas de pago</span>
-          <select [(ngModel)]="criteria.promiseStatus">
-            <option value="ANY">Cualquiera</option>
-            <option value="NONE">Sin promesa</option>
-            <option value="ACTIVE">Promesa activa</option>
-            <option value="BROKEN">Promesa incumplida</option>
-          </select>
-        </label>
-        <label><span>Historial de contacto</span>
-          <select [(ngModel)]="criteria.contactStatus">
-            <option value="ANY">Cualquiera</option>
-            <option value="NONE">Sin gestión</option>
-            <option value="RECENT">Gestión reciente</option>
-            <option value="STALE">Sin gestión reciente</option>
-          </select>
-        </label>
-        <label><span>Días para considerar gestión antigua</span>
-          <input type="number" min="1" max="3650" [(ngModel)]="criteria.noManagementDays" />
-        </label>
-        <label><span>Sucursal</span>
-          <select [(ngModel)]="criteria.branchId">
+    <section class="surface filters">
+      <header class="criteria-heading"><div><h2>Criterios de selección</h2><p>Busca un préstamo o combina criterios. Consulta los resultados cuando termines.</p></div>
+      <span role="status">{{ activeFilterCount }} {{ activeFilterCount === 1 ? 'filtro activo' : 'filtros activos' }}</span></header>
+      <div class="filter-grid essentials"><label class="wide"><span>Cliente, documento, teléfono, correo o préstamo</span>
+          <input [(ngModel)]="criteria.search" (ngModelChange)="selectedSegmentId=''" placeholder="Buscar cartera…" />
+        </label><label><span>Sucursal</span>
+          <select [(ngModel)]="criteria.branchId" (ngModelChange)="selectedSegmentId=''">
             <option [ngValue]="null">Todas</option>
             @for (branch of options?.branches || []; track branch.id) {
               <option [value]="branch.id">{{ branch.name }}</option>
             }
           </select>
-        </label>
-        <label><span>Zona o ruta</span>
-          <select [(ngModel)]="criteria.routeId">
+        </label></div>
+      @if (activeFilterCount) {<div class="active-filters" aria-label="Filtros activos">
+        @if(criteria.search){<button class="button secondary small" type="button" (click)="clearCriterion('search')">Búsqueda: {{criteria.search}} · Quitar</button>}
+        @if(criteria.branchId){<button class="button secondary small" type="button" (click)="clearCriterion('branchId')">Sucursal · Quitar</button>}
+        @for(group of filterGroups;track group.key){@if(filterCount(group.key)){<button class="button secondary small" type="button" (click)="clearGroup(group.key)">{{group.label}} · {{filterCount(group.key)}} · Quitar</button>}}
+      </div>}
+      <div class="filter-groups"><details class="filter-group" [attr.data-filter-group]="'client'"><summary><span>Cliente y préstamo</span><small>{{ filterCount('client') }} {{ filterCount('client') === 1 ? 'activo' : 'activos' }}</small></summary><div class="filter-grid"><fieldset class="multi-filter"><legend>Productos · {{ criteria.productIds.length }} seleccionados</legend>
+ <div class="check-options">@for (product of options?.products || []; track product.id) {
+ <label class="check-option"><input type="checkbox" [checked]="criteria.productIds.includes(product.id)" (change)="toggleCriterion('productIds', product.id)" /><span>{{ product.name }}</span></label>
+ } @empty {<p class="muted">Sin opciones disponibles.</p>}</div>
+ @if(criteria.productIds.length){<button class="button ghost small" type="button" (click)="clearCriterion('productIds')">Limpiar productos</button>}</fieldset><fieldset class="multi-filter"><legend>Estado del préstamo · {{ criteria.loanStatuses.length }} seleccionados</legend>
+ <div class="check-options">@for (item of loanStatusOptions; track item.value) {
+ <label class="check-option"><input type="checkbox" [checked]="criteria.loanStatuses.includes(item.value)" (change)="toggleCriterion('loanStatuses', item.value)" /><span>{{ item.label }}</span></label>
+ } @empty {<p class="muted">Sin opciones disponibles.</p>}</div>
+ @if(criteria.loanStatuses.length){<button class="button ghost small" type="button" (click)="clearCriterion('loanStatuses')">Limpiar estado del préstamo</button>}</fieldset><fieldset class="multi-filter"><legend>Moneda · {{ criteria.currencies.length }} seleccionados</legend>
+ <div class="check-options">@for (item of currencyOptions; track item.value) {
+ <label class="check-option"><input type="checkbox" [checked]="criteria.currencies.includes(item.value)" (change)="toggleCriterion('currencies', item.value)" /><span>{{ item.label }}</span></label>
+ } @empty {<p class="muted">Sin opciones disponibles.</p>}</div>
+ @if(criteria.currencies.length){<button class="button ghost small" type="button" (click)="clearCriterion('currencies')">Limpiar moneda</button>}</fieldset></div><button class="button ghost small group-clear" type="button" (click)="clearGroup('client')" [disabled]="!filterCount('client')">Limpiar esta sección</button></details><details class="filter-group" [attr.data-filter-group]="'financial'"><summary><span>Situación financiera</span><small>{{ filterCount('financial') }} {{ filterCount('financial') === 1 ? 'activo' : 'activos' }}</small></summary><div class="filter-grid"><label><span>Monto original mínimo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.originalAmountMin" (ngModelChange)="selectedSegmentId=''" />
+        </label><label><span>Monto original máximo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.originalAmountMax" (ngModelChange)="selectedSegmentId=''" />
+        </label><label><span>Capital mínimo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.principalBalanceMin" (ngModelChange)="selectedSegmentId=''" />
+        </label><label><span>Capital máximo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.principalBalanceMax" (ngModelChange)="selectedSegmentId=''" />
+        </label><label><span>Vencido mínimo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.overdueAmountMin" (ngModelChange)="selectedSegmentId=''" />
+        </label><label><span>Vencido máximo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.overdueAmountMax" (ngModelChange)="selectedSegmentId=''" />
+        </label><fieldset class="multi-filter"><legend>Nivel de riesgo · {{ criteria.riskLevels.length }} seleccionados</legend>
+ <div class="check-options">@for (item of riskOptions; track item.value) {
+ <label class="check-option"><input type="checkbox" [checked]="criteria.riskLevels.includes(item.value)" (change)="toggleCriterion('riskLevels', item.value)" /><span>{{ item.label }}</span></label>
+ } @empty {<p class="muted">Sin opciones disponibles.</p>}</div>
+ @if(criteria.riskLevels.length){<button class="button ghost small" type="button" (click)="clearCriterion('riskLevels')">Limpiar nivel de riesgo</button>}</fieldset><label><span>Promesas de pago</span>
+          <select [(ngModel)]="criteria.promiseStatus" (ngModelChange)="selectedSegmentId=''">
+            <option value="ANY">Cualquiera</option>
+            <option value="NONE">Sin promesa</option>
+            <option value="ACTIVE">Promesa activa</option>
+            <option value="BROKEN">Promesa incumplida</option>
+          </select>
+        </label></div><button class="button ghost small group-clear" type="button" (click)="clearGroup('financial')" [disabled]="!filterCount('financial')">Limpiar esta sección</button></details><details class="filter-group" [attr.data-filter-group]="'aging'"><summary><span>Antigüedad y fechas</span><small>{{ filterCount('aging') }} {{ filterCount('aging') === 1 ? 'activo' : 'activos' }}</small></summary><div class="filter-grid"><fieldset class="multi-filter"><legend>Antigüedad · {{ criteria.agingBucketCodes.length }} seleccionados</legend>
+ <div class="check-options">@for (bucket of options?.agingBuckets || []; track bucket.code) {
+ <label class="check-option"><input type="checkbox" [checked]="criteria.agingBucketCodes.includes(bucket.code)" (change)="toggleCriterion('agingBucketCodes', bucket.code)" /><span>{{ bucket.name }}</span></label>
+ } @empty {<p class="muted">Sin opciones disponibles.</p>}</div>
+ @if(criteria.agingBucketCodes.length){<button class="button ghost small" type="button" (click)="clearCriterion('agingBucketCodes')">Limpiar antigüedad</button>}</fieldset><label><span>Desembolsado desde</span>
+          <input type="date" [(ngModel)]="criteria.disbursedFrom" (ngModelChange)="selectedSegmentId=''" />
+        </label><label><span>Desembolsado hasta</span>
+          <input type="date" [(ngModel)]="criteria.disbursedTo" (ngModelChange)="selectedSegmentId=''" />
+        </label><label><span>Próximo vencimiento desde</span>
+          <input type="date" [(ngModel)]="criteria.nextDueFrom" (ngModelChange)="selectedSegmentId=''" />
+        </label><label><span>Próximo vencimiento hasta</span>
+          <input type="date" [(ngModel)]="criteria.nextDueTo" (ngModelChange)="selectedSegmentId=''" />
+        </label></div><button class="button ghost small group-clear" type="button" (click)="clearGroup('aging')" [disabled]="!filterCount('aging')">Limpiar esta sección</button></details><details class="filter-group" [attr.data-filter-group]="'location'"><summary><span>Ubicación</span><small>{{ filterCount('location') }} {{ filterCount('location') === 1 ? 'activo' : 'activos' }}</small></summary><div class="filter-grid"><label><span>Provincia</span><input [(ngModel)]="criteria.province" (ngModelChange)="selectedSegmentId=''" /></label><label><span>Municipio</span><input [(ngModel)]="criteria.municipality" (ngModelChange)="selectedSegmentId=''" /></label><label><span>Sector</span><input [(ngModel)]="criteria.sector" (ngModelChange)="selectedSegmentId=''" /></label><label><span>Zona o ruta</span>
+          <select [(ngModel)]="criteria.routeId" (ngModelChange)="selectedSegmentId=''">
             <option [ngValue]="null">Todas</option>
             @for (target of targetsByType('ROUTE'); track target.id) {
               <option [value]="target.id">{{ target.name }}</option>
             }
           </select>
-        </label>
-        <label><span>Campaña</span>
-          <select [(ngModel)]="criteria.campaignId">
+        </label></div><button class="button ghost small group-clear" type="button" (click)="clearGroup('location')" [disabled]="!filterCount('location')">Limpiar esta sección</button></details><details class="filter-group" [attr.data-filter-group]="'guarantee'"><summary><span>Garantías</span><small>{{ filterCount('guarantee') }} {{ filterCount('guarantee') === 1 ? 'activo' : 'activos' }}</small></summary><div class="filter-grid"><label><span>Garantía</span>
+          <select [(ngModel)]="criteria.guaranteeMode" (ngModelChange)="selectedSegmentId=''">
+            <option value="ANY">Cualquiera</option>
+            <option value="WITH">Con garantía</option>
+            <option value="WITHOUT">Sin garantía</option>
+          </select>
+        </label><fieldset class="multi-filter"><legend>Tipos de garantía · {{ criteria.guaranteeTypes.length }} seleccionados</legend>
+ <div class="check-options">@for (type of options?.guaranteeTypes || []; track type) {
+ <label class="check-option"><input type="checkbox" [checked]="criteria.guaranteeTypes.includes(type)" (change)="toggleCriterion('guaranteeTypes', type)" /><span>{{ guaranteeLabel(type) }}</span></label>
+ } @empty {<p class="muted">Sin opciones disponibles.</p>}</div>
+ @if(criteria.guaranteeTypes.length){<button class="button ghost small" type="button" (click)="clearCriterion('guaranteeTypes')">Limpiar tipos de garantía</button>}</fieldset><label><span>Valor garantía mínimo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.collateralValueMin" (ngModelChange)="selectedSegmentId=''" />
+        </label><label><span>Valor garantía máximo</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="criteria.collateralValueMax" (ngModelChange)="selectedSegmentId=''" />
+        </label><label><span>Relación saldo/garantía mínima (%)</span>
+          <input type="number" min="0" step="0.01"
+            [(ngModel)]="criteria.balanceToCollateralRatioMin" (ngModelChange)="selectedSegmentId=''" />
+        </label><label><span>Relación saldo/garantía máxima (%)</span>
+          <input type="number" min="0" step="0.01"
+            [(ngModel)]="criteria.balanceToCollateralRatioMax" (ngModelChange)="selectedSegmentId=''" />
+        </label></div><button class="button ghost small group-clear" type="button" (click)="clearGroup('guarantee')" [disabled]="!filterCount('guarantee')">Limpiar esta sección</button></details><details class="filter-group" [attr.data-filter-group]="'responsible'"><summary><span>Responsables y seguimiento</span><small>{{ filterCount('responsible') }} {{ filterCount('responsible') === 1 ? 'activo' : 'activos' }}</small></summary><div class="filter-grid"><fieldset class="multi-filter"><legend>Cobrador actual · {{ criteria.collectorIds.length }} seleccionados</legend>
+ <div class="check-options">@for (user of options?.users || []; track user.id) {
+ <label class="check-option"><input type="checkbox" [checked]="criteria.collectorIds.includes(user.id)" (change)="toggleCriterion('collectorIds', user.id)" /><span>{{ user.name }}</span></label>
+ } @empty {<p class="muted">Sin opciones disponibles.</p>}</div>
+ @if(criteria.collectorIds.length){<button class="button ghost small" type="button" (click)="clearCriterion('collectorIds')">Limpiar cobrador actual</button>}</fieldset><label><span>Campaña</span>
+          <select [(ngModel)]="criteria.campaignId" (ngModelChange)="selectedSegmentId=''">
             <option [ngValue]="null">Todas</option>
             @for (target of targetsByType('CAMPAIGN'); track target.id) {
               <option [value]="target.id">{{ target.name }}</option>
             }
           </select>
-        </label>
-      </div>
-      <div class="filter-actions">
-        <button class="button secondary" type="button" (click)="clearFilters()">Limpiar</button>
-        <button class="button primary" type="button" [disabled]="loading" (click)="search(1, true)">
-          {{ loading ? 'Consultando…' : 'Previsualizar cartera' }}
-        </button>
-      </div>
-    </details>
+        </label><label><span>Historial de contacto</span>
+          <select [(ngModel)]="criteria.contactStatus" (ngModelChange)="selectedSegmentId=''">
+            <option value="ANY">Cualquiera</option>
+            <option value="NONE">Sin gestión</option>
+            <option value="RECENT">Gestión reciente</option>
+            <option value="STALE">Sin gestión reciente</option>
+          </select>
+        </label><label><span>Días para considerar gestión antigua</span>
+          <input type="number" min="1" max="3650" [(ngModel)]="criteria.noManagementDays" (ngModelChange)="selectedSegmentId=''" />
+        </label></div><button class="button ghost small group-clear" type="button" (click)="clearGroup('responsible')" [disabled]="!filterCount('responsible')">Limpiar esta sección</button></details></div><div class="filter-actions"><button class="button secondary" type="button" (click)="clearFilters()">Limpiar todos los filtros</button><button class="button primary" type="button" [disabled]="previewLoading" (click)="search(1, true)">{{ previewLoading ? 'Consultando…' : 'Ver resultados' }}</button></div></section>
     }
 
+    @if (preview && activeSection !== 'SELECTION') {
+      <div class="selection-context" role="status"><span>{{ activeFilterCount }} {{ activeFilterCount === 1 ? 'filtro' : 'filtros' }} · {{ selectedLoanIds.size }} {{ selectedLoanIds.size === 1 ? 'préstamo seleccionado' : 'préstamos seleccionados' }}</span>
+        <button class="button secondary small" type="button" (click)="setActiveSection('SELECTION')">Modificar criterios</button>
+        @if (criteriaChanged) {<strong>Los criterios cambiaron. Actualiza los resultados antes de asignar.</strong><button class="button secondary small" type="button" [disabled]="previewLoading" (click)="search(1,true)">Actualizar resultados</button>}
+      </div>
+    }
     @if (activeSection === 'RESULTS' && preview) {
       <section class="workspace-summary portfolio-summary" aria-label="Resumen de selección">
         @for (summary of preview.summary; track summary.currency) {
@@ -268,12 +223,14 @@
           </label>
           @if (canExport) {
             <button class="button secondary" type="button"
-              [disabled]="exporting" (click)="exportCsv()">
+              [disabled]="exporting || criteriaChanged || previewLoading" (click)="exportCsv()">
               {{ exporting ? 'Exportando…' : 'Exportar CSV' }}
             </button>
           }
         </header>
-        <div class="table-scroll">
+        <div class="selection-toolbar"><span>{{ selectedLoanIds.size }} {{selectedLoanIds.size === 1 ? 'préstamo seleccionado' : 'préstamos seleccionados'}} (se conservan al cambiar de página)</span><button class="button secondary small" type="button" (click)="selectedLoanIds.clear()" [disabled]="!selectedLoanIds.size">Quitar selección</button>
+        @if(canAssign){<button class="button primary small" type="button" (click)="setActiveSection('ASSIGNMENT')" [disabled]="!preview.pagination.total || criteriaChanged || previewLoading">Continuar a asignación</button>}</div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Préstamos encontrados">
           <table>
             <thead><tr>
               <th aria-label="Seleccionar"></th><th>Préstamo</th><th>Cliente</th>
@@ -317,10 +274,11 @@
         <header>
           <div><h2>Asignar cartera</h2>
             <p>{{ selectedLoanIds.size
-              ? selectedLoanIds.size + ' préstamos seleccionados'
-              : 'Todos los resultados del filtro actual' }}</p></div>
+              ? selectedLoanIds.size + (selectedLoanIds.size === 1 ? ' préstamo seleccionado' : ' préstamos seleccionados')
+              : 'Todos los ' + preview!.pagination.total + ' préstamos encontrados; no solo esta página' }}</p></div>
           <lucide-icon [img]="icons.UsersRound" [size]="24" />
         </header>
+        @if(!options?.users?.length){<p class="load-error" role="status">No hay cobradores habilitados disponibles. Un administrador debe preparar un responsable con acceso a cartera asignada.</p>}
         <div class="assignment-grid">
           <label><span>Tipo de destino</span>
             <select [(ngModel)]="assignmentType" (change)="assignmentTargetId = ''">
@@ -371,9 +329,10 @@
               [value]="job.processedCount + job.failedCount"></progress>
           </div>
         }
+        <p class="assignment-warning">Revisa el alcance y el responsable antes de continuar. Las reasignaciones conservan el historial; el servidor comprueba permisos, sucursales y vigencia antes de aplicar cada cambio.</p>
         <div class="assignment-actions">
           <button class="button primary" type="button"
-            [disabled]="assigning || !assignmentReady" (click)="assign()">
+            [disabled]="assigning || confirmingAssignment || !assignmentReady || criteriaChanged || previewLoading" (click)="assign()">
             <lucide-icon [img]="icons.BriefcaseBusiness" [size]="17" />
             {{ assigning ? 'Procesando…' : 'Confirmar asignación' }}
           </button>
@@ -392,11 +351,9 @@
           </select></label>
           <label><span>Nombre</span><input [(ngModel)]="newTarget.name" maxlength="140" /></label>
           <label><span>Código opcional</span><input [(ngModel)]="newTarget.code" maxlength="60" /></label>
-          <label><span>Integrantes</span><select multiple [(ngModel)]="newTarget.memberIds">
-            @for (user of options?.users || []; track user.id) {
-              <option [value]="user.id">{{ user.name }}</option>
-            }
-          </select></label>
+          <fieldset class="multi-filter"><legend>Integrantes · {{newTarget.memberIds.length}} seleccionados</legend><div class="check-options">
+            @for(user of options?.users || [];track user.id){<label class="check-option"><input type="checkbox" [checked]="newTarget.memberIds.includes(user.id)" (change)="toggleTargetMember(user.id)"/><span>{{user.name}}</span></label>}
+          </div></fieldset>
           <button class="button secondary" type="button"
             [disabled]="creatingTarget || newTarget.name.trim().length < 2"
             (click)="createTarget()">Crear destino</button>
@@ -406,6 +363,7 @@
 
     @if (activeSection === 'HISTORY') {
     <section class="surface history">
+      @if(historyError){<div class="load-error" role="alert">{{historyError}} <button class="button secondary small" type="button" (click)="loadHistory(1)">Reintentar</button></div>}
       <header>
         <div>
           <h2>Historial de responsables</h2>
@@ -422,7 +380,7 @@
           </select>
         </label>
       </header>
-      <div class="table-scroll">
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Historial de responsables">
         <table>
           <thead><tr>
             <th>Préstamo</th><th>Cliente</th><th>Responsable anterior</th>
@@ -444,7 +402,7 @@
               </tr>
             } @empty {
               <tr><td colspan="9" class="empty">
-                {{ historyLoading ? 'Consultando historial…' : 'Todavía no existen asignaciones.' }}
+                {{ historyLoading ? 'Consultando historial…' : historyError ? 'No se pudo consultar el historial.' : 'Todavía no existen asignaciones.' }}
               </td></tr>
             }
           </tbody>

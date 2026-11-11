@@ -40,7 +40,8 @@ const OPERATION_TYPE_LABELS: Readonly<Record<string, string>> = {
   CUSTOMER_ACCOUNT_WITHDRAWAL: 'Retiro de cuenta de cliente',
   CUSTOMER_ACCOUNT_TRANSFER: 'Transferencia entre cuentas de clientes',
   ACCOUNT_INTEREST_ACCRUAL: 'Devengo de intereses de ahorro',
-  ACCOUNT_INTEREST_CREDIT: 'Acreditación de intereses de ahorro'
+  ACCOUNT_INTEREST_CREDIT: 'Acreditación de intereses de ahorro',
+  ACCOUNT_FEE_CHARGE: 'Comisión de mantenimiento de cuentas'
 };
 
 export function accountingOperationTypeLabel(type: string): string {
@@ -126,6 +127,7 @@ const ACCOUNT_ROLE_LABELS: Readonly<Record<string, string>> = {
   CUSTOMER_DEPOSITS_LIABILITY: 'Depósitos de clientes (pasivo)',
   CUSTOMER_SAVINGS_INTEREST_EXPENSE: 'Gasto por intereses de ahorro',
   CUSTOMER_SAVINGS_INTEREST_PAYABLE: 'Intereses de ahorro por pagar',
+  CUSTOMER_ACCOUNT_FEE_INCOME: 'Ingreso por comisiones de cuentas',
   VAULT_CASH_CONTROL: 'Caja: bóveda',
   CASHIER_CASH_CONTROL: 'Caja: gavetas',
   OFFICER_CASH_CONTROL: 'Caja: oficiales',

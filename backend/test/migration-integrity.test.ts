@@ -90,6 +90,26 @@ function catalogGuardsPolicy(sql: string, name: string): boolean {
   ).test(source);
 }
 
+/** A transactionally-created tenant-policy bundle may guard several policies for
+ * the same table. Match the complete IF block and literal CREATE target, never
+ * exempt a migration or unrelated DDL tail. The real replay suite also runs it. */
+function catalogGuardsPolicyBundle(sql:string,name:string):boolean {
+ const clean=sql.replace(/\/\*[\s\S]*?\*\//g,'').replace(/--[^\n]*/g,'');
+ const blocks=[...clean.matchAll(/IF NOT EXISTS\(SELECT 1 FROM pg_policies WHERE tablename=([A-Za-z_][\w]*) AND policyname='tenant_isolation'\) THEN([\s\S]*?)END IF;/gi)];
+ return blocks.some(b=>{
+  const body=b[2]!;if(/\bIF\b/i.test(body))return false;
+  const creates=[...body.matchAll(/EXECUTE format\((?:'CREATE POLICY ([A-Za-z_][\w]*) ON %I(?:[^']|'')*'|\$(\w+)\$CREATE POLICY ([A-Za-z_][\w]*) ON %I[\s\S]*?\$\2\$),\s*([A-Za-z_][\w]*)\)/gi)];
+  return creates[0]?.[1]==='tenant_isolation'&&creates.every(c=>c[4]===b[1])&&creates.some(c=>(c[1]??c[3])===name);
+ });
+}
+test('bundled policy guards stay within the same table and conditional block',()=>{
+ const source="IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE tablename=t AND policyname='tenant_isolation') THEN EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (true)',t); EXECUTE format($p$CREATE POLICY branch ON %I AS RESTRICTIVE USING(true)$p$,t); END IF;";
+ assert.equal(catalogGuardsPolicyBundle(source,'branch'),true);
+ assert.equal(catalogGuardsPolicyBundle(source.replace('$p$,t','$p$,other'),'branch'),false);
+ assert.equal(catalogGuardsPolicyBundle(source.replace('EXECUTE format($p$', 'END IF; EXECUTE format($p$'),'branch'),false);
+ assert.equal(catalogGuardsPolicyBundle('/*'+source+'*/ CREATE POLICY branch ON other USING(true)','branch'),false);
+});
+
 test('la guarda de política conserva nombre, tabla variable y bloque de ejecución', () => {
   const sql = "IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename=tab AND policyname='tenant_isolation') THEN EXECUTE format($policy$CREATE POLICY tenant_isolation ON %I USING (tenant_id=(SELECT current_setting('app.tenant_id')::uuid))$policy$,tab); END IF;";
   assert.equal(catalogGuardsPolicy(sql, 'tenant_isolation'), true);
@@ -106,8 +126,8 @@ function atomicLedgerGuard(source:string,version:number):boolean {
  const outer=/^BEGIN;\s*DO\s+\$(\w+)\$([\s\S]*)\$\1\$;\s*COMMIT;$/i.exec(sql);
  if(!outer)return false;
  const body=outer[2]!.trim();
- const start=new RegExp('^(?:DECLARE\\s+(?:definition text;\\s*needle text:=\\x27[^\\x27]*\\x27;\\s*|(?:[A-Za-z_][\\w]* text;\\s*)+)?)?BEGIN\\s+IF EXISTS\\(SELECT 1 FROM schema_migrations WHERE version='+version+'\\) THEN RETURN;\\s*END IF;', 'i');
- const end=new RegExp('INSERT INTO schema_migrations\\(version,name\\) VALUES\\('+version+',\\x27[^\\x27]+\\x27\\);\\s*END(?:\\s+\\w+)?;?$', 'i');
+ const start=new RegExp('^(?:DECLARE\\s+(?:definition text;\\s*needle text:=\\x27[^\\x27]*\\x27;\\s*|(?:[A-Za-z_][\\w]* text;\\s*)+)?)?BEGIN\\s+IF EXISTS\\s*\\(SELECT 1 FROM schema_migrations WHERE version\\s*=\\s*'+version+'\\s*\\) THEN RETURN;\\s*END IF;', 'i');
+ const end=new RegExp('INSERT INTO schema_migrations\\s*\\(version,\\s*name\\)\\s*VALUES\\s*\\('+version+',\\s*\\x27[^\\x27]+\\x27\\);\\s*END(?:\\s+\\w+)?;?$', 'i');
  return start.test(body)&&end.test(body);
 }
 /** The guarded DDL may be followed by independently repeatable functions/triggers.
@@ -120,6 +140,9 @@ function unguardedSource(source:string,version:number):string{
 test('atomic repeatability requires full transaction, exact version, first guard and last ledger',()=>{
  const valid="BEGIN;DO $upgrade$ BEGIN IF EXISTS(SELECT 1 FROM schema_migrations WHERE version=999) THEN RETURN;END IF;CREATE TABLE example(id int);INSERT INTO schema_migrations(version,name) VALUES(999,'example');END $upgrade$;COMMIT;";
  assert.equal(atomicLedgerGuard(valid,999),true);
+ // 188: la misma guarda con espacios alrededor del igual y de la lista de columnas.
+ assert.equal(atomicLedgerGuard("BEGIN;DO $upgrade$ BEGIN IF EXISTS (SELECT 1 FROM schema_migrations WHERE version = 999) THEN RETURN; END IF;CREATE TABLE example(id int);INSERT INTO schema_migrations(version, name) VALUES (999, 'example');END $upgrade$;COMMIT;",999),true);
+ assert.equal(atomicLedgerGuard("BEGIN;DO $upgrade$ BEGIN IF EXISTS (SELECT 1 FROM schema_migrations WHERE version = 998) THEN RETURN; END IF;CREATE TABLE example(id int);INSERT INTO schema_migrations(version, name) VALUES (999, 'example');END $upgrade$;COMMIT;",999),false);
  for(const wrong of [valid.replace('version=999','version=998'),valid.replace('BEGIN;DO','DO'),valid+' DELETE FROM users;',valid.replace('BEGIN IF EXISTS','BEGIN CREATE TABLE other(id int);IF EXISTS'),valid.replace('THEN RETURN','THEN NULL'),valid.replace("VALUES(999,'example')","VALUES(998,'example')")])assert.equal(atomicLedgerGuard(wrong,999),false);
 });
 test('la cola de un bloque protegido conserva la validación de DDL no guardado',()=>{
@@ -162,7 +185,7 @@ test('ninguna migración crea objetos sin poder repetirse', () => {
       const guarded = new RegExp(
         `DROP\\s+POLICY\\s+IF\\s+EXISTS\\s+${policy[1]}\\b`, 'i'
       ).test(sql);
-      if (!guarded && !catalogGuardsPolicy(source, policy[1]!)) {
+      if (!guarded && !catalogGuardsPolicy(source, policy[1]!) && !catalogGuardsPolicyBundle(source, policy[1]!)) {
         offenders.push(`${file}: CREATE POLICY ${policy[1]} sin DROP POLICY IF EXISTS previo`);
       }
     }

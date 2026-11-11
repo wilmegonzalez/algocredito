@@ -1,3 +1,4 @@
+import type { MembershipSnapshot } from '../components/role-memberships.component';
 import { DraftStorageService } from '../../../shared/services/draft-storage.service';
 import { FormDraftSession } from '../../../shared/services/form-draft';
 import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
@@ -19,6 +20,7 @@ import {
   LucideRefreshCw as RefreshCw,
   LucideRows3 as Rows3,
   LucideSearch as Search,
+  LucideSettings2 as Settings2,
   LucideTable2 as Table2,
   LucideKeyRound as KeyRound,
   LucideMonitorSmartphone as MonitorSmartphone,
@@ -119,6 +121,7 @@ import {
   memberPortfolioPresentation,
   memberPortfolioStatus,
   operationalFunctionLabel,
+  OPERATIONAL_FUNCTION_LABELS,
   secondaryBranches,
   type TeamOperationalFunction
 } from '../domain/users-page.operational';
@@ -164,7 +167,7 @@ export class UsersPage implements OnInit {
   private roleAssignmentHandled = false;
   readonly icons = {
     ArrowRightLeft, Crown, KeyRound,
-    MonitorSmartphone, Pencil, Plus, ShieldCheck, UserRound, X,
+    MonitorSmartphone, Pencil, Plus, ShieldCheck, Settings2, UserRound, X,
     LayoutGrid, Table2, Rows3, Search, CircleAlert, RefreshCw
   };
   readonly listViews = TEAM_LIST_VIEWS;
@@ -172,6 +175,7 @@ export class UsersPage implements OnInit {
     TeamListView, typeof LayoutGrid | typeof Table2 | typeof Rows3
   > = { CARDS: LayoutGrid, TABLE: Table2, COMPACT: Rows3 };
   readonly filters = TEAM_FILTERS;
+  readonly operationalFunctions = (Object.keys(OPERATIONAL_FUNCTION_LABELS) as TeamOperationalFunction[]).map(value => ({value, label: OPERATIONAL_FUNCTION_LABELS[value]}));
 
   listView: TeamListView = 'TABLE';
   teamFilter: TeamFilter = '';
@@ -183,6 +187,7 @@ export class UsersPage implements OnInit {
   showForm = false;
   saving = false;
   editingMember: TeamMember | null = null;
+  editingOperationalOnly = false;
   profileMember: TeamMember | null = null;
   profileOperationalLoading = false;
   profileOperationalError = '';
@@ -539,6 +544,12 @@ export class UsersPage implements OnInit {
     }
   }
 
+  onMembershipsChanged(snapshot: MembershipSnapshot): void {
+    this.members = snapshot.members;
+    if (snapshot.roles.length) this.roles = snapshot.roles;
+    if (this.profileMember) this.profileMember = this.members.find(m => m.id === this.profileMember?.id) ?? null;
+  }
+
   closeMemberProfile(): void {
     this.profileMember = null;
     this.profileOperationalLoading = false;
@@ -549,6 +560,8 @@ export class UsersPage implements OnInit {
 
   async save(form: NgForm): Promise<void> {
     if (form.invalid || this.saving) { form.control.markAllAsTouched(); return; }
+    const unavailable = this.operationalFunctionUnavailable(this.model.operationalType);
+    if (unavailable) { this.error = unavailable; return; }
     const role = this.roles.find((item) => item.id === this.model.roleId);
     const confirmed = await this.confirmation.ask({
       title: 'Confirmar nuevo acceso',
@@ -667,6 +680,15 @@ export class UsersPage implements OnInit {
     );
   }
 
+  /** Describe disponibilidad sin ocultar funciones ni conceder autoridad. */
+  operationalFunctionUnavailable(type: TeamOperationalFunction): string {
+    if (type === 'GENERAL') return '';
+    if (type === 'BUSINESS_OFFICER') return this.canManageBusinessOfficers ? '' : 'Necesitas autorización para administrar oficiales de negocios.';
+    if (!this.cashModuleEnabled) return 'Primero habilita el módulo de Caja en Empresa y políticas.';
+    return (type === 'CASHIER' ? this.canCreateCashier : this.canCreateCashOfficer)
+      ? '' : `Necesitas autorización para administrar ${type === 'CASHIER' ? 'cajeros' : 'oficiales de caja'}.`;
+  }
+
   get canCreateCashOfficer(): boolean {
     return this.cashModuleEnabled && (
       this.session.hasPermission('cash.officers.manage') || this.isOwner
@@ -677,6 +699,9 @@ export class UsersPage implements OnInit {
     const actions: RowAction[] = [
       { id: 'profile', label: 'Ver detalles', icon: UserRound }
     ];
+    if (this.canManage && this.canManageOperationalProfile) {
+      actions.push({id: 'operational', label: 'Cambiar función operativa', icon: UserRound, disabled: !member.isActive, disabledReason: 'Primero reactiva el acceso de este usuario.'});
+    }
     if (this.canManage) {
       actions.push({
         id: 'edit',
@@ -721,6 +746,7 @@ export class UsersPage implements OnInit {
   runAction(action: string, member: TeamMember): void {
     switch (action) {
       case 'profile': this.openMemberProfile(member); return;
+      case 'operational': this.openOperational(member); return;
       case 'edit': this.openEdit(member); return;
       case 'password': this.openReset(member); return;
       case 'mfa': this.openMfaReset(member); return;
@@ -770,8 +796,25 @@ export class UsersPage implements OnInit {
     this.mfaResetMember = null;
   }
 
+  openOperational(member: TeamMember): void {
+    if (!this.canManage || !this.canManageOperationalProfile || !member.isActive) return;
+    this.editingOperationalOnly = true;
+    this.editingMember = member;
+    this.profileMember = null;
+    this.editModel = createTeamMemberEditForm(member);
+    this.editError = ''; this.memberBranchesError = ''; this.branchAssignmentReason = '';
+    this.primaryMemberBranchId = member.primaryBranchId ?? '';
+    this.memberBranchIds = (member.branches ?? []).map(b => b.branchId);
+    if (this.primaryMemberBranchId && !this.memberBranchIds.includes(this.primaryMemberBranchId)) this.memberBranchIds.push(this.primaryMemberBranchId);
+    this.savedMemberBranchIds = [...this.memberBranchIds];
+    this.savedPrimaryMemberBranchId = this.primaryMemberBranchId;
+    this.memberBranchHistory = [];
+    this.loadOperationalProfile(member);
+  }
+
   openEdit(member: TeamMember): void {
     if (!this.canEdit(member)) return;
+    this.editingOperationalOnly = false;
     this.editingMember = member;
     this.editModel = createTeamMemberEditForm(member);
     this.editError = '';
@@ -979,9 +1022,12 @@ export class UsersPage implements OnInit {
    */
   get operationalTypeBlocker(): string {
     if (!this.operationalChangePending) return '';
+    if (this.operationalProfileError || !this.operationalProfile) return 'No pudimos verificar la función actual. Cierra y vuelve a abrir el formulario antes de guardar.';
     if (!this.canManageOperationalProfile) {
-      return 'No tienes permiso para cambiar el tipo de usuario en Caja.';
+      return 'No tienes permiso para cambiar esta función operativa.';
     }
+    const unavailable = this.operationalFunctionUnavailable(this.operationalTypeDraft);
+    if (unavailable) return unavailable;
     if (this.operationalTypeDraft !== 'GENERAL' && !this.primaryMemberBranchId
       && this.operationalTypeDraft !== 'BUSINESS_OFFICER') {
       return 'Selecciona la sucursal de trabajo.';
@@ -1295,9 +1341,7 @@ export class UsersPage implements OnInit {
    * ausencia de función especializada, por eso nunca convive con otra.
    */
   memberOperationalFunctions(member: TeamMember): TeamOperationalFunction[] {
-    const functions = memberOperationalFunctions(member);
-    if (this.cashModuleEnabled) return functions;
-    return functions.includes('BUSINESS_OFFICER') ? ['BUSINESS_OFFICER'] : ['GENERAL'];
+    return memberOperationalFunctions(member);
   }
 
   operationalFunctionLabel(value: TeamOperationalFunction): string {
@@ -1312,8 +1356,12 @@ export class UsersPage implements OnInit {
     return memberPortfolioStatus(member);
   }
 
-  closeEdit(): void {
+  async closeEdit(): Promise<void> {
     if (this.updating) return;
+    if (this.editingOperationalOnly && this.operationalChangePending && !await this.confirmation.ask({
+      title: 'Descartar cambio de función', message: 'La función operativa todavía no se ha guardado.',
+      confirmLabel: 'Descartar cambio', tone: 'danger'
+    })) return;
     this.editingMember = null;
     this.editError = '';
     this.memberBranchesError = '';
@@ -1438,7 +1486,27 @@ export class UsersPage implements OnInit {
     this.sessionMember = member;
   }
 
+  private async saveOperationalFunction(form: NgForm): Promise<void> {
+    if (!this.editingMember || this.updating || !this.canManage || !this.canManageOperationalProfile) return;
+    if (form.invalid || this.loadingOperationalProfile || !this.operationalChangePending) { form.control.markAllAsTouched(); return; }
+    if (this.workplaceBlocker) { this.editError = this.workplaceBlocker; return; }
+    this.updating = true;
+    try {
+      const confirmed = await this.confirmation.ask({title: 'Cambiar función operativa',
+        message: `${this.editingMember.name}: ${this.operationalTypeLabel(this.operationalTypeDraft)}.`,
+        detail: 'Solo cambia su función operativa. Sus roles, permisos, identidad y horario de acceso se conservan.',
+        confirmLabel: 'Guardar función'});
+      if (!confirmed) return;
+      this.editError = '';
+      await new Promise<void>(resolve => this.applyOperationalTypeChange().pipe(switchMap(() => this.securityApi.users()), finalize(resolve)).subscribe({
+        next: members => { this.members = members; this.editingMember = null; this.toast.success('Función operativa actualizada. Sus roles no cambiaron.'); },
+        error: error => { this.editError = apiErrorMessage(error, 'No pudimos cambiar la función operativa.'); }
+      }));
+    } finally { this.updating = false; this.cdr.markForCheck(); }
+  }
+
   async updateMember(form: NgForm): Promise<void> {
+    if (this.editingOperationalOnly) { await this.saveOperationalFunction(form); return; }
     if (!this.editingMember || form.invalid || this.updating) {
       form.control.markAllAsTouched();
       return;
@@ -1491,7 +1559,12 @@ export class UsersPage implements OnInit {
         this.resetCashierCodeDraft();
         this.syncOperationalBranchWithPrimary();
       }),
-      switchMap(() => this.securityApi.updateMember(membershipId, this.editModel)),
+      switchMap(() => {
+        // No reenviar un conjunto leído al abrir el diálogo: podría borrar altas
+        // concurrentes efectuadas desde Roles. Las adicionales usan el delta común.
+        const {additionalRoleIds: _additionalRoles, ...profile} = this.editModel;
+        return this.securityApi.updateMember(membershipId, profile);
+      }),
       switchMap(() => this.applyOperationalTypeChange()),
       // No se pinta una respuesta intermedia: la tabla vuelve a leer la vista
       // completa ya consolidada de sucursal, roles y funciones operativas.

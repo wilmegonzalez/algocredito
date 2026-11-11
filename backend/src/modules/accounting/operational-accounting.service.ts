@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import { accountingRepository, resolveRole } from './accounting.repository.js';
 import { recordExplicitAccountingEvent, reverseAccountingEvent } from './accounting-ledger.service.js';
 import { assertAuthorizedBranch } from '../branches/branch-access.service.js';
+import { hasPermission } from '../../core/security/auth.middleware.js';
 import { authOf, uuid } from '../../shared/http/request-helpers.js';
 import { audit } from '../../shared/utils.js';
 import { minorToMoneyText, moneyToMinor } from '../../shared/money.js';
@@ -104,6 +105,11 @@ export async function createExpense(req: Request) {
   const auth=authOf(req);
   const data=expenseSchema.parse(req.body);
   assertAuthorizedBranch(req,data.branchId);
+  // C-07: registrar un gasto ya pagado por banco es preparar y pagar a la vez. Pagar una cuenta por pagar exige
+  // `accounting.journal.post` por banco y por Caja; esta vía lo eludía con solo `accounting.journal.create`.
+  if (data.paidFromBankAccountId && !hasPermission(auth,'accounting.journal.post')) {
+    fail(403,'ACCOUNTING_EXPENSE_PAYMENT_DENIED','No tienes permiso para pagar cuentas por pagar.');
+  }
   const base=moneyToMinor(data.baseAmount);
   const tax=moneyToMinor(data.taxAmount);
   const withheld=moneyToMinor(data.withholdingAmount);

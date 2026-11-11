@@ -17,11 +17,13 @@ import {
 } from './account-gates.js';
 import {
   DEFAULT_TERMS, PRODUCT_TYPE_NUMBERING, TERM_KEYS, accountDecisionSchema,
-  accountListSchema, accountRequestSchema, accountRestrictionSchema, affiliationEndSchema, affiliationSchema,
-  diligenceSatisfies, productCreateSchema, productStatusSchema, productVersionSchema, requestFingerprint,
+  ACCOUNT_EXPORT_MAX_ROWS, accountListSchema, accountReportSchema, accountRequestSchema, accountRestrictionSchema, affiliationEndSchema, affiliationSchema,
+  diligenceSatisfies, productCreateSchema, productStatusSchema, productVersionPublishSchema, productVersionSchema, requestFingerprint,
   terminologySchema, type DueDiligenceLevel, type ProductType
 } from './accounts.rules.js';
 import { LEDGER_STATE, accountBalanceColumns } from './account-ledger.rules.js';
+import { toCsv, type ExportColumn } from '../exports/export-catalog.js';
+import { accountActivityJoinSql } from './account-dormancy.js';
 
 type VersionInput = ReturnType<typeof productVersionSchema.parse>;
 
@@ -182,8 +184,10 @@ export async function productDetail(req: Request) {
   return repository.withTenant(auth.tenantId, async client => {
     const product = await readProduct(client, auth.tenantId, String(req.params.productId));
     if (!product) fail(404, 'ACCOUNT_PRODUCT_NOT_FOUND', 'Producto no encontrado.');
-    const versions = await client.query(`SELECT version, name, change_reason AS "changeReason", created_by AS "createdBy",
-        created_at AS "createdAt" FROM account_product_versions WHERE tenant_id=$1 AND product_id=$2 ORDER BY version DESC`,
+    const versions = await client.query(`SELECT v.version, v.name, v.change_reason AS "changeReason", v.created_by AS "createdBy",
+        u.name AS "createdByName", v.created_at AS "createdAt"
+        FROM account_product_versions v LEFT JOIN users u ON u.id = v.created_by
+       WHERE v.tenant_id=$1 AND v.product_id=$2 ORDER BY v.version DESC`,
     [auth.tenantId, product.id]);
     return { ...product, versions: versions.rows };
   });
@@ -218,7 +222,9 @@ export async function createProduct(req: Request) {
 }
 
 export async function publishProductVersion(req: Request) {
-  const auth = authOf(req), data = productVersionSchema.parse(req.body);
+  const auth = authOf(req);
+  const { expectedVersion, ...body } = productVersionPublishSchema.parse(req.body ?? {});
+  const data = productVersionSchema.parse(body);
   return repository.withTenant(auth.tenantId, async client => {
     await assertCommercialAccess(client, auth.tenantId);
     const locked = await client.query<{ id: string; product_type: ProductType; current_version: number }>(
@@ -226,6 +232,10 @@ export async function publishProductVersion(req: Request) {
       [auth.tenantId, String(req.params.productId)]);
     const product = locked.rows[0];
     if (!product) fail(404, 'ACCOUNT_PRODUCT_NOT_FOUND', 'Producto no encontrado.');
+    if (expectedVersion !== undefined && expectedVersion !== product.current_version) {
+      fail(409, 'ACCOUNT_PRODUCT_VERSION_STALE',
+        `Otra persona publicó la versión ${product.current_version} de este producto mientras lo editabas. Vuelve a abrirlo para partir de la versión vigente.`);
+    }
     const type = await assertTypeOpenable(client, auth.tenantId, product.product_type);
     if (type.regulatoryClass === 'DEPOSIT_TAKING' && !data.requiresOpeningApproval) {
       fail(422, 'ACCOUNT_PRODUCT_APPROVAL_REQUIRED', 'Un producto de captación exige aprobación independiente de la apertura.');
@@ -233,7 +243,7 @@ export async function publishProductVersion(req: Request) {
     const version = product.current_version + 1;
     await insertVersion(client, auth.tenantId, product.id, version, data, auth.userId);
     await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_PRODUCT_VERSION_PUBLISHED', 'account-product', product.id,
-      { version, reason: data.changeReason });
+      { version, previousVersion: product.current_version, reason: data.changeReason });
     return readProduct(client, auth.tenantId, product.id);
   });
 }
@@ -268,6 +278,8 @@ const accountColumns = `a.id, a.account_number AS "accountNumber", a.status, a.r
   p.code AS "productCode", v.name AS "productName", v.version AS "productVersion",
   v.requires_opening_approval AS "requiresOpeningApproval", t.family,
   holder.client_id AS "holderClientId", c.first_name AS "holderFirstName", c.last_name AS "holderLastName",
+  v.dormancy_days AS "dormancyDays", activity.last_activity_on::text AS "lastCustomerActivityOn",
+  activity.dormant_on::text AS "dormantOn", activity.state AS "activityState",
   ${accountBalanceColumns}`;
 const accountJoins = `FROM customer_accounts a
   JOIN account_products p ON p.tenant_id=a.tenant_id AND p.id=a.product_id
@@ -276,7 +288,8 @@ const accountJoins = `FROM customer_accounts a
   JOIN branches b ON b.tenant_id=a.tenant_id AND b.id=a.branch_id
   LEFT JOIN customer_account_parties holder ON holder.tenant_id=a.tenant_id AND holder.account_id=a.id
     AND holder.role='PRIMARY_HOLDER' AND holder.valid_until IS NULL
-  LEFT JOIN clients c ON c.tenant_id=holder.tenant_id AND c.id=holder.client_id`;
+  LEFT JOIN clients c ON c.tenant_id=holder.tenant_id AND c.id=holder.client_id
+  ${accountActivityJoinSql('a', 'v')}`;
 
 interface DecisionContext { conflicted: Set<string>; declarationCurrent: boolean }
 
@@ -319,6 +332,10 @@ function presentAccount(row: Record<string, unknown>, auth?: ReturnType<typeof a
       canReactivate: free && row.status === 'SUSPENDED' && hasPermission(auth, 'accounts.manage'),
       canRestrict: free && open && hasPermission(auth, 'accounts.manage'),
       canClose: free && open && hasPermission(auth, 'accounts.manage') && row.ledgerBalance === '0.00',
+      // 187: cierre en un paso entregando el saldo en caja o a otra cuenta del titular.
+      canCloseWithBalance: free && row.status === 'ACTIVE' && row.restriction !== 'NO_DEBITS' && row.restriction !== 'TOTAL'
+        && hasPermission(auth, 'accounts.manage') && row.ledgerBalance !== '0.00'
+        && (hasPermission(auth, 'accounts.withdrawals.request') || hasPermission(auth, 'accounts.transfers.create')),
       canPlaceHold: free && open && hasPermission(auth, 'accounts.holds.manage'),
       // 163: depósito en efectivo; la base y Caja vuelven a validar todo al registrar.
       canDeposit: free && row.status === 'ACTIVE' && row.restriction !== 'NO_CREDITS' && row.restriction !== 'TOTAL'
@@ -344,26 +361,39 @@ async function readAccount(client: PoolClient, tenantId: string, accountId: stri
   return result.rows[0];
 }
 
+type AccountFilters = { status?: string; productId?: string; clientId?: string; search?: string; activity?: string };
+
+/**
+ * Condición del listado de cuentas: filtros, cartera asignada y búsqueda. La usan el listado, los totales y la
+ * exportación, para que los tres hablen del mismo conjunto. Empresa y sucursal las limita además RLS.
+ */
+function accountListCondition(req: Request, filters: AccountFilters) {
+  const auth = authOf(req);
+  const where = ['a.tenant_id=$1'];
+  const values: unknown[] = [auth.tenantId];
+  const add = (clause: string, value: unknown) => { values.push(value); where.push(clause.replace('?', `$${values.length}`)); };
+  if (filters.status) add('a.status=?', filters.status);
+  if (filters.productId) add('a.product_id=?', filters.productId);
+  if (filters.clientId) add('holder.client_id=?', filters.clientId);
+  // Inactividad: estado calculado al leer con la misma regla que los avisos (account-dormancy).
+  if (filters.activity) add('activity.state=?', filters.activity);
+  if (assignedPortfolioOnly(req)) {
+    values.push(auth.userId);
+    where.push(ACCOUNT_IN_PORTFOLIO_SQL('a', `$${values.length}`));
+  }
+  if (filters.search) {
+    values.push(`%${filters.search.replace(/[\\%_]/g, '\\$&')}%`);
+    where.push(`(a.account_number ILIKE $${values.length} OR (c.first_name || ' ' || c.last_name) ILIKE $${values.length}
+      OR v.name ILIKE $${values.length} OR p.code ILIKE $${values.length} OR b.name ILIKE $${values.length}
+      OR (SELECT name FROM users WHERE id=a.requested_by) ILIKE $${values.length})`);
+  }
+  return { condition: where.join(' AND '), values };
+}
+
 export async function listAccounts(req: Request) {
   const auth = authOf(req), filters = accountListSchema.parse(req.query ?? {});
   return repository.withTenant(auth.tenantId, async client => {
-    const where = ['a.tenant_id=$1'];
-    const values: unknown[] = [auth.tenantId];
-    const add = (clause: string, value: unknown) => { values.push(value); where.push(clause.replace('?', `$${values.length}`)); };
-    if (filters.status) add('a.status=?', filters.status);
-    if (filters.productId) add('a.product_id=?', filters.productId);
-    if (filters.clientId) add('holder.client_id=?', filters.clientId);
-    if (assignedPortfolioOnly(req)) {
-      values.push(auth.userId);
-      where.push(ACCOUNT_IN_PORTFOLIO_SQL('a', `$${values.length}`));
-    }
-    if (filters.search) {
-      values.push(`%${filters.search.replace(/[\\%_]/g, '\\$&')}%`);
-      where.push(`(a.account_number ILIKE $${values.length} OR (c.first_name || ' ' || c.last_name) ILIKE $${values.length}
-        OR v.name ILIKE $${values.length} OR p.code ILIKE $${values.length} OR b.name ILIKE $${values.length}
-        OR (SELECT name FROM users WHERE id=a.requested_by) ILIKE $${values.length})`);
-    }
-    const condition = where.join(' AND ');
+    const { condition, values } = accountListCondition(req, filters);
     const total = await client.query<{ total: number }>(`SELECT count(*)::int AS total ${accountJoins} WHERE ${condition}`, values);
     values.push(filters.pageSize, (filters.page - 1) * filters.pageSize);
     const rows = await client.query(`SELECT ${accountColumns} ${accountJoins} WHERE ${condition}
@@ -371,6 +401,83 @@ export async function listAccounts(req: Request) {
     const context = await decisionContext(client, auth.tenantId, rows.rows.map(row => row.id), auth.userId);
     return { items: rows.rows.map(row => presentAccount(row, auth, context)), total: total.rows[0]!.total,
       page: filters.page, pageSize: filters.pageSize, monetaryOperations: LEDGER_STATE.monetaryOperations };
+  });
+}
+
+/**
+ * Totales del listado filtrado, por moneda (nunca se suman monedas distintas). Saldo contable y retenido salen de
+ * las funciones canónicas del subledger (162), igual que cada fila; el contable total es lo que la cartera debe a
+ * sus titulares. El disponible no se suma: descuenta el mínimo de cada producto y solo tiene sentido por cuenta.
+ */
+export async function accountsSummary(req: Request) {
+  const auth = authOf(req), filters = accountReportSchema.parse(req.query ?? {});
+  return repository.withTenant(auth.tenantId, async client => {
+    const { condition, values } = accountListCondition(req, filters);
+    const totals = await client.query(`SELECT a.currency, count(*)::int AS accounts,
+        count(*) FILTER (WHERE a.status='ACTIVE')::int AS "activeAccounts",
+        count(*) FILTER (WHERE activity.state='DORMANT')::int AS "dormantAccounts",
+        COALESCE(sum(customer_account_ledger_balance_162(a.tenant_id, a.id)), 0)::numeric(20,2)::text AS "ledgerBalance",
+        COALESCE(sum(customer_account_held_balance_162(a.tenant_id, a.id)), 0)::numeric(20,2)::text AS "heldBalance"
+      ${accountJoins} WHERE ${condition} GROUP BY a.currency ORDER BY a.currency`, values);
+    return { totals: totals.rows };
+  });
+}
+
+const ACCOUNT_STATUS_LABEL: Record<string, string> = {
+  PENDING_APPROVAL: 'Pendiente de aprobación', ACTIVE: 'Activa', SUSPENDED: 'Suspendida', CLOSED: 'Cerrada', REJECTED: 'Rechazada'
+};
+const ACCOUNT_RESTRICTION_LABEL: Record<string, string> = {
+  NONE: 'Sin restricción', NO_DEBITS: 'Sin débitos', NO_CREDITS: 'Sin créditos', TOTAL: 'Total'
+};
+const ACCOUNT_EXPORT_COLUMNS: ExportColumn[] = [
+  { key: 'accountNumber', label: 'Número' }, { key: 'holder', label: 'Titular' }, { key: 'product', label: 'Producto' },
+  { key: 'branch', label: 'Sucursal' }, { key: 'status', label: 'Estado' }, { key: 'restriction', label: 'Restricción' },
+  { key: 'currency', label: 'Moneda' }, { key: 'ledgerBalance', label: 'Saldo contable' },
+  { key: 'heldBalance', label: 'Retenido' }, { key: 'availableBalance', label: 'Disponible' },
+  { key: 'activatedAt', label: 'Activada' }, { key: 'closedAt', label: 'Cerrada' },
+  { key: 'lastActivity', label: 'Última actividad del titular' }, { key: 'activity', label: 'Inactividad' }
+];
+const ACTIVITY_LABEL: Record<string, string> = {
+  NOT_APPLICABLE: '', ACTIVE: 'Al día', APPROACHING: 'Próxima a inactividad', DORMANT: 'Inactiva'
+};
+
+/**
+ * Reporte de saldos de cuentas: todo el resultado filtrado, con el mismo alcance que el listado. El nombre del
+ * titular solo sale con `clients.view` (política de reportes con clientes identificables); sin él la columna se
+ * conserva vacía para que el archivo tenga siempre la misma forma. No incluye documentos de identidad. La entrega
+ * se audita en la misma transacción y, si la bitácora falla, no hay archivo. El disponible solo se informa en
+ * cuentas abiertas: en las demás no hay fondos que disponer.
+ */
+export async function exportAccounts(req: Request) {
+  const auth = authOf(req), filters = accountReportSchema.parse(req.query ?? {});
+  return repository.withTenant(auth.tenantId, async client => {
+    const { condition, values } = accountListCondition(req, filters);
+    const total = await client.query<{ total: number }>(`SELECT count(*)::int AS total ${accountJoins} WHERE ${condition}`, values);
+    const count = total.rows[0]!.total;
+    if (count > ACCOUNT_EXPORT_MAX_ROWS) {
+      fail(422, 'ACCOUNTS_EXPORT_TOO_LARGE', `El resultado supera ${ACCOUNT_EXPORT_MAX_ROWS} cuentas: acota los filtros.`);
+    }
+    const rows = await client.query(`SELECT ${accountColumns} ${accountJoins} WHERE ${condition}
+        ORDER BY a.account_number NULLS LAST, a.requested_at, a.id`, values);
+    const names = hasPermission(auth, 'clients.view');
+    await audit(client, auth.tenantId, auth.userId, 'REPORT_EXPORTED', 'organization', auth.tenantId, {
+      report: 'ACCOUNT_BALANCES', format: 'CSV', rows: count, holderNamesIncluded: names,
+      filters: { status: filters.status ?? null, productId: filters.productId ?? null, clientId: filters.clientId ?? null,
+        activity: filters.activity ?? null, search: Boolean(filters.search) }
+    });
+    return toCsv(ACCOUNT_EXPORT_COLUMNS, rows.rows.map(row => ({
+      accountNumber: row.accountNumber ?? 'Sin número',
+      holder: names ? `${row.holderFirstName ?? ''} ${row.holderLastName ?? ''}`.trim() : '',
+      product: row.productName, branch: row.branchName,
+      status: ACCOUNT_STATUS_LABEL[row.status] ?? row.status,
+      restriction: ACCOUNT_RESTRICTION_LABEL[row.restriction] ?? row.restriction,
+      currency: row.currency, ledgerBalance: row.ledgerBalance, heldBalance: row.heldBalance,
+      availableBalance: row.status === 'ACTIVE' || row.status === 'SUSPENDED' ? row.availableBalance : '',
+      activatedAt: row.activatedAt ? new Date(row.activatedAt).toISOString() : '',
+      closedAt: row.closedAt ? new Date(row.closedAt).toISOString() : '',
+      lastActivity: row.lastCustomerActivityOn ?? '',
+      activity: ACTIVITY_LABEL[row.activityState] ?? ''
+    })), true);
   });
 }
 
@@ -736,10 +843,49 @@ async function transition(req: Request, kind: Transition) {
       WHERE tenant_id=$1 AND id=$2`, [auth.tenantId, accountId, spec.to, auth.userId, data.reason]);
     await event(client, auth.tenantId, accountId, spec.event, { status: account.status, restriction: account.restriction },
       { status: spec.to, restriction: account.restriction }, auth.userId, data.reason);
+    if (kind === 'CLOSE') await settleOpenClosings(client, auth.tenantId, accountId, auth.userId);
     await audit(client, auth.tenantId, auth.userId, spec.action, 'customer-account', accountId,
       { previousStatus: account.status, newStatus: spec.to, reason: data.reason });
   });
   return accountDetail(req);
+}
+
+/**
+ * 187: cierre de la cuenta dentro de la transacción del cierre en un paso, después de
+ * entregar el saldo. Mismas columnas, evento y auditoría que el cierre ordinario; la base
+ * vuelve a exigir saldo 0.00, sin retenciones ni intereses pendientes.
+ */
+export async function closeAccountInTransaction(client: PoolClient, tenantId: string, accountId: string, actorId: string,
+  reason: string, closingId: string) {
+  const account = await lockAccount(client, tenantId, accountId);
+  if (!TRANSITIONS.CLOSE.from.includes(account.status)) {
+    fail(409, 'ACCOUNT_STATUS_TRANSITION_INVALID', 'La cuenta no admite ese cambio de estado.');
+  }
+  await client.query(`UPDATE customer_accounts SET status='CLOSED', version=version+1, updated_at=now(), closed_by=$3,
+      closed_at=now(), close_reason=$4 WHERE tenant_id=$1 AND id=$2`, [tenantId, accountId, actorId, reason]);
+  await event(client, tenantId, accountId, 'CLOSED', { status: account.status, restriction: account.restriction },
+    { status: 'CLOSED', restriction: account.restriction }, actorId, reason);
+  await audit(client, tenantId, actorId, 'ACCOUNT_CLOSED', 'customer-account', accountId,
+    { previousStatus: account.status, newStatus: 'CLOSED', reason, closingId });
+}
+
+/**
+ * 187: un cierre en un paso pendiente se resuelve si la cuenta se cierra por la vía
+ * ordinaria: completado si su entrega se ejecutó; si no, cancelado.
+ */
+export async function settleOpenClosings(client: PoolClient, tenantId: string, accountId: string, actorId: string) {
+  await client.query(`UPDATE customer_account_closings c SET
+      status = CASE WHEN w.status = 'EXECUTED' OR t.status = 'EXECUTED' THEN 'COMPLETED' ELSE 'CANCELLED' END,
+      completed_by = CASE WHEN w.status = 'EXECUTED' OR t.status = 'EXECUTED' THEN $3::uuid END,
+      cancelled_by = CASE WHEN w.status = 'EXECUTED' OR t.status = 'EXECUTED' THEN NULL ELSE $3::uuid END,
+      cancel_reason = CASE WHEN w.status = 'EXECUTED' OR t.status = 'EXECUTED' THEN NULL
+        ELSE 'La cuenta se cerró por la vía ordinaria.' END,
+      version = c.version + 1
+    FROM customer_account_closings x
+    LEFT JOIN customer_account_withdrawals w ON w.tenant_id = x.tenant_id AND w.id = x.withdrawal_id
+    LEFT JOIN customer_account_transfers t ON t.tenant_id = x.tenant_id AND t.id = x.transfer_id
+   WHERE x.tenant_id = c.tenant_id AND x.id = c.id AND c.tenant_id = $1 AND c.account_id = $2 AND c.status = 'PENDING'`,
+  [tenantId, accountId, actorId]);
 }
 
 export const suspendAccount = (req: Request) => transition(req, 'SUSPEND');

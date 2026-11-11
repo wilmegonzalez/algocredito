@@ -14,7 +14,7 @@
               <option value="AUTHORIZED_EXPENSE">Gasto autorizado</option>
               <option value="DEPOSIT">Depósito</option>
             }
-            <option value="FORMAL_ADJUSTMENT">Ajuste formal</option>
+            @if (canAdjust) { <option value="FORMAL_ADJUSTMENT">Ajuste formal</option> }
             @if (!correctionOnly) {
               <option value="OTHER">Otro</option>
             }

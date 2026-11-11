@@ -1,3 +1,4 @@
+import { AccessibleTablesDirective } from '../shared/ui/accessible-tables.directive';
 import { SensitiveBrowserStateService } from '../core/sensitive-browser-state.service';
 import { OnboardingBannerComponent } from '../features/onboarding/components/onboarding-banner.component';
 import { OperationalContextService } from '../core/operational-context.service';
@@ -60,7 +61,7 @@ import { apiErrorMessage } from '../shared/utils/ui-error';
 
 @Component({
   standalone: true,
-  imports: [OnboardingBannerComponent, CommonModule, RouterOutlet, RouterLink, IconComponent, ToastOutletComponent, ConfirmationOutletComponent, GlobalSearchComponent, NotificationBellComponent, AccountMenuComponent, QuickAccessMenuComponent, UndoBarComponent],
+  imports: [AccessibleTablesDirective, OnboardingBannerComponent, CommonModule, RouterOutlet, RouterLink, IconComponent, ToastOutletComponent, ConfirmationOutletComponent, GlobalSearchComponent, NotificationBellComponent, AccountMenuComponent, QuickAccessMenuComponent, UndoBarComponent],
   templateUrl: './app-shell.component.html',
   styleUrl: './app-shell.component.scss'
 })

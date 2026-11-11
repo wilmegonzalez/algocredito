@@ -78,7 +78,7 @@ describe('PortfolioManagementPage', () => {
     expect(api.previewPortfolio).toHaveBeenCalled();
     expect(api.portfolioAssignmentHistory).toHaveBeenCalledWith(1, 10, '');
     expect(fixture.componentInstance.startsOn).toBe('2026-07-29');
-    expect(fixture.nativeElement.textContent).toContain('Los filtros se ejecutan en PostgreSQL');
+    expect(fixture.nativeElement.textContent).toContain('Consulta los resultados cuando termines');
   });
 
   it('expone filtros combinables, selección y destinos sin cargar toda la cartera', () => {
@@ -156,4 +156,35 @@ describe('PortfolioManagementPage', () => {
     expect(text).not.toContain('Crear equipo, sucursal, ruta o campaña');
     expect(text).not.toContain('Exportar CSV');
   });
+  it('mantiene cerrados los grupos avanzados y no consulta al marcar o limpiar criterios',()=>{
+    const fixture=TestBed.createComponent(PortfolioManagementPage);fixture.detectChanges();const page=fixture.componentInstance;
+    const before=api.previewPortfolio.calls.count();
+    expect(fixture.nativeElement.querySelectorAll('.filter-group').length).toBe(6);
+    expect(fixture.nativeElement.querySelectorAll('.filter-group[open]').length).toBe(0);
+    page.toggleCriterion('agingBucketCodes','DAYS_1_30');page.toggleCriterion('currencies','DOP');
+    expect(page.activeFilterCount).toBe(2);expect(page.filterCount('aging')).toBe(1);expect(page.criteriaChanged).toBeTrue();
+    page.clearGroup('aging');expect(page.criteria.currencies).toEqual(['DOP']);expect(page.criteria.agingBucketCodes).toEqual([]);
+    expect(api.previewPortfolio.calls.count()).toBe(before);
+  });
+  it('una búsqueda captura criterios independientes y retira selección solo si cambian',()=>{
+    const fixture=TestBed.createComponent(PortfolioManagementPage);fixture.detectChanges();const page=fixture.componentInstance;
+    page.selectedLoanIds.add('loan');page.search(2);expect(page.selectedLoanIds.has('loan')).toBeTrue();
+    page.criteria.search='Ana';page.search(1);expect(page.selectedLoanIds.size).toBe(0);expect(page.criteriaChanged).toBeFalse();
+    const sent=api.previewPortfolio.calls.mostRecent().args[0];page.criteria.search='Otro';expect(sent.search).toBe('Ana');
+  });
+  it('conserva todos los campos de una vista guardada y no autoasigna al abrirla',()=>{
+    const fixture=TestBed.createComponent(PortfolioManagementPage);fixture.detectChanges();const page=fixture.componentInstance;
+    const criteria={...page.criteria,search:'Guardada',currencies:['DOP'],guaranteeMode:'WITH' as const};
+    page.segments=[{id:'segment',name:'Vista guardada',criteria} as never];page.selectedSegmentId='segment';page.applySelectedSegment();
+    expect(page.criteria).toEqual(criteria);expect(page.criteria).not.toBe(criteria);expect(page.segmentName).toBe('Vista guardada');expect(page.activeFilterCount).toBe(3);
+  });
+  it('no asigna resultados desactualizados aunque tenga permiso y confirma responsable y vigencia',async()=>{
+    const fixture=TestBed.createComponent(PortfolioManagementPage);fixture.detectChanges();const page=fixture.componentInstance;
+    const ask=spyOn(TestBed.inject(ConfirmationService),'ask').and.resolveTo(false);
+    page.responsibleUserId='38fe7ce9-c307-4b98-96dd-00d428c1e926';page.assignmentReason='Redistribución de prueba';page.criteria.search='Cambiado';
+    await page.assign();expect(ask).not.toHaveBeenCalled();page.search(1);await page.assign();
+    expect(ask).toHaveBeenCalledWith(jasmine.objectContaining({summary:jasmine.arrayContaining([jasmine.objectContaining({label:'Responsable',value:'Cobrador Uno'})])}));
+    expect(page.confirmingAssignment).toBeFalse();
+  });
+
 });

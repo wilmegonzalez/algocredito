@@ -186,6 +186,20 @@ export async function seedTenant(): Promise<E2ETenant> {
                  'IN_PERSON','DIRECT_OWNER',CURRENT_TIMESTAMP,$6)`,
       [paymentId, tenantId, loanId, receiptNumber, ownerId, branchId]
     );
+    // El pago queda aplicado a la cuota 1, como lo deja el cobro real. Sin esto la ficha mostraba dos saldos
+    // distintos (cuotas 14,880 y saldo 13,640): una incoherencia de la semilla, no de los cálculos.
+    await client.query(
+      `INSERT INTO payment_allocations (tenant_id, payment_id, installment_id, installment_number_snapshot, amount,
+         principal_amount, interest_amount, late_fee_amount, charges_amount, other_amount)
+       SELECT $1, $2, id, 1, 1240, 1000, 240, 0, 0, 0 FROM installments
+        WHERE tenant_id = $1 AND loan_id = $3 AND installment_number = 1`,
+      [tenantId, paymentId, loanId]
+    );
+    await client.query(
+      `UPDATE installments SET paid_amount = total_amount, status = 'PAID', paid_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = $1 AND loan_id = $2 AND installment_number = 1`,
+      [tenantId, loanId]
+    );
     await client.query(
       `INSERT INTO payment_receipts (tenant_id,payment_id,receipt_number,snapshot)
        VALUES ($1,$2,$3,$4::jsonb)`,

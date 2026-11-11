@@ -19,6 +19,8 @@ usersRouter.get(
   controller.getTeamMemberAccessMatrix
 );
 usersRouter.post('/users', allowPermission('team.manage'), controller.postTeam);
+usersRouter.put('/users/:membershipId/roles/:roleId', allowPermission('team.manage'), controller.putMemberRole);
+usersRouter.delete('/users/:membershipId/roles/:roleId', allowPermission('team.manage'), controller.deleteMemberRole);
 usersRouter.patch('/users/:membershipId', allowPermission('team.manage'), controller.patchTeamByMembershipId);
 usersRouter.patch('/users/:membershipId/operational-function', allowPermission('team.manage'), controller.patchOperationalFunction);
 usersRouter.post('/users/:membershipId/reset-password', allowPermission('team.password.reset'), controller.postTeamByMembershipIdResetPassword);

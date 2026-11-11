@@ -47,7 +47,7 @@ describe('Cuentas de Clientes — seguridad e identidad', () => {
 
   beforeEach(() => {
     permissions = ['accounts.view', 'accounts.approve', 'accounts.manage'];
-    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['enablementOverview', 'accountInterest', 'pendingInterestTerms', 'pendingInterestReversals', 'productInterestTerms', 'autoDebitMandates', 'autoDebitSettings', 'autoDebitExecutions', 'autoDebitAlerts', 'operations', 'movements', 'holds', 'placeHold', 'releaseHold', 'availability', 'terminology', 'products', 'accounts', 'account', 'decide',
+    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['enablementOverview', 'accountInterest', 'pendingInterestTerms', 'pendingInterestReversals', 'productInterestTerms', 'autoDebitMandates', 'autoDebitSettings', 'autoDebitExecutions', 'autoDebitAlerts', 'operations', 'movements', 'holds', 'placeHold', 'releaseHold', 'availability', 'terminology', 'products', 'accounts', 'accountsSummary', 'exportAccounts', 'account', 'decide',
       'myAccounts', 'myDeclaration', 'submitDeclaration', 'conflicts', 'resolveConflict', 'declarations', 'reviewDeclaration', 'approvedClients']);
     // 171: débitos automáticos sin mandatos ni configuración en estas pruebas.
     // 173: producto sin intereses y sin pendientes de intereses en estas pruebas.
@@ -72,6 +72,7 @@ describe('Cuentas de Clientes — seguridad e identidad', () => {
         recordedAt: null, signatureVerified: false, legacyUnsignedRecords: 2, keyId: 'k-1' }] }));
     api.terminology.and.returnValue(of({ labels: {}, defaults: {} }));
     api.products.and.returnValue(of({ items: [] }));
+    api.accountsSummary.and.returnValue(of({ totals: [] }));
     api.accounts.and.returnValue(of({ items: [account()], total: 1, page: 1, pageSize: 25, monetaryOperations: 'NOT_IMPLEMENTED' }));
     api.myDeclaration.and.returnValue(of(declaration()));
     api.myAccounts.and.returnValue(of({ items: [], monetaryOperations: 'NOT_IMPLEMENTED' }));

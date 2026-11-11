@@ -1,6 +1,8 @@
+import {ChangeDetectorRef} from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import type { NgForm } from '@angular/forms';
 import { UsersPage } from './users.page';
 import { SecurityApiService } from '../data-access/security-api.service';
 import { OrganizationApiService } from '../../organization/data-access/organization-api.service';
@@ -281,4 +283,76 @@ describe('usuarios', () => {
       .querySelector('[data-label="Cartera"]')?.textContent).toContain('No aplica');
     expect(content).toContain('ACTIVO');
   });
+  it('ofrece función operativa sin Caja, separada de la edición protegida del propietario', async () => {
+    const f = await montar();const c = f.componentInstance;
+    const api = TestBed.inject(SecurityApiService) as unknown as {memberOperationalProfile: jasmine.Spy};
+    api.memberOperationalProfile = jasmine.createSpy().and.returnValue(of({operationalType:'GENERAL',cashierAssignments:[],officerAssignments:[]}));
+    const owner = EQUIPO[2];expect(c.canEdit(owner)).toBeFalse();
+    for (const view of ['CARDS', 'TABLE', 'COMPACT'] as const) {
+      c.listView = view;f.changeDetectorRef.markForCheck();f.detectChanges();
+      expect(f.nativeElement.querySelector('button[aria-label^="Cambiar función operativa de"]')).not.toBeNull();
+    }
+    expect(c.actionsFor(owner).find(a => a.id === 'operational')?.disabled).toBeFalse();
+    c.openOperational(owner);expect(c.editingOperationalOnly).toBeTrue();expect(c.editingMember?.id).toBe(owner.id);
+    expect(c.operationalTypeDraft).toBe('GENERAL');expect(c.branchAssignmentChanged).toBeFalse();
+    f.changeDetectorRef.markForCheck();f.detectChanges();
+    expect(f.nativeElement.querySelector('select[name=operationalType]')).not.toBeNull();
+    expect(f.nativeElement.querySelector('select[name=operationalType] option[value=BUSINESS_OFFICER]')).not.toBeNull();
+    expect(f.nativeElement.querySelector('input[name=editEmail]')).toBeNull();
+  });
+  it('no ofrece ni abre gestión de función operativa sin autorización', async () => {
+    const f = await montar();const c = f.componentInstance;
+    const session = TestBed.inject(SessionService) as unknown as {hasPermission:(key:string)=>boolean};session.hasPermission=key=>key==='team.view';
+    expect(c.actionsFor(EQUIPO[0]).some(a=>a.id==='operational')).toBeFalse();c.openOperational(EQUIPO[0]);expect(c.editingMember).toBeNull();
+  });
+
+  it('conserva la función canónica de Caja en las tres vistas aunque el módulo esté apagado', async () => {
+    const f=await montar(),c=f.componentInstance;
+    for(const type of ['GENERAL','CASHIER','CASH_OFFICER','BUSINESS_OFFICER'] as const){
+      const m={...EQUIPO[0],operationalType:type};
+      expect(c.memberOperationalFunctions(m)).toEqual([type]);
+      c.members=[m];
+      for(const view of ['CARDS','TABLE','COMPACT'] as const){
+        c.listView=view;f.componentRef.injector.get(ChangeDetectorRef).detectChanges();
+        expect(f.nativeElement.querySelector('.operational-type-pill')?.textContent).toContain(c.operationalTypeLabel(type));
+      }
+    }
+  });
+  it('muestra las cuatro funciones en alta y edición; Caja apagada explica y bloquea sus opciones', async () => {
+    const f=await montar(),c=f.componentInstance;
+    const api=TestBed.inject(SecurityApiService) as unknown as {memberOperationalProfile:jasmine.Spy};
+    api.memberOperationalProfile=jasmine.createSpy().and.returnValue(of({operationalType:'GENERAL',cashierAssignments:[],officerAssignments:[]}));
+    c.openForm();f.changeDetectorRef.markForCheck();f.detectChanges();
+    const created=[...f.nativeElement.querySelectorAll('select[name=createOperationalType] option')] as HTMLOptionElement[];
+    expect(created.map(o=>o.value)).toEqual(['GENERAL','CASHIER','CASH_OFFICER','BUSINESS_OFFICER']);
+    expect(created.find(o=>o.value==='CASHIER')?.disabled).toBeTrue();
+    c.showForm=false;c.openOperational(EQUIPO[0]);f.changeDetectorRef.markForCheck();f.detectChanges();
+    const options=[...f.nativeElement.querySelectorAll('select[name=operationalType] option')] as HTMLOptionElement[];
+    expect(options.map(o=>o.value)).toEqual(['GENERAL','CASHIER','CASH_OFFICER','BUSINESS_OFFICER']);
+    expect(options.find(o=>o.value==='CASH_OFFICER')?.disabled).toBeTrue();
+    expect(f.nativeElement.textContent).toContain('Empresa y políticas');
+  });
+
+  it('Caja habilitada no permite nombramientos sin autorización ni envía el cambio', async () => {
+    const f=await montar(),c=f.componentInstance;
+    const session=TestBed.inject(SessionService) as unknown as {cashModuleEnabled:()=>boolean;hasPermission:(key:string)=>boolean};
+    session.cashModuleEnabled=()=>true;session.hasPermission=key=>['team.manage','team.view','portfolio.officers.manage'].includes(key);
+    const api=TestBed.inject(SecurityApiService) as unknown as {memberOperationalProfile:jasmine.Spy;changeOperationalFunction:jasmine.Spy};
+    api.memberOperationalProfile=jasmine.createSpy().and.returnValue(of({operationalType:'GENERAL',cashierAssignments:[],officerAssignments:[]}));
+    api.changeOperationalFunction=jasmine.createSpy();c.openOperational({...EQUIPO[0],primaryBranchId:'branch-1',branches:[{branchId:'branch-1',branchName:'Sucursal principal',isPrimary:true}]});
+    c.operationalTypeDraft='CASHIER';c.cashierAssignmentDraft.effectiveFrom='2026-11-09';c.branchAssignmentReason='Cambio de prueba autorizado solo para cartera.';
+    expect(c.operationalFunctionUnavailable('CASHIER')).toContain('autorización');
+    expect(c.operationalFunctionUnavailable('CASH_OFFICER')).toContain('autorización');
+    await c.updateMember({invalid:false,control:{markAllAsTouched:()=>{}}} as unknown as NgForm);
+    expect(api.changeOperationalFunction).not.toHaveBeenCalled();expect(c.editError).toContain('autorización');expect(c.editingMember).not.toBeNull();
+  });
+  it('un perfil que no pudo verificarse bloquea guardado y conserva el formulario', async () => {
+    const f=await montar(),c=f.componentInstance;
+    const api=TestBed.inject(SecurityApiService) as unknown as {memberOperationalProfile:jasmine.Spy;changeOperationalFunction:jasmine.Spy};
+    api.memberOperationalProfile=jasmine.createSpy().and.returnValue(throwError(()=>({status:503})));api.changeOperationalFunction=jasmine.createSpy();
+    c.openOperational(EQUIPO[0]);c.operationalTypeDraft='BUSINESS_OFFICER';c.cashierAssignmentDraft.effectiveFrom='2026-11-09';c.branchAssignmentReason='Nombramiento pendiente de verificar perfil.';
+    await c.updateMember({invalid:false,control:{markAllAsTouched:()=>{}}} as unknown as NgForm);
+    expect(api.changeOperationalFunction).not.toHaveBeenCalled();expect(c.editError).toContain('verificar');expect(c.editingMember?.id).toBe(EQUIPO[0].id);
+  });
+
 });

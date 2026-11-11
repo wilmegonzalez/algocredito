@@ -30,6 +30,7 @@ import {
   sendSmtpMessage
 } from '../email/email.service.js';
 import { processClientCommunications } from '../communications/communications.worker.js';
+import { ACCOUNT_DORMANCY_NOTICE_DAYS, accountActivityJoinSql } from '../accounts/account-dormancy.js';
 
 const channels = [new InAppNotificationChannel(), new PushQueueNotificationChannel()];
 const pushTransport = new FirebasePushTransport();
@@ -72,7 +73,44 @@ async function assignedUserFor(
     );
     return clientResult.rows[0]?.assigned_to ?? null;
   }
+  if (event.resource_type === 'customer_account' && event.resource_id) {
+    // El gestor del titular vigente de la cuenta, como en el alcance de cartera de Cuentas.
+    const holder = await client.query(
+      `SELECT holder_client.assigned_to
+         FROM customer_account_parties holder
+         JOIN clients holder_client ON holder_client.tenant_id = holder.tenant_id AND holder_client.id = holder.client_id
+        WHERE holder.tenant_id = $1 AND holder.account_id = $2 AND holder.role = 'PRIMARY_HOLDER' AND holder.valid_until IS NULL`,
+      [event.tenant_id, event.resource_id]
+    );
+    return holder.rows[0]?.assigned_to ?? null;
+  }
   return event.assigned_user_id ?? null;
+}
+
+/**
+ * Avisos de inactividad de cuentas (2026-11-09). La clave lleva el día en que la cuenta queda (o quedó) inactiva:
+ * si el titular opera, ese día cambia y el aviso encolado deja de aplicar; un aviso nuevo nace con la fecha nueva.
+ */
+const DORMANCY_AGGREGATE = 'customer_account_dormancy';
+
+const DORMANCY_ALERT_STATE: Readonly<Record<string, string>> = {
+  ACCOUNT_DORMANT: 'DORMANT', ACCOUNT_DORMANCY_SOON: 'APPROACHING'
+};
+
+async function dormancyNoticeStillApplies(client: PoolClient, event: NotificationDelivery): Promise<boolean> {
+  const wantedState = DORMANCY_ALERT_STATE[String(event.metadata?.['alertCode'] ?? '')];
+  const dormantOn = String(event.metadata?.['dueDate'] ?? '');
+  if (!event.resource_id || !wantedState || !/^\d{4}-\d{2}-\d{2}$/.test(dormantOn)) return false;
+  const result = await client.query<{ state: string; dormant_on: string | null }>(
+    `SELECT activity.state, activity.dormant_on::text AS dormant_on
+       FROM customer_accounts a
+       JOIN account_product_versions v ON v.tenant_id = a.tenant_id AND v.id = a.product_version_id
+       ${accountActivityJoinSql('a', 'v')}
+      WHERE a.tenant_id = $1 AND a.id = $2`,
+    [event.tenant_id, event.resource_id]
+  );
+  const current = result.rows[0];
+  return Boolean(current) && current!.state === wantedState && current!.dormant_on === dormantOn;
 }
 
 const REMINDER_EVENT_TYPES = new Set([
@@ -171,7 +209,10 @@ async function processTenantOutbox(tenantId: string): Promise<number> {
            WHERE tenant_id = $1 AND id = $2`,
           [tenantId, event.id]
         );
-        if (REMINDER_EVENT_TYPES.has(event.event_type) && !await reminderStillApplies(client, event)) {
+        const stale = REMINDER_EVENT_TYPES.has(event.event_type)
+          ? !await reminderStillApplies(client, event)
+          : event.aggregate_type === DORMANCY_AGGREGATE && !await dormancyNoticeStillApplies(client, event);
+        if (stale) {
           // Tratado y cerrado sin entregar: no es un fallo ni un envío. La
           // nota explica el resultado a quien revise la cola.
           await client.query(
@@ -417,6 +458,50 @@ async function queueTenantScheduledEvents(
                FROM organizations WHERE id = $1) - $3::integer
      ON CONFLICT (tenant_id, deduplication_key) DO NOTHING`,
     [tenantId, collectionAdvanceDays, notificationReminderLookbackDays()]
+  );
+  await queueAccountDormancyNotices(client, tenantId);
+}
+
+/**
+ * Inactividad de cuentas: un aviso al personal 30 días antes y otro al quedar inactiva. Alerta operativa (sus
+ * destinatarios se configuran como las demás) sobre la cuenta, con el alcance de Cuentas al entregar. Sin nombre del
+ * titular ni saldos. Solo cuentas ACTIVE con días de inactividad en su versión de producto. La cota inferior es la
+ * búsqueda hacia atrás de los recordatorios: lo más antiguo ya generó su aviso y la retención protege su clave.
+ */
+async function queueAccountDormancyNotices(client: PoolClient, tenantId: string): Promise<void> {
+  await client.query(
+    `INSERT INTO notification_outbox (
+       tenant_id, event_type, aggregate_type, aggregate_id,
+       assigned_user_id, title, body, resource_type, resource_id,
+       action_url, metadata, deduplication_key
+     )
+     SELECT a.tenant_id, 'OPERATIONAL_ALERT', '${DORMANCY_AGGREGATE}', a.id, holder_client.assigned_to,
+            CASE activity.state WHEN 'DORMANT' THEN 'Cuenta inactiva' ELSE 'Cuenta próxima a inactividad' END,
+            'La cuenta ' || COALESCE(a.account_number, 'sin número') || ' no tiene operaciones del titular desde el '
+              || to_char(activity.last_activity_on, 'DD/MM/YYYY')
+              || CASE activity.state WHEN 'DORMANT' THEN ' y se considera inactiva desde el '
+                   ELSE ' y se considerará inactiva el ' END
+              || to_char(activity.dormant_on, 'DD/MM/YYYY') || '.',
+            'customer_account', a.id, '/cuentas/' || a.id::text,
+            jsonb_build_object('severity', 'INFO',
+              'alertCode', CASE activity.state WHEN 'DORMANT' THEN 'ACCOUNT_DORMANT' ELSE 'ACCOUNT_DORMANCY_SOON' END,
+              'dueDate', activity.dormant_on),
+            CASE activity.state WHEN 'DORMANT' THEN 'account-dormant:' ELSE 'account-dormancy-soon:' END
+              || a.id::text || ':' || activity.dormant_on::text
+       FROM customer_accounts a
+       JOIN account_product_versions v ON v.tenant_id = a.tenant_id AND v.id = a.product_version_id
+       LEFT JOIN customer_account_parties holder ON holder.tenant_id = a.tenant_id AND holder.account_id = a.id
+        AND holder.role = 'PRIMARY_HOLDER' AND holder.valid_until IS NULL
+       LEFT JOIN clients holder_client ON holder_client.tenant_id = holder.tenant_id AND holder_client.id = holder.client_id
+       ${accountActivityJoinSql('a', 'v')}
+      WHERE a.tenant_id = $1 AND a.status = 'ACTIVE' AND v.dormancy_days IS NOT NULL
+        AND activity.state IN ('APPROACHING', 'DORMANT')
+        AND activity.dormant_on <= (SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date
+               FROM organizations WHERE id = $1) + $3::integer
+        AND activity.dormant_on >= (SELECT (CURRENT_TIMESTAMP AT TIME ZONE timezone)::date
+               FROM organizations WHERE id = $1) - $2::integer
+     ON CONFLICT (tenant_id, deduplication_key) DO NOTHING`,
+    [tenantId, notificationReminderLookbackDays(), ACCOUNT_DORMANCY_NOTICE_DAYS]
   );
 }
 

@@ -1,3 +1,24 @@
+<ng-template #operationalBadge let-member let-item="function">
+  @if(canManage && canManageOperationalProfile && member.isActive){
+    <button type="button" tabindex="0" class="operational-type-pill operational-function-action" [attr.data-type]="item" [attr.aria-label]="'Cambiar función operativa de ' + member.name + ': ' + operationalFunctionLabel(item)" (click)="openOperational(member)"><span class="function-action-label">{{operationalFunctionLabel(item)}}</span><span class="function-action-icon" aria-hidden="true"><lucide-icon [img]="icons.Settings2" [size]="14" /></span></button>
+  }@else{<span class="operational-type-pill" [attr.data-type]="item">{{operationalFunctionLabel(item)}}</span>}
+</ng-template>
+<ng-template #operationalOptions>
+  @for(option of operationalFunctions;track option.value){
+    <option [value]="option.value" [disabled]="!!operationalFunctionUnavailable(option.value)" [attr.title]="operationalFunctionUnavailable(option.value) || null">{{option.label}}{{operationalFunctionUnavailable(option.value) ? ' · No disponible' : ''}}</option>
+  }
+</ng-template>
+<ng-template #operationalHelp let-helpId>
+  <span class="operational-guidance" [id]="helpId">
+    <span>La función define su trabajo; los roles conceden permisos por separado.</span>
+    @if(!cashModuleEnabled){<span><strong>Cajero y Oficial de caja:</strong> primero habilita el módulo de Caja en Configuración → Empresa y políticas → Empresa. Si no puedes modificarlo, solicítalo a una persona autorizada.</span>}
+    @else {
+      @if(!canCreateCashier){<span><strong>Cajero:</strong> necesitas autorización para administrar cajeros.</span>}
+      @if(!canCreateCashOfficer){<span><strong>Oficial de caja:</strong> necesitas autorización para administrar oficiales de caja.</span>}
+    }
+    @if(!canManageBusinessOfficers){<span><strong>Oficial de negocios:</strong> necesitas autorización para administrar sus nombramientos.</span>}
+  </span>
+</ng-template>
     <app-page-header
       eyebrow="COLABORADORES"
       title="Usuarios"
@@ -110,9 +131,7 @@
                     <span class="role-pill role-more" [attr.title]="memberRoleTitle(member)">+{{ count }}</span>
                   }
                   @for (item of memberOperationalFunctions(member); track item) {
-                    <span class="operational-type-pill" [attr.data-type]="item">
-                      {{ operationalFunctionLabel(item) }}
-                    </span>
+                    <ng-container *ngTemplateOutlet="operationalBadge; context: {$implicit: member, function: item}" />
                   }
                 </div>
                 <div class="member-facts">
@@ -229,9 +248,7 @@
                       <td>
                         <div class="role-pills">
                           @for (item of memberOperationalFunctions(member); track item) {
-                            <span class="operational-type-pill" [attr.data-type]="item">
-                              {{ operationalFunctionLabel(item) }}
-                            </span>
+                            <ng-container *ngTemplateOutlet="operationalBadge; context: {$implicit: member, function: item}" />
                           }
                         </div>
                       </td>
@@ -331,7 +348,7 @@
                 </div>
                 <div class="member-list-cell functions" data-label="Función operativa">
                   @for (item of memberOperationalFunctions(member); track item) {
-                    <span class="operational-type-pill" [attr.data-type]="item">{{ operationalFunctionLabel(item) }}</span>
+                    <ng-container *ngTemplateOutlet="operationalBadge; context: {$implicit: member, function: item}" />
                   }
                 </div>
                 <span class="role-pills member-list-cell roles" data-label="Roles">
@@ -399,6 +416,7 @@
         [cashierProfile]="profileCashierProfile"
         [officerProfile]="profileOfficerProfile"
         (resetMfa)="openMfaReset($event)"
+        (membershipsChanged)="onMembershipsChanged($event)"
         (closeDialog)="closeMemberProfile()" />
     }
 
@@ -464,15 +482,12 @@
                   @if (createBranchesLoading) { <small>Cargando sucursales…</small> }
                 </label>
               }
-              @if (canAssignBranches && cashModuleEnabled && (canCreateCashier || canCreateCashOfficer || canManageBusinessOfficers)) {
+              @if (canAssignBranches) {
                 <label>Función operativa
-                  <select name="createOperationalType" [(ngModel)]="model.operationalType">
-                    <option value="GENERAL">General</option>
-                    <option value="CASHIER">Cajero</option>
-                    <option value="CASH_OFFICER">Oficial de caja</option>
-                    <option value="BUSINESS_OFFICER">Oficial de negocios</option>
+                  <select aria-label="Función operativa" aria-describedby="create-function-help" name="createOperationalType" [(ngModel)]="model.operationalType">
+                    <ng-container *ngTemplateOutlet="operationalOptions" />
                   </select>
-                  <small>Define la función que desempeña el usuario dentro de la operación. Los roles y permisos se gestionan por separado.</small>
+                  <ng-container *ngTemplateOutlet="operationalHelp; context: {$implicit: 'create-function-help'}" />
                 </label>
               }
               <label>Horario asignado
@@ -510,7 +525,7 @@
       <div class="modal-backdrop form-modal" (mousedown)="backdrop($event)">
         <section class="modal edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-member-title">
           <div class="modal-header">
-            <div><h2 id="edit-member-title">Editar usuario</h2><p>El perfil operativo define cómo participa en Caja. Los roles definen qué acciones puede realizar. Son independientes.</p></div>
+            <div><h2 id="edit-member-title">{{editingOperationalOnly ? 'Cambiar función operativa' : 'Editar usuario'}}</h2><p>La función define su responsabilidad en Caja o cartera. Los roles conceden permisos y se administran por separado.</p></div>
             <button class="close-button" type="button" (click)="closeEdit()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
           </div>
           <div class="member-summary">
@@ -519,6 +534,7 @@
           </div>
           <form #editForm="ngForm" (ngSubmit)="updateMember(editForm)">
             <div class="form-grid panel-body">
+              @if(!editingOperationalOnly){
               <label>Nombre *
                 <input name="editFirstName" [(ngModel)]="editModel.firstName" required minlength="2" maxlength="80">
               </label>
@@ -539,17 +555,16 @@
                 </select>
               </label>
 
+              }
               <section class="profile-section operational full">
                 <header>
-                  <strong>1. Lugar de trabajo y funciones</strong>
+                  <strong>{{editingOperationalOnly ? 'Función y vigencia' : '1. Lugar de trabajo y funciones'}}</strong>
                   <small>
-                    Un único lugar para mover al usuario y definir si trabaja como Cajero,
-                    Oficial de caja u Oficial de negocios. Los roles y permisos se administran
-                    aparte.
+                    {{editingOperationalOnly ? 'Conserva su sucursal actual. Registra la función, su vigencia y el motivo del cambio.' : 'Un único lugar para mover al usuario y definir si trabaja como Cajero, Oficial de caja u Oficial de negocios. Los roles y permisos se administran aparte.'}}
                   </small>
                 </header>
 
-                @if (canAssignBranches) {
+                @if (canAssignBranches && !editingOperationalOnly) {
                   <div class="workplace-card">
                     @if (memberBranchesLoading) {
                       <div class="skeleton" style="height:72px"></div>
@@ -590,7 +605,7 @@
                   </p>
                 }
 
-                @if (cashModuleEnabled) {
+                @if (editingMember) {
                 <p class="current-type">
                   Tipo actual:
                   <span class="operational-type-pill" [attr.data-type]="operationalProfile?.operationalType || editingMember.operationalType">
@@ -599,16 +614,13 @@
                 </p>
 
                 <label>Función operativa
-                  <select name="operationalType" [(ngModel)]="operationalTypeDraft"
-                    [disabled]="!canManageOperationalProfile">
-                    <option value="GENERAL">General</option>
-                    <option value="CASHIER">Cajero</option>
-                    <option value="CASH_OFFICER">Oficial de caja</option>
-                    <option value="BUSINESS_OFFICER">Oficial de negocios</option>
+                  <select aria-label="Función operativa" aria-describedby="edit-function-help" name="operationalType" [(ngModel)]="operationalTypeDraft"
+                    [disabled]="!canManageOperationalProfile || loadingOperationalProfile">
+                    <ng-container *ngTemplateOutlet="operationalOptions" />
                   </select>
-                  <small>Define la función que desempeña el usuario dentro de la operación. Los roles y permisos se gestionan por separado.</small>
+                  <ng-container *ngTemplateOutlet="operationalHelp; context: {$implicit: 'edit-function-help'}" />
                   @if (!canManageOperationalProfile) {
-                    <small>Necesitas permiso de Caja para cambiar el tipo de usuario.</small>
+                    <small>Necesitas autorización para administrar la función operativa correspondiente.</small>
                   }
                 </label>
 
@@ -629,6 +641,7 @@
                     }
                   }
 
+                  @if(operationalTypeDraft === 'CASHIER' || operationalTypeDraft === 'CASH_OFFICER'){<p class="profile-note">Esta función no asigna una caja ni una bóveda. Sus asignaciones y requisitos se gestionan desde Caja.</p>}
                   @if (operationalTypeDraft === 'CASHIER') {
                     <dl class="profile-facts">
                       <div><dt>Código de cajero</dt><dd>{{ operationalProfile?.cashierCode || 'Se asignará automáticamente al guardar' }}</dd></div>
@@ -679,7 +692,7 @@
                     <div class="form-grid nested assignment-settings">
                         <p class="assignment-destination full">
                           <span>Sucursal de trabajo</span>
-                          <strong>{{ selectedPrimaryBranch?.name || 'Selecciona la sucursal principal' }}</strong>
+                          <strong>{{ selectedPrimaryBranch?.name || editingMember.primaryBranchName || 'Sin sucursal principal' }}</strong>
                           <small>La sucursal es obligatoria para esta función.</small>
                         </p>
                         <label>Vigencia desde
@@ -709,12 +722,12 @@
                     <div class="form-grid nested assignment-settings">
                         <p class="assignment-destination">
                           <span>Sucursal de trabajo</span>
-                          <strong>{{ selectedPrimaryBranch?.name || 'Selecciona la sucursal principal' }}</strong>
+                          <strong>{{ selectedPrimaryBranch?.name || editingMember.primaryBranchName || 'Sin sucursal principal' }}</strong>
                         </p>
-                        <label>Moneda de la bóveda
+                        @if(!editingOperationalOnly){<label>Moneda de la bóveda
                           <input type="text" name="officerCurrency" [ngModel]="selectedOfficerBranchCurrency" readonly disabled>
                           <small>La define la sucursal, no se elige por usuario.</small>
-                        </label>
+                        </label>}
                         <label>Vigencia desde
                           <input type="date" name="officerEffectiveFrom" [(ngModel)]="officerAssignmentDraft.effectiveFrom">
                         </label>
@@ -731,7 +744,7 @@
                   }
 
                   @if (operationalTypeDraft === 'BUSINESS_OFFICER') {
-                    <p class="profile-note">Puede recibir cartera. Esta función no concede permisos.</p>
+                    <p class="profile-note">Puede recibir cartera. Esta función no concede permisos. Para preparar su acceso, en Roles y permisos → Nuevo rol está disponible el perfil inicial Oficial de negocios; revísalo antes de asignarlo.</p>
                     <div class="form-grid nested assignment-settings">
                       <label>Vigencia desde *
                         <input type="date" name="businessOfficerEffectiveFrom" [(ngModel)]="cashierAssignmentDraft.effectiveFrom">
@@ -759,7 +772,7 @@
                   @if (workplaceBlocker) {
                     <p class="form-warning">{{ workplaceBlocker }}</p>
                   } @else {
-                    <p class="profile-note">Sucursal y función se aplicarán con el botón Guardar cambios.</p>
+                    <p class="profile-note">{{editingOperationalOnly ? 'La función se aplicará al confirmar Guardar función. La sucursal se conserva.' : 'Sucursal y función se aplicarán con el botón Guardar cambios.'}}</p>
                   }
                 }
 
@@ -782,6 +795,7 @@
                 }
               </section>
 
+              @if(!editingOperationalOnly){
               <section class="profile-section roles full">
                 <header>
                   <strong>2. Roles y permisos</strong>
@@ -799,21 +813,7 @@
                   </select>
                 </label>
 
-                <div class="role-options">
-                  <strong>Roles adicionales</strong>
-                  <small>Por ejemplo Cajero + Servicio al cliente, o Administrador + Auditor.</small>
-                  @for (role of roleOptions; track role.id) {
-                    @if (role.id !== editModel.roleId) {
-                      <label>
-                        <input type="checkbox"
-                          [checked]="editModel.additionalRoleIds.includes(role.id)"
-                          [disabled]="!canGrantRole(role)"
-                          (change)="toggleAdditionalRole(role.id, $event)">
-                        <span>{{ role.name }}</span>
-                      </label>
-                    }
-                  }
-                </div>
+                <p>Los roles adicionales se administran desde «Ver detalles → Roles asignados», con altas y bajas individuales. Se conservan al guardar otros datos del usuario.</p>
               </section>
               <label class="full">Horario asignado
                 <select name="editAccessScheduleId" [(ngModel)]="editModel.accessScheduleId">
@@ -842,11 +842,12 @@
                   <button type="button" class="button secondary" (click)="openMfaReset(editingMember)">Restablecer</button>
                 </div>
               }
+              }
               @if (editError) { <app-api-error class="form-error-block" [error]="editError" /> }
             </div>
             <div class="modal-actions">
               <button type="button" class="button secondary" (click)="closeEdit()">Cancelar</button>
-              <button class="button primary" [disabled]="updating || editForm.invalid">{{ updating ? 'Guardando…' : 'Guardar cambios' }}</button>
+              <button class="button primary" [disabled]="updating || editForm.invalid || (editingOperationalOnly && (loadingOperationalProfile || !operationalChangePending || !!workplaceBlocker))">{{ updating ? 'Guardando…' : editingOperationalOnly ? 'Guardar función' : 'Guardar cambios' }}</button>
             </div>
           </form>
         </section>

@@ -31,6 +31,8 @@ import type { AuditLog, AuditResponse,
   AuditGroup, AuditSection
 } from '../models/security.models';
 import { SessionService } from '../../../core/session.service';
+import { BranchSelectionService } from '../../../core/branch-selection.service';
+import { sodScopeAvailable } from '../domain/sod-supervision.logic';
 import { SecurityApiService } from '../data-access/security-api.service';
 import {
   auditActionLabel,
@@ -55,6 +57,7 @@ export class AuditPage implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly route = inject(ActivatedRoute);
   private readonly session = inject(SessionService);
+  private readonly branchSelection = inject(BranchSelectionService);
   @Input() actorId = '';
   @Input() actorName = '';
   @Input() embedded = false;
@@ -100,6 +103,8 @@ export class AuditPage implements OnInit {
       this.actorId = this.route.snapshot.queryParamMap.get('actorId') ?? '';
     }
     this.filters.actorId = this.actorId;
+    // La supervisión de funciones enlaza aquí con el identificador de la operación.
+    if (!this.embedded) this.filters.search = this.route.snapshot.queryParamMap.get('search') ?? '';
     /*
      * La sección de partida se decide antes de la primera consulta, con los
      * permisos que ya tiene la sesión. Decidirla con la respuesta obligaría a
@@ -111,6 +116,17 @@ export class AuditPage implements OnInit {
      */
     this.filters.section = this.availableSections[0]?.value ?? 'INTERNAL';
     this.load();
+  }
+
+  /**
+   * Enlace a la supervisión de funciones: es de toda la empresa, así que solo se ofrece con acceso a todas las
+   * sucursales y sin límite de cartera. El servidor lo vuelve a comprobar.
+   */
+  get canSeeSod(): boolean {
+    const session = this.session.session();
+    return sodScopeAvailable({
+      roleCode: session?.roleCode, permissions: session?.permissions, canViewAll: this.branchSelection.context()?.canViewAll
+    });
   }
 
   /** Secciones que esta sesión puede abrir, en orden de lectura. */

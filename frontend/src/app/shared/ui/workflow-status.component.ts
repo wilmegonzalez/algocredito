@@ -26,10 +26,12 @@ export interface WorkflowAction {
   imports: [RouterLink, StatusBadgeComponent],
   template: `
     <section class="workflow-status" [attr.data-tone]="tone">
-      <div class="workflow-row">
-        <span class="workflow-label">Estado</span>
-        <app-status-badge [value]="status" [label]="statusLabel" [tone]="statusTone" />
-      </div>
+      @if (showStatus) {
+        <div class="workflow-row">
+          <span class="workflow-label">Estado</span>
+          <app-status-badge [value]="status" [label]="statusLabel" [tone]="statusTone" />
+        </div>
+      }
       @if (reason) {
         <div class="workflow-row">
           <span class="workflow-label">Motivo</span>
@@ -88,6 +90,8 @@ export interface WorkflowAction {
 export class WorkflowStatusComponent {
   /** Código del estado (se traduce) o vacío si se usa `statusLabel`. */
   @Input() status = '';
+  /** Falso cuando la pantalla ya enseña el estado junto al título: no se nombra dos veces. */
+  @Input() showStatus = true;
   @Input() statusLabel = '';
   @Input() statusTone: StatusTone | null = null;
   /** Tono del bloque: el de la situación, no el del estado. */

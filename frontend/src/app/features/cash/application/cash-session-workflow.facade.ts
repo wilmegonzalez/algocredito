@@ -23,7 +23,9 @@ import {
   createCashMovementForm,
   isOwnerResponsibleForCashDetail,
   latestCashDifference,
-  missingCashDeclarationEvidence
+  missingCashDeclarationEvidence,
+  canFormalAdjust,
+  isCashOwner
 } from '../domain/cash-page.logic';
 import {
   denominationEntries,
@@ -90,6 +92,15 @@ export class CashSessionWorkflowFacade {
 
   private get isResponsibleDetail(): boolean {
     return this.detail?.session.responsibleUserId === this.session.session()?.user.id;
+  }
+
+  /** Si este usuario puede registrar un ajuste formal en la caja abierta. */
+  get canFormalAdjustDetail(): boolean {
+    return canFormalAdjust(
+      this.session.hasPermission('cash.reconciliation.approve-exception'),
+      this.isResponsibleDetail,
+      isCashOwner(this.session.session()?.role)
+    );
   }
 
   /** En la caja de otra persona solo cabe corregir con un ajuste formal. */

@@ -1,5 +1,103 @@
 # Invariantes — no romper
 
+## Depósitos por transferencia y cheque (189) —2026-11-10
+
+Registrar una transferencia o un cheque nunca acredita ni reserva: lo pendiente no es saldo ni disponible. Solo la
+confirmación de otra persona (sin excepción OWNER, también en la base) crea, en una transacción, el hecho
+`CUSTOMER_ACCOUNT_BANK_DEPOSIT` con dos líneas exactas (hoja del banco receptor y pasivo de depósitos), el crédito
+`BANK_TRANSFER_IN` o `CHECK_DEPOSIT` y su MOV. El banco receptor es de la sucursal y moneda de la cuenta. Una referencia
+por banco y un cheque (banco, cuenta, número) no se repiten entre los registros vivos. Rechazo, devolución y
+vencimiento no mueven dinero. Un reverso posterior reserva fondos al pedirse y lo aprueba otra persona; sin fondos es
+una incidencia sin dinero, nunca un sobregiro. Depósitos, reversos y comprobantes no se borran.
+
+## Reporte de movimientos: detalle y archivo iguales —2026-11-10
+
+El detalle y el archivo usan la misma consulta (`movementQuery`): mismas filas, mismo orden y mismo saldo posterior.
+El saldo posterior se calcula sobre todos los movimientos de la cuenta en el período antes de aplicar tipo y estado. El
+resumen solo admite filtros de cuenta. Consultar no escribe; exportar solo añade su bitácora con todos los filtros.
+
+## Comisión de mantenimiento (188) —2026-11-10
+
+Un cobro de comisión lo registra solo el ejecutor técnico `account_fee_executor_188()`, una vez por cuenta y mes cerrado,
+con el importe, la exención y el saldo al cierre que la base recalcula. Nunca deja la cuenta por debajo de su mínimo ni
+crea deuda: sin disponible, no se cobra y queda anotado. `FEE_DEBIT` exige su hecho `ACCOUNT_FEE_CHARGE` (pasivo contra
+`CUSTOMER_ACCOUNT_FEE_INCOME`) o, como compensación, el inverso de una devolución aprobada por otra persona. Tarifas,
+cobros, devoluciones y comprobantes no se borran; una tarifa nunca rige hacia atrás y la decide otra persona, sin
+excepción OWNER.
+
+## Cierre de cuentas con saldo —2026-11-10
+
+El saldo mínimo solo deja de exigirse para la cuenta cuyo cierre está `PROCESSING` (nunca llega al COMMIT) o `PENDING`
+con su reserva vigente por todo el saldo; nadie más lo evita. Un cierre `COMPLETED` exige la cuenta `CLOSED`. La entrega
+es siempre un retiro o una transferencia existentes, con sus reglas, aprobación y comprobantes. Un cierre no se borra
+ni cambia sus datos; hay un solo cierre abierto por cuenta.
+
+## Reporte de movimientos de cuentas —2026-11-10
+
+Cada movimiento cuenta en su fecha operativa; un reverso nunca resta en la fecha del original. Saldo inicial + neto =
+saldo final, ambos con las funciones canónicas de 162. Tipo y concepto salen de `movementKind`/`movementConcept`: un
+tipo de movimiento nuevo se clasifica ahí. El archivo es completo o 422; sin bitácora no hay archivo; la nota del
+operador no sale. Una pantalla que consulta con filtros cancela la consulta anterior antes de lanzar otra.
+
+## Versiones de productos de cuentas —2026-11-10
+
+Publicar una versión nunca cambia las cuentas abiertas ni las solicitudes pendientes: cada una usa la versión con la que
+se pidió (`product_version_id`). Toda regla nueva de producto se lee de la versión de la cuenta, nunca de la vigente.
+Una versión nueva parte de la vigente completa; un formulario que omita un campo lo pondría en null. Con
+`expectedVersion` distinto de la vigente no se escribe nada (409).
+
+## Inactividad de cuentas —2026-11-09
+
+La inactividad solo marca y avisa: no cambia estado, restricción, capacidades, saldos, intereses ni asientos. Su
+única definición es `account-dormancy.ts`; listado, filtros, totales, archivo y avisos la reutilizan. Solo cuenta la
+actividad del titular: un tipo de movimiento nuevo que inicie el titular debe añadirse ahí, y los automáticos
+(intereses, débitos automáticos) y las correcciones nunca cuentan. Un aviso de inactividad se revalida al entregar y
+lleva la fecha de inactividad en su clave; esas claves están en el patrón de recordatorios que protege la retención.
+
+## Reporte de saldos de cuentas —2026-11-09
+
+Listado, totales y exportación de cuentas usan la misma condición (`accountListCondition`) y los saldos de las
+funciones canónicas de 162; un reporte nuevo de cuentas no calcula saldos por su cuenta. Los totales van por moneda.
+El archivo es el resultado completo o un 422 que pide acotar, nunca un recorte silencioso; se audita en la misma
+transacción y sin bitácora no hay archivo. Sin `clients.view` no sale el nombre del titular; nunca sale su documento.
+
+## Supervisión de funciones —2026-11-09
+
+El informe SoD solo lee: no escribe, no bloquea ni cambia políticas. Exige alcance de toda la empresa y sin cartera, y
+omite (y dice) los controles de dominios sin permiso. Un ejecutor técnico nunca cuenta como «misma persona»; un actor
+ausente es «sin evidencia», nunca «separadas». Un control nuevo entra solo si sus actores salen de columnas escritas por
+el flujo, no de la bitácora.
+
+## Ajuste formal de Caja —2026-11-09
+
+Nadie ajusta formalmente la gaveta de la que es responsable, salvo el propietario (F2, autorizado). Es una restricción
+de identidad, como la revisión de diferencias: combinar roles no la relaja. Las compensaciones que crea el sistema no
+pasan por esta regla.
+
+## Pagar cuentas por pagar —2026-11-09
+
+Toda vía que acredite banco o Caja para pagar un gasto exige `accounting.journal.post`: pago posterior por banco, pago
+por Caja y registro de un gasto ya pagado. Una vía nueva de pago comprueba el mismo permiso en el backend (C-07).
+
+## Diálogos largos —2026-11-08
+
+Un diálogo con contenido largo usa `form-modal` + `panel-body`; nunca un alto calculado a mano para el cuerpo
+(`calc(88vh - Npx)`): si no coincide con cabecera y pie, el final del contenido queda bajo el pie y no se alcanza.
+
+## Saldo de la ficha del préstamo —2026-11-08
+
+`balance` (servidor) y la suma de lo pendiente de las cuotas activas deben coincidir; lo comprueba
+`postgres-loan-overview-consistency`. Un dato de prueba que inserta pagos debe aplicarlos a cuotas, o la ficha se contradice.
+
+## Contenedor con scroll que también es rejilla —2026-11-07
+
+Un bloque que es rejilla y a la vez se desplaza con alto limitado usa `grid-auto-rows: max-content`: si no, sus filas se encogen al mínimo y una lista con scroll propio queda en 0. No arreglarlo con alturas fijas por campo.
+
+## Documentos incrustados y CSP —2026-11-07
+
+Un documento propio se incrusta con `srcdoc` y `sandbox=""`, nunca con `blob:` o `data:` en un `iframe`: la CSP de producción (`frame-src 'self'`) los bloquea. No relajar `frame-src` para un visor.
+Antes de cambiar un visor, probarlo con `E2E_EDGE_HEADERS=1`: el servidor de desarrollo no envía esa política.
+
 ## Privacidad del trabajo en navegador (R-03) —2026-11-06
 
 No guardar borradores sensibles ni nombres/referencias de expedientes recuperables entre
@@ -1540,3 +1638,13 @@ decisión administrativa de ahorro; debe constar explícitamente en la decisión
 Ningún actor público o rol de menor autoridad obtiene esa excepción. La revisión
 jurídica/documental, la elegibilidad y las operaciones financieras siguen siendo
 controles separados. No se modifican180, snapshots ni obligaciones históricas.
+
+## Extractos bancarios190
+
+Importar y sugerir correspondencias no mueve fondos. La confirmación asistida debe
+consumir evidencia única por empresa/banco/transacción en la misma transacción189
+que acredita; rollback financiero o de auditoría revierte el vínculo. Banco, moneda,
+importe, referencia y fecha deben corresponder; el reverso no libera evidencia para
+reacreditar. Sigue prohibida autoconfirmación, incluso OWNER. La evidencia no se
+reescribe ni elimina y permanece bajo FORCE RLS/sucursal; no acredita autenticidad
+bancaria por sí sola. Sin cambios de préstamos, fórmulas, intereses o asientos previos.

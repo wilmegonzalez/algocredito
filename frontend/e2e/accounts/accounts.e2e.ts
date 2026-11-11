@@ -541,8 +541,8 @@ test('160–171: producto, declaración, aprobación, número, firma, conflictos
   const confirmPay = page.getByRole('alertdialog');
   await expect(confirmPay).toContainText(number);
   const paid = page.waitForResponse(r => /\/api\/accounts\/[^/]+\/loan-payments$/.test(r.url()) && r.request().method() === 'POST');
-  // El recibo que se muestra, imprime y descarga es el HTML del backend; WebKit no deja leer el
-  // marco blob: aislado desde Playwright, así que el contenido se comprueba en esa respuesta.
+  // El recibo que se muestra, imprime y descarga es el HTML del backend; el contenido se comprueba en
+  // esa respuesta, la misma que el visor pone en su marco aislado.
   // Se lee en cuanto llega: Chromium puede descartar el cuerpo si se pide más tarde.
   // El recibo puede pedirse más de una vez (vista y marco): se guardan todos los cuerpos
   // legibles y se usa el primero que llegue; uno descartado por el navegador no cuenta.
@@ -607,6 +607,8 @@ test('160–171: producto, declaración, aprobación, número, firma, conflictos
   await expect(page.getByRole('main').getByRole('heading', {name:'Préstamos',exact:true})).toBeVisible();
   await page.getByRole('main').locator(`a[href="/prestamos/${seed.loan.loanId}"]:visible`).first().click();
   await expect(page).toHaveURL(new RegExp(`/prestamos/${seed.loan.loanId}$`));
+  // Los débitos automáticos viven en la pestaña Pagos del expediente.
+  await page.getByRole('tab', { name: /^Pagos/ }).click();
   const autodebit = page.getByTestId('autodebit-mandates');
   await expect(autodebit).toBeVisible();
   await autodebit.getByTestId('autodebit-register').click();

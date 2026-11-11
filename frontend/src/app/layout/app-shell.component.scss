@@ -104,7 +104,7 @@
     .user-meta { display: grid; min-width: 0; flex: 1; }
 
     .user-meta small { color: var(--nav-card-soft); font-size: 11px; margin-top: 2px; }
-    .workspace { grid-column: 2; width: 100%; min-width: 0; }
+    .workspace { container-type: inline-size; container-name: work-area; grid-column: 2; width: 100%; min-width: 0; }
     .topbar { height: 72px; position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 32px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--canvas) 94%, transparent); backdrop-filter: blur(12px); }
     /*
      * 2H-08: con la barra lateral visible (más de 900 px) la barra superior no cabía con un contexto de
@@ -115,8 +115,8 @@
     .top-actions { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 0 1 auto; }
     .context-chip { display: flex; align-items: center; gap: 10px; flex: 0 1 auto; min-width: 0; overflow: hidden; min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-neutral-surface); color: var(--text-neutral-muted); }
     .context-chip lucide-icon { display: grid; place-items: center; flex: 0 0 auto; color: var(--text-accent-strong); }
-    .context-part { display: grid; gap: 3px; min-width: 0; flex: 0 1 auto; line-height: 1.1; }
-    .context-part small { color: var(--text-neutral-soft); font-size: 9px; font-weight: 800; letter-spacing: .08em; line-height: 1; text-transform: uppercase; white-space: nowrap; }
+    .context-part { display: grid; gap: 3px; min-width: 0; overflow: hidden; flex: 0 1 auto; line-height: 1.1; }
+    .context-part small { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-neutral-soft); font-size: 9px; font-weight: 800; letter-spacing: .08em; line-height: 1; text-transform: uppercase; white-space: nowrap; }
     .context-part strong { color: var(--text-neutral-strong); font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .branch-picker { display: grid; flex: 0 1 230px; gap: 4px; min-width: 170px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-neutral-surface); }
     .branch-picker > span { color: var(--text-neutral-soft); font-size: 9px; font-weight: 800; letter-spacing: .12em; line-height: 1; }
@@ -196,3 +196,18 @@
 
 // The navigation belongs to the shared visual system as well.
 @include experience.sidebar;
+
+/* Responder al ancho del área de trabajo, también cuando el zoom reduce su espacio real. */
+@media (min-width: 521px) {
+  @container work-area (max-width: 720px) {
+    .topbar { height: auto; min-height: 72px; flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
+    .topbar app-global-search { flex: 1 1 0; min-width: 0; }
+    .top-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+    .context-chip { flex: 1 1 100%; order: -1; }
+  }
+}
+@container work-area (max-width: 300px) {
+  .topbar { height: auto; min-height: 72px; flex-wrap: wrap; gap: 8px; padding: 12px; }
+  .topbar app-global-search { flex: 1 1 0; min-width: 0; }
+  .top-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+}

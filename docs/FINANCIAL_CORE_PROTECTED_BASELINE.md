@@ -10,6 +10,52 @@ que contenga el diff acumulado; el inventario registra `releaseCommit: null`.
 `sourceHead` identifica únicamente el HEAD de procedencia, no un commit que
 contenga las correcciones certificadas sin commit.
 
+## Extensión autorizada — evidencia bancaria190 —2026-11-11
+
+Autorización expresa: persistencia de extractos y vínculos, migración secuencial y
+adaptación puntual de confirmación189. Cuatro tablas nuevas con RLS/inmutabilidad;
+ningún SQL financiero anterior se reemplaza. El servicio189 consume la evidencia
+en su misma transacción, manteniendo autor distinto, idempotencia, controles y
+comprobantes. Importar/revisar no acredita. Préstamos, cálculos, importes e historia
+existentes intactos. PostgreSQL completo1634PASS/0FAIL/8SKIP; runtime11/11 (incluye
+vencimiento, autorización, auditoría fallida, consumo único y concurrencia), backend
+1175PASS, frontend1790/1790, E2E Chromium/WebKit6/6. Solo evidencia local; no aplica
+190 a persistente ni certifica producción o compatibilidad Admin190.
+[Contrato, migración y límites](../backend/docs/accounts/BANK_STATEMENT_ASSISTANCE.md).
+
+## Extensión autorizada — depósitos por transferencia y cheque (189) —2026-11-10
+
+Autorización expresa del propietario (fases 1–4 del diseño, una sola migración, solo local): tipos de movimiento
+`BANK_TRANSFER_IN` y `CHECK_DEPOSIT`, operación contable `CUSTOMER_ACCOUNT_BANK_DEPOSIT` (débito a la hoja del banco
+receptor, crédito al pasivo de depósitos) y ampliación de las guardas del pasivo, del banco, de los comprobantes MOV, de
+la reserva de reversos y del contrato 173, cada una con su texto de 188 más el caso nuevo. Nada cambia para las
+operaciones existentes; sin cambios de préstamos, intereses, comisiones, Caja ni cierres. Resultado de PostgreSQL
+completo: 1633 PASS / 0 FAIL / 8 SKIP (las ocho requieren el superusuario desechable o el volumen opcional), P0 y Financial E2E incluidos; las listas de tipos habilitados de 162 y 164 añaden los dos tipos nuevos, como hizo 188 con FEE_DEBIT. No certifica producción ni aplica 189 a bases persistentes.
+
+## Extensión autorizada — comisión de mantenimiento (188) —2026-11-10
+
+Autorización expresa del propietario: cuenta de ingreso nueva (`CUSTOMER_ACCOUNT_FEE_INCOME`), hecho contable de comisión
+(`ACCOUNT_FEE_CHARGE`), guardas del subledger para `FEE_DEBIT` y migración 188, solo local. Las funciones protegidas que
+validan orígenes, líneas, pasivo y números MOV se reemplazan con su texto de 173 más el caso de la comisión; nada cambia
+para las operaciones existentes. Sin cambios de préstamos, intereses, Caja ni cierres. Resultado de PostgreSQL completo:
+1623 PASS / 0 FAIL / 6 SKIP (las seis requieren el superusuario desechable), P0 y Financial E2E incluidos. No certifica producción ni aplica 188 a bases persistentes.
+
+## Extensión autorizada — cierre con saldo y saldo mínimo (187) —2026-11-10
+
+Autorización expresa del propietario: solo el retiro o la transferencia con que se cierra una cuenta pueden llevarla
+por debajo del saldo mínimo, hasta 0.00. Nueva migración 187; la guarda del subledger 169 no se modifica, solo
+`customer_account_minimum_balance_162`. Retiro, transferencia e intereses se reutilizan separando funciones sin cambiar
+su comportamiento; sin cambios de importes, asientos, cargos ni historia. PostgreSQL completo 1620 PASS / 0 FAIL / 4 SKIP (las cuatro que requieren el superusuario desechable), P0 y Financial E2E incluidos, P0 y
+Financial E2E incluidos. READY/PROTECTED local en este alcance; no certifica producción ni aplica 187 a bases
+persistentes.
+
+## Recertificación local de ajuste formal de Caja (C-07 / F2) —2026-11-09
+
+Autorización expresa del propietario («Sí, corrige F2»): nadie ajusta formalmente la gaveta de la que responde, salvo
+`OWNER`. Cambia quién puede corregir, no importes, denominaciones, asientos, cierres ni schema. RED 3/5 → GREEN 5/5 con rol
+runtime. PostgreSQL completo 1578 PASS/0 FAIL/0 SKIP, P0-1…P0-4 y Financial E2E incluidos; ninguna suite protegida
+cambió. FINANCIAL CORE READY/PROTECTED en este alcance local; no certifica producción. [Detalle](SOD_C07_AUDIT.md#f2-corregida-con-autorización-2026-11-09).
+
 ## Recertificación local de custodia de caja (D-6) —2026-11-06
 
 Autorización expresa del propietario: el efectivo entra y sale de una caja solo por quien responde por ella, también frente a `OWNER` y revisores. Cambia quién puede operar, no importes,

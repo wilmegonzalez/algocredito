@@ -60,7 +60,7 @@ export async function seedAccountsUi(sql: PoolClient, tenantId: string, ownerId:
   await sql.query(`INSERT INTO users(id,name,username,email,password_hash) VALUES($1,'Aprobadora de cuentas',$2,$3,$4)`,
     [approverId, approver.username, `${approverId}@example.test`, await bcrypt.hash(approver.password, 10)]);
   await sql.query(`INSERT INTO roles(id,tenant_id,code,name,permissions) VALUES($1,$2,'ACCOUNTS_APPROVER','Aprobación de cuentas',
-    ARRAY['dashboard.view','clients.view','clients.approve','accounts.view','accounts.approve','accounts.reversals.approve','accounts.deposits.approve','accounts.transfers.approve','accounts.autodebit.approve']::text[])`, [roleId, tenantId]);
+    ARRAY['dashboard.view','clients.view','clients.approve','accounts.view','accounts.approve','accounts.reversals.approve','accounts.deposits.approve','accounts.transfers.approve', 'accounts.autodebit.approve'${process.env.BANK_STATEMENT_E2E === '1' ? ", 'accounting.view'" : ''}]::text[])`, [roleId, tenantId]);
   await sql.query(`INSERT INTO memberships(tenant_id,user_id,role,role_id) VALUES($1,$2,'CUSTOM',$3)`, [tenantId, approverId, roleId]);
   // Coincidencia objetiva: la ficha laboral del aprobador comparte cédula con otro cliente.
   await sql.query(`INSERT INTO clients(id,tenant_id,first_name,last_name,phone,created_by,reviewed_by,reviewed_at,approval_status,status,
@@ -186,6 +186,10 @@ export async function seedAccountsIntegrationUi(tenantId: string, ownerId: strin
         policy_version_id,policy_snapshot,origin_branch_id,servicing_branch_id,document_type,document_number)
       SELECT $1,$2,'Carla','Sincuenta','8095550170',$3,$3,now(),'APPROVED','ACTIVE',current_policy_version_id,'{}',$4,$4,'CEDULA','40212345679'
         FROM organizations WHERE id=$2`, [plainClientId, tenantId, ownerId, main.id]);
+    // 189: un banco de la sucursal ligado a su hoja del mayor, receptor de transferencias y cheques.
+    await sql.query(`INSERT INTO accounting_bank_accounts(tenant_id,branch_id,name,currency,gl_account_id,created_by)
+      SELECT $1,$2,'Banco del harness','DOP',id,$3 FROM accounting_chart_of_accounts WHERE tenant_id=$1 AND code='1120'`,
+    [tenantId, main.id, ownerId]);
     return { main, approverId, viewer, plainClientId };
   });
   const branch = { mode: 'ALL' as const, branchId: null, canViewAll: true, allowedBranchIds: [context.main.id],

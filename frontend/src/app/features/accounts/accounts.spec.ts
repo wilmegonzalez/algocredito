@@ -11,6 +11,7 @@ import type { AccountsAvailability, CustomerAccount, CustomerAccountDetail, Comp
 import { AccountsPage } from './pages/accounts.page';
 import { AccountDetailPage } from './pages/account-detail.page';
 import { ClientAccountsPanelComponent } from './components/client-accounts-panel.component';
+import { BrowserFileService } from '../../shared/services/browser-file.service';
 
 /** Cuentas de Clientes, fase 1: la UI refleja capacidades del backend y nunca ofrece dinero. */
 const MONEY_WORDS = /depositar|retirar|transferir|pagar desde|abonar|ajustar saldo|editar saldo/i;
@@ -45,18 +46,25 @@ function account(overrides: Partial<CustomerAccount> = {}): CustomerAccount {
 describe('Cuentas de Clientes', () => {
   let api: jasmine.SpyObj<AccountsApi>;
   let permissions: string[];
-  const confirmation = { askReason: jasmine.createSpy('askReason') };
+  const confirmation = { askReason: jasmine.createSpy('askReason'), ask: jasmine.createSpy('ask') };
   const toast = { success: jasmine.createSpy('success'), error: jasmine.createSpy('error'), info: jasmine.createSpy('info') };
 
   beforeEach(() => {
     permissions = ['clients.view', 'accounts.view', 'accounts.open', 'accounts.approve', 'accounts.manage', 'accounts.products.manage', 'organization.manage'];
-    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['enablementOverview', 'openingContext', 'accountInterest', 'pendingInterestTerms', 'pendingInterestReversals', 'productInterestTerms', 'autoDebitMandates', 'autoDebitSettings', 'autoDebitExecutions', 'autoDebitAlerts', 'operations', 'statement', 'issuedStatements', 'movements', 'holds', 'placeHold', 'releaseHold', 'deposits', 'withdrawals', 'pendingWithdrawals', 'transfers', 'pendingTransfers', 'pendingTransferReversals', 'accountLoanPayments', 'pendingLoanPayments', 'availability', 'terminology', 'saveTerminology', 'products', 'accounts',
-      'account', 'requestOpening', 'decide', 'restrict', 'createProduct', 'changeProductStatus', 'clientAccounts', 'affiliations',
+    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['enablementOverview', 'openingContext', 'accountInterest', 'accountFees', 'pendingFeeTerms', 'pendingFeeRefunds', 'accountBankDeposits', 'pendingBankDeposits', 'pendingBankDepositReversals', 'pendingInterestTerms', 'pendingInterestReversals', 'productInterestTerms', 'autoDebitMandates', 'autoDebitSettings', 'autoDebitExecutions', 'autoDebitAlerts', 'operations', 'statement', 'issuedStatements', 'movements', 'holds', 'placeHold', 'releaseHold', 'deposits', 'withdrawals', 'closings', 'pendingWithdrawals', 'transfers', 'pendingTransfers', 'pendingTransferReversals', 'accountLoanPayments', 'pendingLoanPayments', 'availability', 'terminology', 'saveTerminology', 'products', 'accounts', 'accountsSummary', 'exportAccounts', 'accountMovementsSummary', 'exportAccountMovements',
+      'account', 'requestOpening', 'decide', 'restrict', 'createProduct', 'product', 'publishVersion', 'changeProductStatus', 'clientAccounts', 'affiliations',
       'createAffiliation', 'endAffiliation', 'approvedClients', 'compliance', 'prepareCompliance', 'reviewCompliance']);
     api.openingContext.and.returnValue(of({clientId:'c-1',branchName:'Principal',items:[{productId:'p-1',eligible:true,code:null,message:null}],capacity:{used:0,limit:500,remaining:500,canRequest:true}}));
     api.productInterestTerms.and.returnValue(of({product:{id:'p-1',name:'Ahorro',accruesInterest:false},today:'2026-10-23',current:null,scheduled:[],pending:[],history:[],capabilities:{canRequest:false,canApprove:false}}));
     // 171: débitos automáticos sin mandatos ni configuración en estas pruebas.
     // 173: producto sin intereses y sin pendientes de intereses en estas pruebas.
+    api.accountFees.and.returnValue(of({ terms: null, total: 0, page: 1, pageSize: 12, items: [] }));
+    api.pendingFeeTerms.and.returnValue(of({ items: [] }));
+    api.pendingFeeRefunds.and.returnValue(of({ items: [] }));
+    // 189: sin depósitos bancarios en estas pruebas.
+    api.accountBankDeposits.and.returnValue(of({ total: 0, page: 1, pageSize: 10, inTransit: { count: 0, amount: '0.00' }, items: [] }));
+    api.pendingBankDeposits.and.returnValue(of({ items: [] }));
+    api.pendingBankDepositReversals.and.returnValue(of({ items: [] }));
     api.accountInterest.and.returnValue(of({ accountId: 'acc-1', currency: 'DOP', today: '2026-10-23', remunerated: false,
       firstAccrualDay: null, currentTerms: null, nextTerms: null, creditedTotal: '0.00', lastCreditedOn: null, accruedPending: '0.00',
       estimatedSinceLastAccrual: '0.00', estimatedFrom: null, nextCreditDate: null, blocked: null, history: [], total: 0, page: 1,
@@ -80,6 +88,7 @@ describe('Cuentas de Clientes', () => {
       requiresAffiliation: false, affiliationType: null, minDueDiligenceLevel: null, requiresIdentityDocument: true,
       requiresOpeningApproval: true, maxAccountsPerClient: null, minOpeningAmount: null, minBalance: null,
       maxWithdrawalPerOperation: null, maxWithdrawalPerDay: null, dualControlThreshold: null, dormancyDays: null }] }));
+    api.accountsSummary.and.returnValue(of({ totals: [] }));
     api.accounts.and.callFake((filters?: { status?: string }) => of({ items: filters?.status === 'PENDING_APPROVAL' ? [account()] : [account()],
       total: 1, page: 1, pageSize: 25, monetaryOperations: 'NOT_IMPLEMENTED' as const }));
     api.movements.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20, balanceSource: 'SUBLEDGER' as const,
@@ -89,13 +98,14 @@ describe('Cuentas de Clientes', () => {
     api.issuedStatements.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 10 }));
     api.deposits.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 10 }));
     api.withdrawals.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 10 }));
+    api.closings.and.returnValue(of({ items: [] }));
     api.transfers.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 10 }));
     api.pendingTransfers.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20 }));
     api.accountLoanPayments.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 10 }));
     api.pendingLoanPayments.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20 }));
     api.pendingTransferReversals.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20 }));
     api.pendingWithdrawals.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20 }));
-    confirmation.askReason.calls.reset(); toast.success.calls.reset(); toast.error.calls.reset();
+    confirmation.askReason.calls.reset(); confirmation.ask.calls.reset(); toast.success.calls.reset(); toast.error.calls.reset();
     TestBed.configureTestingModule({
       imports: [AccountsPage, AccountDetailPage, ClientAccountsPanelComponent],
       providers: [provideRouter([]),
@@ -107,6 +117,46 @@ describe('Cuentas de Clientes', () => {
     });
   });
   afterEach(() => TestBed.resetTestingModule());
+
+  it('reporte de saldos: totales por moneda del resultado filtrado, sin repetirlos al paginar', () => {
+    api.accountsSummary.and.returnValue(of({ totals: [{ currency: 'DOP', accounts: 4, activeAccounts: 2, ledgerBalance: '1700.50', heldBalance: '100.00' }] }));
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); const page = f.componentInstance;
+    const totals = f.nativeElement.querySelector('[data-testid="accounts-totals"]');
+    expect(totals.textContent).toContain('1,700.50 DOP');
+    expect(totals.textContent).toContain('4 cuentas');
+    expect(totals.textContent).toContain('2 activas');
+    expect(totals.textContent).toContain('retenido 100.00');
+    page.filters.status = 'ACTIVE'; page.filters.search = '  Ana  '; page.applyFilters();
+    expect(api.accountsSummary).toHaveBeenCalledWith({ status: 'ACTIVE', activity: '', search: 'Ana' });
+    const calls = api.accountsSummary.calls.count();
+    page.page(1);
+    expect(api.accountsSummary.calls.count()).toBe(calls);
+  });
+
+  it('reporte de saldos: exporta el mismo filtro, solo con reports.export, y explica un conjunto demasiado grande', async () => {
+    let f = TestBed.createComponent(AccountsPage); f.detectChanges();
+    expect(f.nativeElement.querySelector('[data-testid="accounts-export"]')).toBeNull();
+    TestBed.resetTestingModule();
+    permissions = [...permissions, 'reports.export'];
+    TestBed.configureTestingModule({ imports: [AccountsPage], providers: [provideRouter([]), { provide: AccountsApi, useValue: api },
+      { provide: SessionService, useValue: { hasPermission: (p: string) => permissions.includes(p) } },
+      { provide: ConfirmationService, useValue: confirmation }, { provide: ToastService, useValue: toast },
+      { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({}) }, queryParamMap: of(convertToParamMap({})) } }] });
+    const files = TestBed.inject(BrowserFileService); spyOn(files, 'download');
+    f = TestBed.createComponent(AccountsPage); f.detectChanges(); const page = f.componentInstance;
+    const blob = new Blob(['csv'], { type: 'text/csv' });
+    api.exportAccounts.and.returnValue(of(blob));
+    page.filters.status = 'ACTIVE'; f.nativeElement.querySelector('[data-testid="accounts-export"]').click();
+    expect(api.exportAccounts).toHaveBeenCalledWith({ status: 'ACTIVE', activity: '', search: '' });
+    expect(files.download).toHaveBeenCalledWith(blob, jasmine.stringMatching(/^saldos-cuentas-\d{4}-\d{2}-\d{2}\.csv$/));
+    const tooLarge = new Blob([JSON.stringify({ code: 'ACCOUNTS_EXPORT_TOO_LARGE', message: 'x' })], { type: 'application/json' });
+    api.exportAccounts.and.returnValue(throwError(() => ({ status: 422, error: tooLarge })));
+    page.exportAccounts();
+    for (let tick = 0; tick < 50 && !page.exportError; tick++) await new Promise(resolve => setTimeout(resolve, 5));
+    f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
+    expect(f.nativeElement.querySelector('.accounts-export-error').textContent).toContain('demasiadas cuentas');
+    expect(page.exporting).toBeFalse();
+  });
 
   it('3B: no ofrece productos sin autorización regulatoria', () => {
     api.availability.and.returnValue(of(availability(true, false)));
@@ -343,6 +393,177 @@ describe('Cuentas de Clientes', () => {
     expect(api.createProduct.calls.argsFor(0)[2].requiresOpeningApproval).toBeTrue();
   });
 
+  it('listado y totales: una respuesta tardía de un filtro anterior no pisa la del filtro nuevo', () => {
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); const page = f.componentInstance;
+    const oldList = new Subject<any>(), oldTotals = new Subject<any>();
+    api.accounts.and.returnValues(oldList, of({ items: [], total: 0, page: 1, pageSize: 25, monetaryOperations: 'NOT_IMPLEMENTED' as const }));
+    api.accountsSummary.and.returnValues(oldTotals, of({ totals: [] }));
+    page.loadAccounts();
+    page.filters.activity = 'DORMANT'; page.loadAccounts();
+    oldList.next({ items: [account()], total: 1, page: 1, pageSize: 25, monetaryOperations: 'NOT_IMPLEMENTED' });
+    oldTotals.next({ totals: [{ currency: 'DOP', accounts: 1, activeAccounts: 1, ledgerBalance: '10.00', heldBalance: '0.00' }] });
+    expect(page.accounts!.items.length).toBe(0);
+    expect(page.totals).toEqual([]);
+  });
+
+  // --- Nueva versión de producto -------------------------------------------------------
+  const vigente = () => ({ id: 'p-1', code: 'AHO-01', productType: 'SAVINGS_DEMAND' as const, productTypeLabel: 'Ahorro a la vista',
+    status: 'ACTIVE' as const, currentVersion: 3, regulatoryClass: 'DEPOSIT_TAKING', family: 'AHO', name: 'Ahorro', description: 'Cuenta base',
+    currency: 'DOP', requiresAffiliation: false, affiliationType: null, minDueDiligenceLevel: 'STANDARD' as const, requiresIdentityDocument: true,
+    requiresOpeningApproval: true, maxAccountsPerClient: 2, minOpeningAmount: '100.00', minBalance: '500.00',
+    maxWithdrawalPerOperation: '10000.00', maxWithdrawalPerDay: '50000.00', dualControlThreshold: '20000.00', dormancyDays: 365,
+    transfersEnabled: true, maxTransferPerOperation: null, maxTransferPerDay: '1000.00', transferApprovalThreshold: null,
+    loanPaymentsEnabled: true, loanPaymentApprovalThreshold: '3000.00', loanAutodebitEnabled: true });
+  const versionPage = () => {
+    api.products.and.returnValue(of({ items: [vigente()] }));
+    api.product.and.returnValue(of({ ...vigente(), versions: [
+      { version: 3, name: 'Ahorro', changeReason: 'Límites de retiro', createdAt: '2026-11-01T10:00:00Z', createdByName: 'Ana Admin' },
+      { version: 1, name: 'Ahorro', changeReason: 'Configuración inicial del producto', createdAt: '2026-10-01T10:00:00Z', createdByName: null }] }));
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges();
+    f.componentInstance.settingsMode = true; f.componentInstance.tab = 'products';
+    f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
+    return f;
+  };
+
+  it('nueva versión: parte de la vigente, no publica sin cambios y conserva todo lo que no se toca', () => {
+    const f = versionPage(); const page = f.componentInstance;
+    const button = f.nativeElement.querySelector('[data-testid="product-version"]') as HTMLButtonElement;
+    expect(button.textContent).toContain('Nueva versión');
+    button.click(); f.detectChanges();
+    const form = page.productForm!;
+    expect(form.mode).toBe('version');
+    expect(form.expectedVersion).toBe(3);
+    expect(form.minBalance).toBe('500.00');
+    expect(form.changeReason).toBe('');
+    expect(page.productUnchanged).toBeTrue();
+    const dialog = f.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialog.textContent).toContain('Nueva versión');
+    expect(dialog.textContent).toContain('solicitudes pendientes conservan la versión con la que se pidieron');
+    expect(dialog.querySelector('[data-testid="product-code"]')).toBeNull();
+    expect(dialog.querySelector('[data-testid="product-unchanged"]')).not.toBeNull();
+    expect((dialog.querySelector('[data-testid="product-save"]') as HTMLButtonElement).textContent).toContain('Publicar versión 4');
+    expect(dialog.querySelector('[data-testid="product-version-history"]')!.textContent).toContain('Ana Admin');
+    page.saveProduct();
+    expect(api.publishVersion).not.toHaveBeenCalled();
+
+    form.dormancyDays = 180; form.changeReason = 'Plazo de inactividad más corto';
+    expect(page.productUnchanged).toBeFalse();
+    api.publishVersion.and.returnValue(of({ ...vigente(), currentVersion: 4, dormancyDays: 180 }));
+    page.saveProduct();
+    const [id, input, expected] = api.publishVersion.calls.mostRecent().args;
+    expect(id).toBe('p-1'); expect(expected).toBe(3);
+    expect(input).toEqual(jasmine.objectContaining({ dormancyDays: 180, changeReason: 'Plazo de inactividad más corto',
+      minOpeningAmount: '100.00', minBalance: '500.00', maxWithdrawalPerOperation: '10000.00', maxWithdrawalPerDay: '50000.00',
+      dualControlThreshold: '20000.00', minDueDiligenceLevel: 'STANDARD', maxAccountsPerClient: 2, description: 'Cuenta base',
+      transfersEnabled: true, maxTransferPerDay: '1000.00', loanPaymentsEnabled: true, loanPaymentApprovalThreshold: '3000.00',
+      loanAutodebitEnabled: true, requiresOpeningApproval: true }));
+    expect(toast.success.calls.mostRecent().args[0]).toContain('Versión 4 de AHO-01 publicada');
+    expect(page.productForm).toBeNull();
+  });
+
+  it('nueva versión: si otra persona publicó antes, bloquea publicar y permite partir de la vigente', () => {
+    const f = versionPage(); const page = f.componentInstance;
+    page.newVersion(page.products[0]!);
+    page.productForm!.minBalance = '0.00'; page.productForm!.changeReason = 'Sin saldo mínimo';
+    api.publishVersion.and.returnValue(throwError(() => ({ status: 409, error: { code: 'ACCOUNT_PRODUCT_VERSION_STALE',
+      message: 'Otra persona publicó la versión 4 de este producto mientras lo editabas.' } })));
+    page.saveProduct(); f.detectChanges();
+    expect(page.productStale).toBeTrue();
+    expect(page.productError).toContain('Otra persona publicó');
+    const dialog = f.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
+    expect((dialog.querySelector('[data-testid="product-save"]') as HTMLButtonElement).disabled).toBeTrue();
+    page.saveProduct();
+    expect(api.publishVersion).toHaveBeenCalledTimes(1);
+    api.product.and.returnValue(of({ ...vigente(), currentVersion: 4, minBalance: '800.00', versions: [] }));
+    (dialog.querySelector('[data-testid="product-version-reload"]') as HTMLButtonElement).click(); f.detectChanges();
+    expect(page.productStale).toBeFalse();
+    expect(page.productForm!.expectedVersion).toBe(4);
+    expect(page.productForm!.minBalance).toBe('800.00');
+    expect(page.productForm!.changeReason).toBe('');
+  });
+
+  it('nueva versión: cerrar con cambios pide confirmación; sin cambios cierra directamente', async () => {
+    const f = versionPage(); const page = f.componentInstance;
+    page.newVersion(page.products[0]!);
+    await page.closeProduct();
+    expect(confirmation.ask).not.toHaveBeenCalled();
+    expect(page.productForm).toBeNull();
+    page.newVersion(page.products[0]!); page.productForm!.maxAccountsPerClient = 5;
+    confirmation.ask.and.resolveTo(false);
+    await page.closeProduct();
+    expect(confirmation.ask).toHaveBeenCalledTimes(1);
+    expect(page.productForm).not.toBeNull();
+    confirmation.ask.and.resolveTo(true);
+    await page.closeProduct();
+    expect(page.productForm).toBeNull();
+  });
+
+  it('nueva versión: sin permiso de productos o sin habilitación comercial no se ofrece', () => {
+    api.availability.and.returnValue(of(availability(false)));
+    const f = versionPage();
+    expect(f.componentInstance.canVersion(f.componentInstance.products[0]!)).toBeFalse();
+    expect(f.nativeElement.querySelector('[data-testid="product-version"]')).toBeNull();
+    f.componentInstance.newVersion(f.componentInstance.products[0]!);
+    expect(f.componentInstance.productForm).toBeNull();
+  });
+
+  it('producto nuevo: los límites de saldo y retiros se envían como texto exacto, vacíos sin límite', () => {
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); const page = f.componentInstance;
+    api.createProduct.and.returnValue(of({ ...(page.products[0]!), code: 'AHO-05' }));
+    page.newProduct(); Object.assign(page.productForm!, { code: 'AHO-05', name: 'Ahorro con límites', minBalance: ' 250.50 ',
+      dualControlThreshold: '15000', maxWithdrawalPerDay: '' });
+    page.saveProduct();
+    const input = api.createProduct.calls.mostRecent().args[2];
+    expect(input.minBalance).toBe('250.50');
+    expect(input.dualControlThreshold).toBe('15000');
+    expect(input.maxWithdrawalPerDay).toBeNull();
+    expect(input.minOpeningAmount).toBeNull();
+  });
+
+  it('inactividad: el producto nuevo envía los días y sin ellos queda sin seguimiento', () => {
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); const page = f.componentInstance;
+    api.createProduct.and.returnValue(of({ ...(page.products[0]!), code: 'AHO-03' }));
+    page.newProduct(); page.productForm!.code = 'AHO-03'; page.productForm!.name = 'Ahorro con seguimiento';
+    page.productForm!.dormancyDays = 365; page.saveProduct();
+    expect(api.createProduct.calls.mostRecent().args[2].dormancyDays).toBe(365);
+    page.newProduct(); page.productForm!.code = 'AHO-04'; page.productForm!.name = 'Ahorro sin seguimiento'; page.saveProduct();
+    expect(api.createProduct.calls.mostRecent().args[2].dormancyDays).toBeNull();
+  });
+
+  it('inactividad: marca la fila, filtra en el servidor y la cuenta en los totales', () => {
+    api.accounts.and.returnValue(of({ items: [account({ id: 'acc-d', status: 'ACTIVE', activityState: 'DORMANT', lastCustomerActivityOn: '2026-05-01',
+      dormantOn: '2026-07-30' }), account({ id: 'acc-s', status: 'ACTIVE', activityState: 'APPROACHING', lastCustomerActivityOn: '2026-08-15' }),
+      account({ id: 'acc-a', status: 'ACTIVE', activityState: 'ACTIVE' })], total: 3, page: 1, pageSize: 25, monetaryOperations: 'NOT_IMPLEMENTED' as const }));
+    api.accountsSummary.and.returnValue(of({ totals: [{ currency: 'DOP', accounts: 3, activeAccounts: 3, dormantAccounts: 1, ledgerBalance: '0.00', heldBalance: '0.00' }] }));
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); const page = f.componentInstance;
+    const flags = [...f.nativeElement.querySelectorAll('[data-testid="account-activity"]')] as HTMLElement[];
+    expect(flags.map(flag => flag.textContent?.trim())).toEqual(['Inactiva', 'Próxima a inactividad']);
+    expect(flags[0]!.title).toContain('01/05/2026');
+    expect(f.nativeElement.querySelector('[data-testid="accounts-totals"]').textContent).toContain('1 inactiva');
+    page.filters.activity = 'DORMANT'; page.applyFilters();
+    expect(api.accounts).toHaveBeenCalledWith(jasmine.objectContaining({ activity: 'DORMANT', page: 1 }));
+    expect(api.accountsSummary).toHaveBeenCalledWith({ status: '', activity: 'DORMANT', search: '' });
+  });
+
+  it('inactividad: la ficha lo explica sin bloquear y sin mostrar nada cuando no aplica', () => {
+    const caps = { canApprove: false, canReject: false, canSuspend: true, canReactivate: false, canRestrict: true, canClose: false, selfApprovalBlocked: false };
+    api.account.and.returnValue(of({ ...account({ status: 'ACTIVE', ledgerBalance: '10.00', activityState: 'DORMANT', lastCustomerActivityOn: '2026-05-01',
+      dormantOn: '2026-07-30', capabilities: caps }), parties: [], events: [] }));
+    let f = TestBed.createComponent(AccountDetailPage); f.detectChanges();
+    const notice = f.nativeElement.querySelector('[data-testid="account-dormancy"]').textContent;
+    expect(notice).toContain('Cuenta inactiva desde el 30/07/2026');
+    expect(notice).toContain('desde el 01/05/2026');
+    expect(notice).toContain('la cuenta sigue operando');
+    expect([...f.nativeElement.querySelectorAll('button')].some((b: HTMLElement) => b.textContent?.includes('Suspender'))).toBeTrue();
+    api.account.and.returnValue(of({ ...account({ status: 'ACTIVE', activityState: 'APPROACHING', lastCustomerActivityOn: '2026-08-15',
+      dormantOn: '2026-11-13', capabilities: caps }), parties: [], events: [] }));
+    f = TestBed.createComponent(AccountDetailPage); f.detectChanges();
+    expect(f.nativeElement.querySelector('[data-testid="account-dormancy"]').textContent).toContain('se considerará inactiva el 13/11/2026');
+    api.account.and.returnValue(of({ ...account({ status: 'ACTIVE', activityState: 'NOT_APPLICABLE', capabilities: caps }), parties: [], events: [] }));
+    f = TestBed.createComponent(AccountDetailPage); f.detectChanges();
+    expect(f.nativeElement.querySelector('[data-testid="account-dormancy"]')).toBeNull();
+  });
+
   it('el detalle muestra solo las acciones que el backend permite; sin permiso de depósito no hay botón de dinero', () => {
     const detail: CustomerAccountDetail = { ...account({ status: 'ACTIVE', accountNumber: 'AHO-2026-000001', capabilities: {
       canApprove: false, canReject: false, canSuspend: true, canReactivate: false, canRestrict: true, canClose: true, selfApprovalBlocked: false } }),
@@ -359,6 +580,26 @@ describe('Cuentas de Clientes', () => {
     expect(labels.some(l => l.includes('Suspender'))).toBeTrue();
     expect(labels.some(l => MONEY_WORDS.test(l))).toBeFalse();
     expect(el.querySelector('[data-testid="account-events"]')!.textContent).toContain('Apertura aprobada');
+  });
+
+  it('una cuenta con saldo no ofrece el cierre ordinario: explica el cierre con saldo o lo ofrece; sin saldo no hace falta el aviso', () => {
+    const caps = { canApprove: false, canReject: false, canSuspend: true, canReactivate: false, canRestrict: true, canClose: false, selfApprovalBlocked: false };
+    api.account.and.returnValue(of({ ...account({ status: 'ACTIVE', ledgerBalance: '250.00', capabilities: caps }), parties: [], events: [] }));
+    let f = TestBed.createComponent(AccountDetailPage); f.detectChanges();
+    expect(f.nativeElement.querySelector('[data-testid="account-close-guidance"]').textContent).toContain('Cerrar la cuenta con saldo');
+    expect([...f.nativeElement.querySelectorAll('button')].some((b: HTMLElement) => b.textContent?.includes('Cerrar cuenta'))).toBeFalse();
+    // 187: quien puede cerrar con saldo no necesita el aviso: tiene el formulario.
+    api.account.and.returnValue(of({ ...account({ status: 'ACTIVE', ledgerBalance: '250.00', capabilities: { ...caps, canCloseWithBalance: true } }), parties: [], events: [] }));
+    f = TestBed.createComponent(AccountDetailPage); f.detectChanges();
+    expect(f.nativeElement.querySelector('[data-testid="account-close-guidance"]')).toBeNull();
+    expect(f.nativeElement.querySelector('[data-testid="closing-start"]')).not.toBeNull();
+    api.account.and.returnValue(of({ ...account({ status: 'ACTIVE', ledgerBalance: '0.00', capabilities: { ...caps, canClose: true } }), parties: [], events: [] }));
+    f = TestBed.createComponent(AccountDetailPage); f.detectChanges();
+    expect(f.nativeElement.querySelector('[data-testid="account-close-guidance"]')).toBeNull();
+    // Sin facultad para gestionar la cuenta (canRestrict falso) tampoco se muestra.
+    api.account.and.returnValue(of({ ...account({ status: 'ACTIVE', ledgerBalance: '250.00', capabilities: { ...caps, canRestrict: false } }), parties: [], events: [] }));
+    f = TestBed.createComponent(AccountDetailPage); f.detectChanges();
+    expect(f.nativeElement.querySelector('[data-testid="account-close-guidance"]')).toBeNull();
   });
 
   it('el detalle de una solicitud propia avisa que decide otra persona', () => {

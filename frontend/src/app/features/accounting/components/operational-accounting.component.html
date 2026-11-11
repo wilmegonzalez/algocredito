@@ -57,7 +57,8 @@
     <label>Tratamiento
       <select name="expenseMode" [(ngModel)]="paymentMode">
         <option value="PENDING">Pendiente de pago</option>
-        <option value="BANK">Pagado por banco</option>
+        <!-- Pagarlo al registrarlo es preparar y pagar a la vez: solo quien puede pagar (C-07). -->
+        @if (overview.mayPayPayables) { <option value="BANK">Pagado por banco</option> }
       </select>
     </label>
     @if (paymentMode === 'PENDING') {
@@ -80,7 +81,9 @@
   <div class="table-wrap"><table class="data-table"><thead><tr><th>FECHA</th><th>CONCEPTO</th><th>IMPORTE NETO</th><th>ESTADO</th><th>PAGO</th></tr></thead>
     <tbody>@for (expense of expenses; track expense.id) {
       <tr><td>{{ expense.businessDate }}</td><td>{{ expense.description }}</td><td>{{ expense.currency }} {{ expense.amountDue }}</td><td>{{ expense.status==='PAID' ? 'Pagado' : 'Pendiente' }}</td>
-        <td>@if (expense.status==='PENDING') {
+        <td>@if (expense.status==='PENDING' && !overview.mayPayPayables) {
+          <small>Pendiente: lo paga quien puede asentar pagos.</small>
+        } @else if (expense.status==='PENDING') {
           <select #paymentBank aria-label="Banco para pagar el gasto">
             <option value="">Selecciona banco</option>
             @for (bank of banks; track bank.id) { @if (bank.branchId===expense.branchId && bank.currency===expense.currency) { <option [value]="bank.id">{{ bank.name }}</option> } }

@@ -102,6 +102,7 @@ describe('funciones operativas de usuarios', () => {
 
   it('distingue No aplica, Sin asignación y Caja activa', () => {
     expect(memberCashPresentation(member()).label).toBe('No aplica');
+    expect(memberCashPresentation(member({operationalType: 'BUSINESS_OFFICER'})).label).toBe('No aplica');
     expect(memberCashPresentation(member({ operationalType: 'CASHIER' })).label)
       .toBe('Sin asignación');
     expect(memberCashPresentation(member({

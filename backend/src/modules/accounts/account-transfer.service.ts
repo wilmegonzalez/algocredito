@@ -38,7 +38,7 @@ import {
  * ascendente → reserva. Así A→B y B→A simultáneas no se bloquean mutuamente.
  */
 
-interface AccountRow {
+export interface TransferAccount {
   id: string; account_number: string; status: string; restriction: string; currency: string;
   branch_id: string; branch_name: string; regulatory_class: string; product_name: string;
   transfers_enabled: boolean; max_transfer_per_operation: string | null; max_transfer_per_day: string | null;
@@ -78,8 +78,8 @@ function derivedUuid(seed: string) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${((parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16)}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
-async function readAccount(client: PoolClient, tenantId: string, accountId: string): Promise<AccountRow> {
-  const result = await client.query<AccountRow>(`SELECT a.id, a.account_number, a.status, a.restriction, a.currency,
+export async function readAccount(client: PoolClient, tenantId: string, accountId: string): Promise<TransferAccount> {
+  const result = await client.query<TransferAccount>(`SELECT a.id, a.account_number, a.status, a.restriction, a.currency,
         a.branch_id, b.name AS branch_name, t.regulatory_class, v.name AS product_name, v.transfers_enabled,
         v.max_transfer_per_operation::text AS max_transfer_per_operation, v.max_transfer_per_day::text AS max_transfer_per_day,
         v.transfer_approval_threshold::text AS transfer_approval_threshold, holder.client_id AS holder_client_id,
@@ -130,7 +130,7 @@ async function holderIdentified(client: PoolClient, tenantId: string, clientId: 
  * Lo que vale al solicitar y al ejecutar; la base lo vuelve a exigir. El origen
  * debita (su titular dispone de los fondos); el destino recibe.
  */
-async function assertTransferable(client: PoolClient, tenantId: string, origin: AccountRow, destination: AccountRow,
+export async function assertTransferable(client: PoolClient, tenantId: string, origin: TransferAccount, destination: TransferAccount,
   holderClientId: string, amount: string) {
   if (origin.id === destination.id) fail(422, 'ACCOUNT_TRANSFER_SAME_ACCOUNT', 'El origen y el destino deben ser cuentas distintas.');
   if (origin.status !== 'ACTIVE') fail(409, 'ACCOUNT_NOT_OPERABLE', 'La cuenta de origen no admite transferencias en su estado actual.');
@@ -169,7 +169,7 @@ async function assertTransferable(client: PoolClient, tenantId: string, origin: 
   }
 }
 
-function requiresApproval(origin: AccountRow, amount: string) {
+export function requiresApproval(origin: TransferAccount, amount: string) {
   return origin.transfer_approval_threshold !== null && minor(amount) >= minor(origin.transfer_approval_threshold);
 }
 
@@ -185,7 +185,7 @@ async function dailyUsage(client: PoolClient, tenantId: string, accountId: strin
   return result.rows[0] ?? { executed: '0.00', committed: '0.00' };
 }
 
-async function assertDailyLimit(client: PoolClient, tenantId: string, origin: AccountRow, amount: string,
+async function assertDailyLimit(client: PoolClient, tenantId: string, origin: TransferAccount, amount: string,
   includeCommitted: boolean, ownPending = '0.00') {
   if (origin.max_transfer_per_day === null) return;
   const usage = await dailyUsage(client, tenantId, origin.id);
@@ -321,7 +321,7 @@ async function assertBothAllowed(req: Request, originId: string, destinationId: 
 /** Lo que el comprobante muestra, copiado una vez y nunca reconstruido. */
 async function voucherSnapshot(client: PoolClient, input: {
   tenantId: string; documentType: 'ACCOUNT_TRANSFER' | 'ACCOUNT_TRANSFER_REVERSAL'; voucherNumber: string;
-  transferId: string; reversalId: string | null; origin: AccountRow; destination: AccountRow; amount: string;
+  transferId: string; reversalId: string | null; origin: TransferAccount; destination: TransferAccount; amount: string;
   operationalDate: string; actorId: string; concept: string; journalEntryId: string; reason?: string | null;
   originalVoucherNumber?: string | null;
 }) {
@@ -386,7 +386,7 @@ async function issueVoucher(client: PoolClient, input: Parameters<typeof voucher
  * una pieza, la transacción del llamador se revierte.
  */
 async function execute(client: PoolClient, input: {
-  tenantId: string; actorId: string; transferId: string; origin: AccountRow; destination: AccountRow; amount: string;
+  tenantId: string; actorId: string; transferId: string; origin: TransferAccount; destination: TransferAccount; amount: string;
   concept: string; holdId: string | null; operationalDate: string;
 }) {
   const { origin, destination } = input;
@@ -456,8 +456,8 @@ function assertSameRequest(existing: { request_fingerprint: string; origin_accou
   }
 }
 
-async function executedAudit(client: PoolClient, tenantId: string, actorId: string, transferId: string, origin: AccountRow,
-  destination: AccountRow, amount: string, pieces: Awaited<ReturnType<typeof execute>>, extra: Record<string, unknown>) {
+async function executedAudit(client: PoolClient, tenantId: string, actorId: string, transferId: string, origin: TransferAccount,
+  destination: TransferAccount, amount: string, pieces: Awaited<ReturnType<typeof execute>>, extra: Record<string, unknown>) {
   const base = { transferId, amount, currency: origin.currency, voucherNumber: pieces.voucherNumber,
     accountingEventId: pieces.eventId, journalEntryId: pieces.entryId, ...extra };
   await audit(client, tenantId, actorId, 'ACCOUNT_TRANSFER_EXECUTED', 'customer-account', origin.id,
@@ -495,28 +495,7 @@ export async function createTransfer(req: Request) {
     if (requiresApproval(origin, data.amount)) {
       return { id: await requestApproval(client, auth, origin, destination, data, transferId, print), replayed: false };
     }
-    if (!hasPermission(auth, 'accounts.transfers.execute')) {
-      fail(403, 'ACCOUNT_TRANSFER_EXECUTE_FORBIDDEN', 'Ejecutar una transferencia requiere el permiso de ejecutar transferencias.');
-    }
-    const today = await companyToday(client, auth.tenantId);
-    await lockOpenPeriod(client, auth.tenantId, today);
-    await lockAccounts(client, auth.tenantId, [origin.id, destination.id]);
-    await assertDailyLimit(client, auth.tenantId, origin, data.amount, false);
-    await assertAvailable(client, auth.tenantId, origin.id, data.amount, null);
-    await client.query(`INSERT INTO customer_account_transfers(id,tenant_id,origin_account_id,destination_account_id,origin_client_id,
-        destination_client_id,branch_id,currency,amount,concept,requires_approval,approval_threshold,status,requested_by,
-        idempotency_key,request_fingerprint)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::numeric,$10,false,NULL,'PROCESSING',$11,$12,$13)`,
-    [transferId, auth.tenantId, origin.id, destination.id, data.holderClientId, destination.holder_client_id, origin.branch_id,
-      origin.currency, data.amount, data.concept, auth.userId, data.idempotencyKey, print]);
-    const pieces = await execute(client, { tenantId: auth.tenantId, actorId: auth.userId, transferId, origin, destination,
-      amount: data.amount, concept: data.concept, holdId: null, operationalDate: today });
-    await markExecuted(client, auth.tenantId, transferId, auth.userId, today, pieces);
-    await issueVoucher(client, { tenantId: auth.tenantId, documentType: 'ACCOUNT_TRANSFER', voucherNumber: pieces.voucherNumber,
-      transferId, reversalId: null, origin, destination, amount: data.amount, operationalDate: today, actorId: auth.userId,
-      concept: data.concept, journalEntryId: pieces.entryId });
-    await executedAudit(client, auth.tenantId, auth.userId, transferId, origin, destination, data.amount, pieces,
-      { requiresApproval: false });
+    await transferDirect(client, auth, origin, destination, data, transferId, print);
     return { id: transferId, replayed: false };
   });
   // El segundo clic que esperó el cerrojo de la clave es un replay de la primera.
@@ -524,7 +503,37 @@ export async function createTransfer(req: Request) {
     ...await repository.withTenant(auth.tenantId, client => transferById(client, auth, outcome.id)) };
 }
 
-async function requestApproval(client: PoolClient, auth: ReturnType<typeof authOf>, origin: AccountRow, destination: AccountRow,
+/**
+ * Transferencia directa bajo el umbral en la transacción del llamador. También la usa
+ * el cierre en un paso (187).
+ */
+export async function transferDirect(client: PoolClient, auth: ReturnType<typeof authOf>, origin: TransferAccount,
+  destination: TransferAccount, data: TransferCreate, transferId: string, print: string) {
+  if (!hasPermission(auth, 'accounts.transfers.execute')) {
+    fail(403, 'ACCOUNT_TRANSFER_EXECUTE_FORBIDDEN', 'Ejecutar una transferencia requiere el permiso de ejecutar transferencias.');
+  }
+  const today = await companyToday(client, auth.tenantId);
+  await lockOpenPeriod(client, auth.tenantId, today);
+  await lockAccounts(client, auth.tenantId, [origin.id, destination.id]);
+  await assertDailyLimit(client, auth.tenantId, origin, data.amount, false);
+  await assertAvailable(client, auth.tenantId, origin.id, data.amount, null);
+  await client.query(`INSERT INTO customer_account_transfers(id,tenant_id,origin_account_id,destination_account_id,origin_client_id,
+      destination_client_id,branch_id,currency,amount,concept,requires_approval,approval_threshold,status,requested_by,
+      idempotency_key,request_fingerprint)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::numeric,$10,false,NULL,'PROCESSING',$11,$12,$13)`,
+  [transferId, auth.tenantId, origin.id, destination.id, data.holderClientId, destination.holder_client_id, origin.branch_id,
+    origin.currency, data.amount, data.concept, auth.userId, data.idempotencyKey, print]);
+  const pieces = await execute(client, { tenantId: auth.tenantId, actorId: auth.userId, transferId, origin, destination,
+    amount: data.amount, concept: data.concept, holdId: null, operationalDate: today });
+  await markExecuted(client, auth.tenantId, transferId, auth.userId, today, pieces);
+  await issueVoucher(client, { tenantId: auth.tenantId, documentType: 'ACCOUNT_TRANSFER', voucherNumber: pieces.voucherNumber,
+    transferId, reversalId: null, origin, destination, amount: data.amount, operationalDate: today, actorId: auth.userId,
+    concept: data.concept, journalEntryId: pieces.entryId });
+  await executedAudit(client, auth.tenantId, auth.userId, transferId, origin, destination, data.amount, pieces,
+    { requiresApproval: false });
+}
+
+export async function requestApproval(client: PoolClient, auth: ReturnType<typeof authOf>, origin: TransferAccount, destination: TransferAccount,
   data: TransferCreate, transferId: string, print: string) {
   await lockAccounts(client, auth.tenantId, [origin.id, destination.id]);
   await assertDailyLimit(client, auth.tenantId, origin, data.amount, true);

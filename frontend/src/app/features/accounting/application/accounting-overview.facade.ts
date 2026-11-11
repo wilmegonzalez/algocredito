@@ -75,6 +75,8 @@ export class AccountingOverviewFacade {
   get mayManagePeriods(): boolean { return this.may('accounting.period.manage'); }
   get mayResolveUnmapped(): boolean { return this.may('accounting.unmapped.resolve'); }
   get mayExport(): boolean { return this.may('accounting.export'); }
+  /** C-07: pagar una cuenta por pagar (también al registrar un gasto ya pagado) exige asentar. El backend lo exige. */
+  get mayPayPayables(): boolean { return this.may('accounting.journal.post'); }
 
   get canManageSettings(): boolean {
     return this.canWriteAccounting && this.mayManageSettings;

@@ -45,9 +45,12 @@ export async function ensureAutoDebitExecutorMembership(db: Queryable, tenantId:
 export const INTEREST_EXECUTOR_ID = 'a1730000-0000-4000-8000-000000000173';
 export const INTEREST_EXECUTOR_ROLE_CODE = 'SYSTEM_INTEREST';
 
+export const FEE_EXECUTOR_ID = 'a1880000-0000-4000-8000-000000000188';
+export const FEE_EXECUTOR_ROLE_CODE = 'SYSTEM_FEES';
+
 /** Actores técnicos que nunca aparecen en Usuarios ni sus roles en Roles. */
-export const SYSTEM_ACTOR_IDS = [AUTODEBIT_EXECUTOR_ID, INTEREST_EXECUTOR_ID] as const;
-export const SYSTEM_ROLE_CODES = [AUTODEBIT_EXECUTOR_ROLE_CODE, INTEREST_EXECUTOR_ROLE_CODE] as const;
+export const SYSTEM_ACTOR_IDS = [AUTODEBIT_EXECUTOR_ID, INTEREST_EXECUTOR_ID, FEE_EXECUTOR_ID] as const;
+export const SYSTEM_ROLE_CODES = [AUTODEBIT_EXECUTOR_ROLE_CODE, INTEREST_EXECUTOR_ROLE_CODE, FEE_EXECUTOR_ROLE_CODE] as const;
 
 export async function ensureInterestExecutor(db: Queryable) {
   await db.query(`INSERT INTO users(id, name, username, email, password_hash, is_active, must_change_password)
@@ -61,4 +64,19 @@ export async function ensureInterestExecutorMembership(db: Queryable, tenantId: 
     ON CONFLICT (tenant_id, code) DO UPDATE SET code = EXCLUDED.code RETURNING id`, [tenantId, INTEREST_EXECUTOR_ROLE_CODE]);
   await db.query(`INSERT INTO memberships(tenant_id, user_id, role, role_id, is_active)
     VALUES($1, $2, 'CUSTOM', $3, false) ON CONFLICT (tenant_id, user_id) DO NOTHING`, [tenantId, INTEREST_EXECUTOR_ID, role.rows[0]!.id]);
+}
+
+/** 188: ejecutor técnico de las comisiones de mantenimiento (mismo patrón que intereses). */
+export async function ensureFeeExecutor(db: Queryable) {
+  await db.query(`INSERT INTO users(id, name, username, email, password_hash, is_active, must_change_password)
+    VALUES($1, 'Comisiones de cuentas (AlgoCrédito)', 'svc-comisiones-188', 'comisiones-188@service.invalid', '!fees-no-login', false, false)
+    ON CONFLICT (id) DO NOTHING`, [FEE_EXECUTOR_ID]);
+}
+
+export async function ensureFeeExecutorMembership(db: Queryable, tenantId: string) {
+  const role = await db.query<{ id: string }>(`INSERT INTO roles(tenant_id, code, name, description, permissions, is_system, is_owner)
+    VALUES($1, $2, 'Servicio de comisiones de cuentas', 'Actor técnico del cobro de comisiones de mantenimiento; no inicia sesión.', '{}'::text[], true, false)
+    ON CONFLICT (tenant_id, code) DO UPDATE SET code = EXCLUDED.code RETURNING id`, [tenantId, FEE_EXECUTOR_ROLE_CODE]);
+  await db.query(`INSERT INTO memberships(tenant_id, user_id, role, role_id, is_active)
+    VALUES($1, $2, 'CUSTOM', $3, false) ON CONFLICT (tenant_id, user_id) DO NOTHING`, [tenantId, FEE_EXECUTOR_ID, role.rows[0]!.id]);
 }

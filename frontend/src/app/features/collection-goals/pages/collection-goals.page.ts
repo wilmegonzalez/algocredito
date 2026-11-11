@@ -143,6 +143,7 @@ export class CollectionGoalsPage implements OnInit {
   showForm = false;
   saving = false;
   editingId = '';
+  createdGoal: CollectionGoal | null = null;
   formError = '';
   form = this.emptyForm();
   actionGoal: CollectionGoal | null = null;
@@ -161,6 +162,7 @@ export class CollectionGoalsPage implements OnInit {
   attributionError = '';
   attributionSaving = false;
   private listMonthInitialized = false;
+  private reloadRequested = false;
 
   get canManage(): boolean {
     return this.session.hasPermission('collection-goals.manage');
@@ -185,7 +187,10 @@ export class CollectionGoalsPage implements OnInit {
   }
 
   load(): void {
-    if (this.loading) return;
+    if (this.loading) {
+      this.reloadRequested = true;
+      return;
+    }
     this.loading = true;
     this.error = '';
     this.collectionGoalsApi.collectionGoalOptions().pipe(
@@ -208,7 +213,12 @@ export class CollectionGoalsPage implements OnInit {
       takeUntilDestroyed(this.destroyRef),
       finalize(() => {
         this.loading = false;
+        if (this.destroyRef.destroyed) return;
         this.cdr.detectChanges();
+        if (this.reloadRequested) {
+          this.reloadRequested = false;
+          this.load();
+        }
       })
     ).subscribe({
       next: ({ options, goals }) => {
@@ -277,7 +287,14 @@ export class CollectionGoalsPage implements OnInit {
     this.load();
   }
 
-  openCreate(): void {
+  openCreate(event?: Event): void {
+    if (this.saving) return;
+    // Safari does not focus buttons on mouse click; give the dialog a
+    // concrete origin so its existing focus restoration also works there.
+    if (event?.currentTarget instanceof HTMLElement) {
+      event.currentTarget.focus({ preventScroll: true });
+    }
+    this.createdGoal = null;
     this.editingId = '';
     this.formError = '';
     this.form = this.emptyForm();
@@ -285,6 +302,8 @@ export class CollectionGoalsPage implements OnInit {
   }
 
   openEdit(goal: CollectionGoal): void {
+    if (this.saving) return;
+    this.createdGoal = null;
     this.editingId = goal.id;
     this.formError = '';
     this.form = createGoalForm(goal);
@@ -297,12 +316,13 @@ export class CollectionGoalsPage implements OnInit {
   }
 
   save(form: GoalForm): void {
+    if (this.saving) return;
     const requirement = goalFormRequirementMessage(form, this.operationalDate);
-    if (this.saving || requirement) {
+    if (requirement) {
       this.formError = requirement;
       return;
     }
-    this.form = form;
+    const editing = Boolean(this.editingId);
     this.saving = true;
     this.formError = '';
     const body = {
@@ -342,13 +362,22 @@ export class CollectionGoalsPage implements OnInit {
         this.cdr.detectChanges();
       })
     ).subscribe({
-      next: () => {
-        this.closeForm();
-        this.toast.success(this.editingId
+      next: (saved) => {
+        // A confirmed save closes directly; manual cancellation stays blocked
+        // until the request completes. finalize runs after this callback.
+        this.showForm = false;
+        if (!editing) {
+          this.createdGoal = saved;
+          this.filters.month = saved.month.slice(0, 7);
+          if (this.filters.status !== saved.status) this.filters.status = '';
+          this.page = 1;
+        }
+        this.toast.success(editing
           ? 'Meta actualizada correctamente.'
           : form.status === 'ACTIVE'
             ? 'La meta fue creada y se incluyeron los cobros realizados anteriormente dentro del mes.'
             : 'Meta creada correctamente.');
+        this.cdr.markForCheck();
         this.load();
       },
       error: (response) => {

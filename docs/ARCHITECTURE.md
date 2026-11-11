@@ -1,5 +1,18 @@
 # Arquitectura — índice operativo
 
+## Membresías bidireccionales de roles —2026-11-08
+
+Roles y ficha de Usuarios comparten `RoleMembershipsComponent`, el catálogo y la relación
+`membership_roles` existentes. `PUT`/`DELETE /api/users/:membershipId/roles/:roleId`
+requieren `team.manage`, UUID estrictos y body vacío; devuelven TeamMember canónico.
+Son variantes del pipeline de actualización del usuario: delta calculado bajo bloqueo,
+validación de permisos/tenant/actor actual, protección de OWNER, principal e identidades
+técnicas, auditoría atómica y revocación solo de sesiones del objetivo/tenant al cambiar.
+Un reintento sin efecto no revoca ni duplica eventos. GET users/roles mantiene permisos.
+El PATCH anterior sigue soportando reemplazo explícito; la edición de otros datos en UI
+no reenvía adicionales. Sin nuevos permisos, tablas o cambios financieros.
+[Contrato, recorrido, evidencia y límites](../frontend/docs/ROLE_MEMBERSHIPS.md).
+
 ## Datos sensibles del navegador (R-03) —2026-11-06
 
 `SensitiveBrowserStateService` centraliza datos de trabajo en memoria de la pestaña,
@@ -1160,3 +1173,14 @@ controles fuera de grids, ancho intrínseco de botones y scroll de tablas, sin n
 componentes de negocio ni cambios de API. RowActionsMenu conserva eventos y opciones;
 el foco del portal se programa con afterNextRender y ofrece teclado de menú.
 [Contrato visual, cobertura y límites](../frontend/docs/VISUAL_MODERNIZATION.md).
+
+## Extractos bancarios de depósitos (190) —2026-11-11
+
+Cuentas añade evidencia privada e inmutable de créditos bancarios: importaciones,
+créditos, pertenencia a extractos y vínculos únicos con depósitos. No hay motor ni
+libro nuevo. `POST /accounts/bank-statements` importa CSV canónico sin acreditar;
+`GET /accounts/bank-statements/:statementId` devuelve correspondencias autorizadas.
+La confirmación189 admite `statementCreditId` opcional; su consumo y el crédito se
+confirman juntos por la transacción existente, con SoD189 y auditoría. Se requiere
+`accounting.view` y `accounts.deposits.approve`, sin cartera limitada y con sucursal
+válida. El contrato manual anterior continúa. [Formato, tablas, seguridad y límites](../backend/docs/accounts/BANK_STATEMENT_ASSISTANCE.md).

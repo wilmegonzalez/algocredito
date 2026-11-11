@@ -25,13 +25,16 @@ const scope = {
   withdrawalId: accountReadScope('withdrawalId'), transferId: accountReadScope('transferId'),
   reversalId: accountReadScope('reversalId'), loanPaymentId: accountReadScope('loanPaymentId'),
   statementId: accountReadScope('statementId'), operationId: accountReadScope('operationId'),
-  postingId: accountReadScope('postingId')
+  postingId: accountReadScope('postingId'), closingId: accountReadScope('closingId'),
+  chargeId: accountReadScope('chargeId'), bankDepositId: accountReadScope('bankDepositId')
 };
 const write = {
   account: accountWriteScope('account'), withdrawal: accountWriteScope('withdrawal'), transfer: accountWriteScope('transfer'),
   transferForReversal: accountWriteScope('transferForReversal'), transferReversal: accountWriteScope('transferReversal'),
   loanPayment: accountWriteScope('loanPayment'), operation: accountWriteScope('operation'), posting: accountWriteScope('posting'),
-  interestReversal: accountWriteScope('interestReversal')
+  interestReversal: accountWriteScope('interestReversal'), closing: accountWriteScope('closing'),
+  feeCharge: accountWriteScope('feeCharge'), feeRefund: accountWriteScope('feeRefund'),
+  bankDeposit: accountWriteScope('bankDeposit'), bankReversal: accountWriteScope('bankReversal')
 };
 // Cuentas propias (161): solo autenticación; la titularidad la decide el vínculo confirmado.
 accountsRouter.get('/me/accounts', controller.myAccounts);
@@ -59,10 +62,19 @@ accountsRouter.post('/accounts/products', allowPermission('accounts.products.man
 accountsRouter.post('/accounts/products/:productId/versions', allowPermission('accounts.products.manage'), controller.publishProductVersion);
 accountsRouter.post('/accounts/products/:productId/status', allowPermission('accounts.products.manage'), controller.changeProductStatus);
 accountsRouter.get('/accounts', view, controller.listAccounts);
+// Reporte de saldos: totales por moneda y archivo del mismo conjunto filtrado del listado.
+accountsRouter.get('/accounts/summary', view, controller.accountsSummary);
+accountsRouter.get('/accounts/export', view, allowPermission('reports.export'), controller.exportAccounts);
+accountsRouter.get('/accounts/movements/summary', view, controller.accountMovementsSummary);
+accountsRouter.get('/accounts/movements/detail', view, controller.accountMovementsDetail);
+accountsRouter.get('/accounts/movements/export', view, allowPermission('reports.export'), controller.exportAccountMovements);
 accountsRouter.post('/accounts', allowPermission('accounts.open'), allowPermission('clients.view'), controller.requestAccount);
 accountsRouter.get('/accounts/ledger/reconciliation', view, allowPermission('accounting.view'), controller.ledgerReconciliation);
 accountsRouter.get('/accounts/deposits/:depositId', view, scope.depositId, controller.depositDetail);
 accountsRouter.get('/accounts/deposits/:depositId/voucher', view, scope.depositId, controller.depositVoucher);
+accountsRouter.get('/accounts/closings/:closingId', view, scope.closingId, controller.closingDetail);
+accountsRouter.post('/accounts/closings/:closingId/complete', allowPermission('accounts.manage'), write.closing, controller.completeClosing);
+accountsRouter.post('/accounts/closings/:closingId/cancel', allowPermission('accounts.manage'), write.closing, controller.cancelClosing);
 accountsRouter.get('/accounts/withdrawals/pending',
   allowAnyPermission('accounts.withdrawals.approve', 'accounts.withdrawals.reject'), controller.pendingWithdrawals);
 accountsRouter.get('/accounts/withdrawals/:withdrawalId', view, scope.withdrawalId, controller.withdrawalDetail);
@@ -116,6 +128,42 @@ accountsRouter.get('/accounts/interest-terms/pending', allowAnyPermission('accou
 accountsRouter.post('/accounts/interest-terms/:termsId/approve', interestDecide, controller.approveInterestTerms);
 accountsRouter.post('/accounts/interest-terms/:termsId/reject', interestDecide, controller.rejectInterestTerms);
 accountsRouter.post('/accounts/interest-terms/:termsId/cancel', allowPermission('accounts.interest.manage'), controller.cancelInterestTerms);
+// 188: comisión de mantenimiento mensual (tarifas y devoluciones con aprobación de otra persona).
+const feeDecide = allowPermission('accounts.fees.approve');
+accountsRouter.get('/accounts/products/:productId/fee-terms', view, controller.productFeeTerms);
+accountsRouter.post('/accounts/products/:productId/fee-terms', allowPermission('accounts.fees.manage'), controller.requestFeeTerms);
+accountsRouter.get('/accounts/fee-terms/pending', allowAnyPermission('accounts.fees.approve', 'accounts.fees.manage'), controller.pendingFeeTerms);
+accountsRouter.post('/accounts/fee-terms/:termsId/approve', feeDecide, controller.approveFeeTerms);
+accountsRouter.post('/accounts/fee-terms/:termsId/reject', feeDecide, controller.rejectFeeTerms);
+accountsRouter.post('/accounts/fee-terms/:termsId/cancel', allowPermission('accounts.fees.manage'), controller.cancelFeeTerms);
+accountsRouter.get('/accounts/fee-charges/:chargeId/voucher', view, scope.chargeId, controller.feeVoucher);
+accountsRouter.post('/accounts/fee-charges/:chargeId/refunds', allowPermission('accounts.fees.manage'), write.feeCharge, controller.requestFeeRefund);
+accountsRouter.get('/accounts/fee-refunds/pending', allowAnyPermission('accounts.fees.approve', 'accounts.fees.manage'), controller.pendingFeeRefunds);
+accountsRouter.post('/accounts/fee-refunds/:refundId/approve', feeDecide, write.feeRefund, controller.approveFeeRefund);
+accountsRouter.post('/accounts/fee-refunds/:refundId/reject', feeDecide, write.feeRefund, controller.rejectFeeRefund);
+accountsRouter.post('/accounts/fee-refunds/:refundId/cancel', allowPermission('accounts.fees.manage'), write.feeRefund, controller.cancelFeeRefund);
+// 189: depósitos por transferencia bancaria y cheque. Registrar no acredita: otra persona confirma en el banco.
+const bankConfirm = allowPermission('accounts.deposits.approve');
+accountsRouter.post('/accounts/bank-statements', bankConfirm, controller.importBankStatement);
+accountsRouter.get('/accounts/bank-statements/:statementId', bankConfirm, controller.reviewBankStatement);
+accountsRouter.get('/accounts/bank-deposits/pending', allowAnyPermission('accounts.deposits.approve', 'accounts.deposits.create'),
+  controller.pendingBankDeposits);
+accountsRouter.get('/accounts/bank-deposits/:bankDepositId', view, scope.bankDepositId, controller.bankDepositDetail);
+accountsRouter.get('/accounts/bank-deposits/:bankDepositId/voucher', view, scope.bankDepositId, controller.bankDepositVoucher);
+accountsRouter.post('/accounts/bank-deposits/:bankDepositId/confirm', bankConfirm, write.bankDeposit, controller.confirmBankDeposit);
+accountsRouter.post('/accounts/bank-deposits/:bankDepositId/reject', allowAnyPermission('accounts.deposits.approve', 'accounts.deposits.create'),
+  write.bankDeposit, controller.rejectBankDeposit);
+accountsRouter.post('/accounts/bank-deposits/:bankDepositId/return', bankConfirm, write.bankDeposit, controller.returnBankDeposit);
+accountsRouter.post('/accounts/bank-deposits/:bankDepositId/reversals', allowPermission('accounts.reversals.request'), write.bankDeposit,
+  controller.requestBankDepositReversal);
+accountsRouter.get('/accounts/bank-deposit-reversals/pending', allowAnyPermission('accounts.reversals.approve', 'accounts.reversals.request'),
+  controller.pendingBankDepositReversals);
+accountsRouter.post('/accounts/bank-deposit-reversals/:bankReversalId/approve', allowPermission('accounts.reversals.approve'),
+  write.bankReversal, controller.approveBankDepositReversal);
+accountsRouter.post('/accounts/bank-deposit-reversals/:bankReversalId/reject', allowPermission('accounts.reversals.approve'),
+  write.bankReversal, controller.rejectBankDepositReversal);
+accountsRouter.post('/accounts/bank-deposit-reversals/:bankReversalId/cancel', allowAnyPermission('accounts.reversals.request', 'accounts.reversals.approve'),
+  write.bankReversal, controller.cancelBankDepositReversal);
 accountsRouter.get('/accounts/interest/runs', view, controller.interestRuns);
 accountsRouter.get('/accounts/interest/reconciliation', view, allowPermission('accounting.view'), controller.interestReconciliation);
 accountsRouter.get('/accounts/interest-postings/:postingId/voucher', view, scope.postingId, controller.interestVoucher);
@@ -163,12 +211,17 @@ accountsRouter.get('/accounts/:accountId/statement', view, scope.accountId, cont
 accountsRouter.get('/accounts/:accountId/statements', view, scope.accountId, controller.accountStatements);
 accountsRouter.post('/accounts/:accountId/statements', allowPermission('accounts.statements.issue'), write.account, controller.issueStatement);
 accountsRouter.get('/accounts/:accountId/interest', view, scope.accountId, controller.accountInterest);
+accountsRouter.get('/accounts/:accountId/fees', view, scope.accountId, controller.accountFees);
 accountsRouter.get('/accounts/:accountId/interest/daily', view, scope.accountId, controller.accountInterestDaily);
 accountsRouter.post('/accounts/:accountId/interest/settle', allowPermission('accounts.interest.manage'), write.account, controller.settleAccountInterest);
 accountsRouter.post('/accounts/:accountId/holds', allowPermission('accounts.holds.manage'), write.account, controller.placeHold);
 accountsRouter.post('/accounts/:accountId/holds/:holdId/release', allowPermission('accounts.holds.manage'), write.account, controller.releaseHold);
 accountsRouter.get('/accounts/:accountId/deposits', view, scope.accountId, controller.accountDeposits);
 accountsRouter.get('/accounts/:accountId/deposits/context', allowPermission('accounts.deposits.create'), scope.accountId, controller.depositContext);
+accountsRouter.get('/accounts/:accountId/bank-deposits', view, scope.accountId, controller.accountBankDeposits);
+accountsRouter.get('/accounts/:accountId/bank-deposits/context', allowPermission('accounts.deposits.create'), scope.accountId,
+  controller.bankDepositContext);
+accountsRouter.post('/accounts/:accountId/bank-deposits', allowPermission('accounts.deposits.create'), write.account, controller.registerBankDeposit);
 accountsRouter.post('/accounts/:accountId/deposits', allowPermission('accounts.deposits.create'), write.account, controller.createDeposit);
 accountsRouter.get('/accounts/:accountId/withdrawals', view, scope.accountId, controller.accountWithdrawals);
 accountsRouter.get('/accounts/:accountId/withdrawals/context', allowPermission('accounts.withdrawals.request'), scope.accountId, controller.withdrawalContext);
@@ -185,6 +238,10 @@ accountsRouter.post('/accounts/:accountId/suspend', allowPermission('accounts.ma
 accountsRouter.post('/accounts/:accountId/reactivate', allowPermission('accounts.manage'), write.account, controller.reactivateAccount);
 accountsRouter.post('/accounts/:accountId/restriction', allowPermission('accounts.manage'), write.account, controller.restrictAccount);
 accountsRouter.post('/accounts/:accountId/close', allowPermission('accounts.manage'), write.account, controller.closeAccount);
+// 187: cierre con saldo en un paso (liquida intereses, entrega el saldo y cierra).
+accountsRouter.get('/accounts/:accountId/closing/context', allowPermission('accounts.manage'), scope.accountId, controller.closingContext);
+accountsRouter.get('/accounts/:accountId/closings', view, scope.accountId, controller.accountClosings);
+accountsRouter.post('/accounts/:accountId/closings', allowPermission('accounts.manage'), write.account, controller.createClosing);
 // Compatibility for consumers mounting accountsRouter alone. The customer router
 // also reserves this static path before its UUID detail route.
 accountsRouter.get('/clients/compliance-reviews',allowPermission('clients.compliance.view'),controller.complianceReviewQueue);

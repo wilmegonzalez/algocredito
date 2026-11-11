@@ -1,6 +1,7 @@
 import type { CashRegister, CashSessionStatus } from '../models/cash.models';
 import type { CashDeclarationLineForm } from './cash-page.types';
 import {
+  canFormalAdjust,
   CASH_SESSION_STATUSES,
   activeCashRegisters,
   canAddCashMovement,
@@ -353,5 +354,15 @@ describe('administración de cajas', () => {
     expect(normalizeRegisterReason(null)).toBe('');
     expect(normalizeRegisterReason('   ')).toBe('');
     expect(normalizeRegisterReason('  cierre de ventanilla ')).toBe('cierre de ventanilla');
+  });
+});
+
+describe('ajuste formal (C-07 / F2)', () => {
+  it('se ofrece en caja ajena con permiso; en la propia, solo al propietario', () => {
+    expect(canFormalAdjust(true, false, false)).toBeTrue();
+    expect(canFormalAdjust(true, true, false)).toBeFalse();
+    expect(canFormalAdjust(true, true, true)).toBeTrue();
+    expect(canFormalAdjust(false, false, false)).toBeFalse();
+    expect(canFormalAdjust(false, true, true)).toBeFalse();
   });
 });

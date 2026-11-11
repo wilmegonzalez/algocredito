@@ -1,64 +1,49 @@
-@if (!loan.disbursementDate) {
-  <section class="workflow-card">
-    <div>
-      <span class="workflow-icon"><lucide-icon [img]="icons.ShieldCheck" [size]="20" /></span>
-      <div><strong>Control previo al desembolso</strong><p>{{ loan.statusReason || 'El préstamo aún no ha sido desembolsado.' }}</p></div>
-    </div>
-    <div class="requirements">
-      <span [class.complete]="loan.readiness?.identityDocumentComplete">Identidad</span>
-      <span [class.complete]="loan.readiness?.signedContractComplete">Contrato firmado</span>
-      <span [class.complete]="loan.readiness?.signedContractCopyComplete">Copia requerida</span>
-    </div>
-    <app-pending-requirements
-      [items]="loan.readiness?.missingRequirements ?? []"
-      action="confirmar el desembolso"
-      completeMessage="El expediente documental está completo." />
-  </section>
-}
+<div class="summary-grid" [class.single]="loan.disbursementDate">
+  @if (!loan.disbursementDate) {
+    <section class="surface readiness" aria-labelledby="loan-readiness-title">
+      <div class="surface-header">
+        <div>
+          <h2 id="loan-readiness-title">Requisitos para desembolsar</h2>
+          <p>{{ loan.statusReason || 'El préstamo aún no ha sido desembolsado.' }}</p>
+        </div>
+      </div>
+      <ul class="requirements" aria-label="Estado de los requisitos">
+        <li [class.complete]="loan.readiness?.identityDocumentComplete">
+          <lucide-icon [img]="loan.readiness?.identityDocumentComplete ? icons.CheckCircle2 : icons.CircleDashed" [size]="16" />
+          Documento de identidad
+          <span class="visually-hidden">{{ loan.readiness?.identityDocumentComplete ? 'completo' : 'pendiente' }}</span>
+        </li>
+        <li [class.complete]="loan.readiness?.signedContractComplete">
+          <lucide-icon [img]="loan.readiness?.signedContractComplete ? icons.CheckCircle2 : icons.CircleDashed" [size]="16" />
+          Contrato firmado
+          <span class="visually-hidden">{{ loan.readiness?.signedContractComplete ? 'completo' : 'pendiente' }}</span>
+        </li>
+        <li [class.complete]="loan.readiness?.signedContractCopyComplete">
+          <lucide-icon [img]="loan.readiness?.signedContractCopyComplete ? icons.CheckCircle2 : icons.CircleDashed" [size]="16" />
+          Copia firmada, si la empresa la exige
+          <span class="visually-hidden">{{ loan.readiness?.signedContractCopyComplete ? 'completo' : 'pendiente' }}</span>
+        </li>
+      </ul>
+      <div class="readiness-detail">
+        <app-pending-requirements
+          [items]="loan.readiness?.missingRequirements ?? []"
+          action="confirmar el desembolso"
+          completeMessage="El expediente documental está completo." />
+      </div>
+    </section>
+  }
 
-<section class="metric-grid">
-  <article>
-    <span class="metric-icon green"><lucide-icon [img]="icons.Landmark" [size]="19" /></span>
-    <span><small>SALDO PENDIENTE</small><strong>{{ money(loan.balance) }}</strong></span>
-  </article>
-  <article>
-    <span class="metric-icon blue"><lucide-icon [img]="icons.HandCoins" [size]="19" /></span>
-    <span><small>TOTAL COBRADO</small><strong>{{ money(loan.amountPaid) }}</strong></span>
-  </article>
-  <article>
-    <span class="metric-icon gold"><lucide-icon [img]="icons.CalendarDays" [size]="19" /></span>
-    <span><small>CUOTAS PAGADAS</small><strong>{{ paidInstallments }}/{{ loan.installmentCount }}</strong></span>
-  </article>
-  <article>
-    <span class="metric-icon violet"><lucide-icon [img]="icons.Clock3" [size]="19" /></span>
-    <span><small>PROGRESO</small><strong>{{ progress | number:'1.0-0' }}%</strong></span>
-  </article>
-</section>
-
-@if (overdueInstallments.length) {
-  <section class="attention overdue">
-    <span><lucide-icon [img]="icons.AlertTriangle" [size]="20" /></span>
-    <div>
-      <strong>{{ overdueInstallments.length }} cuota{{ overdueInstallments.length === 1 ? '' : 's' }} vencida{{ overdueInstallments.length === 1 ? '' : 's' }}</strong>
-      <p>{{ money(overdueAmount) }} pendiente · la más antigua tiene {{ overdueDays }} día{{ overdueDays === 1 ? '' : 's' }} de atraso.</p>
-    </div>
+  <section class="surface terms" aria-labelledby="loan-terms-title">
+    <div class="surface-header"><div><h2 id="loan-terms-title">Condiciones del crédito</h2><p>Lo pactado al originar el préstamo</p></div></div>
+    <dl class="term-list">
+      <div><dt>Cliente</dt><dd>{{ loan.clientName }}<em>{{ loan.phone || 'Sin teléfono' }}</em></dd></div>
+      <div><dt>Capital</dt><dd>{{ money(loan.principal) }}</dd></div>
+      <div><dt>Interés anual</dt><dd>{{ loan.annualInterestRate | number:'1.0-2' }}%</dd></div>
+      <div><dt>Interés total</dt><dd>{{ money(loan.totalInterest) }}</dd></div>
+      <div><dt>Total a cobrar</dt><dd>{{ money(loan.totalPayable) }}</dd></div>
+      <div><dt>Frecuencia</dt><dd>{{ frequencyLabel(loan.frequency) }} · {{ loan.installmentCount }} cuotas</dd></div>
+      <div><dt>Primera cuota</dt><dd>@if (loan.firstPaymentDate) { {{ dateOnly(loan.firstPaymentDate) }} } @else { {{ dateOnly(loan.plannedFirstPaymentDate) }} <em>Planificada</em> }</dd></div>
+      <div><dt>Propósito</dt><dd>{{ loan.purpose || 'No especificado' }}</dd></div>
+    </dl>
   </section>
-} @else if (nextInstallment) {
-  <section class="attention next">
-    <span><lucide-icon [img]="icons.CalendarDays" [size]="20" /></span>
-    <div>
-      <strong>Próxima cuota: #{{ nextInstallment.installmentNumber }}</strong>
-      <p>Vence el {{ dateOnly(nextInstallment.dueDate) }} · quedan {{ money(nextInstallment.remainingAmount) }} por cubrir.</p>
-    </div>
-  </section>
-} @else if (loan.status === 'PAID') {
-  <section class="attention completed">
-    <span><lucide-icon [img]="icons.CheckCircle2" [size]="20" /></span>
-    <div><strong>Préstamo saldado</strong><p>Todas las cuotas de este préstamo están pagadas.</p></div>
-  </section>
-} @else {
-  <section class="attention next">
-    <span><lucide-icon [img]="icons.CalendarDays" [size]="20" /></span>
-    <div><strong>Cronograma todavía no iniciado</strong><p>Las cuotas se crearán al confirmar el desembolso real.</p></div>
-  </section>
-}
+</div>

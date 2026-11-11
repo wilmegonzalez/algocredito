@@ -26,6 +26,11 @@ const WITHDRAWAL = 'SELECT account_id AS id FROM customer_account_withdrawals WH
 const LOAN_PAYMENT = 'SELECT account_id AS id FROM customer_account_loan_payments WHERE tenant_id = $1 AND id = $2';
 const OPERATION = 'SELECT account_id AS id FROM customer_account_operations WHERE tenant_id = $1 AND id = $2';
 const POSTING = 'SELECT account_id AS id FROM customer_account_interest_postings WHERE tenant_id = $1 AND id = $2';
+const CLOSING = 'SELECT account_id AS id FROM customer_account_closings WHERE tenant_id = $1 AND id = $2';
+const FEE_CHARGE = 'SELECT account_id AS id FROM customer_account_fee_charges WHERE tenant_id = $1 AND id = $2';
+const FEE_REFUND = 'SELECT account_id AS id FROM customer_account_fee_refunds WHERE tenant_id = $1 AND id = $2';
+const BANK_DEPOSIT = 'SELECT account_id AS id FROM customer_account_bank_deposits WHERE tenant_id = $1 AND id = $2';
+const BANK_REVERSAL = 'SELECT account_id AS id FROM customer_account_bank_deposit_reversals WHERE tenant_id = $1 AND id = $2';
 
 /** Cuentas a las que pertenece cada recurso al leerlo. Una transferencia es de sus dos cuentas. */
 const READ_OWNERS = {
@@ -39,7 +44,10 @@ const READ_OWNERS = {
   loanPaymentId: LOAN_PAYMENT,
   statementId: 'SELECT account_id AS id FROM customer_account_statements WHERE tenant_id = $1 AND id = $2',
   operationId: OPERATION,
-  postingId: POSTING
+  postingId: POSTING,
+  closingId: CLOSING,
+  chargeId: FEE_CHARGE,
+  bankDepositId: BANK_DEPOSIT
 } as const;
 
 /** Cuenta de la que sale el dinero en cada escritura, con el parámetro de ruta que la identifica. */
@@ -52,7 +60,12 @@ const WRITE_OWNERS = {
   loanPayment: { param: 'loanPaymentId', sql: LOAN_PAYMENT },
   operation: { param: 'operationId', sql: OPERATION },
   posting: { param: 'postingId', sql: POSTING },
-  interestReversal: { param: 'reversalId', sql: 'SELECT account_id AS id FROM customer_account_interest_reversals WHERE tenant_id = $1 AND id = $2' }
+  interestReversal: { param: 'reversalId', sql: 'SELECT account_id AS id FROM customer_account_interest_reversals WHERE tenant_id = $1 AND id = $2' },
+  closing: { param: 'closingId', sql: CLOSING },
+  feeCharge: { param: 'chargeId', sql: FEE_CHARGE },
+  feeRefund: { param: 'refundId', sql: FEE_REFUND },
+  bankDeposit: { param: 'bankDepositId', sql: BANK_DEPOSIT },
+  bankReversal: { param: 'bankReversalId', sql: BANK_REVERSAL }
 } as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -12,12 +12,12 @@
         <p>El servidor conservará la cartera y el responsable del corte inicial.</p>
       </div>
       <button class="icon-button" data-dialog-close type="button"
-        (click)="requestClose()" aria-label="Cerrar formulario">
+        (click)="requestClose()" [disabled]="saving" aria-label="Cerrar formulario">
         <lucide-icon [img]="icons.X" [size]="22" />
       </button>
     </header>
 
-    <form (ngSubmit)="submit()">
+    <form (ngSubmit)="submit()" [attr.aria-busy]="saving">
       <div class="form-grid panel-body">
         <label class="wide"><span>Nombre *</span>
           <input name="name" [(ngModel)]="model.name" required minlength="2"
@@ -47,7 +47,7 @@
           </select>
         </label>
         <label><span>Objetivo *</span>
-          <input name="targetValue" type="number" min="0.01"
+          <input name="targetValue" type="text" appAmountInput min="0.01"
             [step]="isCount(model.metricType) ? 1 : 0.01"
             [(ngModel)]="model.targetValue" required>
         </label>
@@ -168,7 +168,7 @@
         <div class="form-error" role="alert">{{ error }}</div>
       }
       <footer class="modal-actions">
-        <button class="button secondary" type="button" (click)="requestClose()">
+        <button class="button secondary" type="button" (click)="requestClose()" [disabled]="saving">
           Cancelar
         </button>
         <button class="button primary" type="submit"

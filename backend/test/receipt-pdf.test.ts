@@ -326,44 +326,20 @@ test('una cédula se etiqueta como cédula, no como RNC', () => {
   assert.ok(!serialized.includes('RNC'));
 });
 
-/**
- * La vista previa del recibo debe verse, no solo imprimirse.
- *
- * El documento se carga en un `iframe` desde un `blob:`. Un `blob:` pertenece
- * al origen que lo creó, y un `sandbox` vacío asigna al marco un origen opaco
- * que no puede leerlo: el recibo salía en blanco mientras imprimir y
- * descargar sí funcionaban, porque esos dos no pasan por el iframe.
- *
- * Comprobado en el navegador: con `sandbox` vacío el documento queda vacío;
- * con `allow-same-origin` se ve. Y un guion dentro del marco **no** se
- * ejecuta, porque `allow-scripts` sigue fuera.
- */
-test('la vista previa del recibo puede leer su propio documento', () => {
-  const dialog = readFileSync(
-    new URL(
-      '../../frontend/src/app/features/payments/components/'
-      + 'payment-receipt-dialog.component.html',
-      import.meta.url
-    ),
-    'utf8'
-  );
-  // Se mira el valor del atributo, no el texto del archivo: el comentario
-  // que hay junto al marco menciona `allow-scripts` justo para explicar por
-  // qué se queda fuera.
-  const sandbox = dialog.match(/<iframe[^>]*\ssandbox(?:="([^"]*)")?/);
-  assert.ok(sandbox, 'el recibo debe cargarse en un iframe con sandbox');
-  const permisos = (sandbox![1] ?? '').split(/\s+/).filter(Boolean);
-  assert.deepEqual(
-    permisos,
-    ['allow-same-origin'],
-    'sin este permiso el marco tiene origen opaco y no puede leer el blob'
-  );
-  // Lo peligroso sería combinarlo con `allow-scripts`: un documento podría
-  // salirse de su propio aislamiento. Por separado solo permite leer el blob.
-  assert.ok(
-    !permisos.includes('allow-scripts'),
-    'el marco del recibo nunca debe poder ejecutar guiones'
-  );
+/* Presentación ya aprobada: srcdoc con sandbox vacío, compatible con la CSP
+ * real. No requiere el allow-same-origin que necesitaba la antigua URL blob. */
+test('la vista previa srcdoc del recibo conserva el aislamiento completo', () => {
+  const dialog = readFileSync(new URL(
+    '../../frontend/src/app/features/payments/components/payment-receipt-dialog.component.html',
+    import.meta.url), 'utf8');
+  const frame = dialog.match(/<iframe[^>]*>/)?.[0];
+  assert.ok(frame, 'el recibo debe cargarse en un iframe');
+  assert.match(frame, /\[srcdoc\]="documentHtml"/, 'se muestra el documento sin URL blob bloqueada por la CSP');
+  const sandbox = frame.match(/\ssandbox(?:="([^"]*)")?/);
+  assert.ok(sandbox, 'el recibo debe tener sandbox');
+  const permisos = (sandbox[1] ?? '').split(/\s+/).filter(Boolean);
+  assert.deepEqual(permisos, [], 'origen opaco: sin scripts, same-origin ni otras capacidades');
+  assert.ok(!permisos.includes('allow-scripts'), 'el marco nunca ejecuta guiones');
 });
 
 /*

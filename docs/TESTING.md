@@ -1,5 +1,233 @@
 # Testing — validación proporcional
 
+## Conciliación asistida de extractos190 —2026-11-11
+
+`SECURITY_TEST_FILES=test/postgres-customer-accounts-bank-deposits.test.ts bash deployment/tests/security-sweep-local.test.sh`:
+11/11 con rol runtime y PG desechable. Importación no monetaria, reimportaciones
+concurrentes, payload alterado, errores/moneda/importe, fila ya utilizada, RLS por
+empresa/sucursal, permiso insuficiente, SoD y auditoría fallida sin efectos.
+`bank-statement.test.ts`: parser canónico, contenido activo, controles, fechas,
+moneda/importe, límites y duplicados. PostgreSQL completo1634/0/8SKIP (superusuario
+sintético o volumen), P0/Financial E2E incluidos; backend1175PASS/247SKIP; frontend
+verify:full1790/1790 y build de producciónPASS. Cuatro unitarias nuevas del componente.
+
+E2E con `BANK_STATEMENT_E2E=1 ACCOUNTS_UI_E2E=1 ACCOUNTS_INTEGRATION_UI_E2E=1
+VISUAL_BROWSER=chromium LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.bank-statement.config.ts
+bash deployment/tests/onboarding-local-e2e.test.sh` (igual con webkit):3+3PASS,
+escritorio/tableta/móvil, backend y PG reales, sin envíos o consultas bancarias externas.
+El flag agrega accounting.view **solo al revisor sintético**; no cambia roles productivos.
+
+Generación190 canónica/restore, fresh/empty idempotente, baselines140–190(50 rutas),
+historia1/2→190 y matriz completasPASS. Catálogo SQL reconoce bloques de políticas
+condicionados con negativas y sin excepciones por versión;190 permanece inmutable.
+Logs/capturas: `artifacts/bank-statement-assistance/`. [Detalle y fallos corregidos](../backend/docs/accounts/BANK_STATEMENT_ASSISTANCE.md).
+
+
+## Depósitos por transferencia y cheque (189) —2026-11-10
+
+`SECURITY_TEST_FILES=test/postgres-customer-accounts-bank-deposits.test.ts bash deployment/tests/security-sweep-local.test.sh`
+(rol runtime). El vencimiento necesita un `expires_at` pasado que la guarda no deja escribir: lo pone el superusuario
+desechable (`SECURITY_SWEEP_ADMIN_URL`); sin él esa parte se omite. `bash deployment/tests/upgrade-188-189-customer-account-bank-deposits.test.sh`.
+Una migración que amplía una restricción que otra migración antigua vuelve a crear rompe la repetición de esa SQL
+antigua (`upgrade-numbering-current`): por eso 189 usa familias de movimiento existentes. E2E: `playwright.accounts-report.config.ts`
+registra una transferencia como la titular y la confirma la aprobadora del arnés desde la bandeja; la semilla integral
+liga la cuenta 1120 como banco de la sucursal.
+
+## Reporte consolidado de movimientos —2026-11-10
+
+La suite del reporte (`postgres-customer-accounts-movements-report.test.ts`) compara una huella de movimientos, cuentas,
+asientos, Caja y bitácora antes y después de consultar. Su analizador CSV usa `JSON.parse` por celda: un valor con
+comillas dobles no se puede leer así; usa textos sin comillas para probar fórmulas. La marca de cierre se prueba en la
+suite de cierres, que ya produce cierres reales. En el E2E, el filtro por tipo incluye los reversos del mismo tipo.
+
+## Comisión de mantenimiento (188) —2026-11-10
+
+`SECURITY_TEST_FILES=test/postgres-customer-accounts-fees.test.ts bash deployment/tests/security-sweep-local.test.sh`
+(rol runtime). Los meses cerrados con historia (activación, tarifa vigente y saldos en fechas pasadas) los escribe el
+superusuario desechable (`SECURITY_SWEEP_ADMIN_URL`, `session_replication_role = replica`); sin él, esas partes se
+omiten. `bash deployment/tests/upgrade-187-188-customer-account-fees.test.sh`. E2E: `playwright.accounts-report.config.ts`
+solicita una tarifa desde el producto. El analizador de repetición de `migration-integrity.test.ts` tolera espacios en la
+guarda del ledger desde 188; no edites una migración probada para adaptarla a una herramienta.
+
+## Cierre con saldo en un paso (187) —2026-11-10
+
+`SECURITY_TEST_FILES=test/postgres-customer-accounts-closing.test.ts bash deployment/tests/security-sweep-local.test.sh`
+(rol runtime; la preparación regulatoria usa `SECURITY_SWEEP_OWNER_URL`). La aplicación no tiene DELETE sobre los
+cierres: el intento falla con 42501. `bash deployment/tests/upgrade-186-187-customer-account-closings.test.sh`.
+`upgrade-numbering-current.test.sh` solo admite orígenes 153–172 (otro valor sale con 64 sin ejecutar nada); su origen
+por defecto recorre la historia hasta 187. E2E: `playwright.accounts-report.config.ts` prepara el cierre y lo cancela
+sin escribir. Tras una migración nueva: `build-baseline-from-history.sh`, archivar la política anterior y actualizar el
+catálogo de compatibilidad antes de la batería.
+
+## Reporte de movimientos de cuentas —2026-11-10
+
+`SECURITY_TEST_FILES=test/postgres-customer-accounts-movements-report.test.ts bash deployment/tests/security-sweep-local.test.sh`.
+La historia con fechas pasadas y el volumen (10 001 filas con `generate_series`) los escribe el superusuario
+desechable; sin él esas dos subpruebas se omiten (así corre en `postgres-complete`). E2E: `playwright.accounts-report.config.ts`
+con la semilla 2H; compara el saldo final con el del listado. Los campos de fecha se llenan con `fill`, que no abre el
+calendario propio. [Resultados](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md#8-reporte-de-movimientos-por-período-2026-11-10).
+
+## Versión nueva de producto —2026-11-10
+
+`SECURITY_TEST_FILES=test/postgres-customer-accounts-product-versions.test.ts bash deployment/tests/security-sweep-local.test.sh`
+(HTTP real, rol runtime). Prueba la concurrencia con dos POST simultáneos desde la misma versión y que cuentas y
+solicitudes previas conservan su versión. No necesita el superusuario desechable, así que corre en `postgres-complete`.
+E2E: `playwright.accounts-report.config.ts` publica la versión 2 del producto que crea. [Resultados](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md#7-versión-nueva-de-producto-2026-11-10).
+
+## Inactividad de cuentas —2026-11-09
+
+`SECURITY_TEST_FILES=test/postgres-customer-accounts-dormancy.test.ts bash deployment/tests/security-sweep-local.test.sh`.
+Necesita `SECURITY_SWEEP_ADMIN_URL` (superusuario del clúster desechable) solo para escribir historia con fechas
+pasadas con `session_replication_role = replica`; sin ella se omite, así que `postgres-complete` la cuenta como omitida.
+Una fila `EXECUTED` de `customer_account_loan_payments` exige todos sus campos de ejecución a la vez (CHECK de 170),
+aunque las claves foráneas estén apagadas. El planificador no encola inactividad anterior a su búsqueda hacia atrás.
+E2E: el mismo `playwright.accounts-report.config.ts`, ahora a 1440, 768 y 390.
+
+## Reporte de saldos de cuentas —2026-11-09
+
+`SECURITY_TEST_FILES=test/postgres-customer-accounts-report.test.ts bash deployment/tests/security-sweep-local.test.sh`:
+rol runtime real; la conexión del dueño (`SECURITY_SWEEP_OWNER_URL`) solo crea los tipos `TEST_*`, importa la
+autorización regulatoria y concede la elegibilidad de plataforma, que el runtime no puede. Sin ella la suite usa
+`DATABASE_URL`, así también corre en `postgres-complete`. Los saldos se crean con `postMovement` real.
+Navegador: `ACCOUNTS_UI_E2E=1 ACCOUNTS_INTEGRATION_UI_E2E=1 LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.accounts-report.config.ts
+bash deployment/tests/onboarding-local-e2e.test.sh`, con `VISUAL_BROWSER` y `ACCOUNTS_REPORT_DIR` para capturas; necesita
+la semilla integral 2H (cuentas con depósitos). Un `doesNotMatch` sobre nombres de titulares no puede usar palabras de
+los estados («Pendiente de aprobación»). Resultados en
+[el informe](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md#3-pruebas).
+
+## Seguimiento de funciones operativas y Principal —2026-11-09
+
+`LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.roles-followup.config.ts bash deployment/tests/onboarding-local-e2e.test.sh`
+recorre6 casos en Chromium/WebKit/Firefox: catálogo completo con Caja apagada, menú/teclado,
+cuatro cambios autorizados, SQL/auditoría y ausencia de modificaciones en roles/custodias;
+contraste y distribución de Principal en ambos extremos, cinco anchos y dos temas.
+Ejecutar por separado del grupo `playwright.roles-design.config.ts` (12 casos): la tanda
+combinada alcanza el rate limit real de refresh desde una misma IP. No desactivar límites.
+GREEN6/6 + regresiones12/12 y membresías3/3; verify:full1725/1725 y build PASS.
+Extensión visual del control inline: grupo completo9/9 en los tres motores,90 combinaciones
+de vista/ancho/tema y recorrido Tab/Shift+Tab, Enter/Escape y foco restaurado; verify:full
+del árbol actual1727/1727 y build PASS. `ROLES_FUNCTION_VISUAL_ONLY=1` es solo un filtro
+para el ensayo visual; no se usó al certificar9/9. Detalle y comparativas en el mismo informe.
+[Diagnóstico RED/GREEN, capturas y límites](../frontend/docs/ROLES_UX_REDESIGN.md#seguimiento-funciones-de-caja-y-etiqueta-principal-2026-11-09).
+
+
+## Rediseño de Roles y función operativa —2026-11-09
+
+`LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.roles-design.config.ts bash deployment/tests/onboarding-local-e2e.test.sh`
+ejecuta12 casos en Chromium/WebKit/Firefox: tres vistas, cero/uno/varios miembros,
+contador, teclado/foco, selección y descarte, error, doble envío, alta/baja y solo lectura.
+Incluye cambio operativo con comprobación SQL de roles inalterados, ausencia del PATCH
+general y creación explícita de la plantilla revisable de Oficial de negocios.
+Cinco anchos320/375/768/1024/1440, claro/oscuro, zoom CSS100/200%; no zoom nativo certificado.
+Solo loopback, PostgreSQL desechable y suscripción sintética ACTIVE/LOCAL_LEGACY para el
+segundo usuario, sin relajar el límite comercial TRIAL. No ejecutar arneses UI simultáneamente.
+GREEN12/12; membresías3/3; editor con `VISUAL_BROWSER=chromium|webkit|firefox`6/6 cada uno;
+runtime/RLS29/29; frontend verify:full1720/1720 y build final PASS. Nueve unitarias nuevas.
+[Informe y comandos completos](../frontend/docs/ROLES_UX_REDESIGN.md).
+
+
+## Membresías de roles —2026-11-08
+
+`LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.role-memberships.config.ts bash deployment/tests/onboarding-local-e2e.test.sh`
+recorre altas y bajas en ambos sentidos (Roles/Usuarios), conteos, búsqueda, principal y OWNER,
+en Chromium/WebKit/Firefox con backend real y PostgreSQL desechable. `MEMBERSHIP_RED=1` solo
+acorta timeouts; no omite assertions. Capturas de escritorio y375px en `artifacts/role-memberships/`.
+`SECURITY_TEST_FILES='test/postgres-role-memberships-management.test.ts test/postgres-membership-roles.test.ts test/postgres-rbac-authorization.test.ts test/postgres-team-roster.test.ts' bash deployment/tests/security-sweep-local.test.sh`
+prueba runtime/RLS, concurrencia, reintentos, UUID, payload, autorización, rollback de auditoría
+y sesiones aisladas. Limpieza administrativa reutiliza purgeAsOwner, sin elevar runtime de las aserciones.
+`npm run test:build --prefix backend`, build backend y frontend verify:full completan la regresión.
+[Resultados, cambios de expectativas justificados y límites](../frontend/docs/ROLE_MEMBERSHIPS.md).
+
+## Cabecera y tablas accesibles UX fase 2 —2026-11-08
+
+`LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.ux-p2.config.ts bash deployment/tests/onboarding-local-e2e.test.sh`
+ejecuta seis pruebas en Chromium/WebKit/Firefox con PostgreSQL desechable y bloqueo de peticiones externas.
+Ocho anchos320/375/768/960/1024/1200/1280/1440, claro/oscuro, zoom CSS100/200%, nombres largos,
+controles dentro de pantalla, encabezados sin solapamiento y nombres accesibles completos.
+Tab entra en tablas desbordadas, flechas desplazan, Tab sale; una tabla que se ajusta deja de añadir
+paradas de teclado. Cinco unitarias de `accessible-tables.directive.spec.ts` cubren observación y limpieza.
+Verify:full1703/1703 y build PASS. Regresiones P1 con su config propia9/9 y familias aisladas44/44.
+No equivale a zoom de la barra del navegador, Windows/Edge o certificación de lector de pantalla.
+[Evidencias RED/GREEN y cobertura](UX_UI_TRANSVERSAL_AUDIT_2026-11-08.md#cierre-de-remediación-fase-2--ux-03-y-ux-05).
+
+## Accesibilidad UX P1 —2026-11-08
+
+`LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.ux-p1.config.ts bash deployment/tests/onboarding-local-e2e.test.sh`
+reproduce foco/Tab/Escape, cambios pendientes,400 real,201 retenido, alta/edición y etiquetas en tres motores.
+`npm run verify:full` incluye cuatro nuevas unitarias. Regresiones por familia/motor con
+`playwright.ux-p1-regression.config.ts`, `UX_P1_REGRESSION=receipt|loan|portfolio`, `UX_P1_BROWSER=chromium|webkit`;
+cada ejecución necesita su propio PostgreSQL desechable. Para recibos usar `E2E_EDGE_HEADERS=1` y `PYTHON`
+con Jinja2. No mezclar las semillas existentes entre familias/motores ni relajar el límite de autenticación.
+[Resultados RED/GREEN y evidencia](UX_UI_TRANSVERSAL_AUDIT_2026-11-08.md#cierre-de-remediación-p1--ux-01-y-ux-02).
+
+## Gestión de cartera —2026-11-08
+
+`LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.portfolio-ux.config.ts bash deployment/tests/onboarding-local-e2e.test.sh`
+usa PostgreSQL desechable y backend real. Chromium/WebKit recorren criterios con teclado, guardan una vista, seleccionan,
+confirman una asignación, ejecutan el worker oficial y comprueban historial persistido. Verifican cuatro etapas en cinco
+anchos320–1440, claro/oscuro, desbordes y límites de botones. El seed prepara tramos y cobrador mediante helpers oficiales;
+las suites afectadas del servidor corren con `onboarding_runtime` sin BYPASSRLS, no como superusuario.
+`npm run verify:full` y específicas `**/portfolio-management*.spec.ts`. [Resultados y límites](../frontend/docs/PORTFOLIO_MANAGEMENT_UX.md).
+
+## Supervisión de funciones (C-07, fase 3) —2026-11-09
+
+`SECURITY_TEST_FILES=test/postgres-sod-supervision.test.ts bash deployment/tests/security-sweep-local.test.sh`, rol runtime
+real y operaciones creadas por los servicios. Volumen opcional: `SOD_PERF_ROWS=200000` (copia filas como superusuario
+del clúster desechable, `session_replication_role=replica`, solo dentro de la prueba). Una prueba fija los motivos de
+aprobación automática de `loans.service`: si cambian, el informe los clasificaría mal. Navegador:
+`LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.sod-supervision.config.ts bash deployment/tests/onboarding-local-e2e.test.sh` con
+`VISUAL_BROWSER` y `SOD_DIR` para capturas; la siembra de Préstamos aporta un desembolso «sin evidencia». Seguridad no
+puede importar de Caja (ciclo de features): lo compartido va a `shared`.
+[Resultados](SOD_C07_AUDIT.md#regresiones).
+
+## SoD C-07 —2026-11-09
+
+`SECURITY_TEST_FILES="test/postgres-sod-c07.test.ts test/postgres-cash-self-adjustment.test.ts" bash deployment/tests/security-sweep-local.test.sh`,
+con el rol runtime real; la limpieza usa `purgeAsOwner`. Los usuarios usan permisos concretos (`PREPARER`, `PAYER`), no `*`: con `*` ninguna separación se ve. Los casos
+«vigente por decisión de negocio» documentan lo actual; si cambia la política, deben cambiar con ella.
+[Resultados](SOD_C07_AUDIT.md#regresiones).
+
+## Editor de roles y selector por fila —2026-11-08
+
+`LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.role-editor.config.ts bash deployment/tests/onboarding-local-e2e.test.sh`, con
+`VISUAL_BROWSER` y `ROLE_EDITOR_DIR`. La semilla de Préstamos solo trae el rol propietario: la prueba crea un rol editable
+y un miembro. Para saber si algo de un diálogo es alcanzable, desplaza al final cada contenedor con scroll y compara con el
+pie y con cada contenedor que recorta. [Resultados](../frontend/docs/VISUAL_MODERNIZATION.md#selector-por-fila-y-editor-de-roles-2026-11-08).
+
+## Expediente del préstamo reorganizado —2026-11-07
+
+`LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.loan-file.config.ts bash deployment/tests/onboarding-local-e2e.test.sh`, con
+`VISUAL_BROWSER` (chromium, webkit, firefox), `VISUAL_REVIEW_STRICT=1`, `LOAN_FILE_DIR` para capturas y
+`LOAN_FILE_STAGE=before` para capturar sin comprobar. Siembra un préstamo sin desembolsar y una segunda sucursal; mide
+desbordes a 360/768/1280/1440, recorre pestañas con teclado, `?vista=`, acciones rápidas y un traslado real de sucursal.
+En WebKit, un diálogo abierto con clic necesita que su botón tome el foco. Las pruebas que buscan algo del expediente
+deben abrir su pestaña primero (los débitos automáticos están en Pagos). El recorrido también adjunta un anexo real tras
+cambiar de pestaña y comprueba la confirmación al salir. Coherencia de saldos con cobros reales:
+`SECURITY_TEST_FILES=test/postgres-loan-overview-consistency.test.ts bash deployment/tests/security-sweep-local.test.sh`.
+La semilla E2E de Préstamos aplica su pago a la cuota 1; un pago sin asignación hace que la ficha se contradiga.
+[Resultados](../frontend/docs/LOAN_FILE_REDESIGN.md).
+
+## Modal de creación de metas —2026-11-07
+
+`LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.goal-modal.config.ts bash deployment/tests/onboarding-local-e2e.test.sh`
+prueba Chromium/WebKit con backend real y PostgreSQL desechable: 201 retenido tras persistir, doble clic y submit repetido,
+409 real, reintento, refresco, acceso al detalle y cancelación/foco por teclado. También verifica formato numérico sin modificar
+el POST y contención de las acciones en tarjetas activas a cinco anchos320–1440px, en claro/oscuro. Sin cambiar reglas o límites para la prueba.
+[Resultados y comandos](../frontend/docs/COLLECTION_GOAL_MODAL.md).
+
+
+## Revisión visual a cuatro anchos —2026-11-07
+
+`LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.visual-review.config.ts bash deployment/tests/onboarding-local-e2e.test.sh`, con `VISUAL_BROWSER` (chromium, webkit, firefox), `VISUAL_REVIEW_STRICT=1` para fallar ante cualquier
+problema medido y `VISUAL_REVIEW_DIR`/`VISUAL_REVIEW_STAGE` para capturas. Usa el seed de Préstamos y añade el estado más largo, un nombre largo y un préstamo `DISBURSED`: el formulario de cobro solo lista esos.
+[Resultados](../frontend/docs/VISUAL_MODERNIZATION.md#revisión-de-tarjetas-cobro-expediente-y-clientes-2026-11-07).
+
+## CSP de producción en E2E —2026-11-07
+
+`E2E_EDGE_HEADERS=1` en `onboarding-local-e2e.test.sh` (y sus derivados, como `loans-ui-local`) envía a la página la CSP que pone Nginx, generada desde `app.conf.j2`; necesita Jinja2 en `PYTHON`.
+Sin ella, un bloqueo del navegador no aparece en local. `e2e/receipt.e2e.ts` falla con cualquier mensaje de CSP en consola, y `RECEIPT_CAPTURE_DIR` guarda capturas del visor.
+Si una prueba añade peticiones a esa tanda, espera la renovación del límite de la API como hace `receipt.e2e.ts`, sin elevarlo. [Resultados](../frontend/docs/RECEIPT_VIEWER.md).
+
 ## Privacidad del navegador (R-03) —2026-11-06
 
 `frontend/playwright.drafts.config.ts` usa el arnés `onboarding-local-e2e.test.sh` con

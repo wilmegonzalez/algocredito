@@ -51,6 +51,9 @@
   <button type="button" role="tab" id="accounts-tab-accounts" [attr.aria-selected]="tab === 'accounts'" [class.active]="tab === 'accounts'" (click)="select('accounts')">
     <strong>{{ term('account.plural') }}</strong><small>Número, titular y estado</small>
   </button>
+  <button type="button" role="tab" id="accounts-tab-movements" [attr.aria-selected]="tab === 'movements'" [class.active]="tab === 'movements'" (click)="select('movements')" data-testid="accounts-tab-movements">
+    <strong>Movimientos</strong><small>Entradas, salidas y correcciones por período</small>
+  </button>
   <button type="button" role="tab" id="accounts-tab-requests" [attr.aria-selected]="tab === 'requests'" [class.active]="tab === 'requests'" (click)="select('requests')">
     <strong>Solicitudes @if (pendingCount) { <span class="count">{{ pendingCount }}</span> }</strong><small>Aperturas, retiros y transferencias por decidir</small>
   </button>
@@ -71,6 +74,12 @@
 
 @if (loading && !availability) { <div class="surface loading-state" role="status"><span class="skeleton"></span>Consultando cuentas…</div> }
 
+@if (tab === 'movements' && availability) {
+  <div role="tabpanel" aria-labelledby="accounts-tab-movements">
+    <app-account-movements-report [products]="products" [canExport]="canExportAccounts" />
+  </div>
+}
+
 @if (tab === 'accounts' && availability) {
   <section class="surface" role="tabpanel" aria-labelledby="accounts-tab-accounts">
     <div class="surface-header">
@@ -83,9 +92,35 @@
           <option value="">Todos los estados</option>
           @for (status of statuses; track status) { <option [value]="status">{{ statusLabels[status] }}</option> }
         </select>
+        <label class="visually-hidden" for="accounts-activity">Inactividad</label>
+        <select id="accounts-activity" name="activity" [(ngModel)]="filters.activity" (ngModelChange)="applyFilters()">
+          <option value="">Toda actividad</option>
+          <option value="DORMANT">{{ activityLabels.DORMANT }}</option>
+          <option value="APPROACHING">{{ activityLabels.APPROACHING }}</option>
+          <option value="ACTIVE">{{ activityLabels.ACTIVE }}</option>
+        </select>
         <button type="submit" class="button secondary small">Buscar</button>
+        @if (canExportAccounts) {
+          <button type="button" class="button secondary small" data-testid="accounts-export" (click)="exportAccounts()"
+            [disabled]="exporting || !accounts?.total">{{ exporting ? 'Exportando…' : 'Exportar CSV' }}</button>
+        }
       </form>
     </div>
+    @if (exportError) { <p class="form-error accounts-export-error" role="alert">{{ exportError }}</p> }
+    @if (totals.length) {
+      <dl class="accounts-totals" data-testid="accounts-totals" aria-label="Totales del resultado">
+        @for (total of totals; track total.currency) {
+          <div>
+            <dt>Saldo contable · {{ total.currency }}</dt>
+            <dd>{{ money(total.ledgerBalance) }} {{ total.currency }}</dd>
+            <small>{{ total.accounts }} {{ total.accounts === 1 ? 'cuenta' : 'cuentas' }} · {{ total.activeAccounts }}
+              {{ total.activeAccounts === 1 ? 'activa' : 'activas' }}
+              @if (total.heldBalance !== '0.00') { · retenido {{ money(total.heldBalance) }} }
+              @if (total.dormantAccounts) { · {{ total.dormantAccounts }} {{ total.dormantAccounts === 1 ? 'inactiva' : 'inactivas' }} }</small>
+          </div>
+        }
+      </dl>
+    }
     @if (accounts?.items?.length) {
       <div class="table-wrap">
         <table class="data-table" data-testid="accounts-table">
@@ -97,7 +132,11 @@
                 <td>{{ holder(account) }}</td>
                 <td>{{ account.productName }}<small>{{ account.productCode }} · v{{ account.productVersion }}</small></td>
                 <td>{{ account.branchName }}</td>
-                <td><app-status-badge [label]="statusLabels[account.status]" [tone]="tone(account.status)" /></td>
+                <td><app-status-badge [label]="statusLabels[account.status]" [tone]="tone(account.status)" />
+                  @if (account.activityState === 'DORMANT' || account.activityState === 'APPROACHING') {
+                    <small class="activity-flag" [class.dormant]="account.activityState === 'DORMANT'" data-testid="account-activity"
+                      [title]="'Sin operaciones del titular desde el ' + calendar(account.lastCustomerActivityOn)">{{ activityLabels[account.activityState] }}</small>
+                  }</td>
                 <td>{{ restrictionLabels[account.restriction] }}</td>
                 <td class="numeric money">{{ money(account.ledgerBalance) }} {{ account.currency }}</td>
               </tr>
@@ -348,6 +387,134 @@
       }
     </section>
   }
+  @if (canSeeFees) {
+    <section class="surface" aria-labelledby="pending-fee-terms-title" data-testid="pending-fee-terms">
+      <div class="surface-header"><div><h2 id="pending-fee-terms-title">Comisiones por aprobar</h2>
+        <p>Comisión de mantenimiento mensual de productos. Rige desde el primer día de un mes, nunca hacia atrás; la decide otra persona distinta de quien la solicitó.</p></div></div>
+      @if (pendingFeeTerms.length) {
+        <div class="table-wrap">
+          <table class="data-table" data-testid="pending-fee-terms-table">
+            <thead><tr><th>Producto</th><th class="amount">Comisión</th><th>Exenta con saldo de</th><th>Rige desde</th><th>Solicitó</th><th></th></tr></thead>
+            <tbody>
+              @for (item of pendingFeeTerms; track item.id) {
+                <tr>
+                  <td>{{ item.productName }}</td>
+                  <td class="amount">{{ item.monthlyFee === '0.00' ? 'Sin comisión' : money(item.monthlyFee) }}</td>
+                  <td>{{ item.waiverBalance ? money(item.waiverBalance) : '—' }}</td>
+                  <td>{{ feeMonth(item.effectiveFrom) }}</td>
+                  <td>{{ item.requestedByName || '—' }}<small>{{ item.requestedAt | date:'dd/MM/yyyy HH:mm' }}</small>
+                    @if (item.capabilities.selfDecisionBlocked) { <small class="self-blocked">Tu solicitud: decide otra persona</small> }</td>
+                  <td class="actions"><button type="button" class="button secondary small" (click)="reviewFeeTerms(item)" data-testid="fee-terms-review">Revisar</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state [icon]="icons.BadgeCheck" title="Sin comisiones por aprobar" tone="POSITIVE" compact />
+      }
+    </section>
+    <section class="surface" aria-labelledby="pending-fee-refunds-title" data-testid="pending-fee-refunds">
+      <div class="surface-header"><div><h2 id="pending-fee-refunds-title">Devoluciones de comisiones</h2>
+        <p>Aprobar acredita la comisión a la cuenta y revierte su asiento, con su comprobante. Decide otra persona distinta de quien la pidió.</p></div></div>
+      @if (pendingFeeRefunds.length) {
+        <div class="table-wrap">
+          <table class="data-table" data-testid="pending-fee-refunds-table">
+            <thead><tr><th>Cuenta</th><th>Mes</th><th class="amount">Importe</th><th>Solicitó</th><th></th></tr></thead>
+            <tbody>
+              @for (item of pendingFeeRefunds; track item.id) {
+                <tr>
+                  <td><a class="collection-title" [routerLink]="['/cuentas', item.accountId]">{{ item.accountNumber }}</a><small>{{ item.voucherNumber }}</small></td>
+                  <td>{{ feeMonth(item.periodStart) }}</td>
+                  <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
+                  <td>{{ item.requestedByName || '—' }}<small>{{ item.reason }}</small>
+                    @if (item.capabilities.selfDecisionBlocked) { <small class="self-blocked">Tu solicitud: decide otra persona</small> }</td>
+                  <td class="actions">
+                    @if (item.capabilities.canDecide) {
+                      <button type="button" class="button primary small" [disabled]="busy" (click)="decideFeeRefund(item, 'approve')" data-testid="fee-refund-approve-inbox">Aprobar</button>
+                      <button type="button" class="button secondary small" [disabled]="busy" (click)="decideFeeRefund(item, 'reject')">Rechazar</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state [icon]="icons.BadgeCheck" title="Sin devoluciones de comisiones por decidir" tone="POSITIVE" compact />
+      }
+    </section>
+  }
+  @if (canSeeBankDeposits) {
+    @if(canReviewBankStatement){<app-bank-statement-review (changed)="loadPendingBankDeposits(); loadAccounts()" />}
+    <section class="surface" aria-labelledby="pending-bank-deposits-title" data-testid="pending-bank-deposits">
+      <div class="surface-header"><div><h2 id="pending-bank-deposits-title">Transferencias y cheques por confirmar</h2>
+        <p>Están en tránsito, fuera del saldo. Confirmar en el banco acredita la cuenta; lo hace otra persona distinta de quien registró.</p></div></div>
+      @if (pendingBankDeposits.length) {
+        <div class="table-wrap">
+          <table class="data-table" data-testid="pending-bank-deposits-table">
+            <thead><tr><th>Cuenta</th><th>Origen</th><th class="amount">Importe</th><th>Registró</th><th></th></tr></thead>
+            <tbody>
+              @for (item of pendingBankDeposits; track item.id) {
+                <tr data-testid="pending-bank-deposit-row">
+                  <td><a class="collection-title" [routerLink]="['/cuentas', item.accountId]">{{ item.accountNumber }}</a><small>{{ item.bankName }}</small></td>
+                  <td>{{ bankOrigin(item) }}<small>{{ item.payerName }} · fecha en el banco {{ item.valueDate }}</small></td>
+                  <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
+                  <td>{{ item.registeredByName || '—' }}<small>{{ item.registeredAt | date:'dd/MM/yyyy HH:mm' }}</small>
+                    @if (item.capabilities.selfConfirmationBlocked) { <small class="self-blocked">Lo registraste: confirma otra persona</small> }</td>
+                  <td class="actions">
+                    @if (item.capabilities.canConfirm) {
+                      <button type="button" class="button primary small" [disabled]="busy" (click)="confirmBankDeposit(item)" data-testid="bank-deposit-confirm-inbox">Confirmar</button>
+                    }
+                    @if (item.capabilities.canReturn) {
+                      <button type="button" class="button secondary small" [disabled]="busy" (click)="closeBankDeposit(item, 'return')">Devuelto</button>
+                    }
+                    @if (item.capabilities.canReject) {
+                      <button type="button" class="button ghost small" [disabled]="busy" (click)="closeBankDeposit(item, 'reject')">Rechazar</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state [icon]="icons.BadgeCheck" title="Sin transferencias ni cheques por confirmar" tone="POSITIVE" compact />
+      }
+    </section>
+  }
+  @if (canSeeTransferReversals && pendingBankReversals.length) {
+    <section class="surface" aria-labelledby="pending-bank-reversals-title" data-testid="pending-bank-reversals">
+      <div class="surface-header"><div><h2 id="pending-bank-reversals-title">Reversos de depósitos bancarios</h2>
+        <p>Aprobar debita la cuenta con los fondos reservados y revierte el asiento. Sin fondos, el reverso queda en revisión y no mueve dinero.</p></div></div>
+      <div class="table-wrap">
+        <table class="data-table" data-testid="pending-bank-reversals-table">
+          <thead><tr><th>Cuenta</th><th>Estado</th><th class="amount">Importe</th><th>Solicitó</th><th></th></tr></thead>
+          <tbody>
+            @for (item of pendingBankReversals; track item.id) {
+              <tr>
+                <td><a class="collection-title" [routerLink]="['/cuentas', item.accountId]">{{ item.accountNumber }}</a><small>{{ item.voucherNumber }}</small></td>
+                <td>{{ item.status === 'REVIEW_REQUIRED' ? 'En revisión: sin fondos' : 'Por aprobar' }}
+                  @if (item.reviewReason) { <small>{{ item.reviewReason }}</small> }</td>
+                <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
+                <td>{{ item.requestedByName || '—' }}<small>{{ item.reason }}</small>
+                  @if (item.capabilities.selfDecisionBlocked) { <small class="self-blocked">Tu solicitud: decide otra persona</small> }</td>
+                <td class="actions">
+                  @if (item.capabilities.canDecide) {
+                    <button type="button" class="button primary small" [disabled]="busy" (click)="decideBankReversal(item, 'approve')" data-testid="bank-reversal-approve-inbox">Aprobar</button>
+                    <button type="button" class="button secondary small" [disabled]="busy" (click)="decideBankReversal(item, 'reject')">Rechazar</button>
+                  }
+                  @if (item.capabilities.canCancel) {
+                    <button type="button" class="button ghost small" [disabled]="busy" (click)="decideBankReversal(item, 'cancel')">Cancelar</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
   @if (canViewAutoDebit) { <app-autodebit-admin mode="inbox" /> }
 }
 
@@ -390,11 +557,21 @@
               @if (product.requiresAffiliation) { <li>Exige afiliación vigente</li> }
               @if (product.minDueDiligenceLevel) { <li>Debida diligencia mínima: {{ diligenceLabels[product.minDueDiligenceLevel] }}</li> }
               @if (product.maxAccountsPerClient) { <li>Máximo {{ product.maxAccountsPerClient }} por {{ term('client.singular').toLowerCase() }}</li> }
+              @if (product.minBalance) { <li>Saldo mínimo {{ money(product.minBalance) }}</li> }
+              @if (product.dualControlThreshold) { <li>Doble control desde {{ money(product.dualControlThreshold) }}</li> }
+              @if (product.maxWithdrawalPerOperation || product.maxWithdrawalPerDay) {
+                <li>Retiros: @if (product.maxWithdrawalPerOperation) { hasta {{ money(product.maxWithdrawalPerOperation) }} por operación }@if (product.maxWithdrawalPerOperation && product.maxWithdrawalPerDay) { · }@if (product.maxWithdrawalPerDay) { {{ money(product.maxWithdrawalPerDay) }} al día }</li>
+              }
+              @if (product.dormancyDays) { <li>Inactiva tras {{ product.dormancyDays }} días sin operaciones del titular</li> }
               <li>{{ product.transfersEnabled ? 'Admite transferencias internas' : 'Sin transferencias internas' }}@if (product.transferApprovalThreshold) { · aprobación desde {{ money(product.transferApprovalThreshold) }} }</li>
               <li>{{ product.loanPaymentsEnabled ? 'Paga préstamos del titular' : 'Sin pagos de préstamos' }}@if (product.loanPaymentApprovalThreshold) { · aprobación desde {{ money(product.loanPaymentApprovalThreshold) }} }@if (product.loanAutodebitEnabled) { · débitos automáticos }</li>
             </ul>
             <div class="collection-actions">
               <button type="button" class="button ghost small" (click)="openInterestTerms(product)" data-testid="product-interest">Intereses</button>
+              <button type="button" class="button ghost small" (click)="openFeeTerms(product)" data-testid="product-fee">Comisión</button>
+              @if (canVersion(product)) {
+                <button type="button" class="button secondary small" (click)="newVersion(product)" data-testid="product-version">Nueva versión</button>
+              }
               @if (canManageProducts && commercialAvailable) {
                 <button type="button" class="button small" [class.danger]="product.status==='ACTIVE'" [class.secondary]="product.status!=='ACTIVE'" (click)="toggleProduct(product)">{{ product.status === 'ACTIVE' ? 'Desactivar' : 'Activar' }}</button>
               }
@@ -569,28 +746,41 @@
 
 @if (productForm) {
   <div class="modal-backdrop form-modal" (mousedown)="backdrop($event, closeProduct.bind(this))">
-    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="product-title">
+    <section class="modal product-modal" role="dialog" aria-modal="true" aria-labelledby="product-title" aria-describedby="product-subtitle">
       <div class="modal-header">
-        <div><h2 id="product-title">Nuevo producto</h2><p>El tipo limita lo que el producto puede hacer; el producto solo restringe.</p></div>
+        @if (productForm.mode === 'version') {
+          <div><h2 id="product-title">Nueva versión</h2><p id="product-subtitle">{{ productForm.productLabel }} · parte de la v{{ productForm.expectedVersion }}</p></div>
+        } @else {
+          <div><h2 id="product-title">Nuevo producto</h2><p id="product-subtitle">El tipo limita lo que el producto puede hacer; el producto solo restringe.</p></div>
+        }
         <button class="close-button" type="button" (click)="closeProduct()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
       </div>
       <form #form="ngForm" (ngSubmit)="saveProduct()">
         <div class="form-grid panel-body">
-          <label>Tipo *
-            <select name="productType" [(ngModel)]="productForm.productType" required>
-              @for (type of configurableTypes; track type.code) { <option [value]="type.code">{{ type.label }}</option> }
-            </select>
-          </label>
-          <label>Código *
-            <input name="code" [(ngModel)]="productForm.code" required pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,22}[A-Za-z0-9]" maxlength="24" data-testid="product-code" />
-            <small class="hint">De 2 a 24 letras, números, guiones o subrayados.</small>
-          </label>
+          @if (productForm.mode === 'version') {
+            <div class="version-notice full" data-testid="product-version-notice">
+              <lucide-icon [img]="icons.Info" [size]="16" aria-hidden="true" />
+              <p>Las condiciones nuevas se aplican a las aperturas que se soliciten desde ahora. Las cuentas abiertas y las solicitudes pendientes conservan la versión con la que se pidieron: sus límites, saldo mínimo e inactividad no cambian.</p>
+            </div>
+          } @else {
+            <label>Tipo *
+              <select name="productType" [(ngModel)]="productForm.productType" required>
+                @for (type of configurableTypes; track type.code) { <option [value]="type.code">{{ type.label }}</option> }
+              </select>
+            </label>
+            <label>Código *
+              <input name="code" [(ngModel)]="productForm.code" required pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,22}[A-Za-z0-9]" maxlength="24" data-testid="product-code" />
+              <small class="hint">De 2 a 24 letras, números, guiones o subrayados.</small>
+            </label>
+          }
           <label class="full">Nombre *
             <input name="name" [(ngModel)]="productForm.name" required minlength="2" maxlength="120" data-testid="product-name" />
           </label>
           <label class="full">Descripción
             <textarea name="description" [(ngModel)]="productForm.description" maxlength="1000"></textarea>
           </label>
+
+          <h3 class="form-section full">Requisitos de apertura</h3>
           <label>Debida diligencia mínima
             <select name="minDueDiligenceLevel" [(ngModel)]="productForm.minDueDiligenceLevel">
               <option value="">No exigir perfil</option>
@@ -602,6 +792,37 @@
           </label>
           <label class="option full"><input type="checkbox" name="requiresIdentityDocument" [(ngModel)]="productForm.requiresIdentityDocument" /> Exigir documento de identidad vigente</label>
           <label class="option full"><input type="checkbox" name="requiresAffiliation" [(ngModel)]="productForm.requiresAffiliation" /> Exigir afiliación vigente (socio)</label>
+          <label>Monto mínimo de apertura
+            <input name="minOpeningAmount" inputmode="decimal" pattern="\d{1,16}(\.\d{1,2})?" [(ngModel)]="productForm.minOpeningAmount" placeholder="Sin mínimo"
+              data-testid="product-min-opening" aria-describedby="product-min-opening-help" />
+            <small id="product-min-opening-help">Se muestra como referencia al abrir la cuenta; no se exige para activarla.</small>
+          </label>
+
+          <h3 class="form-section full">Saldos y retiros</h3>
+          <label>Saldo mínimo
+            <input name="minBalance" inputmode="decimal" pattern="\d{1,16}(\.\d{1,2})?" [(ngModel)]="productForm.minBalance" placeholder="Sin mínimo"
+              data-testid="product-min-balance" aria-describedby="product-min-balance-help" />
+            <small id="product-min-balance-help">Se resta del disponible: el titular no puede retirar por debajo de este saldo.</small>
+          </label>
+          <label>Doble control desde
+            <input name="dualControlThreshold" inputmode="decimal" pattern="\d{1,16}(\.\d{1,2})?" [(ngModel)]="productForm.dualControlThreshold" placeholder="Sin umbral"
+              data-testid="product-dual-control" aria-describedby="product-dual-control-help" />
+            <small id="product-dual-control-help">Depósitos y retiros desde este importe necesitan la aprobación de otra persona.</small>
+          </label>
+          <label>Máximo por retiro
+            <input name="maxWithdrawalPerOperation" inputmode="decimal" pattern="\d{1,16}(\.\d{1,2})?" [(ngModel)]="productForm.maxWithdrawalPerOperation" placeholder="Sin límite"
+              data-testid="product-max-withdrawal" />
+          </label>
+          <label>Máximo diario de retiros
+            <input name="maxWithdrawalPerDay" inputmode="decimal" pattern="\d{1,16}(\.\d{1,2})?" [(ngModel)]="productForm.maxWithdrawalPerDay" placeholder="Sin límite" />
+          </label>
+          <label>Días para considerarla inactiva
+            <input name="dormancyDays" type="number" min="30" max="3650" [(ngModel)]="productForm.dormancyDays" placeholder="Sin seguimiento"
+              data-testid="product-dormancy" aria-describedby="product-dormancy-help" />
+            <small id="product-dormancy-help">Sin operaciones del titular durante ese plazo, la cuenta se marca inactiva y se avisa al personal 30 días antes y al cumplirse. No bloquea operaciones. Entre 30 y 3650.</small>
+          </label>
+
+          <h3 class="form-section full">Transferencias y préstamos</h3>
           <label class="option full"><input type="checkbox" name="transfersEnabled" [(ngModel)]="productForm.transfersEnabled" data-testid="product-transfers" /> Admitir transferencias internas entre cuentas</label>
           @if (productForm.transfersEnabled) {
             <label>Aprobación de transferencias desde
@@ -621,12 +842,47 @@
             </label>
             <label class="option full"><input type="checkbox" name="loanAutodebitEnabled" [(ngModel)]="productForm.loanAutodebitEnabled" data-testid="product-loan-autodebit" /> Permitir débitos automáticos de cuotas con la autorización firmada del titular</label>
           }
-          <p class="field-note full">La aprobación independiente de cada apertura es obligatoria para productos de captación. El saldo mínimo, los topes de retiro y el umbral de doble control se aplican a depósitos y retiros; las condiciones de intereses se administran por separado y requieren su propia aprobación.</p>
-          @if (productError) { <div class="form-error full" role="alert">{{ productError }}</div> }
+
+          @if (productForm.mode === 'version') {
+            <label class="full">Motivo del cambio *
+              <textarea name="changeReason" [(ngModel)]="productForm.changeReason" required minlength="3" maxlength="1000"
+                placeholder="Qué cambia y por qué" data-testid="product-change-reason"></textarea>
+              <small class="hint">Queda en el historial del producto y en la bitácora.</small>
+            </label>
+            <details class="version-history full" data-testid="product-version-history">
+              <summary>Historial de versiones</summary>
+              @if (productVersions) {
+                <ol>
+                  @for (item of productVersions; track item.version) {
+                    <li>
+                      <span class="version-title"><strong>v{{ item.version }}</strong> · {{ item.name }}</span>
+                      <small class="muted">{{ item.createdAt | date:'dd/MM/yyyy HH:mm' }}@if (item.createdByName) { · {{ item.createdByName }} }</small>
+                      <span class="version-reason">{{ item.changeReason }}</span>
+                    </li>
+                  }
+                </ol>
+              } @else if (productVersionsError) {
+                <p class="muted">No pudimos cargar el historial.</p>
+              } @else {
+                <p class="muted">Cargando…</p>
+              }
+            </details>
+          }
+          <p class="field-note full">La aprobación independiente de cada apertura es obligatoria para productos de captación. Las condiciones de intereses se administran por separado y requieren su propia aprobación.</p>
+          @if (productError) {
+            <div class="form-error full" role="alert">{{ productError }}
+              @if (productStale) {
+                <button type="button" class="button secondary small" (click)="reloadVersion()" [disabled]="busy" data-testid="product-version-reload">Partir de la versión vigente</button>
+              }
+            </div>
+          }
         </div>
         <div class="modal-actions">
+          @if (productUnchanged) { <small class="muted unchanged-hint" data-testid="product-unchanged">Cambia al menos una condición para publicar.</small> }
           <button type="button" class="button secondary" (click)="closeProduct()">Cancelar</button>
-          <button type="submit" class="button primary" [disabled]="busy || form.invalid" data-testid="product-save">{{ busy ? 'Guardando…' : 'Crear producto' }}</button>
+          <button type="submit" class="button primary" [disabled]="busy || form.invalid || productUnchanged || productStale" data-testid="product-save">
+            {{ busy ? 'Guardando…' : productForm.mode === 'version' ? 'Publicar versión ' + (productForm.expectedVersion! + 1) : 'Crear producto' }}
+          </button>
         </div>
       </form>
     </section>
@@ -641,4 +897,7 @@
 
   @if (interestProductId) {
     <app-product-interest-terms [productId]="interestProductId" (closed)="interestProductId = null" (changed)="loadPendingInterest()" />
+  }
+  @if (feeProduct; as fp) {
+    <app-product-fee-terms [productId]="fp.id" [productName]="fp.name" (closed)="feeProduct = null" (changed)="loadPendingFees()" />
   }

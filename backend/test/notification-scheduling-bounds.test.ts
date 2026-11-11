@@ -32,7 +32,9 @@ const CONFIG = readFileSync(
 const COLUMNAS_DE_FECHA = [
   'installment.due_date',
   'promise.promised_date',
-  'action.next_follow_up_date'
+  'action.next_follow_up_date',
+  // Inactividad de cuentas (2026-11-09): día en que la cuenta queda inactiva.
+  'activity.dormant_on'
 ];
 
 test('las tres consultas programadas tienen cota superior e inferior', () => {

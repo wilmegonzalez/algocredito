@@ -1,0 +1,2 @@
+import {defineConfig} from '@playwright/test';
+export default defineConfig({testDir:'./e2e/goal-modal',testMatch:'**/*.e2e.ts',workers:1,timeout:60_000,expect:{timeout:10_000},reporter:[['list']],use:{trace:'off',video:'off',screenshot:'off',actionTimeout:12_000,viewport:{width:1280,height:900}},projects:[{name:'chromium',use:{browserName:'chromium'}},{name:'webkit',use:{browserName:'webkit'}}]});

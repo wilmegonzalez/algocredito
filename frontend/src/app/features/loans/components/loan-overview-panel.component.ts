@@ -3,6 +3,7 @@ import { Component, Input } from '@angular/core';
 import { formatMoney } from '../../../shared/utils/currency';
 import type { LoanDetail } from '../models/loans.models';
 import { loanOverview, riskLabel, type LoanOverview } from '../domain/loan-overview.logic';
+import { frequencyLabel } from '../../../shared/utils/ui-language';
 
 /**
  * Lo que hay que saber del préstamo antes de bajar a los detalles.
@@ -19,7 +20,38 @@ import { loanOverview, riskLabel, type LoanOverview } from '../domain/loan-overv
   standalone: true,
   imports: [AppDatePipe],
   template: `
-    @if (overview; as data) {
+    @if (loan && !loan.disbursementDate) {
+      <!--
+        Antes de desembolsar no hay saldo, cuotas ni mora: mostrar «RD$ 0.00» y «Al día» hacía creer que el préstamo
+        estaba pagado. Se presentan las condiciones pactadas, tal como las guarda el préstamo.
+      -->
+      <section class="overview pending" aria-label="Resumen del préstamo">
+        <article class="cell primary">
+          <span class="label">MONTO A DESEMBOLSAR</span>
+          <strong>{{ money(loan.principal) }}</strong>
+          <small>Capital del préstamo</small>
+        </article>
+        <article class="cell">
+          <span class="label">TOTAL A COBRAR</span>
+          <strong>{{ money(loan.totalPayable) }}</strong>
+          <small>Incluye {{ money(loan.totalInterest) }} de interés</small>
+        </article>
+        <article class="cell">
+          <span class="label">CUOTAS PACTADAS</span>
+          <strong>{{ loan.installmentCount }}</strong>
+          <small>{{ frequency(loan.frequency) }}</small>
+        </article>
+        <article class="cell">
+          <span class="label">PRIMERA CUOTA PLANIFICADA</span>
+          @if (loan.plannedFirstPaymentDate) {
+            <strong>{{ loan.plannedFirstPaymentDate | appDate:'medium':true }}</strong>
+          } @else {
+            <strong>—</strong>
+          }
+          <small>El cronograma se genera al desembolsar</small>
+        </article>
+      </section>
+    } @else if (overview; as data) {
       <section class="overview" [class.at-risk]="data.atRisk"
         aria-label="Resumen del préstamo">
         <article class="cell primary">
@@ -33,6 +65,10 @@ import { loanOverview, riskLabel, type LoanOverview } from '../domain/loan-overv
           @if (data.nextDueDate) {
             <strong>{{ money(data.nextAmount) }}</strong>
             <small>{{ data.nextDueDate | appDate:'medium':true }}</small>
+          } @else if (!data.totalInstallments) {
+            <!-- Sin desembolsar no hay cuotas: «Liquidado» haría creer que el préstamo se pagó. -->
+            <strong>Sin cuotas aún</strong>
+            <small>El cronograma se genera al desembolsar</small>
           } @else {
             <strong class="settled">Liquidado</strong>
             <small>No quedan cuotas pendientes</small>
@@ -51,6 +87,9 @@ import { loanOverview, riskLabel, type LoanOverview } from '../domain/loan-overv
           @if (data.atRisk) {
             <strong>{{ money(data.overdueAmount) }}</strong>
             <small>{{ risk }}</small>
+          } @else if (!data.totalInstallments) {
+            <strong>—</strong>
+            <small>Sin cuotas todavía</small>
           } @else {
             <strong class="settled">Al día</strong>
             <small>Sin cuotas vencidas</small>
@@ -70,24 +109,30 @@ import { loanOverview, riskLabel, type LoanOverview } from '../domain/loan-overv
 
         <article class="cell">
           <span class="label">AVANCE</span>
-          <strong>{{ data.paidInstallments }} / {{ data.totalInstallments }}</strong>
-          <div class="progress" role="img"
-            [attr.aria-label]="data.progressPercent + '% de cuotas pagadas'">
-            <span [style.width.%]="data.progressPercent"></span>
-          </div>
+          @if (data.totalInstallments) {
+            <strong>{{ data.paidInstallments }} / {{ data.totalInstallments }}</strong>
+            <div class="progress" role="img"
+              [attr.aria-label]="data.progressPercent + '% de cuotas pagadas'">
+              <span [style.width.%]="data.progressPercent"></span>
+            </div>
+            <small>Cobrado {{ money(loan?.amountPaid ?? 0) }}</small>
+          } @else {
+            <strong>—</strong>
+            <small>Sin cronograma</small>
+          }
         </article>
       </section>
     }
   `,
   styles: [`
     .overview {
-      display: grid; gap: 1px; margin-bottom: 14px;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      /* Flex y no rejilla: la última fila se estira y no deja huecos de fondo cuando no se llena. */
+      display: flex; flex-wrap: wrap; gap: 1px; margin-bottom: 14px;
       background: var(--bg-neutral-border); border: 1px solid var(--border-neutral-border); border-radius: 12px;
       overflow: hidden;
     }
     .overview.at-risk { border-color: var(--border-danger-border); background: var(--bg-danger-border); }
-    .cell { background: var(--bg-neutral-surface); padding: 16px 18px; display: grid; gap: 3px; }
+    .cell { flex: 1 1 190px; min-width: 0; background: var(--bg-neutral-surface); padding: 16px 18px; display: grid; gap: 3px; align-content: start; }
     .cell.primary { background: var(--bg-accent-subtle); }
     .label { font-size: 11px; font-weight: 850; letter-spacing: .1em; color: var(--text-neutral-muted); }
     .cell strong { font-size: 20px; font-weight: 800; color: var(--text-accent-deep); line-height: 1.2; }
@@ -100,6 +145,12 @@ import { loanOverview, riskLabel, type LoanOverview } from '../domain/loan-overv
       overflow: hidden;
     }
     .progress span { display: block; height: 100%; background: var(--bg-accent-strong); }
+    /* En un teléfono, dos cifras por fila y la principal a todo el ancho: antes eran cinco bloques apilados. */
+    @media (max-width: 520px) {
+      .cell { flex-basis: calc(50% - 1px); padding: 12px 14px; }
+      .cell.primary { flex-basis: 100%; }
+      .cell strong { font-size: 17px; overflow-wrap: anywhere; }
+    }
   `]
 })
 export class LoanOverviewPanelComponent {
@@ -115,6 +166,10 @@ export class LoanOverviewPanelComponent {
   }
 
   money(value: number): string {
-    return formatMoney(value, this.overview?.currency ?? 'DOP', 2);
+    return formatMoney(value, this.overview?.currency ?? this.loan?.currency ?? 'DOP', 2);
+  }
+
+  frequency(value: string): string {
+    return frequencyLabel(value);
   }
 }

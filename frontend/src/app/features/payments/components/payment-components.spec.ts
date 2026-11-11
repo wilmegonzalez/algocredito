@@ -310,16 +310,11 @@ describe('componentes presentacionales de pagos', () => {
     const frame = fixture.nativeElement.querySelector('.receipt-frame') as HTMLIFrameElement;
     expect(fixture.nativeElement.textContent).toContain('REC-001');
     expect(frame).toBeTruthy();
-    // El documento se sirve como blob propio: `srcdoc` lo sanearía Angular
-    // y se llevaría los estilos del recibo por delante.
-    expect(frame.getAttribute('src')).toMatch(/^blob:/);
-    // Sin permisos: el recibo se ve, pero no ejecuta nada.
-    // `allow-same-origin` es imprescindible: un `blob:` pertenece al origen
-    // que lo creó, y un sandbox vacío da al marco un origen opaco que no
-    // puede leerlo —el recibo salía en blanco—. Lo que importa es que sigue
-    // sin `allow-scripts`: dentro del marco no se ejecuta nada.
-    expect(frame.getAttribute('sandbox')).toBe('allow-same-origin');
-    expect(frame.getAttribute('sandbox')).not.toContain('allow-scripts');
+    // En `srcdoc`, intacto: un `blob:` lo bloquea la CSP de producción (`frame-src 'self'`).
+    expect(frame.getAttribute('src')).toBeNull();
+    expect(frame.srcdoc).toBe(documentHtml);
+    // Sandbox vacío: se ve, pero no ejecuta nada ni comparte el origen de la aplicación.
+    expect(frame.getAttribute('sandbox')).toBe('');
     expect(print).toHaveBeenCalledTimes(1);
     expect(download).toHaveBeenCalledTimes(1);
   });
@@ -338,6 +333,23 @@ describe('componentes presentacionales de pagos', () => {
     const buttons = fixture.nativeElement.querySelectorAll('.modal-actions button') as NodeListOf<HTMLButtonElement>;
     expect(buttons[0].disabled).toBeTrue();
     expect(fixture.nativeElement.querySelector('.receipt-frame')).toBeNull();
+    // Nunca un visor vacío: se explica y el PDF sigue disponible.
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('descargar el PDF');
+    expect(buttons[1].disabled).toBeFalse();
+  });
+
+  it('el estilo del recibo llega intacto al visor', async () => {
+    await TestBed.configureTestingModule({ imports: [PaymentReceiptDialogComponent] })
+      .compileComponents();
+    const fixture = TestBed.createComponent(PaymentReceiptDialogComponent);
+    const documentHtml = '<html><head><style>.doc{color:#123456}</style></head><body><div class="doc">Recibo</div></body></html>';
+    fixture.componentRef.setInput('receipt', receipt());
+    fixture.componentRef.setInput('receiptHtml', documentHtml);
+    fixture.componentRef.setInput('loading', false);
+    fixture.componentRef.setInput('downloading', false);
+    fixture.componentRef.setInput('error', '');
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('.receipt-frame') as HTMLIFrameElement).srcdoc).toContain('<style>.doc{color:#123456}</style>');
   });
 
   it('valida motivo en diálogo de anulación antes de emitir confirmación', async () => {

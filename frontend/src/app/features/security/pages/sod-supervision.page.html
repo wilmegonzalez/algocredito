@@ -1,0 +1,241 @@
+<app-page-header
+  eyebrow="SEGURIDAD"
+  title="Supervisión de funciones"
+  description="Quién hizo cada paso de las operaciones sensibles del período. Solo observa: no bloquea operaciones ni cambia datos."
+  backLink="/auditoria"
+  backLabel="Auditoría">
+  <button class="button secondary" type="button" (click)="exportCsv()"
+    [disabled]="exporting() || loading() || !!blocked() || !total">
+    <lucide-icon [img]="icons.Download" [size]="15" />
+    {{ exporting() ? 'Exportando…' : 'Exportar CSV' }}
+  </button>
+</app-page-header>
+
+<p class="sod-policy" role="note">
+  <lucide-icon [img]="icons.ShieldCheck" [size]="15" />
+  <span>
+    «Misma persona» significa que alguien hizo más de un paso de la operación. La política vigente lo permite;
+    sirve para revisar y no indica por sí solo una irregularidad.
+  </span>
+</p>
+
+@if (blocked(); as message) {
+  <app-empty-state title="Supervisión no disponible" [message]="message" tone="ATTENTION"
+    note="Solo puede consultarla quien tiene acceso a todas las sucursales y a toda la cartera." />
+} @else {
+  <section class="surface filters sod-filters" aria-label="Filtros">
+    <form (ngSubmit)="applyFilters()" novalidate>
+      <label class="sod-search" for="sod-search">
+        <span class="visually-hidden">Buscar por referencia</span>
+        <lucide-icon [img]="icons.Search" [size]="15" />
+        <input id="sod-search" name="search" [(ngModel)]="filters.search" maxlength="80"
+          placeholder="Buscar referencia o identificador…">
+      </label>
+      <label>Desde<input name="from" type="date" [(ngModel)]="filters.from" required></label>
+      <label>Hasta<input name="to" type="date" [(ngModel)]="filters.to" required></label>
+      <label>Control
+        <select name="control" [(ngModel)]="filters.control">
+          <option value="">Todos</option>
+          @for (control of controls; track control) {
+            <option [value]="control">{{ controlLabels[control].title }}</option>
+          }
+        </select>
+      </label>
+      <label>Resultado
+        <select name="classification" [(ngModel)]="filters.classification">
+          <option value="">Todos</option>
+          @for (key of classificationKeys; track key) {
+            <option [value]="key">{{ classifications[key].label }}</option>
+          }
+        </select>
+      </label>
+      <label>Persona
+        <select name="actorId" [(ngModel)]="filters.actorId">
+          <option value="">Todas</option>
+          @for (actor of actorOptions; track actor.id) {
+            <option [value]="actor.id">{{ actor.name }}</option>
+          }
+        </select>
+      </label>
+      @if (branchOptions.length > 1) {
+        <label>Sucursal
+          <select name="branchId" [(ngModel)]="filters.branchId">
+            <option value="">Todas</option>
+            @for (branch of branchOptions; track branch.id) {
+              <option [value]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+        </label>
+      }
+      <div class="filter-actions">
+        <button type="button" class="button secondary icon-only" (click)="resetFilters()"
+          title="Restablecer filtros" aria-label="Restablecer filtros">
+          <lucide-icon [img]="icons.RotateCcw" [size]="15" />
+        </button>
+        <button class="button primary" type="submit">Aplicar filtros</button>
+      </div>
+    </form>
+    @if (filterError(); as problem) {
+      <p class="form-error" role="alert">{{ problem }}</p>
+    }
+  </section>
+
+  @if (exportError(); as problem) {
+    <div class="load-error" role="alert"><span>{{ problem }}</span></div>
+  }
+
+  @if (omittedLabels.length) {
+    <p class="sod-omitted" role="note">
+      Sin permiso para consultar: {{ omittedLabels.join(', ') }}. Esos controles no se incluyen.
+    </p>
+  }
+
+  @if (summary.length) {
+    <section class="sod-summary" aria-label="Resumen por control">
+      @for (card of summary; track card.control) {
+        <article class="sod-card" [class.selected]="filters.control === card.control">
+          <button type="button" class="sod-card-main" (click)="focusControl(card)"
+            [attr.aria-label]="'Ver ' + controlLabels[card.control].title + ': ' + card.total + ' operaciones'">
+            <strong>{{ controlLabels[card.control].title }}</strong>
+            <small>{{ controlLabels[card.control].hint }}</small>
+            <span class="sod-card-total">{{ card.total | quantity }}</span>
+          </button>
+          <div class="sod-card-split">
+            @if (!card.total) {
+              <span class="sod-card-empty">Sin operaciones</span>
+            }
+            @if (card.samePerson) {
+              <button type="button" class="tone-warning" (click)="focusControl(card, 'SAME_PERSON')" title="Ver solo misma persona">
+                {{ card.samePerson | quantity }} <span>misma persona</span>
+              </button>
+            }
+            @if (card.separated) {
+              <button type="button" class="tone-positive" (click)="focusControl(card, 'SEPARATED')" title="Ver solo funciones separadas">
+                {{ card.separated | quantity }} <span>separadas</span>
+              </button>
+            }
+            @if (card.insufficient) {
+              <button type="button" class="tone-neutral" (click)="focusControl(card, 'INSUFFICIENT')" title="Ver solo sin evidencia suficiente">
+                {{ card.insufficient | quantity }} <span>sin evidencia</span>
+              </button>
+            }
+          </div>
+        </article>
+      }
+    </section>
+  }
+
+  <section class="surface sod-surface">
+    <div class="surface-header">
+      <div>
+        <h2>Operaciones del período</h2>
+        <p>{{ total | quantity }} {{ total === 1 ? 'operación encontrada' : 'operaciones encontradas' }}</p>
+      </div>
+    </div>
+
+    @if (error(); as message) {
+      <div class="load-error" role="alert">
+        <span>{{ message }}</span>
+        <button class="button secondary" type="button" (click)="load()">Reintentar</button>
+      </div>
+    }
+
+    @if (loading() && !response()) {
+      <div class="surface-body"><div class="skeleton" style="height: 320px"></div></div>
+    } @else if (rows.length) {
+      <div class="table-wrap" [class.is-refreshing]="loading()">
+        <table class="data-table sod-table">
+          <thead>
+            <tr><th>CUÁNDO</th><th>CONTROL</th><th>OPERACIÓN</th><th>QUIÉN</th><th>RESULTADO</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track row.control + row.operationId) {
+              <tr>
+                <td><strong class="date">{{ row.occurredAt | appDate:'dateTime' }}</strong></td>
+                <td class="control">{{ controlTitle(row) }}</td>
+                <td class="operation">
+                  <strong>{{ referenceLabel(row) }}</strong>
+                  <small>
+                    {{ row.branchName || 'Toda la empresa' }}
+                    @if (row.amount !== null && row.currency) { · {{ +row.amount | money:row.currency }} }
+                  </small>
+                </td>
+                <td class="steps">
+                  @for (item of row.steps; track $index) {
+                    <span><b>{{ stepLabel(item.step) }}:</b> {{ actorNames(item) }}</span>
+                  }
+                </td>
+                <td>
+                  <app-status-badge [label]="classificationLabel(row.classification).label"
+                    [tone]="classificationLabel(row.classification).tone" />
+                </td>
+                <td>
+                  <button type="button" class="button secondary small" (click)="open(row)"
+                    [attr.aria-label]="'Ver detalle de ' + controlTitle(row) + ' ' + referenceLabel(row)">
+                    Detalle
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination-bar [page]="page()" [totalPages]="totalPages" [total]="total" [pageSize]="pageSize"
+        noun="operaciones" (pageChange)="goToPage($event)" />
+    } @else if (!error()) {
+      <app-empty-state
+        [title]="hasActiveFilters ? 'Sin resultados para estos filtros' : 'Sin operaciones en el período'"
+        [message]="hasActiveFilters ? 'Prueba con otro período o quita algún filtro.' : 'No hubo operaciones sensibles con más de un paso en estas fechas.'"
+        compact />
+    }
+  </section>
+}
+
+@if (selected(); as row) {
+  <div class="modal-backdrop form-modal" (mousedown)="closeOnBackdrop($event)">
+    <section class="modal sod-modal" role="dialog" aria-modal="true" aria-labelledby="sod-detail-title">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">{{ controlTitle(row) }}</span>
+          <h2 id="sod-detail-title">{{ referenceLabel(row) }}</h2>
+          <p>{{ noteLabel(row) }}</p>
+        </div>
+        <button class="close-button" type="button" (click)="close()" aria-label="Cerrar detalle">
+          <lucide-icon [img]="icons.X" [size]="18" />
+        </button>
+      </div>
+      <div class="panel-body sod-detail">
+        <div class="sod-verdict">
+          <app-status-badge [label]="classificationLabel(row.classification).label"
+            [tone]="classificationLabel(row.classification).tone" />
+          <p>{{ classificationLabel(row.classification).hint }}</p>
+        </div>
+
+        <ol class="sod-steps" aria-label="Pasos de la operación">
+          @for (item of row.steps; track $index) {
+            <li>
+              <strong>{{ stepLabel(item.step) }}</strong>
+              <span>{{ actorNames(item) }}</span>
+              <small>{{ item.at ? (item.at | appDate:'mediumDateTime') : 'Sin fecha registrada' }}</small>
+            </li>
+          }
+        </ol>
+
+        <dl class="detail-grid">
+          <div><dt>Fecha</dt><dd>{{ row.occurredAt | appDate:'mediumDateTime' }}</dd></div>
+          <div><dt>Sucursal</dt><dd>{{ row.branchName || 'Toda la empresa' }}</dd></div>
+          @if (row.amount !== null && row.currency) {
+            <div><dt>Importe</dt><dd>{{ +row.amount | money:row.currency }}</dd></div>
+          }
+          <div><dt>Identificador</dt><dd class="mono">{{ row.operationId }}</dd></div>
+        </dl>
+      </div>
+      <div class="modal-actions">
+        <a class="button secondary" routerLink="/auditoria" [queryParams]="{ search: row.operationId }">
+          Buscar en Auditoría
+        </a>
+        <button class="button primary" type="button" (click)="close()">Cerrar</button>
+      </div>
+    </section>
+  </div>
+}

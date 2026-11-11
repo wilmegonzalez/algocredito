@@ -88,6 +88,18 @@ const NOTIFICATION_VISIBLE_SQL = `CASE notification.resource_type
           ON visible_loan.tenant_id = visible_alert.tenant_id AND visible_loan.id = visible_alert.loan_id
        WHERE visible_alert.tenant_id = notification.tenant_id AND visible_alert.id = notification.resource_id
          AND ($11::boolean = false OR visible_loan.assigned_to = $2))
+    WHEN 'customer_account' THEN $13::boolean AND EXISTS (
+      SELECT 1 FROM customer_accounts visible_account
+        LEFT JOIN customer_account_parties visible_holder ON visible_holder.tenant_id = visible_account.tenant_id
+         AND visible_holder.account_id = visible_account.id AND visible_holder.role = 'PRIMARY_HOLDER'
+         AND visible_holder.valid_until IS NULL
+        LEFT JOIN clients visible_client
+          ON visible_client.tenant_id = visible_holder.tenant_id AND visible_client.id = visible_holder.client_id
+       WHERE visible_account.tenant_id = notification.tenant_id AND visible_account.id = notification.resource_id
+         AND ($11::boolean = false OR visible_client.assigned_to = $2 OR EXISTS (
+           SELECT 1 FROM loans assigned_loan
+            WHERE assigned_loan.tenant_id = visible_client.tenant_id
+              AND assigned_loan.client_id = visible_client.id AND assigned_loan.assigned_to = $2)))
     ELSE true
   END`;
 
@@ -408,6 +420,21 @@ export async function resourceExistsForUser(
          JOIN loans loan ON loan.tenant_id = alert.tenant_id AND loan.id = alert.loan_id
        WHERE alert.tenant_id = $1 AND alert.id = $2
          AND ($3::boolean = false OR loan.assigned_to = $4)`,
+      [data.tenantId, data.resourceId, data.assignedOnly, data.userId]
+    );
+    return Boolean(result.rowCount);
+  }
+  if (data.resourceType === 'customer_account') {
+    const result = await client.query(
+      `SELECT 1 FROM customer_accounts account
+         LEFT JOIN customer_account_parties holder ON holder.tenant_id = account.tenant_id AND holder.account_id = account.id
+          AND holder.role = 'PRIMARY_HOLDER' AND holder.valid_until IS NULL
+         LEFT JOIN clients holder_client ON holder_client.tenant_id = holder.tenant_id AND holder_client.id = holder.client_id
+       WHERE account.tenant_id = $1 AND account.id = $2
+         AND ($3::boolean = false OR holder_client.assigned_to = $4 OR EXISTS (
+           SELECT 1 FROM loans assigned_loan
+            WHERE assigned_loan.tenant_id = holder_client.tenant_id
+              AND assigned_loan.client_id = holder_client.id AND assigned_loan.assigned_to = $4))`,
       [data.tenantId, data.resourceId, data.assignedOnly, data.userId]
     );
     return Boolean(result.rowCount);

@@ -18,6 +18,14 @@
     </div>
   </header>
 
+  @if (account.activityState === 'DORMANT') {
+    <p class="notice" data-testid="account-dormancy">Cuenta inactiva desde el {{ calendar(account.dormantOn) }}: no tiene operaciones del titular desde el {{ calendar(account.lastCustomerActivityOn) }}. Es solo una marca para darle seguimiento; la cuenta sigue operando y deja de estar inactiva con la próxima operación del titular. Los intereses y los débitos automáticos no cuentan como actividad.</p>
+  } @else if (account.activityState === 'APPROACHING') {
+    <p class="notice" data-testid="account-dormancy">Sin operaciones del titular desde el {{ calendar(account.lastCustomerActivityOn) }}: se considerará inactiva el {{ calendar(account.dormantOn) }} si no opera antes. No bloquea operaciones.</p>
+  }
+  @if (account.capabilities?.canRestrict && !account.capabilities?.canClose && !account.capabilities?.canCloseWithBalance && account.ledgerBalance !== '0.00') {
+    <p class="notice" data-testid="account-close-guidance">Para cerrar la cuenta con saldo debe estar activa y sin restricción de débitos, y necesitas el permiso de retirar o de transferir. Entonces «Cerrar la cuenta con saldo» liquida los intereses, entrega el saldo al titular y la cierra en una sola operación.</p>
+  }
   @if (account.status === 'ACTIVE' && account.capabilities?.canDeposit) {
     <p class="notice" data-testid="account-opening-next">Cuenta activa. Puedes consultar el expediente del titular y, si el cliente entrega efectivo, registrar un depósito mediante Caja. La apertura no registra depósitos automáticamente.</p>
   }
@@ -33,11 +41,14 @@
   @if (account.status !== 'PENDING_APPROVAL' && account.status !== 'REJECTED') {
     <app-account-ledger [account]="account" (changed)="load()" />
     <app-account-deposit [account]="account" (deposited)="load()" />
+    <app-account-bank-deposits [account]="account" (changed)="load()" />
     <app-account-withdrawal [account]="account" (changed)="load()" />
     <app-account-transfer [account]="account" (changed)="load()" />
     <app-account-loan-payments [account]="account" (changed)="load()" />
     <app-autodebit-mandates [accountId]="account.id" (changed)="load()" />
     <app-account-interest [account]="account" (changed)="load()" />
+    <app-account-fees [account]="account" (changed)="load()" />
+    <app-account-closing [account]="account" (changed)="load()" />
     <app-account-operations [account]="account" (changed)="load()" />
     <app-account-statements [accountId]="account.id" [currency]="account.currency" [canIssue]="!!account.capabilities?.canIssueStatement" />
   } @else {

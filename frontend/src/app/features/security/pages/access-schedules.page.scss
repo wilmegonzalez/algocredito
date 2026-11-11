@@ -27,7 +27,8 @@
     .members-surface { margin-top:0; }
     .role-pill { padding:5px 8px; border-radius:6px; font-size:11px; font-weight:750; background:var(--bg-accent-subtle); color:var(--text-neutral-muted); }
     .role-pill.owner { background:var(--bg-accent-subtle); color:var(--text-accent-strong); }
-    .compact-select { min-width:190px; padding:8px 30px 8px 10px; font-size:12px; border-radius:8px; }
+    /* Aspecto de selector por fila: clase compartida `row-select`; aquí solo el ancho de la columna. */
+    .compact-select { min-width:190px; }
     .owner-access { color:var(--text-accent-strong); font-size:12px; font-weight:750; }
     .muted { color:var(--text-neutral-soft); font-size:12px; }
     .bypass-pill { color:var(--text-neutral-muted); background:var(--bg-neutral-subtle); }

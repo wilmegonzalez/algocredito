@@ -3,9 +3,9 @@ import { IdempotencyKeysService } from '../../../shared/services/idempotency-key
 import type { ConfirmationSummaryRow } from '../../../core/confirmation.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, forkJoin, Observable } from 'rxjs';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import type { AuditLog } from '../../../shared/models/audit.models';
@@ -44,17 +44,33 @@ import {
   type LoanActionSubmission
 } from '../components/loan-action-dialog.component';
 import { LoanArchiveDialogComponent } from '../components/loan-archive-dialog.component';
+import {
+  LoanBranchTransferDialogComponent,
+  type LoanBranchTransferRequest
+} from '../components/loan-branch-transfer-dialog.component';
 
 import { QuickActionsComponent, type QuickAction } from '../../../shared/ui/quick-actions.component';
 import { allowedActions, loanQuickActions } from '../../../shared/utils/quick-actions';
 import { selfReviewBlocked } from '../../../shared/utils/self-review';
 import { FavoriteToggleComponent } from '../../../shared/ui/favorite-toggle.component';
 import { RecentItemsService } from '../../../shared/services/recent-items.service';
+import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
+
+/** Pestañas del expediente y el valor que cada una lleva en `?vista=`. */
+export type LoanFileTab = 'resumen' | 'pagos' | 'cronograma' | 'documentos' | 'actividad' | 'administracion';
+const TAB_BY_VIEW: Record<string, LoanFileTab> = {
+  resumen: 'resumen', pagos: 'pagos', amortizacion: 'cronograma', cronograma: 'cronograma',
+  contrato: 'documentos', documentos: 'documentos', actividad: 'actividad', administracion: 'administracion'
+};
+const VIEW_BY_TAB: Record<LoanFileTab, string> = {
+  resumen: 'resumen', pagos: 'pagos', cronograma: 'amortizacion', documentos: 'contrato',
+  actividad: 'actividad', administracion: 'administracion'
+};
+export interface LoanFileTabItem { id: LoanFileTab; label: string; hint: string; count?: number; pending?: boolean; }
 
 @Component({
   standalone: true,
   imports: [
-    FormsModule,
     AmortizationScheduleComponent,
     LoanDetailHeaderComponent,
     LoanSummaryComponent,
@@ -65,7 +81,7 @@ import { RecentItemsService } from '../../../shared/services/recent-items.servic
     LoanArchiveDialogComponent, QuickActionsComponent,
     EntityTimelineComponent,
     FavoriteToggleComponent,
-    LoanOverviewPanelComponent, AutoDebitMandatesComponent],
+    LoanOverviewPanelComponent, AutoDebitMandatesComponent, LoanBranchTransferDialogComponent],
   templateUrl: './loan-detail.page.html',
   styleUrl: './loan-detail.page.scss'
 })
@@ -84,11 +100,16 @@ export class LoanDetailPage implements OnInit {
         status: this.loan.status
       }),
       (permission) => this.session.hasPermission(permission)
-    );
+    // «Registrar pago» ya es el botón principal de la cabecera y el siguiente paso lo explica: aquí se repetía.
+    ).filter((action) => action.label !== 'Registrar pago');
   }
   private readonly loansApi = inject(LoansApiService);
   private readonly organizationApi = inject(OrganizationApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly unsaved = inject(UnsavedChangesService);
+  private readonly unsavedToken = Symbol('loan-attachment');
   private readonly session = inject(SessionService);
   private readonly confirmation = inject(ConfirmationService);
   private readonly toast = inject(ToastService);
@@ -123,11 +144,74 @@ export class LoanDetailPage implements OnInit {
   } | null = null;
   archiveError = '';
   archiving = false;
-  transferBranchId = '';
-  transferReason = '';
+  transferOpen = false;
   transferringBranch = false;
+  tab: LoanFileTab = 'resumen';
 
-  ngOnInit(): void { this.load(); }
+  ngOnInit(): void {
+    // Un anexo elegido y no enviado sobrevive al cambio de pestaña (vive aquí, no en el campo de archivo), pero se
+    // perdería al salir de la ficha o recargar: el guardián de rutas y el aviso del navegador preguntan antes.
+    this.unsaved.register(this.unsavedToken, () => this.hasPendingAttachment);
+    this.destroyRef.onDestroy(() => this.unsaved.unregister(this.unsavedToken));
+    // La pestaña sigue a la URL: un enlace «Ver amortización» de la propia ficha cambia la vista sin recargar.
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.tab = this.allowedTab(TAB_BY_VIEW[params.get('vista') ?? ''] ?? 'resumen');
+      this.cdr.markForCheck();
+    });
+    this.load();
+  }
+
+  get canViewClient(): boolean { return this.session.hasPermission('clients.view'); }
+
+  /** Pestañas que la persona puede abrir. Las cifras son conteos de lo ya cargado, no dinero. */
+  get tabs(): LoanFileTabItem[] {
+    const loan = this.loan;
+    const items: LoanFileTabItem[] = [
+      { id: 'resumen', label: 'Resumen', hint: loan?.disbursementDate ? 'Condiciones pactadas' : 'Requisitos y condiciones' },
+      { id: 'pagos', label: 'Pagos', hint: this.canViewAutoDebit ? 'Abonos, recibos y débitos' : 'Abonos y recibos',
+        count: loan?.payments.length ?? 0 },
+      { id: 'cronograma', label: 'Cronograma', hint: 'Cuotas y amortización' }
+    ];
+    if (this.canViewContracts) {
+      items.push({ id: 'documentos', label: 'Documentos',
+        hint: this.documentFile ? 'Anexo sin adjuntar' : 'Contrato, firmas y anexos', pending: Boolean(this.documentFile),
+        count: this.contracts.length + this.documents.length });
+    }
+    items.push(
+      { id: 'actividad', label: 'Actividad', hint: this.canViewAudit ? 'Historia y auditoría' : 'Historia del préstamo' },
+      { id: 'administracion', label: 'Administración', hint: 'Sucursal y traslado' }
+    );
+    return items;
+  }
+
+  private allowedTab(tab: LoanFileTab): LoanFileTab {
+    return tab === 'documentos' && !this.canViewContracts ? 'resumen' : tab;
+  }
+
+  selectTab(tab: LoanFileTab, focus = false): void {
+    this.tab = this.allowedTab(tab);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { vista: this.tab === 'resumen' ? null : VIEW_BY_TAB[this.tab] },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+    if (focus) globalThis.document?.getElementById(`loan-tab-${this.tab}`)?.focus();
+  }
+
+  /** Flechas, Inicio y Fin recorren las pestañas, como en cualquier lista de pestañas. */
+  onTabKeydown(event: KeyboardEvent): void {
+    const ids = this.tabs.map((item) => item.id);
+    const index = ids.indexOf(this.tab);
+    const next = event.key === 'ArrowRight' ? ids[(index + 1) % ids.length]
+      : event.key === 'ArrowLeft' ? ids[(index - 1 + ids.length) % ids.length]
+        : event.key === 'Home' ? ids[0]
+          : event.key === 'End' ? ids[ids.length - 1]
+            : null;
+    if (!next) return;
+    event.preventDefault();
+    this.selectTab(next, true);
+  }
 
   get canRegisterPayment(): boolean { return this.session.hasPermission('payments.create'); }
   get canEdit(): boolean { return this.session.hasPermission('loans.edit'); }
@@ -227,10 +311,22 @@ export class LoanDetailPage implements OnInit {
     });
   }
 
-  async transferBranch(): Promise<void> {
+  openTransfer(event?: Event): void {
+    if (!this.canTransferBranch) return;
+    // Safari no enfoca un botón al hacer clic: sin esto, al cerrar el diálogo el foco no vuelve a su origen.
+    if (event?.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true });
+    this.transferOpen = true;
+  }
+
+  closeTransfer(): void {
+    if (this.transferringBranch) return;
+    this.transferOpen = false;
+  }
+
+  async transferBranch(request: LoanBranchTransferRequest): Promise<void> {
     if (!this.loan || !this.canTransferBranch || this.transferringBranch) return;
-    const reason = this.transferReason.trim();
-    if (!this.transferBranchId) {
+    const reason = request.reason.trim();
+    if (!request.branchId) {
       this.toast.error('Selecciona la nueva sucursal administradora.');
       return;
     }
@@ -238,7 +334,7 @@ export class LoanDetailPage implements OnInit {
       this.toast.error(`Indica un motivo de al menos ${REASON_MIN_LENGTH} caracteres.`);
       return;
     }
-    const target = this.branches.find((branch) => branch.id === this.transferBranchId);
+    const target = this.branches.find((branch) => branch.id === request.branchId);
     if (!target) return;
     const confirmed = await this.confirmation.ask({
       title: 'Transferir préstamo',
@@ -255,8 +351,7 @@ export class LoanDetailPage implements OnInit {
       })
     ).subscribe({
       next: () => {
-        this.transferBranchId = '';
-        this.transferReason = '';
+        this.transferOpen = false;
         this.toast.success('Préstamo transferido correctamente.');
         this.load();
       },
@@ -562,8 +657,19 @@ export class LoanDetailPage implements OnInit {
     });
   }
 
+  /** Hay un anexo elegido que todavía no se ha enviado. */
+  get hasPendingAttachment(): boolean { return this.documentFile !== null; }
+
   selectSupportingDocument(event: Event): void {
-    this.documentFile = (event.target as HTMLInputElement).files?.[0] ?? null;
+    // Cancelar el selector del sistema no descarta lo ya elegido: para eso está «Quitar».
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (file) this.documentFile = file;
+    this.unsaved.refresh();
+  }
+
+  discardAttachment(): void {
+    this.documentFile = null;
+    this.unsaved.refresh();
   }
 
   uploadSupportingDocument(): void {
@@ -587,6 +693,7 @@ export class LoanDetailPage implements OnInit {
       next: () => {
         this.documentFile = null;
         this.documentTitle = '';
+        this.unsaved.refresh();
         this.toast.success('Documento adjuntado y auditado.');
         this.load();
       },

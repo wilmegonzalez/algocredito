@@ -1,0 +1,25 @@
+:host { display: block; min-width: 0; }
+.closing-form, .open-closing { display: grid; gap: 14px; padding: 14px 20px; border-bottom: 1px solid var(--border-neutral-subtle); }
+.closing-form > p, .open-closing > p { margin: 0; font-size: 13px; }
+.balances { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 18px; margin: 0; }
+.balances dt { color: var(--text-neutral-muted); font-size: 10.5px; font-weight: 750; text-transform: uppercase; }
+.balances dd { margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.blockers { margin: 0; padding-left: 28px; }
+.methods { display: grid; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--border-neutral-subtle); border-radius: var(--radius-md, 10px); min-width: 0; }
+.methods legend { padding: 0 6px; font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .02em; }
+.methods label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.field { display: grid; gap: 4px; font-size: 12px; font-weight: 650; max-width: 520px; }
+.field select, .field textarea { width: 100%; }
+.denominations { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 0;
+  padding: 12px; border: 1px solid var(--border-neutral-subtle); border-radius: var(--radius-md, 10px); min-width: 0; }
+.denominations legend { padding: 0 6px; font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .02em; }
+.denomination { display: grid; gap: 4px; font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.denomination small { color: var(--text-neutral-muted); font-weight: 500; }
+.denomination input { width: 100%; }
+.total { grid-column: 1 / -1; margin: 4px 0 0; font-size: 12px; color: var(--text-neutral-muted); }
+.total strong { color: var(--text-neutral-strong, inherit); font-variant-numeric: tabular-nums; }
+.hint { display: flex; gap: 8px; margin: 0; color: var(--text-warning-strong); font-size: 12px; line-height: 1.5; }
+.hint lucide-icon { flex: 0 0 auto; margin-top: 1px; }
+.open-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+.open-head span { color: var(--text-neutral-muted); font-size: 12px; }
+.muted { color: var(--text-neutral-muted); font-size: 12px; }

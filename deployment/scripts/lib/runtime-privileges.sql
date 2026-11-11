@@ -430,6 +430,28 @@ SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_autodebit_ale
  WHERE to_regclass('public.customer_account_autodebit_alert_events') IS NOT NULL
 \gexec
 
+-- 187: los cierres de cuentas avanzan solo por transiciones guardadas; nunca se borran.
+SELECT format('REVOKE DELETE, TRUNCATE ON customer_account_closings FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_closings') IS NOT NULL
+\gexec
+
+-- 188: tarifas, cobros y devoluciones de comisiones avanzan solo por transiciones guardadas;
+-- sus comprobantes son append-only.
+SELECT format('REVOKE DELETE, TRUNCATE ON account_product_fee_terms, customer_account_fee_charges, customer_account_fee_refunds FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_fee_charges') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_fee_vouchers FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_fee_vouchers') IS NOT NULL
+\gexec
+
+-- 189: depósitos bancarios y sus reversos avanzan solo por transiciones guardadas; sus comprobantes son append-only.
+SELECT format('REVOKE DELETE, TRUNCATE ON customer_account_bank_deposits, customer_account_bank_deposit_reversals FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_bank_deposits') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON customer_account_bank_deposit_vouchers FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_bank_deposit_vouchers') IS NOT NULL
+\gexec
+
 -- 186: el historial de comunicaciones al cliente no se borra desde la aplicación.
 SELECT format('REVOKE DELETE, TRUNCATE ON client_communications FROM %I', :'app_role')
  WHERE to_regclass('public.client_communications') IS NOT NULL
@@ -541,4 +563,9 @@ SELECT format('REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON tenant_operator_identity_
 -- Reafirmar también la firma concreta en restores sin ACL y en el contrato estático.
 SELECT 'REVOKE ALL ON FUNCTION platform_admin_savings_review_181(uuid,uuid,uuid,integer,text,text) FROM PUBLIC'
  WHERE to_regprocedure('platform_admin_savings_review_181(uuid,uuid,uuid,integer,text,text)') IS NOT NULL
+\gexec
+
+-- 190: immutable evidence; financial confirmation is still the189 service.
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON bank_statement_imports,bank_statement_credits,bank_statement_import_credits,bank_statement_deposit_matches FROM %I', :'app_role')
+ WHERE to_regclass('public.bank_statement_imports') IS NOT NULL
 \gexec

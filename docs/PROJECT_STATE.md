@@ -1,5 +1,273 @@
 # Estado actual — AlgoCrédito
 
+## Extractos bancarios y confirmación asistida —2026-11-11
+
+**GO técnico local del módulo público; NO-GO productivo.** Autorización
+expresa de persistencia y adaptación puntual189. CSV canónico de créditos con ID
+bancario estable; banco/importe/moneda/referencia/fecha, correspondencias exactas,
+ambiguas, utilizadas y sin correspondencia. Importar no acredita: otra persona
+confirma por189; evidencia de consumo único y dinero se confirman/retroceden juntos.
+RLS/sucursal, auditoría, replay, concurrencia e inmutabilidad; sin nuevos permisos
+ni cambios de importes/historia. Fuente/baseline/EXPECTED_SCHEMA_VERSION **190**;
+187/188/189 intactas; **190 no aplicada a bases persistentes**. Versión1.5.2 conservada.
+PostgreSQL completo1634PASS/0FAIL/8SKIP, P0/Financial E2E del runner; runtime11/11
+con auditoría fallida, RLS y SoD; backend1175PASS/247SKIP, frontend1790/1790+build;
+E2E Chromium/WebKit6/6; baselines140–190(50 rutas), historia1/2, fresh/empty,
+restore y matrizPASS. Límites: formato bancario explícito, sin autenticidad bancaria
+automática, sin tolerancias ni cheques automáticos. Admin004/principal190 fue
+certificado posteriormente en la tarea dedicada: [evidencia](../../algocredito-admin/docs/ADMIN_SCHEMA190_COMPATIBILITY.md).
+[Implementación, evidencia y actualización](../backend/docs/accounts/BANK_STATEMENT_ASSISTANCE.md).
+Sin commit, push, merge, tag, deploy ni cambios de base persistente.
+
+
+## Depósitos por transferencia bancaria y cheque —2026-11-10
+
+**GO técnico local; NO-GO productivo.** Decisiones D1–D13 aprobadas y fases 1–4 autorizadas expresamente sobre el
+Financial Core. Registrar una transferencia o un cheque no acredita: queda en tránsito, fuera del saldo y del
+disponible; otra persona lo confirma en el banco (sin excepción OWNER) y entonces, en una transacción, se asienta
+banco receptor → pasivo de depósitos, se acredita `BANK_TRANSFER_IN` o `CHECK_DEPOSIT` y se emite el MOV. Rechazo,
+cheque devuelto y vencimiento (30 días) sin efecto; un cheque devuelto se vuelve a presentar enlazado; referencias y
+cheques sin duplicados. Reverso posterior con reserva y aprobación de otra persona; sin fondos, incidencia sin dinero.
+Banco de la misma sucursal y moneda; una fecha bancaria ya conciliada rechaza la acreditación. Fuente, baseline y
+`EXPECTED_SCHEMA_VERSION` **189**; 188 y anteriores intactos; **189 no aplicada a ninguna base persistente.** PostgreSQL de depósitos bancarios 10/10 con rol runtime (vencimiento con el superusuario desechable); upgrade 188→189 (288 tablas idénticas), historia 172→189, compatibilidad, instalación limpia y vacía, matriz y unit PASS; PostgreSQL completo 1633 PASS / 0 FAIL / 8 SKIP (las ocho requieren el superusuario desechable o el volumen opcional), P0 y Financial E2E incluidos; backend 1172/0; verify:full 1786/1786; E2E Chromium y WebKit 6/6.
+[Diseño e implementación](../backend/docs/accounts/CUSTOMER_ACCOUNTS_NON_CASH_DEPOSITS_DESIGN.md#7-implementación-migración-189-2026-11-10). Sin commit.
+
+## Reporte consolidado de movimientos —2026-11-10
+
+**GO técnico local; NO-GO productivo.** Sobre el reporte de movimientos existente: detalle paginado en PostgreSQL
+(`GET /accounts/movements/detail`) con la misma consulta que el CSV; filtros de sucursal, cuenta y moneda (resumen,
+detalle y archivo) y de tipo y estado (solo detalle y archivo, para que el resumen siga cuadrando). Estado Original,
+Revertido o Corrección con sus enlaces; comisiones y devoluciones con tipo propio; entregas de cierre marcadas. Archivo
+con cuatro columnas nuevas al final y filtros auditados. Sin migración, permiso ni regla financiera nueva. Reporte 7/7 y
+cierres 12/12 con rol runtime; PostgreSQL completo 1624 PASS / 0 FAIL / 7 SKIP (las siete requieren el superusuario desechable; las del reporte corrieron 7/7 en su arnés), P0 y Financial E2E incluidos; backend 1172/0; verify:full 1779/1779; E2E Chromium y WebKit 3/3.
+[Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md#81-reporte-consolidado-detalle-paginado-y-más-filtros-2026-11-10). Sin commit.
+
+## Comisión de mantenimiento mensual —2026-11-10
+
+**GO técnico local; NO-GO productivo.** Cada producto puede tener una comisión mensual, exenta si el saldo al cierre del
+mes llega a un monto, sin impuesto (exención declarada con respaldo); la aprueba otra persona y rige desde el primer día
+de un mes. Solo el proceso automático cobra, una vez por cuenta y mes cerrado: si no hay disponible (sin bajar del
+mínimo) no se cobra y queda anotado, nunca deuda. Asiento pasivo → ingreso por comisiones, MOV propio, devolución con
+aprobación ajena. Autorización expresa sobre el Financial Core. Fuente, baseline y `EXPECTED_SCHEMA_VERSION` **188**;
+187 y anteriores intactos; **188 no aplicada a ninguna base persistente.** PostgreSQL de comisiones 5/5 con rol runtime;
+upgrade 187→188 (284 tablas idénticas); historia 153→188, baselines 140–188, instalación limpia y vacía, matriz y backup/restore PASS; PostgreSQL completo 1623 PASS / 0 FAIL / 6 SKIP (las seis requieren el superusuario desechable; las dos de comisiones corrieron en su arnés), P0 y Financial E2E incluidos; backend 1172/0; verify:full 1776/1776; E2E Chromium y WebKit 3/3.
+[Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md#10-comisión-de-mantenimiento-mensual-2026-11-10-migración-188). Sin commit.
+
+## Cierre de cuentas con saldo en un paso —2026-11-10
+
+**GO técnico local; NO-GO productivo.** Liquida intereses hasta ayer, entrega todo el saldo (efectivo o transferencia a
+otra cuenta del titular) y cierra en una transacción; con doble control, la solicitud de siempre la aprueba otra persona
+y el cierre se completa después. Corrige que una cuenta con saldo mínimo no pudiera cerrarse nunca. Fuente y baseline
+**187** en ese corte (desde comisiones, 188) (`customer_account_closings`, autorización expresa sobre la guarda del mínimo);
+principal 186 y anteriores intactos. **187 no aplicada a ninguna base persistente.** Cierre PostgreSQL 12/12 con rol
+runtime; upgrade 186→187 (284 tablas idénticas), historia 153→187, baselines, instalación limpia, matriz y
+backup/restore PASS; completo 1620 PASS / 0 FAIL / 4 SKIP (las cuatro que requieren el superusuario desechable), P0 y Financial E2E incluidos; backend 1172/0; verify:full 1767/1767; E2E Chromium y WebKit 3/3.
+[Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md#9-cierre-con-saldo-en-un-paso-2026-11-10-migración-187). Sin commit.
+
+## Reporte de movimientos de cuentas —2026-11-10
+
+**GO técnico local; NO-GO productivo.** Pestaña «Movimientos» en `/cuentas`: por período (hasta 366 días) y producto,
+saldo inicial y final, entradas, salidas y neto por moneda, y totales por tipo de movimiento; CSV con cada movimiento
+(tope 10 000, auditado, titular solo con `clients.view`). Decisión del propietario: un reverso cuenta como corrección en
+su fecha, sin cambiar el período del original. Solo lectura, sin migración, Financial Core, Billing ni Admin. Corregido
+de paso: en el listado, una respuesta tardía de un filtro anterior podía pisar la del nuevo. PostgreSQL del reporte 5/5
+con rol runtime; completo 1608/0 (4 omitidas que requieren el superusuario desechable);
+backend 1172/0; verify:full 1761/1761; E2E Chromium y WebKit 3/3.
+[Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md#8-reporte-de-movimientos-por-período-2026-11-10). Sin commit.
+
+## Versión nueva de producto de cuentas —2026-11-10
+
+**GO técnico local; NO-GO productivo.** La pantalla de productos publica versiones nuevas desde la vigente (todas sus
+condiciones, motivo obligatorio, historial con autor, sin publicar si nada cambia). El formulario añade saldo mínimo,
+monto mínimo de apertura, doble control y topes de retiro, que el API ya aceptaba y la pantalla dejaba vacíos.
+`expectedVersion` opcional: si otra persona publicó antes, 409 `ACCOUNT_PRODUCT_VERSION_STALE` sin escribir. Cuentas
+abiertas y solicitudes pendientes conservan su versión. Sin migración, schema, Financial Core, Billing ni Admin.
+PostgreSQL de versiones 7/7 con rol runtime (RED 4 sin la comprobación); completo 1605/0 (2 omitidas);
+backend 1172/0;
+verify:full 1755/1755; E2E Chromium y WebKit 3/3. [Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md#7-versión-nueva-de-producto-2026-11-10). Sin commit.
+
+## Inactividad de cuentas de ahorro —2026-11-09
+
+**GO técnico local; NO-GO productivo.** Decisión del propietario: marcar y avisar, sin bloquear. Una cuenta ACTIVE
+cuyo producto tiene días de inactividad se marca «Próxima a inactividad» los 30 días previos e «Inactiva» al
+cumplirse, contando solo operaciones del titular (no intereses, débitos automáticos ni correcciones); sale sola con
+su próxima operación. Calculada al leer (`account-dormancy.ts`), sin migración ni schema. Filtro compartido por
+listado, totales y CSV; marca en la fila y aviso en la ficha; campo en el producto nuevo. Alertas operativas al
+personal con alcance de Cuentas, revalidadas al entregar y protegidas por la retención. Sin cambios de saldos,
+intereses, capacidades, Financial Core, Billing ni Admin. PostgreSQL inactividad 7/7 y reporte 10/10 con rol runtime;
+completo 1598/0 (2 omitidas que requieren el superusuario desechable); backend 1172/0; verify:full 1750/1750; E2E
+Chromium y WebKit 3/3 (1440, 768, 390). Productos existentes: con una versión nueva (entrada 2026-11-10).
+[Regla, avisos, pruebas y límites](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md#6-inactividad-de-cuentas-decisión-del-propietario-2026-11-09). Sin commit.
+
+## Cuentas de ahorro: estado vigente y reporte de saldos —2026-11-09
+
+**GO técnico local; NO-GO productivo.** Inventario de todas las capacidades de Cuentas: completas las fases 160–186;
+faltaba un reporte de la cartera de cuentas. Nuevo `GET /accounts/summary` (totales por moneda, saldo contable y
+retenido de las funciones canónicas) y `GET /accounts/export` (CSV completo, `reports.export`, titular solo con
+`clients.view`, auditado, tope 5 000 con 422), con la misma condición que el listado; tarjetas de totales y botón en
+`/cuentas`. La ficha explica cómo dejar en 0.00 una cuenta con saldo antes de cerrarla. Solo lectura y presentación:
+sin migración, schema, versión, Financial Core, Billing ni Admin. Pendientes de decisión: comisiones, inactividad
+(`dormancy_days` sin efecto), cierre con saldo en un paso, transferencias entre sucursales, retenciones fiscales,
+depósitos no en efectivo y gestión manual de débitos. PostgreSQL con rol runtime 10/10; completo 1598/0 (1 omitida
+opcional); backend 1172/0; verify:full 1747/1747; E2E Chromium/WebKit 2/2 cada uno.
+[Clasificación, propuestas y evidencia](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md). Sin commit.
+
+## Seguimiento de funciones y etiquetas de Roles —2026-11-09
+
+**GO técnico local del ajuste.** Los selectores muestran las cuatro funciones canónicas;
+Caja deshabilitada o falta de autorización explican el bloqueo, sin ocultar las opciones.
+Listado y ficha conservan la función real; no la convierten a General. Principal/estados
+reutilizan StatusBadgeComponent con contraste/altura uniformes, sin cambios de membresía.
+RED unitario2 fallos y navegador6 → GREEN6/6 en Chromium/WebKit/Firefox; regresiones de
+diseño12/12 y membresías3/3; verify:full1725/1725 y build PASS. Cuatro nombramientos reales
+con auditoría, roles intactos y cero jornadas/asignaciones de Caja en PostgreSQL desechable.
+Sin backend, reglas, permisos, schema, versión, datos persistentes o Admin; sin commit/deploy.
+[Informe, evidencia y límites](../frontend/docs/ROLES_UX_REDESIGN.md#seguimiento-funciones-de-caja-y-etiqueta-principal-2026-11-09).
+
+
+## Roles y función operativa —2026-11-09
+
+**GO técnico local del alcance probado.** Fichas/Tabla/Lista con jerarquía y métricas
+alineadas, contador abre miembros; detalle con pestañas accesibles y selector contextual.
+Usuarios permite cambiar función operativa desde su etiqueta o menú sin editar roles,
+identidad ni sucursal; funciona sin Caja y conserva las restricciones de acceso existentes.
+Nuevo rol ofrece un perfil inicial revisable «Oficial de negocios» (no rol de sistema ni
+asignación automática). Creación/nombramiento usan los servicios y permisos actuales.
+RED3 fallos esperados por contador ausente → GREEN12/12 en Chromium/WebKit/Firefox,
+cinco anchos320–1440, dos temas y zoom CSS200%. Regresiones membresías3/3 y editor18/18;
+PostgreSQL/runtime29/29; frontend verify:full1720/1720 y build final PASS.
+Sin modificaciones nuevas de backend, API, autorizaciones, Financial Core, versión,
+schema, migraciones, bases persistentes o Admin. Se preserva todo el trabajo previo.
+Aviso de tamaño CSS Roles13.18kB/12kB documentado; Windows/Edge y lector real no certificados.
+[Informe, recorrido, capturas antes/después, comandos y límites](../frontend/docs/ROLES_UX_REDESIGN.md).
+Sin commit, push ni deploy.
+
+
+## Membresías bidireccionales de roles —2026-11-08
+
+**GO técnico local.** Roles tiene detalle Usuarios/Permisos y la ficha de Usuarios permite
+agregar/retirar adicionales con el mismo componente. Deltas individuales transaccionales,
+conteos canónicos, auditoría e invalidación tenant de sesiones; conserva principal, OWNER,
+identidades técnicas, aislamiento y permisos existentes. Sin snapshots de adicionales al editar otros datos.
+RED3 fallos por detalle inexistente → GREEN3/3 Chromium/WebKit/Firefox; frontend verify:full
+**1711/1711** y build; backend1172 PASS/0 FAIL/237 SKIP (modalidad sin PostgreSQL), build PASS;
+PostgreSQL/runtime real **29/29**, con concurrencia, IDOR, RLS, rollback de auditoría y sesiones aisladas.
+Sin cambios financieros, versión, schema, baselines, bases persistentes o Admin; sin commit/push/deploy.
+[Implementación, contrato, capturas, resultados y límites](../frontend/docs/ROLE_MEMBERSHIPS.md).
+
+## Remediación UX fase 2 — UX-03/05 —2026-11-08
+
+**GO técnico local del alcance.** Cabecera distribuida según ancho real del área de trabajo;
+rótulos/valores contenidos y texto completo accesible. Directiva compartida habilita foco y
+flechas solo en tablas con scroll horizontal; al desaparecer el desborde, Tab omite la región.
+RED6 fallos esperados → GREEN6/6 Chromium/WebKit/Firefox; ocho anchos320–1440, dos temas y zoom CSS200%.
+Verify:full **1703/1703** y build PASS; cinco unitarias nuevas, UX-01/02 **9/9** y44 regresiones
+préstamos/cartera/metas/recibos PASS. Sin cambios financieros, API, permisos, versión, schema o bases persistentes.
+UX-04 sigue pendiente. [Evidencia, límites y comandos](UX_UI_TRANSVERSAL_AUDIT_2026-11-08.md#cierre-de-remediación-fase-2--ux-03-y-ux-05).
+Sin commit, push ni deploy; se preservan todos los cambios previos.
+
+## Remediación UX P1 — UX-01/02 —2026-11-08
+
+**GO técnico local de esta fase.** Diálogo de empleado reutiliza AccessibleDialogDirective: foco, Tab/Shift+Tab,
+Escape con descarte autorizado, cierre bloqueado al guardar y foco de origen restaurado, también en WebKit.
+Búsqueda de Auditoría y destinatario de Notificaciones tienen etiquetas asociadas persistentes.
+RED9/9 fallos esperados → GREEN9/9 en Chromium/WebKit/Firefox. Verify:full **1698/1698** y build;
+44 casos de regresión de préstamos/cartera/metas/recibos cubiertos en Chromium/WebKit mediante tandas aisladas,
+con CSP de producción para recibos. Sin cambios de reglas, permisos, API, backend, schema, versión ni bases persistentes.
+UX-03/04/05 pendientes. [Evidencia, límites y comandos](UX_UI_TRANSVERSAL_AUDIT_2026-11-08.md#cierre-de-remediación-p1--ux-01-y-ux-02). Sin commit.
+
+## Auditoría transversal UX/UI, fase 1 —2026-11-08
+
+**Solo auditoría; remediación pendiente.** Cinco hallazgos confirmados: foco/Escape de alta de empleado,
+nombres accesibles de dos filtros, rótulos del contexto superpuestos, selector de destinatario vacío y
+scroll de tablas no enfocable en WebKit. No se implementan cambios de producto. Chromium/Firefox420 observaciones
+cada uno; WebKit301 y FAIL por timeout de captura; enfocados tres motores3/3 y frontend verify PASS.
+Sin certificación UX integral, sin cambios financieros, permisos, schema, versión ni bases persistentes.
+[Hallazgos, evidencias, exclusiones y plan por fases](UX_UI_TRANSVERSAL_AUDIT_2026-11-08.md). Sin commit.
+
+## Auditoría del conteo de pruebas frontend —2026-11-08
+
+**GO técnico local de la suite actual.** HEAD reproducido1676/1676; árbol actual1694/1694, cero skipped.
+209 specs versionados siguen descubiertos, más uno nuevo; +18 casos netos.1693 es el log anterior de cartera,
+antes del caso del anexo pendiente.1683 no está acreditado como total final: aparece en progreso parcial.
+Restituidas dos aserciones explícitas en tests del expediente, sin cambiar producto ni aumentar el conteo.
+Verify:full final1694/1694 y build. [Inventario, diferencias y límites](FRONTEND_TEST_COUNT_AUDIT.md). Sin commit.
+
+## Gestión de cartera — selección progresiva —2026-11-08
+
+**GO técnico local de UX/UI; no es GO productivo.** Búsqueda/sucursal visibles y seis grupos expandibles con los 32
+criterios originales, casillas, contadores y limpieza. Conserva vistas, exportación, destinos y cuatro etapas; confirma
+alcance, responsable y vigencia antes de asignar. Selección conservada al paginar y retirada al consultar otros criterios;
+no asigna resultados desactualizados. Sin backend, reglas, permisos, schema ni versión.
+Frontend verify:full **1693/1693** y build; Chromium/WebKit **4/4**, regresión backend/PostgreSQL afectada **8/8**;
+80 combinaciones visuales de etapas, anchos320–1440 y temas. Todo en PostgreSQL desechable. Sin commit.
+[Análisis, flujo, capturas y límites](../frontend/docs/PORTFOLIO_MANAGEMENT_UX.md).
+
+## Supervisión de funciones C-07, fase 3 —2026-11-09
+
+**GO técnico local; NO-GO productivo.** Informe de solo observación en Auditoría → Supervisión de funciones
+(`/auditoria/segregacion`): para C-07a–f, h e i dice quién hizo cada paso y si fue la misma persona, sin bloquear ni
+cambiar datos ni políticas. Distingue misma persona (permitida, para revisar), funciones separadas y sin evidencia
+suficiente; C-07g queda fuera (un solo paso). Fuentes: columnas de actor del propio flujo, no la bitácora. `audit.view`,
+acceso a todas las sucursales y sin límite de cartera, más el permiso de cada dominio; filtros, búsqueda, paginación y
+CSV en el servidor; detalle accesible. Sin migración, permiso, índice, contrato existente, Financial Core ni versión.
+PostgreSQL de la supervisión 9/9 con rol runtime y operaciones reales; completo 1588/0 (1 omitida opcional); backend
+1172/0; verify:full 1744/1744; E2E Chromium/WebKit/Firefox 9/9. F1 y F2 intactos. 200 000 cobros: p95 163 ms.
+[Cobertura, límites y evidencia](SOD_C07_AUDIT.md#fase-3-supervisión-de-funciones-solo-observación-2026-11-09). Sin commit.
+
+## Segregación de funciones C-07 —2026-11-09
+
+**GO técnico local de las correcciones; NO-GO productivo.** F1: registrar un gasto «ya pagado por banco» exigía solo
+preparar (`accounting.journal.create`) y saltaba el permiso de pago (`journal.post`) que exigen el pago por banco y por
+Caja. F2, con autorización expresa sobre Caja protegida: nadie ajusta formalmente la gaveta de la que responde, salvo el
+propietario. Los demás conflictos son decisiones de negocio, con una propuesta de política SoD configurable por fases.
+Sin cálculos, asientos, saldos, migraciones ni versión. PostgreSQL completo 1578/1578 con P0 y Financial E2E; C-07 8/8
+y F2 5/5 con rol runtime (RED antes de cada corrección); backend 1172/0; verify:full 1727/1727.
+[Matriz, evidencia y fases](SOD_C07_AUDIT.md). Sin commit.
+
+## Selector por fila y editor de roles —2026-11-08
+
+**GO técnico local; no es GO productivo.** El estilo de «Asignado a» de Clientes es ahora la clase compartida
+`row-select`, aplicada también a Horarios de acceso; los selectores de formularios no cambian. El editor de roles dejaba
+el último grupo («Empleados y nómina») y sus permisos bajo el pie: ahora usa el patrón `form-modal`/`panel-body`. Solo
+presentación. Chromium/WebKit/Firefox 6/6, revisión visual 4/4, verify:full 1703/1703.
+[Detalle](../frontend/docs/VISUAL_MODERNIZATION.md#selector-por-fila-y-editor-de-roles-2026-11-08). Sin commit.
+
+## Expediente del préstamo reorganizado —2026-11-07
+
+**GO técnico local de presentación; no es GO productivo.** Cabecera con identidad y estado una vez, siguiente paso sin
+botones repetidos, una sola franja de cifras (lo pactado si aún no se desembolsa) y pestañas Resumen, Pagos, Cronograma,
+Documentos, Actividad y Administración, con `?vista=`. El traslado de sucursal pasa a un diálogo. Solo frontend: sin
+cálculos, estados, permisos, transiciones, desembolsos, backend, schema ni versión. Alto a 360 px 11 198→1 687 px.
+Cierre de calidad (2026-11-08): un anexo elegido y no enviado se ve, se puede quitar y salir de la ficha pide
+confirmación; las dos cifras de saldo coinciden con cobros reales (5/5): la diferencia de las capturas venía de la
+semilla E2E, ya corregida. Frontend verify:full 1694/1694; expediente Chromium/WebKit/Firefox 8/8; Préstamos 40/40 por
+motor; Cuentas Chromium 3/3 y WebKit 1/1. [Decisiones, comparación y riesgos](../frontend/docs/LOAN_FILE_REDESIGN.md). Sin commit.
+
+## Modal Nueva meta —2026-11-07
+
+**GO técnico local; no es GO productivo.** El guardado llamaba al cierre manual antes de liberar `saving`, y el guardia lo impedía.
+Crear/editar cierran tras el éxito real; errores conservan campos; un refresco pendiente ya no pierde la actualización. Confirmación con
+acceso al detalle, doble envío bloqueado y foco restituido también en WebKit. Sin cálculos, reglas, backend, persistencia, schema ni versión.
+Frontend verify:full 1686/1686 y build; E2E reales Chromium4/4 y WebKit4/4 sobre PostgreSQL desechable. Otros seis cierres de creación
+inspeccionados sin esta misma causa. [Causa, alcance y evidencia](../frontend/docs/COLLECTION_GOAL_MODAL.md). Sin commit.
+
+
+Seguimiento visual: Objetivo agrupa miles con el control compartido existente, manteniendo el número enviado. Fechas y acciones se
+separan y ajustan al ancho de tarjeta; no desbordan con títulos largos. E2E verifica los cinco anchos320–1440px y ambos temas.
+
+## Tarjetas, cobro, expediente y clientes —2026-11-07
+
+**GO técnico local; no es GO productivo.** Revisión de las cinco capturas del propietario, solo presentación. Causa principal: el cuerpo con scroll de los diálogos largos encogía sus filas, y los resultados de búsqueda del cobro
+quedaban en 12px sin poder elegirse; ahora sus filas miden su contenido. Tarjetas con estado largo, fila de favoritos montada, «Liquidado» en un préstamo sin desembolsar y selector por fila corregidos.
+Revisión estricta a 360/768/1280/1440: Chromium, WebKit y Firefox 4/4; matriz 450 visitas × 3 motores sin incidencias; frontend 1686/1686. [Causas, evidencia y límites](../frontend/docs/VISUAL_MODERNIZATION.md#revisión-de-tarjetas-cobro-expediente-y-clientes-2026-11-07). Sin commit.
+
+## Visor de recibos —2026-11-07
+
+**GO técnico local; no es GO productivo.** Tras confirmar un cobro, el visor mostraba «This content is blocked»: cargaba el recibo como `blob:` y la CSP de producción (`frame-src 'self'`) lo bloqueaba.
+Ahora va en `srcdoc` con sandbox vacío, más estricto que antes, sin tocar la política ni cobros, recibos, numeración o PDF. Préstamos y recibo con la CSP de producción: Chromium 40/40, WebKit 40/40;
+frontend 1677/1677. Edge en Windows NOT RUN. [Causa, evidencia y riesgos](../frontend/docs/RECEIPT_VIEWER.md). Sin commit.
+
 ## Caja, cartera y sucursales —2026-11-06
 
 **GO técnico local; no es GO productivo.** `CASHIER` atiende cualquier cartera de su sucursal; `COLLECTOR` y gestores, solo la suya; un cliente trasladado no deja solicitudes sin dueño.
@@ -2368,7 +2636,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-11-07**
+**Última actualización: 2026-11-11**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -3206,7 +3474,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.2**.
+- Producto / objetivo estable: **1.5.3**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

@@ -101,7 +101,7 @@ prueba, y esa misma omisión debilitaba el caso de cuentas de otra empresa, que 
 | ID | Nivel | Riesgo | Estado |
 | --- | --- | --- | --- |
 | C-12 | P3 | Un usuario limitado veía quién cerró o reabrió y el motivo. | **Corregido** (ver [C-12](#c-12-información-de-cierres-contables-2026-11-06)) |
-| C-07 | P3 | Una misma persona con ambos permisos puede crear y pagar un gasto, o abrir y cerrar una conciliación bancaria. Reabrir un período y revertir un cierre anual lo hace una persona, con motivo y auditoría. | Decisión de negocio, sin cambio |
+| C-07 | P3 | Una misma persona con ambos permisos puede crear y pagar un gasto, o abrir y cerrar una conciliación bancaria. Reabrir un período y revertir un cierre anual lo hace una persona, con motivo y auditoría. | Analizado en [SOD_C07_AUDIT](SOD_C07_AUDIT.md): una vía de pago sin permiso corregida (F1), una de Caja pendiente de autorización (F2); el resto sigue como decisión de negocio |
 | C-08 | P3 | `fiscal.view` sigue viendo documentos en la vista previa: hacen falta para revisar 606/607. | Aceptado |
 | C-09 | P3 | Las descripciones de asientos son texto libre: un usuario puede escribir datos personales. `clientId`, `loanId` y número de préstamo siguen visibles, sin datos personales propios. | Aceptado |
 | C-10 | P3 | La pantalla de conciliación de cartera muestra un error genérico a un usuario limitado a una sucursal. | Pendiente menor de presentación |

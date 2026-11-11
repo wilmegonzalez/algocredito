@@ -17,7 +17,15 @@
     .loan-card { display: flex; flex-direction: column; min-height: 268px; background: var(--bg-neutral-surface); border: 1px solid var(--border); border-radius: 15px; padding: 18px; color: inherit; text-decoration: none; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
     .loan-card:not(.skeleton):hover, .loan-card:not(.skeleton):focus-visible { transform: translateY(-2px); border-color: var(--border-accent-border); box-shadow: 0 15px 35px rgba(28, 48, 37, .07); outline: none; }
     .loan-card:focus-visible { box-shadow: 0 0 0 2px var(--bg-neutral-surface), 0 0 0 4px var(--border-accent-border); }
-    .loan-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    /*
+      El estado no se parte en dos líneas: si no cabe junto al nombre, baja a su propia línea en vez de
+      estrechar el nombre y partir el número del préstamo («PRE- / 2026- / 000001»).
+    */
+    .loan-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 10px; }
+    .loan-top .cell-main { flex: 1 1 12rem; min-width: 0; }
+    .loan-top .cell-copy { min-width: 0; }
+    .loan-top .cell-copy small { white-space: nowrap; }
+    .loan-top app-status-badge { flex: 0 1 auto; max-width: 100%; }
     .loan-balance { display: grid; gap: 5px; margin: 22px 0 14px; }
     .loan-balance span { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .09em; font-weight: 800; text-transform: uppercase; }
     .loan-balance strong { font: 700 26px var(--font-display); letter-spacing: -.035em; }
@@ -25,7 +33,7 @@
     .progress-copy { display: flex; justify-content: space-between; color: var(--text-neutral-muted); font-size: 12px; margin-bottom: 7px; }
     .progress-line { height: 5px; background: var(--bg-neutral-subtle); border-radius: 99px; overflow: hidden; }
     .progress-line span { display: block; height: 100%; background: var(--bg-accent-muted); border-radius: inherit; }
-    .loan-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 18px 0 14px; }
+    .loan-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 18px 0 14px; }
     .loan-meta > span { display: grid; grid-template-columns: 17px 1fr; align-items: center; gap: 2px 4px; padding: 9px 8px; border-radius: 8px; background: var(--bg-accent-surface); color: var(--text-neutral-muted); }
     /*
       Los rótulos estaban a 7px: por debajo de lo que se lee sin acercarse a
@@ -33,6 +41,17 @@
     */
     .loan-meta small { grid-column: 2; font-size: 11px; letter-spacing: .07em; font-weight: 800; }
     .loan-meta strong { grid-column: 2; font-size: 13px; color: var(--text-neutral-strong); }
+    /*
+      Tres datos siempre en una fila. «FRECUENCIA» con su icono no cabe en un tercio de una tarjeta estrecha
+      (escritorio a 1280 px o móvil): ahí el icono, que es decorativo, se oculta y el rótulo se compacta.
+    */
+    .loan-card { container-type: inline-size; }
+    @container (max-width: 26rem) {
+      .loan-meta > span { grid-template-columns: minmax(0, 1fr); padding-inline: 7px; }
+      .loan-meta > span lucide-icon { display: none; }
+      .loan-meta small, .loan-meta strong { grid-column: 1; }
+      .loan-meta small { font-size: 10px; letter-spacing: 0; }
+    }
     .loan-detail { margin-top: auto; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 2px 0; border-top: 1px solid var(--border); color: var(--text-accent-strong); font-size: 12px; font-weight: 750; }
 
     /*

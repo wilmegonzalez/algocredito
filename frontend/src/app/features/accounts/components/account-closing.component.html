@@ -1,0 +1,153 @@
+@if (visible) {
+<section class="surface" aria-labelledby="closing-title" data-testid="account-closing">
+  <div class="surface-header">
+    <div>
+      <h2 id="closing-title">Cerrar la cuenta con saldo</h2>
+      <p>Liquida los intereses pendientes, entrega todo el saldo al titular en caja o a otra cuenta suya y cierra la cuenta en una sola operación. El saldo mínimo del producto también se entrega.</p>
+    </div>
+    @if (account.capabilities?.canCloseWithBalance && !form && !open) {
+      <button type="button" class="button danger ghost small" [disabled]="busy" (click)="start()" data-testid="closing-start">
+        <lucide-icon [img]="icons.DoorClosed" [size]="14" aria-hidden="true" /> Preparar cierre</button>
+    }
+  </div>
+  @if (error) { <p class="notice error" role="alert" data-testid="closing-error">{{ error }}</p> }
+
+  @if (form && context) {
+    <div class="closing-form" data-testid="closing-form">
+      <dl class="balances" data-testid="closing-balances">
+        <div><dt>Saldo contable</dt><dd>{{ money(context.ledgerBalance) }} {{ context.currency }}</dd></div>
+        <div><dt>Intereses por liquidar</dt><dd>{{ money(context.pendingInterest) }}</dd></div>
+        <div><dt>A entregar</dt><dd><strong data-testid="closing-amount">{{ money(context.expectedAmount) }} {{ context.currency }}</strong></dd></div>
+        @if (context.minimumBalance && context.minimumBalance !== '0.00') {
+          <div><dt>Saldo mínimo del producto</dt><dd>{{ money(context.minimumBalance) }} · se entrega al cerrar</dd></div>
+        }
+      </dl>
+      @if (context.blockers.length) {
+        <ul class="notice warning blockers" role="status" data-testid="closing-blockers">
+          @for (item of context.blockers; track item) { <li>{{ item }}</li> }
+        </ul>
+      } @else {
+        @if (!zero) {
+          <fieldset class="methods">
+            <legend>Cómo se entrega el saldo</legend>
+            <label><input type="radio" name="method" value="CASH" [(ngModel)]="form.method" [disabled]="!context.cash.allowed"
+              data-testid="closing-method-cash" /> En efectivo, desde caja</label>
+            <label><input type="radio" name="method" value="TRANSFER" [(ngModel)]="form.method" [disabled]="!transferAvailable"
+              data-testid="closing-method-transfer" /> A otra cuenta del titular</label>
+            @if (!transferAvailable) {
+              <p class="muted">Para transferir, el titular necesita otra cuenta activa en esta sucursal y moneda, y ambos productos deben admitir transferencias.</p>
+            }
+          </fieldset>
+        } @else {
+          <p class="notice info" role="status">La cuenta no tiene saldo que entregar: solo se cerrará.</p>
+        }
+        @if (!zero && form.method === 'TRANSFER') {
+          <label class="field">Cuenta de destino
+            <select name="destination" [(ngModel)]="form.destinationAccountId" data-testid="closing-destination">
+              @for (destination of context.transfer.destinations; track destination.id) {
+                <option [value]="destination.id">{{ destination.accountNumber }} · {{ destination.productName }}</option>
+              }
+            </select>
+          </label>
+        }
+        @if (needsApproval) {
+          <p class="notice info" role="status" data-testid="closing-approval-notice">
+            El saldo alcanza el umbral de doble control: se reserva completo y otra persona aprueba la entrega. La cuenta se cierra después, al completarla.</p>
+        } @else if (!zero && form.method === 'CASH') {
+          @if (!sessions.length) {
+            <p class="notice warning" role="status">Abre tu jornada de caja en esta moneda para entregar el efectivo.</p>
+          } @else {
+            <label class="field">Caja
+              <select name="session" [(ngModel)]="form.sessionId" data-testid="closing-session">
+                @for (session of sessions; track session.id) {
+                  <option [value]="session.id">{{ session.registerCode }} · {{ session.branchName }} · {{ session.operationalDate }}</option>
+                }
+              </select>
+            </label>
+            <fieldset class="denominations" data-testid="closing-denominations">
+              <legend>Entregado</legend>
+              @for (line of inventory(form.sessionId); track line.denominationId) {
+                <label class="denomination">{{ label(line) }} <small>({{ line.available }} en caja)</small>
+                  <input type="number" min="0" [max]="line.available" step="1" inputmode="numeric" [name]="'out-' + line.denominationId"
+                    [(ngModel)]="form.delivered[line.denominationId]" [attr.data-testid]="'closing-out-' + line.faceValue" />
+                </label>
+              }
+              <p class="total">Total entregado <strong data-testid="closing-delivered">{{ money(deliveredText) }}</strong></p>
+            </fieldset>
+          }
+        }
+        <label class="field">Motivo del cierre *
+          <textarea name="reason" rows="2" maxlength="1000" [(ngModel)]="form.reason" data-testid="closing-reason"></textarea>
+        </label>
+        @if (pending) {
+          <p class="hint" data-testid="closing-pending"><lucide-icon [img]="icons.Info" [size]="15" aria-hidden="true" /> {{ pending }}</p>
+        }
+      }
+      @if (form.error) { <div class="form-error" role="alert" data-testid="closing-form-error">{{ form.error }}</div> }
+      <div class="action-row">
+        <button type="button" class="button secondary small" [disabled]="busy" (click)="cancel()">Cancelar</button>
+        @if (!context.blockers.length) {
+          <button type="button" class="button danger small" [disabled]="busy || !!pending" (click)="submit()" data-testid="closing-submit">
+            {{ submitLabel }}</button>
+        }
+      </div>
+    </div>
+  }
+
+  @if (open) {
+    <article class="open-closing" data-testid="closing-open">
+      <div class="open-head">
+        <strong>Cierre en curso · {{ money(open.amount) }} {{ open.currency }}</strong>
+        <span>{{ open.method === 'CASH' ? 'En efectivo' : 'A la cuenta ' + open.destinationAccountNumber }}</span>
+      </div>
+      <p data-testid="closing-stage">{{ stageText[open.stage] || open.stage }}</p>
+      <p class="muted">Solicitó {{ open.requestedByName || '—' }} · {{ open.requestedAt | date:'dd/MM/yyyy HH:mm' }} · {{ open.reason }}</p>
+      @if (open.stage === 'AWAITING_APPROVAL') {
+        <p class="muted">Se aprueba en {{ open.method === 'CASH' ? 'la bandeja de retiros' : 'la bandeja de transferencias' }} de Cuentas.</p>
+      }
+      @if (open.capabilities.approverCannotDeliver) { <p class="muted">Entrega el efectivo otra persona: tú lo aprobaste.</p> }
+      @if (completion && completion.closing.id === open.id) {
+        @if (completionNeedsCash) {
+          @if (!sessions.length) {
+            <p class="notice warning" role="status">Abre tu jornada de caja en esta moneda para entregar el efectivo.</p>
+          } @else {
+            <label class="field">Caja
+              <select name="completion-session" [(ngModel)]="completion.sessionId" data-testid="closing-complete-session">
+                @for (session of sessions; track session.id) {
+                  <option [value]="session.id">{{ session.registerCode }} · {{ session.branchName }} · {{ session.operationalDate }}</option>
+                }
+              </select>
+            </label>
+            <fieldset class="denominations">
+              <legend>Entregado</legend>
+              @for (line of inventory(completion.sessionId); track line.denominationId) {
+                <label class="denomination">{{ label(line) }} <small>({{ line.available }} en caja)</small>
+                  <input type="number" min="0" [max]="line.available" step="1" inputmode="numeric" [name]="'done-' + line.denominationId"
+                    [(ngModel)]="completion.delivered[line.denominationId]" [attr.data-testid]="'closing-complete-out-' + line.faceValue" />
+                </label>
+              }
+              <p class="total">Total entregado <strong>{{ money(completionDeliveredText) }}</strong> de {{ money(open.amount) }}</p>
+            </fieldset>
+          }
+        }
+        @if (completion.error) { <div class="form-error" role="alert" data-testid="closing-complete-error">{{ completion.error }}</div> }
+        <div class="action-row">
+          <button type="button" class="button secondary small" [disabled]="busy" (click)="cancel()">Volver</button>
+          <button type="button" class="button danger small" [disabled]="!completionReady" (click)="complete()" data-testid="closing-complete-submit">
+            {{ completionNeedsCash ? 'Entregar y cerrar' : 'Cerrar cuenta' }}</button>
+        </div>
+      } @else {
+        <div class="action-row">
+          @if (open.capabilities.canComplete) {
+            <button type="button" class="button danger small" [disabled]="busy" (click)="startCompletion(open)" data-testid="closing-complete">
+              {{ open.stage === 'READY_TO_DELIVER' ? 'Entregar y cerrar' : 'Cerrar cuenta' }}</button>
+          }
+          @if (open.capabilities.canCancel) {
+            <button type="button" class="button secondary small" [disabled]="busy" (click)="cancelClosing(open)" data-testid="closing-cancel">Cancelar cierre</button>
+          }
+        </div>
+      }
+    </article>
+  }
+</section>
+}

@@ -1,4 +1,4 @@
-import type { AccountRestriction, AccountStatus, ComplianceProfile, DueDiligenceLevel } from './accounts.models';
+import type { AccountActivityState, AccountRestriction, AccountStatus, ComplianceProfile, DueDiligenceLevel } from './accounts.models';
 
 /** Textos de presentación de Cuentas de Clientes. Los códigos los decide el backend. */
 export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, string> = {
@@ -7,6 +7,14 @@ export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, string> = {
   SUSPENDED: 'Suspendida',
   REJECTED: 'Rechazada',
   CLOSED: 'Cerrada'
+};
+
+/** Inactividad: solo marca la cuenta; no la bloquea ni cambia su estado. */
+export const ACCOUNT_ACTIVITY_LABELS: Record<AccountActivityState, string> = {
+  NOT_APPLICABLE: 'Sin seguimiento',
+  ACTIVE: 'Al día',
+  APPROACHING: 'Próxima a inactividad',
+  DORMANT: 'Inactiva'
 };
 
 export const ACCOUNT_RESTRICTION_LABELS: Record<AccountRestriction, string> = {
@@ -326,6 +334,47 @@ export const INTEREST_REVERSAL_STATUS_LABELS: Record<string, string> = {
   CANCELLED: 'Reverso cancelado', REVIEW_REQUIRED: 'Reverso en revisión: sin fondos'
 };
 export const INTEREST_KIND_LABELS: Record<string, string> = { REGULAR: 'Periódica', EARLY: 'Liquidación anticipada' };
+/** Tipos del subledger que el reporte de movimientos deja filtrar (los habilitados por migración). */
+export const MOVEMENT_TYPE_FILTER_LABELS: Record<string, string> = {
+  CASH_DEPOSIT: 'Depósitos', CASH_WITHDRAWAL: 'Retiros', TRANSFER_IN: 'Transferencias recibidas', TRANSFER_OUT: 'Transferencias enviadas',
+  LOAN_PAYMENT: 'Pagos de préstamos', LOAN_PRINCIPAL_PAYMENT: 'Abonos a capital', INTEREST_CREDIT: 'Intereses', FEE_DEBIT: 'Comisiones',
+  BANK_TRANSFER_IN: 'Transferencias bancarias', CHECK_DEPOSIT: 'Depósitos de cheques'
+};
+export const MOVEMENT_STATE_LABELS: Record<string, string> = { ORIGINAL: 'Original', REVERSED: 'Revertido', CORRECTION: 'Corrección' };
+/** Comisión de mantenimiento (188). */
+export const FEE_TERMS_STATUS_LABELS: Record<string, string> = {
+  PENDING: 'Por aprobar', APPROVED: 'Aprobada', REJECTED: 'Rechazada', CANCELLED: 'Cancelada'
+};
+export const FEE_CHARGE_STATUS_LABELS: Record<string, string> = {
+  PROCESSING: 'En proceso', CHARGED: 'Cobrada', WAIVED: 'Exenta por saldo', NOT_CHARGED_FUNDS: 'No cobrada: sin fondos',
+  NOT_CHARGED_STATUS: 'No cobrada: cuenta no activa', REVERSED: 'Devuelta'
+};
+export const FEE_REFUND_STATUS_LABELS: Record<string, string> = {
+  PENDING: 'Devolución por aprobar', PROCESSING: 'Devolución en proceso', EXECUTED: 'Devuelta', REJECTED: 'Devolución rechazada',
+  CANCELLED: 'Devolución cancelada'
+};
+/** Depósitos por transferencia bancaria y cheque (189). */
+export const BANK_DEPOSIT_CHANNEL_LABELS: Record<string, string> = { TRANSFER: 'Transferencia bancaria', CHECK: 'Cheque' };
+export const BANK_DEPOSIT_STATUS_LABELS: Record<string, string> = {
+  RECEIVED: 'En tránsito: por confirmar', PROCESSING: 'En proceso', CREDITED: 'Acreditado', REJECTED: 'Rechazado',
+  RETURNED: 'Cheque devuelto', EXPIRED: 'Vencido sin confirmar', REVERSED: 'Revertido'
+};
+export const BANK_REVERSAL_STATUS_LABELS: Record<string, string> = {
+  PENDING: 'Reverso por aprobar', PROCESSING: 'Reverso en proceso', EXECUTED: 'Revertido', REJECTED: 'Reverso rechazado',
+  CANCELLED: 'Reverso cancelado', EXPIRED: 'Reverso vencido', REVIEW_REQUIRED: 'Reverso en revisión: sin fondos'
+};
+export function bankDepositTone(status: string): 'POSITIVE' | 'WARNING' | 'NEGATIVE' | 'NEUTRAL' {
+  if (status === 'CREDITED') return 'POSITIVE';
+  if (status === 'RECEIVED' || status === 'PROCESSING') return 'WARNING';
+  if (status === 'REVERSED' || status === 'RETURNED') return 'NEGATIVE';
+  return 'NEUTRAL';
+}
+export function feeChargeTone(status: string): 'POSITIVE' | 'WARNING' | 'NEGATIVE' | 'NEUTRAL' {
+  if (status === 'CHARGED') return 'POSITIVE';
+  if (status === 'REVERSED') return 'NEGATIVE';
+  if (status === 'NOT_CHARGED_FUNDS' || status === 'PROCESSING') return 'WARNING';
+  return 'NEUTRAL';
+}
 export function interestPostingTone(status: string): 'POSITIVE' | 'WARNING' | 'NEGATIVE' | 'NEUTRAL' {
   if (status === 'CREDITED') return 'POSITIVE';
   if (status === 'REVERSED') return 'NEGATIVE';

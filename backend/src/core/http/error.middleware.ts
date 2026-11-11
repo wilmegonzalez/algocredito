@@ -106,6 +106,11 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
     const conflicts: Record<string, { code: string; message: string; }> = {
       party_affiliations_tenant_id_member_reference_key: {code:'MEMBER_REFERENCE_USED',message:'Ese número de socio ya está en el historial. Utiliza la numeración automática o una referencia disponible.'},
       affiliation_registration_key_185: {code:'MEMBER_REGISTRATION_KEY_REUSED',message:'Esta solicitud ya se utilizó. Actualiza el expediente antes de continuar.'},
+      // 189: dos registros simultáneos del mismo depósito bancario; uno gana y el otro se informa como duplicado.
+      customer_account_bank_deposits_reference_189: {code:'ACCOUNT_BANK_DEPOSIT_DUPLICATE',message:'Esa referencia ya está registrada para ese banco.'},
+      customer_account_bank_deposits_check_189: {code:'ACCOUNT_BANK_DEPOSIT_DUPLICATE',message:'Ese cheque ya está registrado.'},
+      customer_account_bank_deposits_representation_189: {code:'ACCOUNT_BANK_DEPOSIT_DUPLICATE',message:'Ese cheque devuelto ya se volvió a presentar.'},
+      customer_account_bank_deposit_reversals_live_189: {code:'ACCOUNT_BANK_DEPOSIT_REVERSAL_EXISTS',message:'Este depósito ya tiene un reverso pedido, en revisión o hecho.'},
       users_normalized_email_key: {
         code: 'EMAIL_ALREADY_REGISTERED',
         message: 'Este correo electrónico ya está registrado.'

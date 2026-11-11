@@ -34,6 +34,8 @@ export class CashMovementDialogComponent implements OnInit {
   @Input({ required: true }) branchId = '';
   /** En la caja de otra persona solo se ofrece el ajuste formal. */
   @Input() correctionOnly = false;
+  /** Si se ofrece el ajuste formal: sin el permiso, o en la propia caja salvo el propietario, no (C-07 / F2). */
+  @Input() canAdjust = true;
   pendingExpenses:AccountingOperationalExpense[]=[];
   banks:AccountingBankAccount[]=[];
   @Output() readonly closed = new EventEmitter<void>();

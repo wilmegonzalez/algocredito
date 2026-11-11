@@ -121,6 +121,20 @@ run -f "$ROOT/database/algocredito_upgrade_170_customer_accounts_loan_payments.s
 run -f "$ROOT/database/algocredito_upgrade_171_customer_accounts_autodebit.sql" >/dev/null
 run -f "$ROOT/database/algocredito_upgrade_172_customer_accounts_autodebit_alerts.sql" >/dev/null
 run -f "$ROOT/database/algocredito_upgrade_173_customer_accounts_savings_interest.sql" >/dev/null
+# 188 habilita FEE_DEBIT y redefine el contrato 173 para admitirlo; repetir SQL173 lo
+# devuelve a su forma anterior, así que en una base 188 se repite también SQL188 (que es
+# repetible) antes de verify173, y se comprueba con verify188.
+# 189 vuelve a redefinir las guardas protegidas y el contrato 173 sobre su texto de 188; repetir SQL188 las
+# devuelve a la forma de 188 (cuyo contrato no conoce los tipos bancarios), así que en una base 189 se repite también
+# SQL189 antes de comprobar con verify188 y verify189.
+if [[ "$(psql "$URL" -XAtq -c "SELECT count(*) FROM schema_migrations WHERE version=188")" == 1 ]]; then
+  run -f "$ROOT/database/algocredito_upgrade_188_customer_account_fees.sql" >/dev/null
+  if [[ "$(psql "$URL" -XAtq -c "SELECT count(*) FROM schema_migrations WHERE version=189")" == 1 ]]; then
+    run -f "$ROOT/database/algocredito_upgrade_189_customer_account_bank_deposits.sql" >/dev/null
+    run -f "$ROOT/database/algocredito_verify_189_customer_account_bank_deposits.sql" >/dev/null
+  fi
+  run -f "$ROOT/database/algocredito_verify_188_customer_account_fees.sql" >/dev/null
+fi
 run -f "$ROOT/database/algocredito_verify_173_customer_accounts_savings_interest.sql" >/dev/null
 psql "postgresql://numbering_runtime@127.0.0.1:$PORT/numbering_replay" -Xq -v ON_ERROR_STOP=1 <<SQL
 BEGIN;

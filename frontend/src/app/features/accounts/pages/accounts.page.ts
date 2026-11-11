@@ -1,3 +1,4 @@
+import {BankStatementReviewComponent} from '../components/bank-statement-review.component';
 import { OpeningNavigationService } from '../../../shared/services/opening-navigation.service';
 import { accountOpeningNavigation } from '../../../shared/utils/account-opening-navigation';
 import { ClientAccountsPanelComponent } from '../components/client-accounts-panel.component';
@@ -8,10 +9,10 @@ import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angul
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { debounceTime, finalize, forkJoin, of, Subject } from 'rxjs';
+import { debounceTime, finalize, forkJoin, of, Subject, type Subscription } from 'rxjs';
 import {
   LucideBadgeCheck as BadgeCheck, LucidePlus as Plus, LucideShieldCheck as ShieldCheck,
-  LucideWallet as Wallet, LucideX as X
+  LucideInfo as Info, LucideWallet as Wallet, LucideX as X
 } from '@lucide/angular';
 import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
 import { UnsavedChangesDirective } from '../../../shared/ui/unsaved-changes.directive';
@@ -31,24 +32,40 @@ import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { AccountsApi } from '../accounts-api.service';
 import { IdentityConflictsComponent } from '../components/identity-conflicts.component';
 import { ProductInterestTermsComponent } from '../components/product-interest-terms.component';
+import { ProductFeeTermsComponent } from '../components/product-fee-terms.component';
+import { AccountMovementsReportComponent } from '../components/account-movements-report.component';
 import {
-  ACCOUNT_RESTRICTION_LABELS, ACCOUNT_STATUS_LABELS, AUTHORIZATION_ACTION_LABELS, commercialNotice,
+  ACCOUNT_ACTIVITY_LABELS, ACCOUNT_RESTRICTION_LABELS, ACCOUNT_STATUS_LABELS, AUTHORIZATION_ACTION_LABELS, commercialNotice,
   DILIGENCE_LABELS, LOAN_PAYMENT_AUTHORIZATION_LABELS, LOAN_PAYMENT_TYPE_LABELS, TRANSFER_REVIEW_REASON_LABELS,
   TRANSFER_STATUS_LABELS, accountStatusTone, formatCalendarDate, formatMoneyText, formatRateText, holderName,
   newIdempotencyKey
 } from '../accounts.labels';
+import { BrowserFileService } from '../../../shared/services/browser-file.service';
+import { blobErrorBody } from '../../../shared/utils/blob-error';
 import type {
-  AccountList, AccountProduct, AccountProductVersionInput, ApprovedClientOption, AccountsAvailability, AccountStatus, AccountWithdrawal,
+  AccountActivityState, AccountList, AccountsTotal, AccountProduct, AccountProductVersionInput, ApprovedClientOption, AccountsAvailability, AccountStatus, AccountWithdrawal,
   AccountTransfer, TransferReversal, AccountLoanPayment,
-  CustomerAccount, DueDiligenceLevel, InterestTerms, PendingInterestReversal, AccountOpeningContext, ProductInterestTermsView
+  CustomerAccount, DueDiligenceLevel, InterestTerms, PendingInterestReversal, AccountOpeningContext, ProductInterestTermsView,
+  FeeTerms, PendingFeeRefund, BankDeposit, PendingBankDepositReversal
 } from '../accounts.models';
 
-export type AccountsTab = 'accounts' | 'requests' | 'alerts' | 'products' | 'configuration' | 'names' | 'autodebit' | 'conflicts';
-const TABS: AccountsTab[] = ['accounts', 'requests', 'alerts', 'products', 'configuration', 'names', 'autodebit', 'conflicts'];
+export type AccountsTab = 'accounts' | 'movements' | 'requests' | 'alerts' | 'products' | 'configuration' | 'names' | 'autodebit' | 'conflicts';
+const TABS: AccountsTab[] = ['accounts', 'movements', 'requests', 'alerts', 'products', 'configuration', 'names', 'autodebit', 'conflicts'];
 
 interface ProductForm {
+  /** Crear un producto o publicar una versión nueva de uno existente. */
+  mode: 'create' | 'version';
+  /** Solo en versión nueva: producto, versión vigente de la que se parte y su rótulo. */
+  productId?: string; expectedVersion?: number; productLabel?: string;
   code: string; productType: string; name: string; description: string; requiresAffiliation: boolean;
+  /** Captación exige aprobación independiente; se conserva el valor vigente al versionar. */
+  requiresOpeningApproval: boolean;
+  /** Saldos y retiros (texto decimal exacto; vacío = sin límite). */
+  minOpeningAmount: string; minBalance: string; maxWithdrawalPerOperation: string; maxWithdrawalPerDay: string;
+  dualControlThreshold: string;
   minDueDiligenceLevel: DueDiligenceLevel | ''; requiresIdentityDocument: boolean; maxAccountsPerClient: number | null;
+  /** Días sin actividad del titular para marcar la cuenta inactiva (solo marca y avisa). */
+  dormancyDays: number | null;
   changeReason: string;
   /** 169: transferencias internas y sus límites (texto decimal exacto). */
   transfersEnabled: boolean; transferApprovalThreshold: string; maxTransferPerOperation: string; maxTransferPerDay: string;
@@ -68,7 +85,7 @@ interface ProductForm {
 @Component({
   selector: 'app-accounts-page',
   standalone: true,
-  imports: [ClientAccountsPanelComponent, UnsavedChangesDirective, AccountEnablementComponent, AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, AutoDebitExceptionsComponent, ProductInterestTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
+  imports: [BankStatementReviewComponent, AccountMovementsReportComponent, ClientAccountsPanelComponent, UnsavedChangesDirective, AccountEnablementComponent, AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, AutoDebitExceptionsComponent, ProductInterestTermsComponent, ProductFeeTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
     EmptyStateComponent, AccessibleDialogDirective, IdentityConflictsComponent],
   templateUrl: './accounts.page.html',
   styleUrl: './accounts.page.scss'
@@ -77,6 +94,7 @@ export class AccountsPage implements OnInit {
   readonly openingNavigation=inject(OpeningNavigationService);
 
   private readonly api = inject(AccountsApi);
+  private readonly files = inject(BrowserFileService);
   private readonly session = inject(SessionService);
   private readonly unsaved = inject(UnsavedChangesService);
   private readonly confirmation = inject(ConfirmationService);
@@ -85,7 +103,7 @@ export class AccountsPage implements OnInit {
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroy = inject(DestroyRef);
-  readonly icons = { BadgeCheck, Plus, ShieldCheck, Wallet, X };
+  readonly icons = { BadgeCheck, Info, Plus, ShieldCheck, Wallet, X };
   readonly statusLabels = ACCOUNT_STATUS_LABELS;
   readonly restrictionLabels = ACCOUNT_RESTRICTION_LABELS;
   readonly diligenceLabels = DILIGENCE_LABELS;
@@ -126,6 +144,9 @@ export class AccountsPage implements OnInit {
   termDefaults: Record<string, string> = {};
   termDraft: Record<string, string> = {};
   accounts: AccountList | null = null;
+  /** Totales por moneda del listado filtrado (reporte de saldos); no dependen de la página. */
+  totals: AccountsTotal[] = [];
+  exporting = false; exportError = '';
   requests: CustomerAccount[] = [];
   /** 164: solicitudes de retiro vigentes para quien aprueba o rechaza. */
   pendingWithdrawals: AccountWithdrawal[] = [];
@@ -139,6 +160,13 @@ export class AccountsPage implements OnInit {
   pendingInterestReversals: PendingInterestReversal[] = [];
   /** 173: producto cuyas condiciones de interés se consultan en la pestaña de productos. */
   interestProductId: string | null = null;
+  /** 188: comisión de mantenimiento por aprobar, devoluciones por decidir y producto cuya comisión se consulta. */
+  pendingFeeTerms: FeeTerms[] = [];
+  pendingFeeRefunds: PendingFeeRefund[] = [];
+  /** 189: depósitos bancarios por confirmar y sus reversos. */
+  pendingBankDeposits: BankDeposit[] = [];
+  pendingBankReversals: PendingBankDepositReversal[] = [];
+  feeProduct: { id: string; name: string } | null = null;
   readonly rate = formatRateText;
   readonly calendar = formatCalendarDate;
   readonly loanPaymentTypeLabels = LOAN_PAYMENT_TYPE_LABELS;
@@ -146,12 +174,18 @@ export class AccountsPage implements OnInit {
   readonly transferStatusLabels = TRANSFER_STATUS_LABELS;
   readonly reviewReasonLabels = TRANSFER_REVIEW_REASON_LABELS;
   products: AccountProduct[] = [];
-  filters = { status: '' as AccountStatus | '', search: '', page: 1 };
+  filters = { status: '' as AccountStatus | '', activity: '' as AccountActivityState | '', search: '', page: 1 };
+  readonly activityLabels = ACCOUNT_ACTIVITY_LABELS;
   loading = false; busy = false; error = '';
 
   opening: { open: boolean; productId: string; clientSearch: string; clients: ApprovedClientOption[]; clientId: string;
     reason: string; key: string; error: string } = this.emptyOpening();
   productForm: ProductForm | null = null;
+  /** Versión nueva: configuración vigente para detectar si hay cambios y su historial. */
+  private productBaseline = '';
+  productVersions: NonNullable<AccountProduct['versions']> | null = null;
+  productVersionsError = false;
+  productStale = false;
   productError = '';
 
   get canOpen() { return this.session.hasPermission('accounts.open') && this.session.hasPermission('clients.view'); }
@@ -171,6 +205,14 @@ export class AccountsPage implements OnInit {
   get canSeeInterestReversals() {
     return this.session.hasPermission('accounts.interest.approve') || this.session.hasPermission('accounts.interest.reverse');
   }
+  /** 188: comisión de mantenimiento. */
+  get canSeeFees() {
+    return this.session.hasPermission('accounts.fees.approve') || this.session.hasPermission('accounts.fees.manage');
+  }
+  get canReviewBankStatement(){return this.session.hasPermission('accounts.deposits.approve')&&this.session.hasPermission('accounting.view');}
+  get canSeeBankDeposits() {
+    return this.session.hasPermission('accounts.deposits.approve') || this.session.hasPermission('accounts.deposits.create');
+  }
   /** 171: débitos automáticos (bandeja y configuración). */
   get canViewAutoDebit() { return this.session.hasPermission('accounts.view'); }
   get canSeeTransferReversals() {
@@ -178,7 +220,8 @@ export class AccountsPage implements OnInit {
   }
   get pendingCount() {
     return this.requests.length + this.pendingWithdrawals.length + this.pendingTransfers.length + this.pendingReversals.length
-      + this.pendingLoanPayments.length + this.pendingInterestTerms.length + this.pendingInterestReversals.length;
+      + this.pendingLoanPayments.length + this.pendingInterestTerms.length + this.pendingInterestReversals.length
+      + this.pendingFeeTerms.length + this.pendingFeeRefunds.length + this.pendingBankDeposits.length + this.pendingBankReversals.length;
   }
   get declarationMissing() { return this.requests.some(account => account.capabilities?.declarationRequired); }
   get commercialAvailable() { return this.availability?.commercial.available === true; }
@@ -361,6 +404,8 @@ export class AccountsPage implements OnInit {
           this.loadPendingWithdrawals();
           this.loadPendingTransfers();
           this.loadPendingInterest();
+          this.loadPendingFees();
+          this.loadPendingBankDeposits();
           this.loadAlertCount();
           const draft=this.openingNavigation.read()?.opening ?? null;
           if(draft && !this.restoredOpening){
@@ -372,10 +417,40 @@ export class AccountsPage implements OnInit {
       });
   }
 
-  loadAccounts() {
-    this.api.accounts({ status: this.filters.status, search: this.filters.search.trim(), page: this.filters.page, pageSize: 25 })
+  /** Consultas en curso del listado y de sus totales: una nueva descarta la anterior para que no la pise al llegar tarde. */
+  private accountsRequest?: Subscription;
+  private totalsRequest?: Subscription;
+  loadAccounts(withTotals = true) {
+    const filters = { status: this.filters.status, activity: this.filters.activity, search: this.filters.search.trim() };
+    this.accountsRequest?.unsubscribe();
+    this.accountsRequest = this.api.accounts({ ...filters, page: this.filters.page, pageSize: 25 })
       .pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
       .subscribe({ next: list => this.accounts = list, error: e => this.error = apiErrorMessage(e, 'No pudimos consultar las cuentas.') });
+    if (!withTotals) return;
+    this.exportError = '';
+    this.totalsRequest?.unsubscribe();
+    this.totalsRequest = this.api.accountsSummary(filters).pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
+      .subscribe({ next: summary => this.totals = summary.totals, error: () => this.totals = [] });
+  }
+
+  get canExportAccounts() { return this.session.hasPermission('reports.export'); }
+
+  /** Reporte de saldos: el mismo conjunto filtrado, completo, en CSV. */
+  exportAccounts() {
+    if (this.exporting) return;
+    this.exporting = true; this.exportError = '';
+    this.api.exportAccounts({ status: this.filters.status, activity: this.filters.activity, search: this.filters.search.trim() })
+      .pipe(finalize(() => { this.exporting = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: blob => this.files.download(blob, `saldos-cuentas-${new Date().toISOString().slice(0, 10)}.csv`),
+        error: async (error: unknown) => {
+          const body = await blobErrorBody(error);
+          this.exportError = body?.code === 'ACCOUNTS_EXPORT_TOO_LARGE'
+            ? 'Hay demasiadas cuentas para un archivo. Acota la búsqueda o el estado.'
+            : body?.message ?? 'No se pudo exportar el reporte de saldos.';
+          this.cdr.markForCheck();
+        }
+      });
   }
 
   /** Contador de la pestaña de alertas; la bandeja lo actualiza al decidir. */
@@ -421,10 +496,113 @@ export class AccountsPage implements OnInit {
   }
   /** Las condiciones se revisan con su producto: tasa vigente, programadas e historia. */
   reviewInterestTerms(terms: InterestTerms) {
+    this.feeProduct = null;
     this.interestProductId = terms.productId;
 
   }
-  openInterestTerms(product: AccountProduct) { this.interestProductId = product.id; }
+  openInterestTerms(product: AccountProduct) { this.feeProduct = null; this.interestProductId = product.id; }
+  /** 188: lo que espera la decisión de otra persona en comisiones. Una base sin 188 responde 503: no hay pendientes. */
+  loadPendingFees() {
+    if (!this.canSeeFees) return;
+    this.api.pendingFeeTerms().pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
+      .subscribe({ next: page => this.pendingFeeTerms = page.items, error: () => this.pendingFeeTerms = [] });
+    this.api.pendingFeeRefunds().pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
+      .subscribe({ next: page => this.pendingFeeRefunds = page.items, error: () => this.pendingFeeRefunds = [] });
+  }
+  openFeeTerms(product: AccountProduct) { this.interestProductId = null; this.feeProduct = { id: product.id, name: product.name }; }
+  /** La comisión se revisa con su producto: vigente, programada e historia. */
+  reviewFeeTerms(terms: FeeTerms) {
+    this.interestProductId = null;
+    this.feeProduct = { id: terms.productId, name: terms.productName ?? '' };
+  }
+  feeMonth(day: string) {
+    const [year, month] = day.split('-').map(Number) as [number, number];
+    return new Intl.DateTimeFormat('es-DO', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1)));
+  }
+  /** Decidir una devolución de comisión: otra persona la aprueba (acredita la cuenta y revierte el asiento) o la rechaza. */
+  async decideFeeRefund(item: PendingFeeRefund, action: 'approve' | 'reject') {
+    if (this.busy) return;
+    let reason: string | null = null;
+    if (action === 'approve') {
+      const ok = await this.confirmation.ask({ title: 'Aprobar devolución de comisión', confirmLabel: 'Aprobar y devolver', tone: 'primary',
+        message: `Se acreditarán ${this.money(item.amount)} ${item.currency} a ${item.accountNumber} y se revertirá la comisión ${item.voucherNumber}.` });
+      if (!ok) return;
+    } else {
+      reason = await this.confirmation.askReason({ title: 'Rechazar devolución de comisión', message: 'La comisión cobrada se conserva.',
+        confirmLabel: 'Rechazar', tone: 'primary', reason: { label: 'Motivo', minLength: this.reasonMin, maxLength: 1000 } });
+      if (reason === null) return;
+    }
+    this.busy = true;
+    this.api.decideFeeRefund(item.id, action, item.version, reason)
+      .pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: result => {
+          this.toast.success(result.status === 'EXECUTED' ? `Comisión devuelta: ${result.voucherNumber}.` : 'Solicitud actualizada.');
+          this.loadPendingFees();
+        },
+        error: e => { this.toast.error(apiErrorMessage(e, 'No pudimos registrar la decisión.')); this.loadPendingFees(); }
+      });
+  }
+  /** 189: depósitos por transferencia o cheque por confirmar y sus reversos. Una base sin 189 responde 503: no hay pendientes. */
+  loadPendingBankDeposits() {
+    if (this.canSeeBankDeposits) {
+      this.api.pendingBankDeposits().pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
+        .subscribe({ next: page => this.pendingBankDeposits = page.items, error: () => this.pendingBankDeposits = [] });
+    }
+    if (this.canSeeTransferReversals) {
+      this.api.pendingBankDepositReversals().pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
+        .subscribe({ next: page => this.pendingBankReversals = page.items, error: () => this.pendingBankReversals = [] });
+    }
+  }
+  bankOrigin(item: BankDeposit) {
+    return item.channel === 'TRANSFER' ? `Transferencia · ref. ${item.bankReference}` : `Cheque ${item.checkNumber} · ${item.payerBank}`;
+  }
+  /** Confirmar en el banco acredita la cuenta; solo otra persona distinta de quien registró. */
+  async confirmBankDeposit(item: BankDeposit) {
+    if (this.busy) return;
+    const evidence = await this.confirmation.askReason({ title: 'Confirmar depósito en el banco', confirmLabel: 'Confirmar y acreditar', tone: 'primary',
+      message: `Se acreditarán ${this.money(item.amount)} ${item.currency} a ${item.accountNumber}. Hazlo solo si viste el dinero en ${item.bankName}.`,
+      reason: { label: 'Dónde lo verificaste (extracto, línea o aviso del banco)', minLength: 5, maxLength: 1000 } });
+    if (evidence === null) return;
+    this.busy = true;
+    this.api.confirmBankDeposit(item.id, item.version, evidence)
+      .pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
+      .subscribe({ next: result => { this.toast.success(`Depósito acreditado: ${result.voucherNumber}.`); this.loadPendingBankDeposits(); },
+        error: e => { this.toast.error(apiErrorMessage(e, 'No pudimos confirmar el depósito.')); this.loadPendingBankDeposits(); } });
+  }
+  async closeBankDeposit(item: BankDeposit, action: 'reject' | 'return') {
+    if (this.busy) return;
+    const reason = await this.confirmation.askReason({ title: action === 'return' ? 'Registrar cheque devuelto' : 'Rechazar depósito',
+      message: 'No se acredita nada; el registro queda en el historial.', confirmLabel: action === 'return' ? 'Registrar devolución' : 'Rechazar',
+      tone: 'primary', reason: { label: 'Motivo', minLength: this.reasonMin, maxLength: 1000 } });
+    if (reason === null) return;
+    this.busy = true;
+    this.api.closeBankDeposit(item.id, action, item.version, reason)
+      .pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
+      .subscribe({ next: () => { this.toast.success('Depósito actualizado.'); this.loadPendingBankDeposits(); },
+        error: e => { this.toast.error(apiErrorMessage(e, 'No pudimos registrar el cambio.')); this.loadPendingBankDeposits(); } });
+  }
+  async decideBankReversal(item: PendingBankDepositReversal, action: 'approve' | 'reject' | 'cancel') {
+    if (this.busy) return;
+    let reason: string | null = null;
+    if (action === 'approve') {
+      if (!await this.confirmation.ask({ title: 'Aprobar reverso de depósito bancario', confirmLabel: 'Aprobar y revertir', tone: 'primary',
+        message: `Se debitarán ${this.money(item.amount)} ${item.currency} de ${item.accountNumber} y se revertirá el depósito ${item.voucherNumber}.` })) return;
+    } else {
+      reason = await this.confirmation.askReason({ title: action === 'reject' ? 'Rechazar reverso' : 'Cancelar reverso',
+        message: 'El depósito acreditado se conserva.', confirmLabel: action === 'reject' ? 'Rechazar' : 'Cancelar reverso', tone: 'primary',
+        reason: { label: 'Motivo', minLength: this.reasonMin, maxLength: 1000 } });
+      if (reason === null) return;
+    }
+    this.busy = true;
+    this.api.decideBankDepositReversal(item.id, action, item.version, reason)
+      .pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
+      .subscribe({ next: result => {
+          this.toast.success(result.status === 'EXECUTED' ? `Depósito revertido: ${result.voucherNumber}.` : 'Reverso actualizado.');
+          this.loadPendingBankDeposits();
+        },
+        error: e => { this.toast.error(apiErrorMessage(e, 'No pudimos registrar la decisión.')); this.loadPendingBankDeposits(); } });
+  }
   /** Decidir un reverso de intereses: otra persona lo aprueba (debita la cuenta y revierte los asientos) o lo rechaza. */
   async decideInterestReversal(item: PendingInterestReversal, action: 'approve' | 'reject' | 'cancel') {
     if (this.busy) return;
@@ -507,7 +685,7 @@ export class AccountsPage implements OnInit {
   }
 
   applyFilters() { this.filters.page = 1; this.loadAccounts(); }
-  page(delta: number) { this.filters.page = Math.max(1, this.filters.page + delta); this.loadAccounts(); }
+  page(delta: number) { this.filters.page = Math.max(1, this.filters.page + delta); this.loadAccounts(false); }
   get lastPage() { return this.accounts ? Math.max(1, Math.ceil(this.accounts.total / this.accounts.pageSize)) : 1; }
 
   // --- Apertura ---------------------------------------------------------------
@@ -578,41 +756,131 @@ export class AccountsPage implements OnInit {
   newProduct() {
     const type = this.configurableTypes[0];
     if (!type) return;
-    this.productError = '';
-    this.productForm = { code: '', productType: type.code, name: '', description: '', requiresAffiliation: false,
-      minDueDiligenceLevel: '', requiresIdentityDocument: true, maxAccountsPerClient: null,
+    this.resetProductDialog();
+    this.productForm = { mode: 'create', code: '', productType: type.code, name: '', description: '', requiresAffiliation: false,
+      requiresOpeningApproval: true, minOpeningAmount: '', minBalance: '', maxWithdrawalPerOperation: '', maxWithdrawalPerDay: '',
+      dualControlThreshold: '',
+      minDueDiligenceLevel: '', requiresIdentityDocument: true, maxAccountsPerClient: null, dormancyDays: null,
       changeReason: 'Configuración inicial del producto', transfersEnabled: false, transferApprovalThreshold: '',
       maxTransferPerOperation: '', maxTransferPerDay: '', loanPaymentsEnabled: false, loanPaymentApprovalThreshold: '',
       loanAutodebitEnabled: false };
   }
-  closeProduct() { if (!this.busy) this.productForm = null; }
+  /** Solo los tipos que hoy se pueden configurar admiten una versión nueva (el backend lo vuelve a comprobar). */
+  canVersion(product: AccountProduct) {
+    return this.canManageProducts && this.commercialAvailable && this.configurableTypes.some(type => type.code === product.productType);
+  }
+  /**
+   * Versión nueva a partir de la vigente. Solo afecta a las aperturas que se soliciten después: cada cuenta (y cada
+   * solicitud pendiente) conserva la versión con la que se pidió. El motivo se pide en blanco para que diga qué cambia.
+   */
+  newVersion(product: AccountProduct) {
+    if (!this.canVersion(product)) return;
+    this.resetProductDialog();
+    const text = (value: string | null | undefined) => value ?? '';
+    this.productForm = { mode: 'version', productId: product.id, expectedVersion: product.currentVersion,
+      productLabel: `${product.code} · ${product.productTypeLabel}`,
+      code: product.code, productType: product.productType, name: product.name, description: product.description ?? '',
+      requiresAffiliation: product.requiresAffiliation, requiresOpeningApproval: product.requiresOpeningApproval,
+      minOpeningAmount: text(product.minOpeningAmount), minBalance: text(product.minBalance),
+      maxWithdrawalPerOperation: text(product.maxWithdrawalPerOperation), maxWithdrawalPerDay: text(product.maxWithdrawalPerDay),
+      dualControlThreshold: text(product.dualControlThreshold),
+      minDueDiligenceLevel: product.minDueDiligenceLevel ?? '', requiresIdentityDocument: product.requiresIdentityDocument,
+      maxAccountsPerClient: product.maxAccountsPerClient, dormancyDays: product.dormancyDays, changeReason: '',
+      transfersEnabled: product.transfersEnabled === true, transferApprovalThreshold: text(product.transferApprovalThreshold),
+      maxTransferPerOperation: text(product.maxTransferPerOperation), maxTransferPerDay: text(product.maxTransferPerDay),
+      loanPaymentsEnabled: product.loanPaymentsEnabled === true, loanPaymentApprovalThreshold: text(product.loanPaymentApprovalThreshold),
+      loanAutodebitEnabled: product.loanAutodebitEnabled === true };
+    this.productBaseline = this.settingsKey(this.productForm);
+    this.api.product(product.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: detail => {
+        if (this.productForm?.productId !== product.id) return;
+        this.productVersions = detail.versions ?? [];
+        this.cdr.markForCheck();
+      },
+      error: () => { this.productVersionsError = true; this.cdr.markForCheck(); }
+    });
+  }
+  private resetProductDialog() {
+    this.productError = ''; this.productBaseline = ''; this.productVersions = null;
+    this.productVersionsError = false; this.productStale = false;
+  }
+  /** Configuración comparable de un formulario (todo menos el motivo). */
+  private settingsKey(form: ProductForm) {
+    const { changeReason: _reason, ...settings } = this.versionInput(form);
+    return JSON.stringify(settings);
+  }
+  /** En una versión nueva, nada que publicar si la configuración es igual a la vigente. */
+  get productUnchanged() {
+    const form = this.productForm;
+    return !!form && form.mode === 'version' && this.settingsKey(form) === this.productBaseline;
+  }
+  private get productDirty() {
+    const form = this.productForm;
+    if (!form) return false;
+    if (form.mode === 'version') return !this.productUnchanged || form.changeReason.trim() !== '';
+    return !!(form.code.trim() || form.name.trim() || form.description.trim());
+  }
+  async closeProduct() {
+    if (this.busy || !this.productForm) return;
+    if (this.productDirty && !(await this.confirmation.ask({
+      title: 'Descartar cambios', message: 'Los cambios del producto no se guardarán.',
+      confirmLabel: 'Descartar', cancelLabel: 'Seguir editando', tone: 'danger'
+    }))) return;
+    this.productForm = null; this.resetProductDialog(); this.cdr.markForCheck();
+  }
+  private amount(enabled: boolean, value: string) { return enabled && value.trim() ? value.trim() : null; }
   private versionInput(form: ProductForm): AccountProductVersionInput {
     return {
       name: form.name.trim(), description: form.description.trim() || null,
       requiresAffiliation: form.requiresAffiliation, affiliationType: form.requiresAffiliation ? 'MEMBER' : null,
       minDueDiligenceLevel: form.minDueDiligenceLevel || null, requiresIdentityDocument: form.requiresIdentityDocument,
       // Captación siempre exige aprobación independiente; el backend lo valida.
-      requiresOpeningApproval: true, maxAccountsPerClient: form.maxAccountsPerClient || null,
+      requiresOpeningApproval: form.requiresOpeningApproval, maxAccountsPerClient: form.maxAccountsPerClient || null,
+      minOpeningAmount: this.amount(true, form.minOpeningAmount), minBalance: this.amount(true, form.minBalance),
+      maxWithdrawalPerOperation: this.amount(true, form.maxWithdrawalPerOperation),
+      maxWithdrawalPerDay: this.amount(true, form.maxWithdrawalPerDay),
+      dualControlThreshold: this.amount(true, form.dualControlThreshold),
+      dormancyDays: form.dormancyDays || null,
       changeReason: form.changeReason.trim(),
       transfersEnabled: form.transfersEnabled,
-      transferApprovalThreshold: form.transfersEnabled && form.transferApprovalThreshold.trim() ? form.transferApprovalThreshold.trim() : null,
-      maxTransferPerOperation: form.transfersEnabled && form.maxTransferPerOperation.trim() ? form.maxTransferPerOperation.trim() : null,
-      maxTransferPerDay: form.transfersEnabled && form.maxTransferPerDay.trim() ? form.maxTransferPerDay.trim() : null,
+      transferApprovalThreshold: this.amount(form.transfersEnabled, form.transferApprovalThreshold),
+      maxTransferPerOperation: this.amount(form.transfersEnabled, form.maxTransferPerOperation),
+      maxTransferPerDay: this.amount(form.transfersEnabled, form.maxTransferPerDay),
       loanPaymentsEnabled: form.loanPaymentsEnabled,
-      loanPaymentApprovalThreshold: form.loanPaymentsEnabled && form.loanPaymentApprovalThreshold.trim()
-        ? form.loanPaymentApprovalThreshold.trim() : null,
+      loanPaymentApprovalThreshold: this.amount(form.loanPaymentsEnabled, form.loanPaymentApprovalThreshold),
       loanAutodebitEnabled: form.loanPaymentsEnabled && form.loanAutodebitEnabled
     };
   }
   saveProduct() {
     const form = this.productForm;
-    if (!form || this.busy) return;
+    if (!form || this.busy || this.productUnchanged || this.productStale) return;
     this.busy = true; this.productError = '';
-    this.api.createProduct(form.code.trim(), form.productType, this.versionInput(form))
-      .pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
+    const request = form.mode === 'version'
+      ? this.api.publishVersion(form.productId!, this.versionInput(form), form.expectedVersion)
+      : this.api.createProduct(form.code.trim(), form.productType, this.versionInput(form));
+    request.pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
       .subscribe({
-        next: product => { this.toast.success(`Producto ${product.code} creado.`); this.productForm = null; this.load(); },
-        error: e => this.productError = apiErrorMessage(e, 'No pudimos crear el producto.')
+        next: product => {
+          this.toast.success(form.mode === 'version'
+            ? `Versión ${product.currentVersion} de ${product.code} publicada. Las cuentas abiertas y las solicitudes pendientes conservan su versión.`
+            : `Producto ${product.code} creado.`);
+          this.productForm = null; this.resetProductDialog(); this.load();
+        },
+        error: e => {
+          if (e?.error?.code === 'ACCOUNT_PRODUCT_VERSION_STALE') { this.productStale = true; this.load(); }
+          this.productError = apiErrorMessage(e, form.mode === 'version' ? 'No pudimos publicar la versión.' : 'No pudimos crear el producto.');
+        }
+      });
+  }
+  /** Tras un conflicto, vuelve a partir de la versión vigente (descarta lo editado). */
+  reloadVersion() {
+    const id = this.productForm?.productId;
+    if (!id || this.busy) return;
+    this.busy = true;
+    this.api.product(id).pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: product => this.newVersion(product),
+        error: e => this.productError = apiErrorMessage(e, 'No pudimos cargar la versión vigente.')
       });
   }
   async toggleProduct(product: AccountProduct) {

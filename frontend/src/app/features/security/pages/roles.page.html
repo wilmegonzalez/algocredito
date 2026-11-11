@@ -1,311 +1,62 @@
-    <app-page-header
-      eyebrow="CONTROL DE ACCESO"
-      title="Roles y permisos"
-      description="Define qué puede ver y hacer cada perfil dentro de esta empresa.">
-      @if (canManage) {
-        <button class="button primary" type="button" (click)="openCreate()">
-          <lucide-icon [img]="icons.Plus" [size]="17" /> Nuevo rol
-        </button>
-      }
-    </app-page-header>
+<app-page-header eyebrow="CONTROL DE ACCESO" title="Roles y permisos"
+  description="Organiza los accesos de tu equipo y consulta quién puede hacer cada tarea.">
+  @if (canManage) { <button class="button primary" type="button" (click)="openCreate()"><lucide-icon [img]="icons.Plus" [size]="17" /> Nuevo rol</button> }
+</app-page-header>
 
-    <section class="security-banner">
-      <span><lucide-icon [img]="icons.LockKeyhole" [size]="19" /></span>
-      <div>
-        <strong>Propietario es un rol protegido</strong>
-        <p>No puede editarse ni eliminarse. La persona propietaria se cambia únicamente desde Usuarios mediante una transferencia confirmada.</p>
-      </div>
-    </section>
+<div class="roles-overview">
+  <p role="status">{{loading ? 'Cargando perfiles…' : visibleRoles.length + ' de ' + roles.length + ' roles'}}</p>
+  <details class="protected-help"><summary><lucide-icon [img]="icons.LockKeyhole" [size]="14" /> Propietario protegido</summary><p>No puede editarse ni eliminarse. La propiedad se transfiere desde Usuarios mediante el procedimiento confirmado.</p></details>
+</div>
+<div class="roles-toolbar">
+  <label class="search-box roles-search"><lucide-icon [img]="icons.Search" [size]="16" /><input name="roleSearch" [(ngModel)]="roleSearch" placeholder="Nombre, descripción o permiso" aria-label="Buscar roles por nombre, descripción o permiso"></label>
+  <div class="filter-tabs segmented-control" role="group" aria-label="Filtrar roles">@for(item of filters;track item.value){<button type="button" [attr.aria-pressed]="roleFilter === item.value" [class.active]="roleFilter === item.value" (click)="setFilter(item.value)">{{item.label}}</button>}</div>
+  <div class="view-switch segmented-control" role="group" aria-label="Forma de ver los roles">@for(view of listViews;track view.value){<button type="button" class="view-button" [attr.aria-pressed]="listView === view.value" [attr.aria-label]="view.hint" [title]="view.hint" [class.active]="listView === view.value" (click)="setListView(view.value)"><lucide-icon [img]="viewIcons[view.value]" [size]="16" /><span>{{view.label}}</span></button>}</div>
+</div>
 
-    <!--
-      Buscar, filtrar y elegir vista en su propia fila, igual que la cartera de
-      préstamos. La búsqueda entra también en los permisos de cada rol: «quién
-      puede anular pagos» obligaba a abrir los siete roles uno por uno.
-    -->
-    <div class="page-toolbar roles-toolbar">
-      <label class="search-box roles-search">
-        <lucide-icon [img]="icons.Search" [size]="16" />
-        <input
-          name="roleSearch"
-          [(ngModel)]="roleSearch"
-          placeholder="Buscar por rol, descripción o permiso…"
-          aria-label="Buscar roles por nombre, descripción o permiso"
-        >
-      </label>
-      <div class="filter-tabs segmented-control" role="group" aria-label="Filtrar roles">
-        @for (item of filters; track item.value) {
-          <button type="button" [attr.aria-pressed]="roleFilter === item.value"
-            [class.active]="roleFilter === item.value" (click)="setFilter(item.value)">{{ item.label }}</button>
-        }
-      </div>
-      <div class="view-switch segmented-control" role="group" aria-label="Forma de ver los roles">
-        @for (view of listViews; track view.value) {
-          <button type="button" class="view-button"
-            [attr.aria-pressed]="listView === view.value"
-            [attr.aria-label]="view.hint"
-            [attr.title]="view.hint"
-            [class.active]="listView === view.value"
-            (click)="setListView(view.value)">
-            <lucide-icon [img]="viewIcons[view.value]" [size]="15" />
-            <span>{{ view.label }}</span>
-          </button>
-        }
-      </div>
-    </div>
+<ng-template #identity let-role>
+  <span class="role-mark" [class.owner]="role.isOwner"><lucide-icon [img]="role.isOwner ? icons.LockKeyhole : icons.ShieldCheck" [size]="19" /></span>
+  <div class="role-copy"><button type="button" class="role-name" [title]="role.name" [attr.aria-label]="'Ver usuarios y permisos de ' + role.name" (click)="openDetail(role, 'users', $event)">{{role.name}}</button><span class="role-kind" [title]="roleKind(role)">{{roleKind(role)}}</span></div>
+</ng-template>
+<ng-template #members let-role>
+  <button type="button" class="role-count" [attr.aria-label]="'Ver ' + role.userCount + (role.userCount === 1 ? ' usuario de ' : ' usuarios de ') + role.name" (click)="openDetail(role, 'users', $event)"><lucide-icon [img]="icons.Users" [size]="15" /><strong>{{role.userCount}}</strong><span>{{role.userCount === 1 ? ' usuario' : ' usuarios'}}</span></button>
+</ng-template>
+<ng-template #permissions let-role>
+  <button type="button" class="role-count permission-count" [attr.aria-label]="'Ver permisos de ' + role.name" (click)="openDetail(role, 'permissions', $event)"><lucide-icon [img]="icons.ShieldCheck" [size]="15" /><strong>{{role.isOwner ? permissionCount : role.permissions.length}}</strong><span>{{!role.isOwner && role.permissions.length === 1 ? ' permiso' : ' permisos'}}</span></button>
+</ng-template>
+<ng-template #actions let-role><app-row-actions-menu [label]="'Acciones de ' + role.name" [actions]="roleActions(role)" (selected)="roleAction($event, role)" /></ng-template>
 
-    <!-- El esqueleto imita la vista elegida para que la pantalla no salte. -->
-    @if (loading) {
-      @if (listView === 'CARDS') {
-        <div class="roles-grid">@for (_ of [1,2,3]; track _){<div class="skeleton role-skeleton"></div>}</div>
-      } @else {
-        <div class="surface roles-list">@for (_ of [1,2,3,4,5]; track _){<div class="role-row skeleton"></div>}</div>
-      }
-    } @else if (visibleRoles.length) {
-      @if (loadError) {
-        <div class="load-error">
-          <span>{{ loadError }}</span>
-          <button class="button secondary" (click)="load()">Reintentar</button>
-        </div>
-      }
-      @switch (listView) {
-
-        @case ('CARDS') {
-          <section class="roles-grid">
-            @for (role of visibleRoles; track role.id) {
-              <article class="role-card" [class.owner-card]="role.isOwner">
-                <div class="role-card-header">
-                  <span class="role-mark" [class.owner]="role.isOwner">
-                    <lucide-icon [img]="role.isOwner ? icons.LockKeyhole : icons.ShieldCheck" [size]="19" />
-                  </span>
-                  <span class="role-title">
-                    <strong>{{ role.name }}</strong>
-                    <small>{{ roleKind(role) }}</small>
-                  </span>
-                  @if (canManage && !role.isOwner) {
-                    <div class="role-actions">
-                      <button type="button" (click)="openEdit(role)" aria-label="Editar rol"
-                        [disabled]="!canManageRole(role)"
-                        [title]="canManageRole(role) ? 'Editar rol' : 'No puedes administrar permisos superiores a los tuyos'">
-                        <lucide-icon [img]="icons.Pencil" [size]="15" />
-                      </button>
-                      @if (!role.isSystem) {
-                        <button type="button" class="danger" (click)="deleteRole(role)"
-                          [disabled]="role.userCount > 0"
-                          [title]="role.userCount > 0 ? 'Reasigna sus usuarios antes de eliminarlo' : 'Eliminar rol'"
-                          aria-label="Eliminar rol">
-                          <lucide-icon [img]="icons.Trash2" [size]="15" />
-                        </button>
-                      }
-                    </div>
-                  }
-                </div>
-                <p>{{ role.description || 'Sin descripción.' }}</p>
-                <div class="role-stats">
-                  <span><lucide-icon [img]="icons.Users" [size]="14" /> {{ role.userCount }} {{ role.userCount === 1 ? 'usuario' : 'usuarios' }}</span>
-                  <span>{{ role.isOwner ? permissionCount : role.permissions.length }} permisos</span>
-                </div>
-                <div class="permission-preview">
-                  @if (role.isOwner) {
-                    <span>Acceso total</span>
-                  } @else if (!role.permissions.length) {
-                    <em>Sin permisos asignados</em>
-                  } @else {
-                    @for (permission of role.permissions.slice(0, 3); track permission) {
-                      <span>{{ permissionLabel(permission) }}</span>
-                    }
-                    @if (role.permissions.length > 3) {
-                      <span>+{{ role.permissions.length - 3 }} más</span>
-                    }
-                  }
-                </div>
-                @if (!role.isOwner && (canManage || canAssignUsers)) {
-                  <div class="role-card-footer">
-                    @if (canAssignUsers) {
-                      <button type="button" class="assign-user" (click)="assignUser(role)"
-                        [disabled]="!canAssignRole(role)"
-                        [title]="canAssignRole(role) ? 'Asignar usuario' : 'No tienes permisos para conceder este rol'">
-                        <lucide-icon [img]="icons.Users" [size]="15" /> Asignar usuario
-                      </button>
-                    }
-                    @if (canManage) {
-                      <button type="button" class="role-open" (click)="openEdit(role)"
-                        [disabled]="!canManageRole(role)"
-                        [title]="canManageRole(role) ? 'Editar permisos' : 'No puedes administrar permisos superiores a los tuyos'">
-                        Editar permisos <lucide-icon [img]="icons.ArrowUpRight" [size]="15" />
-                      </button>
-                    }
-                  </div>
-                }
-              </article>
-            }
-          </section>
-        }
-
-        @case ('TABLE') {
-          <section class="surface table-wrapper roles-table">
-            <table class="data-table">
-              <caption class="visually-hidden">Roles de la empresa</caption>
-              <thead>
-                <tr>
-                  <th scope="col">ROL</th>
-                  <th scope="col">TIPO</th>
-                  <th scope="col" class="numeric">USUARIOS</th>
-                  <th scope="col" class="numeric">PERMISOS</th>
-                  <th scope="col">ALCANCE</th>
-                  <th scope="col"></th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (role of visibleRoles; track role.id) {
-                  <tr>
-                    <td data-label="Rol">
-                      <div class="row-role">
-                        <span class="role-mark small" [class.owner]="role.isOwner">
-                          <lucide-icon [img]="role.isOwner ? icons.LockKeyhole : icons.ShieldCheck" [size]="15" />
-                        </span>
-                        <span class="cell-copy">
-                          <strong>{{ role.name }}</strong>
-                          <small>{{ role.description || 'Sin descripción.' }}</small>
-                        </span>
-                      </div>
-                    </td>
-                    <td data-label="Tipo"><span class="role-kind">{{ roleKind(role) }}</span></td>
-                    <td data-label="Usuarios" class="numeric"><span class="count-chip"><lucide-icon [img]="icons.Users" [size]="13" /> {{ role.userCount }}</span></td>
-                    <td data-label="Permisos" class="numeric">
-                      {{ role.isOwner ? permissionCount : role.permissions.length }}
-                    </td>
-                    <td data-label="Alcance">{{ roleScope(role) }}</td>
-                    <td class="row-action">
-                      @if (!role.isOwner && (canManage || canAssignUsers)) {
-                        <div class="row-actions-inline">
-                          @if (canAssignUsers) { <button type="button" class="row-open secondary" (click)="assignUser(role)"
-                            [disabled]="!canAssignRole(role)"
-                            [title]="canAssignRole(role) ? 'Asignar usuario' : 'No tienes permisos para conceder este rol'">Asignar usuario</button> }
-                          @if (canManage) { <button type="button" class="row-open" (click)="openEdit(role)"
-                            [disabled]="!canManageRole(role)"
-                            [title]="canManageRole(role) ? 'Editar permisos' : 'No puedes administrar permisos superiores a los tuyos'">Editar <lucide-icon [img]="icons.ArrowUpRight" [size]="14" /></button> }
-                        </div>
-                      } @else {
-                        <small>Protegido</small>
-                      }
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </section>
-        }
-
-        @case ('COMPACT') {
-          <section class="surface roles-list">
-            @for (role of visibleRoles; track role.id) {
-              <div class="role-row">
-                <span class="role-mark small" [class.owner]="role.isOwner">
-                  <lucide-icon [img]="role.isOwner ? icons.LockKeyhole : icons.ShieldCheck" [size]="15" />
-                </span>
-                <span class="row-copy">
-                  <strong>{{ role.name }}</strong>
-                  <small>{{ roleKind(role) }} · {{ role.userCount }} {{ role.userCount === 1 ? 'usuario' : 'usuarios' }}</small>
-                  <em>{{ roleScope(role) }}</em>
-                </span>
-                <span class="row-amount">
-                  <strong>{{ role.isOwner ? permissionCount : role.permissions.length }}</strong>
-                  <small>PERMISOS</small>
-                </span>
-                @if (!role.isOwner && (canManage || canAssignUsers)) {
-                  <span class="compact-actions">
-                    @if (canAssignUsers) { <button type="button" class="row-open secondary" (click)="assignUser(role)"
-                      [disabled]="!canAssignRole(role)"
-                      [title]="canAssignRole(role) ? 'Asignar usuario' : 'No tienes permisos para conceder este rol'">Asignar usuario</button> }
-                    @if (canManage) { <button type="button" class="row-open" (click)="openEdit(role)"
-                      [disabled]="!canManageRole(role)"
-                      [title]="canManageRole(role) ? 'Editar permisos' : 'No puedes administrar permisos superiores a los tuyos'">Editar <lucide-icon [img]="icons.ArrowUpRight" [size]="14" /></button> }
-                  </span>
-                } @else {
-                  <small class="row-locked">Protegido</small>
-                }
-              </div>
-            }
-          </section>
-        }
-      }
-    } @else if (loadError) {
-      <!--
-        Con la carga fallida se enseña el fallo, no el estado vacío: decirle
-        «no hay roles» a una empresa que los tiene es una respuesta falsa.
-      -->
-      <section class="surface empty-state load-failed">
-        <span class="empty-icon error"><lucide-icon [img]="icons.CircleAlert" [size]="25" /></span>
-        <h3>No pudimos cargar los roles</h3>
-        <p>{{ loadError }}</p>
-        <button class="button primary" (click)="load()">
-          <lucide-icon [img]="icons.RefreshCw" [size]="16" /> Reintentar
-        </button>
-      </section>
-    } @else {
-      <section class="surface empty-state">
-        <span class="empty-icon"><lucide-icon [img]="icons.ShieldCheck" [size]="24" /></span>
-        <h3>{{ roleSearch || roleFilter ? 'No hay roles con estos filtros' : 'Todavía no hay roles' }}</h3>
-        <p>Los roles definen qué puede ver y hacer cada persona dentro de la empresa.</p>
-        @if (roleSearch || roleFilter) {
-          <button class="button secondary" (click)="resetRoleFilters()">Limpiar filtros</button>
-        }
-      </section>
-    }
-
-    @if (assigningRole) {
-      <div class="modal-backdrop" (mousedown)="assignmentBackdrop($event)">
-        <section class="modal assignment-modal" role="dialog" aria-modal="true" aria-labelledby="assignment-title">
-          <div class="modal-header">
-            <div>
-              <h2 id="assignment-title">Asignar {{ assigningRole.name }}</h2>
-              <p>Agrega este rol como autorización adicional sin cambiar la función operativa ni el rol principal.</p>
-            </div>
-            <button class="close-button" type="button" (click)="closeAssignment()" aria-label="Cerrar">
-              <lucide-icon [img]="icons.X" [size]="18" />
-            </button>
-          </div>
-          <div class="form-grid assignment-body">
-            @if (assignmentLoading) {
-              <p class="assignment-state">Cargando usuarios disponibles…</p>
-            } @else if (assignmentError) {
-              <div class="form-error">{{ assignmentError }}</div>
-            } @else if (!assignableMembers.length) {
-              <p class="assignment-state">Todos los usuarios activos elegibles ya tienen este rol.</p>
-            } @else {
-              <label class="search-box assignment-search">
-                <lucide-icon [img]="icons.Users" [size]="15" />
-                <input name="assignmentSearch" [(ngModel)]="assignmentSearch"
-                  placeholder="Buscar por nombre, correo o usuario…"
-                  aria-label="Buscar usuarios para asignar el rol">
-              </label>
-              <label>Usuario *
-                <select name="assignmentMember" [(ngModel)]="selectedMembershipId" required>
-                  <option value="">Selecciona un usuario</option>
-                  @for (member of filteredAssignableMembers; track member.id) {
-                    <option [value]="member.id">{{ member.name }} · {{ member.email }}</option>
-                  }
-                </select>
-              </label>
-              @if (!filteredAssignableMembers.length) {
-                <p class="assignment-state">No hay usuarios que coincidan con la búsqueda.</p>
-              }
-              <p class="assignment-help">Se conservarán sus roles actuales. El backend validará que tengas permiso para administrar esta asignación.</p>
-            }
-          </div>
-          <div class="modal-actions">
-            <button type="button" class="button secondary" (click)="closeAssignment()">Cancelar</button>
-            <button type="button" class="button primary" (click)="saveAssignment()"
-              [disabled]="assignmentLoading || assignmentSaving || !selectedMembershipId">
-              {{ assignmentSaving ? 'Asignando…' : 'Asignar rol' }}
-            </button>
-          </div>
-        </section>
-      </div>
-    }
+@if(loading){<div class="roles-grid" aria-label="Cargando roles" aria-busy="true">@for(_ of [1,2,3];track _){<div class="skeleton role-skeleton"></div>}</div>}
+@else if(loadError){<section class="surface empty-state" role="alert"><h3>No pudimos cargar los roles</h3><p>{{loadError}}</p><button class="button secondary" (click)="load()">Reintentar</button></section>}
+@else if(visibleRoles.length){
+ @switch(listView){
+ @case('CARDS'){
+  <section class="roles-grid" aria-label="Roles en fichas">@for(role of visibleRoles;track role.id){
+   <article class="role-card" [class.owner-card]="role.isOwner">
+    <div class="role-card-header"><div class="role-identity"><ng-container *ngTemplateOutlet="identity; context: {$implicit: role}" /></div><ng-container *ngTemplateOutlet="actions; context: {$implicit: role}" /></div>
+    <p class="role-description" [title]="role.description || 'Sin descripción.'">{{role.description || 'Sin descripción.'}}</p>
+    <div class="permission-preview">@if(role.isOwner){<span>Acceso total</span>}@else if(!role.permissions.length){<span>Sin permisos asignados</span>}@else{ @for(permission of role.permissions.slice(0,2);track permission){<span [title]="permissionLabel(permission)">{{permissionLabel(permission)}}</span>} @if(role.permissions.length > 2){<span>+{{role.permissions.length - 2}}</span>} }</div>
+    <div class="role-stats"><ng-container *ngTemplateOutlet="members; context: {$implicit: role}" /><ng-container *ngTemplateOutlet="permissions; context: {$implicit: role}" /></div>
+   </article>
+  }</section>
+ }
+ @case('TABLE'){
+  <section class="surface table-wrapper roles-table"><table class="data-table"><caption class="visually-hidden">Roles de la empresa</caption>
+   <thead><tr><th scope="col">Rol</th><th scope="col">Usuarios</th><th scope="col">Permisos</th><th scope="col">Alcance</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
+   <tbody>@for(role of visibleRoles;track role.id){<tr><td><div class="role-identity"><ng-container *ngTemplateOutlet="identity; context: {$implicit: role}" /></div><p class="table-description" [title]="role.description || ''">{{role.description || 'Sin descripción.'}}</p></td><td><ng-container *ngTemplateOutlet="members; context: {$implicit: role}" /></td><td><ng-container *ngTemplateOutlet="permissions; context: {$implicit: role}" /></td><td class="role-scope">{{roleScope(role)}}</td><td class="role-menu-cell"><ng-container *ngTemplateOutlet="actions; context: {$implicit: role}" /></td></tr>}</tbody>
+  </table></section>
+ }
+ @case('COMPACT'){
+  <section class="surface roles-list" aria-label="Roles en lista">@for(role of visibleRoles;track role.id){<article class="role-row"><div class="role-identity"><ng-container *ngTemplateOutlet="identity; context: {$implicit: role}" /><p class="list-description" [title]="role.description || ''">{{role.description || 'Sin descripción.'}}</p></div><div class="role-stats"><ng-container *ngTemplateOutlet="members; context: {$implicit: role}" /><ng-container *ngTemplateOutlet="permissions; context: {$implicit: role}" /></div><ng-container *ngTemplateOutlet="actions; context: {$implicit: role}" /></article>}</section>
+ }
+ }
+}@else{<section class="surface empty-state"><lucide-icon [img]="icons.ShieldCheck" [size]="26" /><h3>{{roleSearch || roleFilter ? 'No hay roles con estos filtros' : 'Todavía no hay roles'}}</h3><p>Prueba otro nombre o permiso para encontrar el perfil que buscas.</p>@if(roleSearch || roleFilter){<button class="button secondary" (click)="resetRoleFilters()">Limpiar filtros</button>}</section>}
 
     @if (showForm) {
-      <div class="modal-backdrop" (mousedown)="backdrop($event)">
+      <!--
+        Diálogo largo con el patrón compartido (form-modal + panel-body): cabecera y pie fijos y solo el cuerpo se
+        desplaza. Antes el cuerpo se topaba con un alto calculado a ojo y el final de las listas quedaba bajo el pie.
+      -->
+      <div class="modal-backdrop form-modal" (mousedown)="backdrop($event)">
         <section class="modal role-modal" role="dialog" aria-modal="true" aria-labelledby="role-title">
           <div class="modal-header">
             <div>
@@ -315,8 +66,9 @@
             <button class="close-button" type="button" (click)="closeForm()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
           </div>
           <form #roleForm="ngForm" (ngSubmit)="save(roleForm)">
-            <div class="role-form-body">
+            <div class="role-form-body panel-body">
               <div class="form-grid">
+                @if(!editingRole){<label class="full">Perfil inicial<select name="rolePreset" [(ngModel)]="rolePreset" (ngModelChange)="applyRolePreset($event)"><option value="CUSTOM">Personalizado · elegir permisos</option><option value="BUSINESS_OFFICER" [disabled]="!canUseBusinessPreset">Oficial de negocios · cartera asignada</option></select><small>Es una plantilla revisable. Crear o asignar este rol no nombra a la persona como Oficial de negocios.</small></label>}
                 <label>Nombre del rol *
                   <input name="name" [(ngModel)]="model.name" required minlength="2" maxlength="80" placeholder="Supervisor de cobros">
                 </label>
@@ -434,3 +186,24 @@
         </section>
       </div>
     }
+
+@if(detailRole;as role){
+ <div class="modal-backdrop form-modal" (mousedown)="$event.target === $event.currentTarget && closeDetail()">
+  <section class="modal role-detail-modal" role="dialog" aria-modal="true" aria-labelledby="role-detail-title">
+   <header class="modal-header role-detail-header"><div><span class="role-kind" [title]="roleKind(role)">{{roleKind(role)}}</span><h2 id="role-detail-title">{{role.name}}</h2><p [title]="role.description || 'Perfil de acceso de la empresa.'">{{role.description || 'Perfil de acceso de la empresa.'}}</p></div><button type="button" class="close-button" [disabled]="membershipPending" aria-label="Cerrar detalle del rol" (click)="closeDetail()"><lucide-icon [img]="icons.X" [size]="20" /></button></header>
+   <div class="role-detail-tabs" role="tablist" aria-label="Secciones del rol" (keydown)="detailTabKey($event)">
+    <button type="button" id="role-users-tab" role="tab" aria-controls="role-users-panel" [attr.aria-selected]="detailSection === 'users'" [attr.tabindex]="detailSection === 'users' ? 0 : -1" (click)="detailSection = 'users'"><lucide-icon [img]="icons.Users" [size]="16" /> Usuarios <span>{{role.userCount}}</span></button>
+    <button type="button" id="role-permissions-tab" role="tab" aria-controls="role-permissions-panel" [attr.aria-selected]="detailSection === 'permissions'" [attr.tabindex]="detailSection === 'permissions' ? 0 : -1" (click)="detailSection = 'permissions'"><lucide-icon [img]="icons.ShieldCheck" [size]="16" /> Permisos <span>{{role.isOwner ? permissionCount : role.permissions.length}}</span></button>
+   </div>
+   <div class="panel-body role-detail-body">
+    <section id="role-users-panel" role="tabpanel" aria-labelledby="role-users-tab" [hidden]="detailSection !== 'users'"><app-role-memberships [role]="role" (changed)="membershipsChanged($event)" (pending)="membershipPending = $event" /></section>
+    <section id="role-permissions-panel" role="tabpanel" aria-labelledby="role-permissions-tab" [hidden]="detailSection !== 'permissions'">
+     <div class="detail-section-heading"><div><h3>Permisos del rol</h3><p>Acciones autorizadas para sus miembros.</p></div>@if(canManageRole(role)){<button class="button secondary" (click)="editDetail(role)" [disabled]="membershipPending"><lucide-icon [img]="icons.Pencil" [size]="15" /> Editar permisos</button>}</div>
+     @if(role.isOwner){<p class="notice info">Acceso total. El rol Propietario está protegido.</p>}@else{
+      <div class="detail-permission-groups">@for(group of detailGroups;track group.group){<section><h4>{{group.group}}</h4><ul>@for(permission of group.permissions;track permission.key){<li>{{permission.label}}</li>}</ul></section>}@empty{<p class="detail-empty">Este rol no tiene permisos asignados.</p>}</div>
+     }
+    </section>
+   </div>
+  </section>
+ </div>
+}

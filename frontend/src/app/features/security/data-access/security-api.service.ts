@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { ApiClient, type AuditFilters } from '../../../core/http/api-client';
 import type { AccessSchedule, AccessScheduleException, AuditResponse, RoleDefinition, RolesResponse, TeamMember, TeamMemberCashierProfile, TeamMemberOfficerProfile, TeamMemberOperationalProfile, CashRegisterOption, BusinessOfficerCandidate, BusinessOfficerProfile, PortfolioOfficerHistoryEntry, PortfolioTransferPreview, PortfolioTransferResult } from '../models/security.models';
+import type { SodResponse } from '../domain/sod-supervision.logic';
 
 @Injectable({ providedIn: 'root' })
 export class SecurityApiService extends ApiClient {
@@ -15,6 +16,11 @@ export class SecurityApiService extends ApiClient {
   updateMember(membershipId: string, body: Record<string, unknown>) {
       return this.http.patch<TeamMember>(`${this.base}/users/${membershipId}`, body);
     }
+
+  changeMemberRole(membershipId: string, roleId: string, remove = false) {
+    const url = `${this.base}/users/${membershipId}/roles/${roleId}`;
+    return remove ? this.http.delete<TeamMember>(url) : this.http.put<TeamMember>(url, {});
+  }
 
   transferOwnership(targetMembershipId: string) {
       return this.http.post<{
@@ -335,4 +341,14 @@ export class SecurityApiService extends ApiClient {
         `${this.base}/portfolio-officer-history/${entityKind.toLowerCase()}/${entityId}`
       );
     }
+
+  /** Supervisión de segregación de funciones (C-07): solo lectura, todo el filtrado y la paginación en el servidor. */
+  sodOperations(params: Record<string, string>) {
+    return this.http.get<SodResponse>(`${this.base}/sod-supervision`, { params });
+  }
+
+  /** Todo el resultado filtrado en CSV; el servidor lo rechaza si es demasiado grande. */
+  sodOperationsCsv(params: Record<string, string>) {
+    return this.http.get(`${this.base}/sod-supervision/export`, { params, responseType: 'blob' });
+  }
 }

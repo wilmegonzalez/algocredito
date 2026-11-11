@@ -41,6 +41,16 @@
   select[multiple] option:checked { background: var(--bg-accent-subtle); color: var(--text-accent-strong); font-weight: 700; }
   :where(textarea) { resize: vertical; min-block-size: 96px; }
   :where(select) { cursor: pointer; }
+  // Selector que guarda al cambiar dentro de una fila (responsable, horario): una columna de campos con borde y fondo
+  // completos se leía como una pila de controles iguales. En reposo se lee como texto con su flecha; al pasar, enfocar
+  // o abrir recupera el aspecto de campo. Mismo foco, flecha, panel y tamaño táctil que el resto.
+  select.row-select {
+    min-block-size: 36px; block-size: auto; padding-block: 6px; padding-inline-start: 9px;
+    border-color: transparent; background-color: transparent; color: var(--text-neutral-strong);
+    font-size: .75rem; font-weight: 650; transition: border-color .16s, background-color .16s;
+  }
+  select.row-select:is(:hover, :focus-visible, [aria-expanded='true']) { border-color: var(--ui-control-border); background-color: var(--ui-control-background); }
+  select.row-select:disabled { border-color: transparent; background-color: transparent; cursor: progress; opacity: .7; }
   :where(select[multiple], select[size]:not([size='1'])) { min-block-size: 96px; }
   :where(option, optgroup) { color: var(--text); background-color: var(--ui-control-background); }
   :where(input[type='checkbox'], input[type='radio']) { accent-color: var(--text-accent-strong); flex-shrink: 0; inline-size: 18px; block-size: 18px; vertical-align: middle; }
@@ -71,7 +81,7 @@
   .data-table :is(th,td):has(> .button, > app-row-actions-menu, > .row-actions) { min-inline-size: max-content; }
   .data-table td > .button + .button { margin-inline-start: 8px; }
   .table-wrap, .table-wrapper { scrollbar-width: thin; scrollbar-color: var(--border-neutral-soft) transparent; }
-  .table-wrap:focus-visible, .table-wrapper:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: -2px; }
+  .table-wrap:focus-visible, .table-wrapper:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: -2px; }
   :is(.modal, .confirm-modal, [role='dialog'], [role='alertdialog']) { max-inline-size: calc(100vw - 24px); overflow-wrap: break-word; }
   .modal { max-block-size: calc(100dvh - 24px); }
   :is(.modal-header,.modal-body,.modal-footer,.modal-actions) { min-inline-size: 0; }

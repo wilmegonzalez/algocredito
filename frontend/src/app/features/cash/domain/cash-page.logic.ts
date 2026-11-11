@@ -1,3 +1,4 @@
+import { CASH_MOVEMENT_LABELS } from '../../../shared/utils/cash-movement-labels';
 import { formatMoney } from '../../../shared/utils/currency';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import type {
@@ -70,16 +71,8 @@ export const CASH_PAYMENT_METHOD_LABELS: Readonly<Record<string, string>> = {
   OTHER: 'Otro'
 };
 
-export const CASH_MOVEMENT_LABELS: Readonly<Record<string, string>> = {
-  ADDITIONAL_FUND: 'Fondo adicional',
-  WITHDRAWAL: 'Retiro',
-  AUTHORIZED_EXPENSE: 'Gasto autorizado',
-  DEPOSIT: 'Depósito',
-  FORMAL_ADJUSTMENT: 'Ajuste formal',
-  CUSTOMER_ACCOUNT_DEPOSIT: 'Depósito a cuenta de cliente',
-  CUSTOMER_ACCOUNT_WITHDRAWAL: 'Retiro de cuenta de cliente',
-  OTHER: 'Otro'
-};
+// En `shared` porque también las usa la supervisión de funciones (Seguridad), que no puede depender de Caja.
+export { CASH_MOVEMENT_LABELS } from '../../../shared/utils/cash-movement-labels';
 
 export const CASH_EVIDENCE_PURPOSE_LABELS: Readonly<Record<string, string>> = {
   PAYMENT: 'Evidencia del pago',
@@ -267,6 +260,14 @@ export function isOwnerResponsibleForCashDetail(
  * ajuste formal, si tiene ese permiso. El backend decide: esto evita ofrecer una
  * acción que va a rechazar.
  */
+/**
+ * Ajuste formal (C-07 / F2): exige el permiso y no se hace sobre la propia caja, salvo el propietario, que cierra su
+ * jornada sin revisión. El backend lo exige igual; aquí solo se evita ofrecerlo.
+ */
+export function canFormalAdjust(hasPermission: boolean, isResponsible: boolean, isOwner: boolean): boolean {
+  return hasPermission && (!isResponsible || isOwner);
+}
+
 export function canAddCashMovement(
   detail: CashDetailContext | null,
   hasPermission: boolean,

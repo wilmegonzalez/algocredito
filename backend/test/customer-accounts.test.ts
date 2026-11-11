@@ -108,7 +108,34 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   const routeSource = readFileSync(new URL('../src/modules/accounts/accounts.routes.ts', import.meta.url), 'utf8');
   const declared = [...routeSource.matchAll(/accountsRouter\.(get|post|put|patch|delete)\('([^']+)'/g)]
     .map(match => [match[1]!, match[2]!] as const);
-  assert.equal(declared.length, 140);
+  assert.equal(declared.length, 180);
+  // 189: depósitos por transferencia bancaria y cheque: registrar, confirmar (otra persona), rechazar, devolver y reversar.
+  const bankRoutes = declared.filter(([, path]) => /bank-deposit/.test(path));
+  assert.deepEqual(bankRoutes.map(([method, path]) => `${method} ${path}`).sort(), [
+    'get /accounts/:accountId/bank-deposits', 'get /accounts/:accountId/bank-deposits/context', 'get /accounts/bank-deposit-reversals/pending',
+    'get /accounts/bank-deposits/:bankDepositId', 'get /accounts/bank-deposits/:bankDepositId/voucher', 'get /accounts/bank-deposits/pending',
+    'post /accounts/:accountId/bank-deposits', 'post /accounts/bank-deposit-reversals/:bankReversalId/approve',
+    'post /accounts/bank-deposit-reversals/:bankReversalId/cancel', 'post /accounts/bank-deposit-reversals/:bankReversalId/reject',
+    'post /accounts/bank-deposits/:bankDepositId/confirm', 'post /accounts/bank-deposits/:bankDepositId/reject',
+    'post /accounts/bank-deposits/:bankDepositId/return', 'post /accounts/bank-deposits/:bankDepositId/reversals'].sort());
+  assert.match(routeSource, /post\('\/accounts\/:accountId\/bank-deposits', allowPermission\('accounts\.deposits\.create'\)/);
+  assert.match(routeSource, /const bankConfirm = allowPermission\('accounts\.deposits\.approve'\)/);
+  assert.match(routeSource, /post\('\/accounts\/bank-deposits\/:bankDepositId\/confirm', bankConfirm,/);
+  assert.match(routeSource, /post\('\/accounts\/bank-deposit-reversals\/:bankReversalId\/approve', allowPermission\('accounts\.reversals\.approve'\)/);
+  // 188: comisión de mantenimiento (tarifas, historial, comprobante y devoluciones).
+  assert.equal(declared.filter(([, path]) => /fee/.test(path)).length, 13);
+  // 187: cierre con saldo en un paso (contexto, historial, pedir, consultar, completar y cancelar).
+  assert.equal(declared.filter(([, path]) => /closing/.test(path)).length, 6);
+  // Reporte de movimientos (2026-11-10): resumen y archivo del subledger por período; solo lectura.
+  assert.deepEqual(declared.filter(([, path]) => path.startsWith('/accounts/movements/')),
+    [['get', '/accounts/movements/summary'], ['get', '/accounts/movements/detail'], ['get', '/accounts/movements/export']]);
+  assert.match(routeSource, /get\('\/accounts\/movements\/detail', view, controller\.accountMovementsDetail\)/);
+  assert.match(routeSource, /get\('\/accounts\/movements\/export', view, allowPermission\('reports\.export'\), controller\.exportAccountMovements\)/);
+  // Reporte de saldos (2026-11-09): dos consultas del mismo conjunto del listado; ninguna escribe ni mueve dinero.
+  assert.deepEqual(declared.filter(([, path]) => path === '/accounts/summary' || path === '/accounts/export'),
+    [['get', '/accounts/summary'], ['get', '/accounts/export']]);
+  assert.match(routeSource, /get\('\/accounts\/summary', view, controller\.accountsSummary\)/);
+  assert.match(routeSource, /get\('\/accounts\/export', view, allowPermission\('reports\.export'\), controller\.exportAccounts\)/);
   assert.deepEqual(declared.filter(([,path])=>path==='/clients/compliance-reviews'),[['get','/clients/compliance-reviews']]);
   //3D añade cuatro rutas administrativas/documentales,176 tres de representación y177 una de nombre documentado. Ninguna es una operación monetaria nueva.
   assert.deepEqual(declared.filter(([,path])=>/enablement/.test(path)).map(([method,path])=>`${method} ${path}`).sort(),[
@@ -169,12 +196,25 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   assert.match(routeSource, /const interestDecide = allowPermission\('accounts\.interest\.approve'\)/);
   assert.match(routeSource, /post\('\/accounts\/interest-postings\/:postingId\/reversals', allowPermission\('accounts\.interest\.reverse'\)/);
   assert.match(routeSource, /post\('\/accounts\/:accountId\/interest\/settle', allowPermission\('accounts\.interest\.manage'\)/);
-  for (const [method, path] of declared.filter(([, path]) => !/loan-payments|autodebit|interest/.test(path))) {
+  // 188: comisión de mantenimiento. Tarifas y devoluciones con aprobación de otra persona; ninguna ruta
+  // cobra: el cobro mensual lo hace solo el worker.
+  const feeRoutes = declared.filter(([, path]) => /fee/.test(path));
+  assert.deepEqual(feeRoutes.map(([method, path]) => `${method} ${path}`).sort(), [
+    'get /accounts/:accountId/fees', 'get /accounts/fee-charges/:chargeId/voucher', 'get /accounts/fee-refunds/pending',
+    'get /accounts/fee-terms/pending', 'get /accounts/products/:productId/fee-terms', 'post /accounts/fee-charges/:chargeId/refunds',
+    'post /accounts/fee-refunds/:refundId/approve', 'post /accounts/fee-refunds/:refundId/cancel', 'post /accounts/fee-refunds/:refundId/reject',
+    'post /accounts/fee-terms/:termsId/approve', 'post /accounts/fee-terms/:termsId/cancel', 'post /accounts/fee-terms/:termsId/reject',
+    'post /accounts/products/:productId/fee-terms'].sort());
+  assert.match(routeSource, /post\('\/accounts\/products\/:productId\/fee-terms', allowPermission\('accounts\.fees\.manage'\)/);
+  assert.match(routeSource, /const feeDecide = allowPermission\('accounts\.fees\.approve'\)/);
+  assert.match(routeSource, /post\('\/accounts\/fee-terms\/:termsId\/approve', feeDecide,/);
+  assert.match(routeSource, /post\('\/accounts\/fee-refunds\/:refundId\/approve', feeDecide,/);
+  for (const [method, path] of declared.filter(([, path]) => !/loan-payments|autodebit|interest|fee/.test(path))) {
     assert.doesNotMatch(path, /payment|credit|debit|transaction|interest|fee/i, path);
     // Saldo, historial y conciliación (162) solo se consultan; ninguna ruta registra movimientos.
     if (/movement|balance|reconciliation|voucher/i.test(path)) assert.equal(method, 'get', `${method} ${path}`);
   }
-  const writesDeposits = declared.filter(([method, path]) => method !== 'get' && /deposit/i.test(path));
+  const writesDeposits = declared.filter(([method, path]) => method !== 'get' && /deposit/i.test(path) && !/bank-deposit/.test(path));
   assert.deepEqual(writesDeposits, [['post', '/accounts/:accountId/deposits']]);
   assert.match(routeSource, /post\('\/accounts\/:accountId\/deposits', allowPermission\('accounts\.deposits\.create'\)/);
   // 164: el retiro se solicita, decide, cancela y entrega con permisos separados.
@@ -193,17 +233,19 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   // Contabilidad registran sus hechos con sus propios servicios.
   const writes = [...source.matchAll(/(?:INSERT\s+INTO|UPDATE)\s+(?!SET\b|OF\b|SKIP\b|NOWAIT\b)([a-z_]+)/gi)].map(match => match[1]!.toLowerCase());
   //177 permite únicamente la revisión de identidad legal; conserva la prohibición de DML monetario directo.
-  const allowed = new Set(['tenant_operator_versions','account_type_declarations', 'account_enablement_documents', 'stored_files', 'account_institution_links',
+  const allowed = new Set(['bank_statement_imports','bank_statement_credits','bank_statement_import_credits','bank_statement_deposit_matches','tenant_operator_versions','account_type_declarations', 'account_enablement_documents', 'stored_files', 'account_institution_links',
     'account_products', 'account_product_versions', 'customer_accounts', 'customer_account_parties',
     'customer_account_status_events', 'tenant_terminology', 'party_affiliations', 'client_compliance_profiles',
     'client_compliance_reviews', 'customer_account_holds', 'customer_account_movements', 'customer_account_deposits',
-    'customer_account_operations', 'customer_account_operation_vouchers', 'customer_account_vouchers', 'customer_account_withdrawals', 'customer_account_withdrawal_vouchers',
+    'customer_account_operations', 'customer_account_operation_vouchers', 'customer_account_vouchers', 'customer_account_withdrawals', 'customer_account_closings', 'customer_account_withdrawal_vouchers',
     'customer_account_statements', 'customer_account_transfers', 'customer_account_transfer_reversals',
     'customer_account_transfer_vouchers', 'customer_account_loan_payments', 'customer_account_loan_payment_vouchers',
     'customer_account_autodebit_settings', 'customer_account_autodebit_mandates', 'customer_account_autodebit_executions',
     'customer_account_autodebit_attempts', 'customer_account_autodebit_alerts', 'account_product_interest_terms',
     'customer_account_interest_accruals', 'customer_account_interest_postings', 'customer_account_interest_reversals',
-    'customer_account_interest_vouchers', 'customer_account_interest_runs']);
+    'customer_account_interest_vouchers', 'customer_account_interest_runs', 'account_product_fee_terms',
+    'customer_account_fee_charges', 'customer_account_fee_refunds', 'customer_account_fee_vouchers',
+    'customer_account_bank_deposits', 'customer_account_bank_deposit_reversals', 'customer_account_bank_deposit_vouchers']);
   for (const table of writes) assert.ok(allowed.has(table), `escritura fuera del módulo: ${table}`);
   // 172: el servicio de alertas solo escribe alertas (su historia la escribe la base): nunca dinero, cuotas,
   // ejecuciones, intentos ni mandatos.
@@ -250,7 +292,7 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   assert.match(withdrawals, /UPDATE account_movement_types SET status = 'ENABLED' WHERE code = 'CASH_WITHDRAWAL'/);
   assert.doesNotMatch(withdrawals, /code\s*(=|IN)\s*\(?'(TRANSFER_IN|TRANSFER_OUT|INTEREST_CREDIT|FEE_DEBIT)'.*ENABLED/);
   // 168: estados de cuenta, solo documentos. La emisión exige su permiso; el resto es consulta.
-  const writesStatements = declared.filter(([method, path]) => method !== 'get' && /statement/i.test(path)).map(([, path]) => path);
+  const writesStatements = declared.filter(([method, path]) => method !== 'get' && /\/statements?(?:\/|$)/i.test(path)).map(([, path]) => path);
   assert.deepEqual(writesStatements, ['/me/accounts/:accountId/statements', '/accounts/:accountId/statements']);
   assert.match(routeSource, /post\('\/accounts\/:accountId\/statements', allowPermission\('accounts\.statements\.issue'\)/);
   for (const path of ['/accounts/:accountId/statement', '/accounts/:accountId/statements', '/accounts/statements/:statementId',

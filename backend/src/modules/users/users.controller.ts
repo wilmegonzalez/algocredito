@@ -10,3 +10,6 @@ export const patchTeamByMembershipId: RequestHandler = (req, res, next) => servi
 export const patchOperationalFunction: RequestHandler = (req, res, next) => service.changeOperationalFunction(req, res, next);
 export const postTeamByMembershipIdResetPassword: RequestHandler = (req, res, next) => service.postTeamByMembershipIdResetPassword(req, res, next);
 export const postTeamTransferOwnership: RequestHandler = (req, res, next) => service.postTeamTransferOwnership(req, res, next);
+
+export const putMemberRole: RequestHandler = (req, res, next) => service.putMemberRole(req, res, next);
+export const deleteMemberRole: RequestHandler = (req, res, next) => service.deleteMemberRole(req, res, next);

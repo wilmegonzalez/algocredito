@@ -70,7 +70,7 @@ export type TeamAssignmentPresentation = {
 export function memberCashPresentation(member: Pick<
   TeamMember, 'operationalType' | 'cashierStatus' | 'officerStatus'
 >): TeamAssignmentPresentation {
-  if (member.operationalType === 'GENERAL') {
+  if (member.operationalType === 'GENERAL' || member.operationalType === 'BUSINESS_OFFICER') {
     return { kind: 'NOT_APPLICABLE', label: 'No aplica', tone: 'NEUTRAL' };
   }
   const status = member.operationalType === 'CASHIER'

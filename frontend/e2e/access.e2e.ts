@@ -78,8 +78,9 @@ test('la ficha del préstamo ofrece sus acciones rápidas', async () => {
     name: /Acciones rápidas del préstamo/i
   });
   await expect(actions).toBeVisible();
-  // El préstamo está activo: cobrar debe estar disponible.
-  await expect(actions.getByText('Registrar pago')).toBeVisible();
+  // El préstamo está activo: cobrar debe estar disponible. Es el botón principal de la cabecera, una sola vez.
+  await expect(page.getByRole('main').getByRole('link', { name: 'Registrar pago' })).toHaveCount(1);
+  await expect(actions.getByText('Abono a capital')).toBeVisible();
   await expect(actions.getByText('Ver amortización')).toBeVisible();
 });
 

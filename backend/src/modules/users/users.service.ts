@@ -18,6 +18,7 @@ import {
   operationalFunctionChangeSchema,
   teamMemberSchema,
   teamMemberUpdateSchema,
+  roleMembershipMutationSchema,
   transferOwnershipSchema
 } from './users.schemas.js';
 import * as operationalFunctions from './operational-functions.repository.js';
@@ -284,11 +285,16 @@ export const postTeam: RequestHandler = async (req, res, next) => {
   }
 };
 
-export const patchTeamByMembershipId: RequestHandler = async (req, res, next) => {
+// Las altas/bajas individuales usan exactamente el mismo pipeline de autorización,
+// auditoría e invalidación que la edición de acceso. El delta se calcula DESPUÉS
+// de bloquear la membresía: nunca reemplaza una lista leída antes de otro cambio.
+function memberUpdate(roleMutation?: 'ADD' | 'REMOVE'): RequestHandler { return async (req, res, next) => {
   try {
-    const auth = authOf(req);
+    let auth = authOf(req);
     const membershipId = uuid.parse(req.params.membershipId);
-    const data = teamMemberUpdateSchema.parse(req.body);
+    const mutationRoleId = roleMutation ? uuid.parse(req.params.roleId) : null;
+    if (roleMutation) roleMembershipMutationSchema.parse(req.body ?? {});
+    let data = teamMemberUpdateSchema.parse(roleMutation ? {additionalRoleIds: []} : req.body);
     const updated = await repository.withTenant(auth.tenantId, async (client) => {
       const currentResult = await client.query(
         `SELECT m.id, m.user_id, m.role, m.role_id, m.is_active,
@@ -305,7 +311,36 @@ export const patchTeamByMembershipId: RequestHandler = async (req, res, next) =>
 
       const current = currentResult.rows[0];
       if (current.is_owner) return { error: 'OWNER_PROTECTED' } as const;
+      if (isSystemRole(current.role_code)) return { error: 'SYSTEM_PROTECTED' } as const;
       if (membershipId === auth.membershipId) return { error: 'SELF_PROTECTED' } as const;
+      if (roleMutation) {
+        // Revalidar tras esperar el lock: una sesión/actor retirado no puede
+        // aprovechar permisos capturados por el middleware antes de la espera.
+        const actor = await client.query(
+          `SELECT m.is_active AND u.is_active AS active, r.code
+           FROM memberships m JOIN users u ON u.id=m.user_id
+           JOIN roles r ON r.tenant_id=m.tenant_id AND r.id=m.role_id
+           WHERE m.tenant_id=$1 AND m.id=$2 AND m.user_id=$3`,
+          [auth.tenantId, auth.membershipId, auth.userId]);
+        const livePermissions = await usersRepository.effectivePermissions(client, auth.tenantId, auth.membershipId);
+        auth = {...auth, permissions: livePermissions};
+        if (!actor.rows[0]?.active || !hasPermission(auth, 'team.manage')) return {error: 'ACTOR_FORBIDDEN'} as const;
+        if (roleMutation === 'REMOVE' && current.role_id === mutationRoleId) return {error: 'PRIMARY_PROTECTED'} as const;
+        await client.query(
+          `SELECT id FROM roles WHERE tenant_id=$1 AND
+           (id=$2 OR id IN (SELECT role_id FROM membership_roles WHERE tenant_id=$1 AND membership_id=$3))
+           ORDER BY id FOR SHARE`, [auth.tenantId, mutationRoleId, membershipId]);
+        const assigned = await usersRepository.membershipRoles(client, auth.tenantId, membershipId);
+        const additional = assigned.filter(row => !row.isPrimary).map(row => row.roleId as string);
+        data = {...data, additionalRoleIds: roleMutation === 'ADD'
+          ? [...new Set([...additional, mutationRoleId!])]
+          : additional.filter(id => id !== mutationRoleId)};
+        // Validar también el rol retirado/no asignado: no aceptar IDs ajenos,
+        // protegidos o superiores aunque el reintento no tenga efecto.
+        const selected = await usersRepository.rolesById(client, auth.tenantId, [mutationRoleId!]);
+        if (selected.length !== 1 || selected[0].isOwner) return {error: 'INVALID_ROLE'} as const;
+        if (selected[0].permissions.some((p: string) => !hasPermission(auth, p))) return {error: 'ROLE_ESCALATION'} as const;
+      }
       const targetPermissions = await usersRepository.effectivePermissions(
         client, auth.tenantId, membershipId
       );
@@ -364,6 +399,13 @@ export const patchTeamByMembershipId: RequestHandler = async (req, res, next) =>
           (permission: string) => !hasPermission(auth, permission)
         ))) {
           return { error: 'ROLE_ESCALATION' } as const;
+        }
+      }
+      if (roleMutation) {
+        const assigned = await usersRepository.membershipRoles(client, auth.tenantId, membershipId);
+        const exists = assigned.some(row => row.roleId === mutationRoleId);
+        if ((roleMutation === 'ADD' && exists) || (roleMutation === 'REMOVE' && !exists)) {
+          return (await usersRepository.teamMembers(client, auth.tenantId, membershipId))[0];
         }
       }
       const roleCode = selectedRole?.rows[0].code ?? current.role_code;
@@ -543,6 +585,12 @@ export const patchTeamByMembershipId: RequestHandler = async (req, res, next) =>
         res.status(404).json({ message: 'Usuario no encontrado.' });
       } else if (updated.error === 'OWNER_PROTECTED') {
         res.status(403).json({ message: 'La cuenta propietaria solo puede cambiarse mediante una transferencia.' });
+      } else if (updated.error === 'SYSTEM_PROTECTED') {
+        res.status(403).json({ message: 'Esta identidad técnica no se administra desde Usuarios.' });
+      } else if (updated.error === 'PRIMARY_PROTECTED') {
+        res.status(409).json({ message: 'Este es el rol principal. Cámbialo desde Editar usuario antes de retirarlo.' });
+      } else if (updated.error === 'ACTOR_FORBIDDEN') {
+        res.status(403).json({ message: 'Tu acceso ya no autoriza administrar usuarios.' });
       } else if (updated.error === 'INVALID_ROLE') {
         res.status(400).json({ message: 'Selecciona un rol asignable de esta empresa.' });
       } else if (updated.error === 'ROLE_ESCALATION') {
@@ -571,7 +619,11 @@ export const patchTeamByMembershipId: RequestHandler = async (req, res, next) =>
   } catch (error) {
     next(error);
   }
-};
+}; }
+
+export const patchTeamByMembershipId = memberUpdate();
+export const putMemberRole = memberUpdate('ADD');
+export const deleteMemberRole = memberUpdate('REMOVE');
 
 export const postTeamByMembershipIdResetPassword: RequestHandler = async (req, res, next) => {
   try {

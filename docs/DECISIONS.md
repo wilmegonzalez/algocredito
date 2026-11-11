@@ -1,5 +1,116 @@
 # Decisiones arquitectónicas vigentes
 
+## Depósitos por transferencia bancaria y cheque —2026-11-10
+
+Decisión del propietario: aprobadas D1–D13 del [diseño](../backend/docs/accounts/CUSTOMER_ACCOUNTS_NON_CASH_DEPOSITS_DESIGN.md)
+y autorizadas expresamente las fases 1–4 en una sola migración 189, solo local, con la extensión del Financial Core
+necesaria (tipos de movimiento, operación contable con débito al banco receptor y ampliación de las guardas del pasivo).
+Se acredita solo cuando otra persona confirma en el banco; nada pendiente es saldo ni disponible; cheques sin
+disponibilidad anticipada; banco de la misma sucursal y moneda; fecha de la confirmación, no la fecha valor; reverso
+posterior aprobado por otra persona con incidencia sin sobregiro. Se descartó acreditar al registrar (como los cobros
+de préstamos por transferencia) porque dejaría fondos disponibles que el banco aún no tiene.
+
+## Reporte consolidado: filtros de cuenta y de movimiento —2026-11-10
+
+Los filtros que eligen cuentas (producto, sucursal, cuenta, moneda) valen para el resumen, el detalle y el archivo; los
+que eligen movimientos (tipo, estado) solo para el detalle y el archivo, como en el estado de cuenta, porque un saldo
+inicial y final con movimientos excluidos dejaría de cuadrar. El saldo posterior se calcula antes de filtrar. «Estado»
+es el estado de corrección del movimiento (original, revertido, corrección), que es lo que distingue anulaciones y
+reversos en el subledger; el estado de la cuenta ya se filtra en el listado. La entrega de un cierre se reconoce por el
+cierre completado que la enlaza, no por el texto.
+
+## Comisión de mantenimiento: cobro automático sin deuda —2026-11-10
+
+Decisión del propietario: una comisión mensual por producto, exenta por saldo al cierre del mes, sin impuesto (exención
+declarada con respaldo) y sin deuda: si no hay disponible ese mes no se cobra y queda anotado. Se cobra solo desde el
+proceso automático, con un ejecutor técnico como en débitos e intereses, para que nadie cobre a mano ni dos veces; una
+fila por cuenta y mes (`UNIQUE`) es la garantía, y la base recalcula saldo, exención y tarifa. Se descartó acumular la
+comisión como deuda (exigiría un saldo deudor que el subledger no admite) y cobrar por operación (otro contrato con cada
+flujo). El ingreso tiene rol propio (`CUSTOMER_ACCOUNT_FEE_INCOME`) para no mezclarlo con intereses ni cargos de
+préstamos. La devolución reutiliza el asiento inverso canónico y la compensación `reversal_of` de 162.
+
+## Cierre con saldo: el mínimo cede solo dentro del cierre —2026-11-10
+
+Decisión del propietario: al cerrar se entrega todo, incluido el saldo mínimo, en efectivo o a otra cuenta del titular,
+y con doble control otra persona aprueba antes. En vez de cambiar la guarda del subledger (169, protegida) se cambia
+solo la función del mínimo: devuelve 0 mientras el cierre de esa cuenta está en curso en la transacción o pendiente con
+su reserva por todo el saldo, y una comprobación diferida impide que ese estado sobreviva sin cerrar la cuenta. La
+entrega reutiliza el retiro y la transferencia existentes (no un tercer flujo de dinero), y la aprobación es la de su
+bandeja. Los intereses se liquidan en una transacción previa para no invertir el orden de bloqueos Caja → período →
+cuenta. Los límites por operación y diarios del producto se respetan.
+
+## Reporte de movimientos: reversos como evento propio —2026-11-10
+
+Decisión del propietario: resumen y detalle, y cada reverso en la fecha en que se hizo, como corrección, para que un
+período ya revisado no cambie (mismo criterio que REP-06 en Caja). Se lee el subledger directamente y se clasifica con
+las reglas del estado de cuenta, sin otra tabla ni otra clasificación. El tope del archivo es 10 000 movimientos (más
+que el de cuentas, 5 000, porque un mes de movimientos supera al número de cuentas) y el período, 366 días.
+[Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md#8-reporte-de-movimientos-por-período-2026-11-10).
+
+## Versión nueva de producto con versión esperada —2026-11-10
+
+La pantalla publica versiones nuevas desde la vigente, con todas sus condiciones, en vez de un formulario vacío: así
+nada que no se vea se borra. Para que dos personas no se pisen se añade `expectedVersion` opcional al API existente y se
+compara bajo el bloqueo del producto que ya tenía; se descartó exigirlo (rompería integraciones que publican sin él) y
+una clave de idempotencia (no detecta que otro publicó con datos distintos). El formulario expone los límites de saldo
+y retiros que el API ya aceptaba. No cambia cómo cada cuenta usa su versión: se fija al solicitar.
+[Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md#7-versión-nueva-de-producto-2026-11-10).
+
+## Inactividad de cuentas: marcar y avisar —2026-11-09
+
+Decisión del propietario: una cuenta sin actividad del titular durante los días de su producto se marca inactiva y se
+avisa al personal (30 días antes y al cumplirse); no se bloquea, no se frenan intereses ni se cobra nada, y sale sola
+con la próxima operación del titular. Intereses, débitos automáticos y correcciones no cuentan: no los inicia el
+titular. Se calcula al leer, sin columna ni migración, para no crear otra fuente que se desincronice del subledger y
+para que la salida no necesite un proceso. Los avisos reutilizan la alerta operativa y el planificador de recordatorios
+(clave con fecha, revalidación al entregar, retención protegida) en vez de un evento nuevo, que exigiría migración.
+Quedan fuera bloqueo, cargos, correo al titular y traslado de saldos abandonados.
+[Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md#6-inactividad-de-cuentas-decisión-del-propietario-2026-11-09).
+
+## Reporte de saldos de cuentas en el módulo de Cuentas —2026-11-09
+
+No va al catálogo de Reportes: ese catálogo está construido sobre préstamos (sus filtros son de producto de préstamo,
+cliente y cobrador) y es dependencia compartida revisada. El reporte reutiliza el filtro, la cartera asignada y los
+saldos canónicos del listado de `/cuentas`, para que listado, totales y archivo nunca difieran. Se suma solo saldo
+contable y retenido: el disponible resta el mínimo de cada producto y sumado no significa nada. Exportar pide
+`reports.export` además de `accounts.view`; el titular sale solo con `clients.view` (política 12.1). Comisiones,
+inactividad, cierre con saldo en un paso y transferencias entre sucursales quedan como propuestas: cambian reglas o
+el Financial Core. [Detalle](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md).
+
+## Supervisión SoD sin permiso nuevo ni bitácora —2026-11-09
+
+El informe de la fase 3 se protege con `audit.view` más alcance de toda la empresa y el permiso de cada dominio, en vez
+de un permiso nuevo: crearlo es una decisión de catálogo de roles y el alcance existente ya impide ver operaciones
+ajenas. Se leen las columnas de actor que cada flujo escribe en su transacción, no `audit_logs`: la bitácora se purga a
+los 24 meses y su metadata no es un contrato. «Misma persona» se presenta como permitida por la política vigente: el
+informe no decide faltas ni bloquea; eso es la fase 2, pendiente de decisión por control.
+
+## C-07: vulnerabilidad frente a decisión de negocio —2026-11-09
+
+Solo se corrige sin autorización lo que contradice un control que el sistema ya declara (permiso, invariante o guarda).
+Pagar un gasto exige `journal.post`, así que registrarlo ya pagado también. Exigir otra persona donde hoy basta una
+cambia la política y se propone configurable por empresa (desactivado, aviso o exigir), con umbral y excepción
+auditada, para no bloquear a entidades pequeñas. El ajuste formal de la propia gaveta (F2) se corrigió con autorización
+expresa del propietario: nadie ajusta la caja de la que responde, salvo el propietario, igual que en la revisión de su
+cierre. [Detalle](SOD_C07_AUDIT.md).
+
+## Expediente del préstamo por pestañas —2026-11-07
+
+Seis bloques largos apilados (11 198 px en un teléfono) escondían lo urgente. Se reutiliza la navegación de fichas de
+Clientes en lugar de paneles plegables: identidad, estado, siguiente paso y cifras quedan siempre arriba. Se elimina la
+segunda franja de cifras, que repetía conceptos con otra base y un porcentaje calculado en el navegador. Sin desembolsar se
+enseñan campos que el préstamo ya guarda, no un saldo en cero. [Detalle](../frontend/docs/LOAN_FILE_REDESIGN.md).
+
+## Tarjetas de préstamos como contenedor —2026-11-07
+
+Tasa, cuotas y frecuencia van siempre en una fila: dos columnas dejaban un dato huérfano. En una tarjeta estrecha se oculta su icono decorativo con una consulta de contenedor, porque el ancho depende de la tarjeta y no de la
+ventana: a 1280 px hay tres tarjetas estrechas y a 768 dos más anchas. Se descartó agrandar el mínimo de la tarjeta, que reducía las tarjetas por fila en escritorio.
+
+## Visor de recibos en `srcdoc`, sin relajar la CSP —2026-11-07
+
+Añadir `blob:` a `frame-src` habría arreglado el visor relajando la política de toda la aplicación. El recibo ya llega como HTML compuesto y escapado por el backend, así que va en `srcdoc`, que `frame-src` no alcanza,
+con sandbox vacío. Se descartan `about:blank` con `document.write`, que exigiría `allow-same-origin`, y un shadow DOM, que mezclaría estilos con la aplicación.
+
 ## Efectivo solo por quien responde por la caja (D-6) —2026-11-06
 
 Decisión y autorización expresa del propietario. Registrar efectivo en la caja de otro dejaba al cajero respondiendo en su arqueo por dinero que no recibió ni entregó.
@@ -2197,3 +2308,12 @@ vigente ocupe las etapas de solicitante/aprobador/ejecutor de ahorro. Nueva184,
 sin editar180: flag explícito solo en nuevas decisiones, con los mismos recibos,
 RLS, auditoría y comprobaciones jurídicas; no afecta dinero ni autoridad del
 suscriptor público. Otros actores conservan independencia. [Contrato Admin](../../algocredito-admin/docs/DECISIONS.md).
+
+## 2026-11-11 — Evidencia persistente para conciliación asistida
+
+El propietario autorizó alternativaA: extractos y vínculos persistentes, nueva
+migración secuencial y adaptación puntual de confirmación189, solo local/desechable.
+Una sugerencia no acredita; otra persona confirma cada depósito sin excepción OWNER.
+Se reutilizan banco, RLS, permisos y motor189; una fila se consume una sola vez y no
+se libera al revertir. CSV inicial explícito con ID bancario estable, sin adivinar
+formatos bancarios ni confirmar cheques automáticamente. [Contrato y alcance](../backend/docs/accounts/BANK_STATEMENT_ASSISTANCE.md).

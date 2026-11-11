@@ -829,3 +829,10 @@ más allá del margen) con historia de solo añadir; bandeja «Alertas» en `/cu
 consultar, filtrar, reconocer y marcar atendida, y avisos internos con alcance de permiso,
 sucursal y cartera. No cobra ni reintenta. Detalle, pruebas y límites:
 [informe 2H §16](CUSTOMER_ACCOUNTS_INTEGRATION_VALIDATION_PHASE_2H.md#16-cierre-de-2h-03-alertas-operativas-de-débitos-automáticos-2026-10-22).
+
+## 23. Estado vigente y reporte de saldos (2026-11-09)
+
+Clasificación de todas las capacidades (completas, parciales y pendientes de decisión), reporte de saldos de la
+cartera de cuentas (`GET /accounts/summary` y `GET /accounts/export`, solo lectura, sin migración), aviso de cierre
+con saldo, inactividad (marcar y avisar, calculada al leer) y versión nueva de producto desde la pantalla, con
+versión esperada, y reporte de movimientos por período (`GET /accounts/movements/summary|detail|export`, con filtros de cuenta, tipo y estado), y cierre con saldo en un paso (`/accounts/:id/closing/context`, `/accounts/:id/closings`, `/accounts/closings/:id/complete|cancel`, migración 187), y comisión de mantenimiento mensual (`/accounts/products/:id/fee-terms`, `/accounts/:id/fees`, `/accounts/fee-charges/:id/refunds`, bandejas de tarifas y devoluciones; cobro solo del proceso automático, migración 188), y depósitos por transferencia bancaria y cheque (`/accounts/:id/bank-deposits`, `/accounts/bank-deposits/:id/confirm|reject|return|reversals`, `/accounts/bank-deposit-reversals/:id/approve|reject|cancel`; acreditación solo al confirmar otra persona en el banco, migración 189, [diseño e implementación](CUSTOMER_ACCOUNTS_NON_CASH_DEPOSITS_DESIGN.md)): [estado vigente y reporte de saldos](CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md).

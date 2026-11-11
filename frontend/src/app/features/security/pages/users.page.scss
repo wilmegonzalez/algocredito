@@ -180,3 +180,26 @@
   .member-list-cell { grid-column: 1 / -1; }
   .member-list-cell::before { content: attr(data-label) ': '; color: var(--text-neutral-muted); font-size: 11px; font-weight: 850; text-transform: uppercase; }
 }
+
+/* Acción contextual ligera; el dato y su acceso a configuración comparten una zona pulsable. */
+.operational-type-pill.operational-function-action {
+  display: inline-grid; grid-template-columns: max-content 24px; align-items: center; gap: 10px;
+  min-height: 36px; inline-size: max-content; min-inline-size: max-content; max-inline-size: none; flex: 0 0 auto; padding: 4px 6px 4px 10px;
+  border: 1px solid transparent; border-radius: 10px; background: transparent;
+  color: var(--function-accent, var(--text-neutral-strong)); font-size: 12px; font-weight: 650;
+  line-height: 1.4; text-align: left; cursor: pointer;
+}
+.operational-function-action[data-type="CASHIER"] { --function-accent: var(--text-info-strong); --function-surface: var(--bg-info-subtle); }
+.operational-function-action[data-type="CASH_OFFICER"] { --function-accent: var(--text-violet-muted); --function-surface: var(--bg-violet-subtle); }
+.operational-function-action[data-type="BUSINESS_OFFICER"] { --function-accent: var(--text-accent-strong); --function-surface: var(--bg-accent-subtle); }
+.function-action-label { flex: 0 0 auto; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.function-action-icon { display: grid; place-items: center; flex: 0 0 24px; height: 24px; border-radius: 7px; background: var(--function-surface, var(--bg-neutral-subtle)); color: var(--function-accent, var(--text-neutral-muted)); }
+.operational-type-pill.operational-function-action:hover { background: var(--function-surface, var(--bg-accent-subtle)); border-color: var(--border-accent-border); }
+.operational-type-pill.operational-function-action:active { background: var(--bg-accent-border); }
+.operational-function-action:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: 2px; }
+.role-pills { align-items: center; }
+@media (pointer:coarse) { .operational-type-pill.operational-function-action { min-height: 44px; } }
+
+.operational-guidance { display: grid; gap: 6px; color: var(--text-neutral-muted); font-size: 12px; font-weight: 400; line-height: 1.5; }
+.operational-guidance > span { display: block; }
+.operational-guidance strong { color: var(--text-neutral-strong); font-weight: 650; }

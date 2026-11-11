@@ -1,14 +1,19 @@
+import {ConfirmationService} from '../../../core/confirmation.service';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { CollectionGoalsApiService } from '../data-access/collection-goals-api.service';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { loansLabel } from '../domain/collection-goals-page.logic';
 import { CollectionGoalsPage } from './collection-goals.page';
+import {CollectionGoalFormDialogComponent} from '../components/collection-goal-form-dialog.component';
+import type {CollectionGoal,CollectionGoalsResponse} from '../models/collection-goals.models';
 
 describe('CollectionGoalsPage', () => {
   const api = {
+    createCollectionGoal: jasmine.createSpy(),
+    updateCollectionGoal: jasmine.createSpy(),
     collectionGoalOptions: jasmine.createSpy().and.returnValue(of({
       operationalDate: '2026-07-30',
       users: [{
@@ -90,7 +95,10 @@ describe('CollectionGoalsPage', () => {
     }))
   };
 
+  const initialList=api.collectionGoals();
+
   beforeEach(async () => {
+    api.collectionGoals.and.returnValue(initialList);
     Object.values(api).forEach((spy) => spy.calls.reset());
     await TestBed.configureTestingModule({
       imports: [CollectionGoalsPage],
@@ -303,4 +311,73 @@ describe('CollectionGoalsPage', () => {
     expect(text).not.toContain('Nueva meta');
     expect(text).not.toContain('Cerrar mes');
   });
+  describe('respuesta de guardado del formulario', () => {
+    function setup(editing=false) {
+      const fixture=TestBed.createComponent(CollectionGoalsPage);fixture.detectChanges();
+      const page=fixture.componentInstance;
+      const saved={...page.goals[0],id:'33333333-3333-4333-8333-333333333333',name:'Nueva meta confirmada',status:'DRAFT' as const};
+      (fixture.nativeElement.querySelector('#new-goal-button') as HTMLButtonElement).click();
+      if(editing)page.openEdit(page.goals[0]);
+      fixture.changeDetectorRef.markForCheck();fixture.detectChanges();
+      const dialog=fixture.debugElement.query(By.css('app-collection-goal-form-dialog')).componentInstance as CollectionGoalFormDialogComponent;
+      dialog.model.name=saved.name;dialog.model.targetValue=500;dialog.model.status='DRAFT';
+      const pending=new Subject<CollectionGoal>();
+      (editing?api.updateCollectionGoal:api.createCollectionGoal).and.returnValue(pending);
+      return {fixture,page,dialog,pending,saved};
+    }
+    for(const editing of [false,true])it(`cierra solo al confirmar ${editing?'edición':'creación'} y refresca datos del servidor`,()=>{
+      const {fixture,page,dialog,pending,saved}=setup(editing);
+      const before=api.collectionGoals.calls.count();
+      dialog.submit();fixture.detectChanges();
+      expect(page.saving).toBeTrue();expect(fixture.nativeElement.querySelector('.goal-modal')).not.toBeNull();expect(api.collectionGoals.calls.count()).toBe(before);
+      api.collectionGoals.and.returnValue(of({operationalDate:'2026-07-30',items:[saved],pagination:{page:1,limit:25,total:1,totalPages:1}}));
+      pending.next(saved);pending.complete();fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.goal-modal')).toBeNull();expect(page.saving).toBeFalse();
+      expect(page.goals[0].id).toBe(saved.id);expect(api.collectionGoals.calls.count()).toBe(before+1);
+      expect(TestBed.inject(ToastService).success).toHaveBeenCalled();
+      if(!editing)expect(page.createdGoal?.id).toBe(saved.id);
+    });
+    it('conserva campos y modal ante rechazo, muestra error y permite reintentar',async()=>{
+      const {fixture,page,dialog,pending}=setup();dialog.submit();
+      pending.error({error:{message:'No se pudo crear la meta de prueba.'}});fixture.detectChanges();
+      expect(page.showForm).toBeTrue();expect(page.saving).toBeFalse();expect(dialog.model.name).toBe('Nueva meta confirmada');expect(dialog.model.targetValue).toBe(500);
+      expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('No se pudo crear');
+      const confirmation=spyOn(TestBed.inject(ConfirmationService),'ask').and.resolveTo(false);
+      await dialog.requestClose();expect(confirmation).toHaveBeenCalled();expect(page.showForm).toBeTrue();
+      api.createCollectionGoal.and.returnValue(new Subject<CollectionGoal>());dialog.submit();expect(api.createCollectionGoal).toHaveBeenCalledTimes(2);
+    });
+    it('bloquea envío doble y cancelación durante la petición pendiente',()=>{
+      const {fixture,page,dialog,pending,saved}=setup();dialog.submit();dialog.submit();page.save(dialog.model);page.closeForm();fixture.detectChanges();
+      expect(api.createCollectionGoal).toHaveBeenCalledTimes(1);expect(page.showForm).toBeTrue();expect(page.saving).toBeTrue();
+      expect((fixture.nativeElement.querySelector('button[type=submit]') as HTMLButtonElement).disabled).toBeTrue();
+      pending.next(saved);pending.complete();
+    });
+    it('muestra la meta creada aunque antes se consultara otro mes, estado o página',()=>{
+      const {fixture,page,dialog,pending,saved}=setup();
+      page.filters={month:'2026-06',status:'CLOSED'};page.page=3;
+      dialog.submit();pending.next(saved);pending.complete();fixture.detectChanges();
+      expect(api.collectionGoals).toHaveBeenCalledWith('2026-07','',1,25);
+      const access=[...fixture.nativeElement.querySelectorAll('button')] .find((el:unknown)=>(el as HTMLElement).textContent?.includes('Ver meta creada')) as HTMLButtonElement;
+      expect(access).toBeDefined();access.click();fixture.detectChanges();
+      expect(api.collectionGoalDetails.calls.mostRecent().args[0]).toBe(saved.id);
+    });
+    it('agrupa miles visualmente y conserva el número enviado, también para conteos',async()=>{
+      const {fixture,dialog}=setup();await fixture.whenStable();
+      const input=fixture.nativeElement.querySelector('input[name=targetValue]') as HTMLInputElement;
+      input.value='100000.25';input.dispatchEvent(new Event('input',{bubbles:true}));await fixture.whenStable();
+      expect(input.value).toBe('100,000.25');expect(dialog.model.targetValue).toBe(100000.25);
+      input.dispatchEvent(new Event('blur'));expect(input.value).toBe('100,000.25');
+      dialog.model.metricType='PAYMENT_COUNT';input.value='100000';input.dispatchEvent(new Event('input',{bubbles:true}));await fixture.whenStable();
+      expect(input.value).toBe('100,000');dialog.submit();
+      expect(api.createCollectionGoal.calls.mostRecent().args[0].targetValue).toBe(100000);
+    });
+    it('no pierde la actualización si otra consulta del listado sigue pendiente',()=>{
+      const {fixture,page,dialog,pending,saved}=setup();const stale=new Subject<CollectionGoalsResponse>();
+      api.collectionGoals.and.returnValue(stale);page.load();dialog.submit();pending.next(saved);pending.complete();
+      api.collectionGoals.and.returnValue(of({operationalDate:'2026-07-30',items:[saved],pagination:{page:1,limit:25,total:1,totalPages:1}}));
+      stale.next({operationalDate:'2026-07-30',items:[],pagination:{page:1,limit:25,total:0,totalPages:1}});stale.complete();fixture.detectChanges();
+      expect(page.goals[0]?.id).toBe(saved.id);expect(page.total).toBe(1);
+    });
+  });
+
 });

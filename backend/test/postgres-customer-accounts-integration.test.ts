@@ -828,7 +828,8 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
       postingId: await first('SELECT id FROM customer_account_interest_postings WHERE tenant_id=$1 AND account_id=$2 LIMIT 1', [f.tenantId, account])
     };
     for (const key of ['movementId', 'depositId', 'withdrawalId', 'transferId', 'loanPaymentId', 'statementId']) assert.ok(real[key], `el recorrido dejó ${key}`);
-    const reads = ['accounts.view', 'clients.view', 'accounts.deposits.create', 'accounts.withdrawals.request', 'accounts.transfers.create'];
+    // accounts.manage: la preparación del cierre (187) es una lectura que exige gestionar la cuenta.
+    const reads = ['accounts.view', 'clients.view', 'accounts.manage', 'accounts.deposits.create', 'accounts.withdrawals.request', 'accounts.transfers.create'];
     const actors: Record<string, string[]> = { limited: [...reads, 'portfolio.assigned'], full: reads };
     const officer = f.officerId;
     const app = express();
@@ -847,7 +848,7 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
       return { status: response.status, text: await response.text() };
     };
     // Las rutas salen del router: una ruta de lectura nueva sobre una cuenta entra sola.
-    const scoped = /^\/accounts\/(:accountId|deposits\/:|withdrawals\/:|transfers\/:|transfer-reversals\/:|loan-payments\/:|statements\/:|operations\/:|interest-postings\/:)/;
+    const scoped = /^\/accounts\/(:accountId|deposits\/:|withdrawals\/:|transfers\/:|transfer-reversals\/:|loan-payments\/:|statements\/:|operations\/:|interest-postings\/:|closings\/:|fee-charges\/:)/;
     const stack = (accountsRouter as unknown as { stack: Array<{ route?: { path: string; methods: Record<string, boolean>; stack: Array<{ name: string }> } }> }).stack;
     const routes = stack.filter((layer) => layer.route?.methods.get && scoped.test(layer.route.path)).map((layer) => layer.route!);
     assert.ok(routes.length >= 30, `rutas: ${routes.length}`);
@@ -911,7 +912,7 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
       'accounts.deposits.create', 'accounts.deposits.approve', 'accounts.deposits.execute', 'accounts.withdrawals.request', 'accounts.withdrawals.approve',
       'accounts.withdrawals.reject', 'accounts.withdrawals.execute', 'accounts.transfers.create', 'accounts.transfers.approve', 'accounts.reversals.request',
       'accounts.reversals.approve', 'accounts.reversals.execute', 'accounts.loan-payments.create', 'accounts.loan-payments.approve', 'payments.create',
-      'accounts.interest.manage', 'accounts.interest.approve', 'accounts.interest.reverse'];
+      'accounts.interest.manage', 'accounts.interest.approve', 'accounts.interest.reverse', 'accounts.fees.manage', 'accounts.fees.approve'];
     const actors: Record<string, string[]> = { limited: [...writes, 'portfolio.assigned'], full: writes };
     const officer = f.officerId;
     const app = express();
@@ -935,7 +936,7 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
       return { status: response.status, text: await response.text() };
     };
     // Las rutas salen del router: una escritura nueva sobre una cuenta entra sola.
-    const scoped = /^\/accounts\/(:accountId|withdrawals\/:|transfers\/:|transfer-reversals\/:|loan-payments\/:|operations\/:|interest-postings\/:|interest-reversals\/:)/;
+    const scoped = /^\/accounts\/(:accountId|withdrawals\/:|transfers\/:|transfer-reversals\/:|loan-payments\/:|operations\/:|interest-postings\/:|interest-reversals\/:|closings\/:|fee-charges\/:|fee-refunds\/:)/;
     const stack = (accountsRouter as unknown as { stack: Array<{ route?: { path: string; methods: Record<string, boolean>; stack: Array<{ name: string }> } }> }).stack;
     const routes = stack.filter((layer) => layer.route?.methods.post && scoped.test(layer.route.path)).map((layer) => layer.route!);
     assert.ok(routes.length >= 35, `rutas: ${routes.length}`);

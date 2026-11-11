@@ -3,11 +3,10 @@ import {
   EventEmitter,
   Input,
   OnChanges,
-  OnDestroy,
   Output,
   inject
 } from '@angular/core';
-import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
+import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import {
   LucideCircleCheck as CircleCheck,
   LucideFileDown as FileDown,
@@ -31,15 +30,16 @@ import type { Payment, PaymentReceipt } from '../models/payments.models';
  * impresión otra y el PDF una tercera; las tres podían decir cosas
  * distintas.
  *
- * El documento se carga en un `iframe` mediante un blob propio en vez de
- * `srcdoc`, porque Angular sanea `srcdoc` como fragmento HTML y se llevaría
- * por delante los estilos del recibo.
+ * El documento va en el `srcdoc` del `iframe`, marcado como confiable para que
+ * Angular no le quite los estilos: lo compone y escapa el backend a partir del
+ * comprobante inmutable. Antes iba como `blob:`, y la CSP de producción
+ * (`frame-src 'self'`, deployment/nginx/app.conf.j2) lo bloqueaba: el visor
+ * mostraba «This content is blocked». Un `srcdoc` no se descarga, así que
+ * `frame-src` no lo alcanza y la política no se relaja.
  *
- * El `iframe` va con `sandbox="allow-same-origin"`. Ese permiso no es un
- * descuido: un `blob:` pertenece al origen que lo creó, y un `sandbox` vacío
- * asigna al marco un origen opaco que no puede leerlo, así que el recibo
- * salía en blanco. Lo que sí queda fuera es `allow-scripts`, que es lo que
- * importa: dentro del marco no se ejecuta nada.
+ * El `iframe` va con `sandbox` vacío: origen opaco, sin scripts, formularios,
+ * ventanas ni navegación. El `blob:` necesitaba `allow-same-origin` para que el
+ * marco pudiera leerlo; el `srcdoc` ya trae el documento y no lo necesita.
  */
 @Component({
   selector: 'app-payment-receipt-dialog',
@@ -48,7 +48,7 @@ import type { Payment, PaymentReceipt } from '../models/payments.models';
   templateUrl: './payment-receipt-dialog.component.html',
   styleUrl: './payment-receipt-dialog.component.scss'
 })
-export class PaymentReceiptDialogComponent implements OnChanges, OnDestroy {
+export class PaymentReceiptDialogComponent implements OnChanges {
   private readonly sanitizer = inject(DomSanitizer);
 
   @Input({ required: true }) receipt: PaymentReceipt | null = null;
@@ -85,28 +85,12 @@ export class PaymentReceiptDialogComponent implements OnChanges, OnDestroy {
     document.querySelector('.receipt-frame')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
-  documentUrl: SafeResourceUrl | null = null;
-  private objectUrl = '';
+  documentHtml: SafeHtml | null = null;
 
   ngOnChanges(): void {
-    this.releaseDocument();
-    if (!this.receiptHtml) return;
-    const blob = new Blob([this.receiptHtml], { type: 'text/html' });
-    this.objectUrl = URL.createObjectURL(blob);
-    this.documentUrl = this.sanitizer.bypassSecurityTrustResourceUrl(
-      this.objectUrl
-    );
-  }
-
-  ngOnDestroy(): void {
-    this.releaseDocument();
-  }
-
-  /** Un blob vive hasta que se revoca: sin esto, se acumulan en memoria. */
-  private releaseDocument(): void {
-    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
-    this.objectUrl = '';
-    this.documentUrl = null;
+    this.documentHtml = this.receiptHtml
+      ? this.sanitizer.bypassSecurityTrustHtml(this.receiptHtml)
+      : null;
   }
 
   backdrop(event: MouseEvent): void {

@@ -242,6 +242,8 @@ export const PERMISSION_CATALOG = [
       { key: 'accounts.interest.manage', label: 'Solicitar condiciones de interés de ahorro y liquidar intereses antes de cerrar una cuenta' },
       { key: 'accounts.interest.approve', label: 'Aprobar o rechazar condiciones de interés y reversos de intereses' },
       { key: 'accounts.interest.reverse', label: 'Solicitar el reverso de intereses acreditados' },
+      { key: 'accounts.fees.manage', label: 'Solicitar tarifas de comisiones de cuentas y devoluciones de comisiones' },
+      { key: 'accounts.fees.approve', label: 'Aprobar o rechazar tarifas y devoluciones de comisiones de cuentas' },
       { key: 'identity.conflicts.manage', label: 'Investigar y resolver conflictos de interés y declaraciones' }
     ]
   },
@@ -498,6 +500,8 @@ export const PERMISSION_DEPENDENCIES: Partial<Record<PermissionKey, PermissionKe
   'accounts.open': ['accounts.view', 'clients.view'],
   'accounts.approve': ['accounts.view'],
   'accounts.manage': ['accounts.view'],
+  'accounts.fees.manage': ['accounts.view'],
+  'accounts.fees.approve': ['accounts.view'],
   'accounts.products.manage': ['accounts.view'],
   'accounts.holds.manage': ['accounts.view'],
   'accounts.deposits.approve': ['accounts.view'],
@@ -639,6 +643,8 @@ export const OWNER_ONLY_GRANT_PERMISSIONS: PermissionKey[] = [
   'accounts.interest.manage',
   'accounts.interest.approve',
   'accounts.interest.reverse',
+  'accounts.fees.manage',
+  'accounts.fees.approve',
   'clients.compliance.view',
   'clients.compliance.edit',
   'clients.compliance.review',

@@ -15,6 +15,7 @@ export interface NotificationDelivery {
   id: string;
   tenant_id: string;
   event_type: string;
+  aggregate_type?: string | null;
   aggregate_id?: string | null;
   actor_user_id: string | null;
   affected_user_id: string | null;
@@ -33,7 +34,8 @@ const RESOURCE_PERMISSION: Readonly<Record<string, string>> = {
   client: 'clients.view',
   payment: 'payments.view',
   operational_alert: 'organization.view',
-  account_autodebit_alert: 'accounts.view'
+  account_autodebit_alert: 'accounts.view',
+  customer_account: 'accounts.view'
 };
 
 /**
@@ -88,6 +90,19 @@ async function recipientsWhoCanSee(
     );
     if (!alert.rowCount) return [];
     ({ branchId, assignedTo } = alert.rows[0]);
+  } else if (event.resource_type === 'customer_account' && event.resource_id) {
+    // Sucursal de la cuenta; cartera, la del titular vigente (mismo criterio que el alcance de Cuentas).
+    const account = await client.query(
+      `SELECT a.branch_id AS "branchId", holder_client.assigned_to AS "assignedTo", holder_client.id AS "clientId"
+         FROM customer_accounts a
+         LEFT JOIN customer_account_parties holder ON holder.tenant_id = a.tenant_id AND holder.account_id = a.id
+          AND holder.role = 'PRIMARY_HOLDER' AND holder.valid_until IS NULL
+         LEFT JOIN clients holder_client ON holder_client.tenant_id = holder.tenant_id AND holder_client.id = holder.client_id
+        WHERE a.tenant_id = $1 AND a.id = $2`,
+      [event.tenant_id, event.resource_id]
+    );
+    if (!account.rowCount) return [];
+    ({ branchId, assignedTo, clientId } = account.rows[0]);
   } else if (event.resource_type === 'client' && event.resource_id) {
     const owner = await client.query(
       `SELECT servicing_branch_id AS "branchId", assigned_to AS "assignedTo"

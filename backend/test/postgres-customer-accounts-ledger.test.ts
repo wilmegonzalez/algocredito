@@ -160,7 +160,7 @@ test('PostgreSQL 162: subledger de cuentas, saldos derivados y retenciones', { s
     assert.deepEqual([(await balance(minimum.id)).minimumBalance, (await balance(minimum.id)).availableBalance], ['50.00', '-50.00']);
   });
 
-  await t.test('tipos monetarios reales: contabilidad obligatoria; solo CASH_DEPOSIT (163), CASH_WITHDRAWAL (164), TRANSFER_* (169), LOAN_* (170) e INTEREST_CREDIT (173) habilitados', async () => {
+  await t.test('tipos monetarios reales: contabilidad obligatoria; solo CASH_DEPOSIT (163), CASH_WITHDRAWAL (164), TRANSFER_* (169), LOAN_* (170), INTEREST_CREDIT (173), FEE_DEBIT (188) y BANK_TRANSFER_IN/CHECK_DEPOSIT (189) habilitados', async () => {
     const account = await activeAccount();
     // 163/164 habilitan depósito y retiro, pero nunca sin su hecho contable:
     // fuera de su operación integrada con Caja y Contabilidad es imposible.
@@ -172,11 +172,16 @@ test('PostgreSQL 162: subledger de cuentas, saldos derivados y retenciones', { s
     await rejects(post(account.id, 'DEBIT', '10.00', { type: 'LOAN_PAYMENT' }), 'ACCOUNT_MOVEMENT_ACCOUNTING_REQUIRED');
     // 173 habilita la acreditación de intereses, también siempre con el hecho de su período liquidado.
     await rejects(post(account.id, 'CREDIT', '10.00', { type: 'INTEREST_CREDIT' }), 'ACCOUNT_MOVEMENT_ACCOUNTING_REQUIRED');
-    await rejects(post(account.id, 'DEBIT', '10.00', { type: 'FEE_DEBIT' }), 'ACCOUNT_MOVEMENT_TYPE_NOT_ENABLED');
+    // 188 habilita la comisión de mantenimiento, también siempre con el hecho de su cobro.
+    // 188: un FEE_DEBIT sin su cobro de comisión lo rechaza antes la guarda propia de la comisión.
+    await rejects(post(account.id, 'DEBIT', '10.00', { type: 'FEE_DEBIT' }), 'ACCOUNT_FEE_MOVEMENT_INVALID');
+    // 189 habilita transferencias bancarias y cheques: solo los acredita la confirmación de su depósito bancario.
+    await rejects(post(account.id, 'CREDIT', '10.00', { type: 'BANK_TRANSFER_IN' }), 'ACCOUNT_BANK_DEPOSIT_MOVEMENT_INVALID');
+    await rejects(post(account.id, 'CREDIT', '10.00', { type: 'CHECK_DEPOSIT' }), 'ACCOUNT_BANK_DEPOSIT_MOVEMENT_INVALID');
     await rejects(post(account.id, 'CREDIT', '10.00', { type: 'TEST_ACCOUNTED' }), 'ACCOUNT_MOVEMENT_ACCOUNTING_REQUIRED');
     await rejects(post(account.id, 'DEBIT', '10.00', { type: 'TEST_CREDIT' }), 'ACCOUNT_MOVEMENT_DIRECTION_INVALID');
     const types = await pool.query(`SELECT code FROM account_movement_types WHERE status='ENABLED' AND code NOT LIKE 'TEST\\_%'`);
-    assert.deepEqual(types.rows.map(row => row.code).sort(), ['CASH_DEPOSIT', 'CASH_WITHDRAWAL', 'INTEREST_CREDIT', 'LOAN_PAYMENT', 'LOAN_PRINCIPAL_PAYMENT', 'TRANSFER_IN', 'TRANSFER_OUT']);
+    assert.deepEqual(types.rows.map(row => row.code).sort(), ['BANK_TRANSFER_IN', 'CASH_DEPOSIT', 'CASH_WITHDRAWAL', 'CHECK_DEPOSIT', 'FEE_DEBIT', 'INTEREST_CREDIT', 'LOAN_PAYMENT', 'LOAN_PRINCIPAL_PAYMENT', 'TRANSFER_IN', 'TRANSFER_OUT']);
     await assert.rejects(pool.query(`UPDATE account_movement_types SET requires_accounting_event=false WHERE code='CASH_DEPOSIT'`),
       /ACCOUNT_CATALOG_IMMUTABLE/);
     assert.equal((await balance(account.id)).ledgerBalance, '0.00');

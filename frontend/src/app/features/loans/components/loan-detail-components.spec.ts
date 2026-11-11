@@ -11,6 +11,7 @@ import { LoanDetailHeaderComponent } from './loan-detail-header.component';
 import { LoanDocumentsComponent } from './loan-documents.component';
 import { LoanHistoryComponent } from './loan-history.component';
 import { LoanSummaryComponent } from './loan-summary.component';
+import { loanOverview } from '../domain/loan-overview.logic';
 
 function loanFixture(): LoanDetail {
   return {
@@ -75,14 +76,66 @@ function validForm(): NgForm {
 }
 
 describe('componentes del detalle de préstamo', () => {
-  it('presenta progreso, atraso y montos derivados sin modificar el préstamo', () => {
-    const component = new LoanSummaryComponent();
-    component.loan = loanFixture();
+  it('el atraso y los montos derivados salen una sola vez del resumen, sin modificar el préstamo', () => {
+    const loan = loanFixture();
+    const before = JSON.stringify(loan);
+    const overview = loanOverview(loan);
 
-    expect(component.progress).toBe(25);
-    expect(component.overdueAmount).toBe(2_000);
-    expect(component.overdueDays).toBe(5);
-    expect(component.nextInstallment?.installmentNumber).toBe(1);
+    expect(overview.overdueAmount).toBe(2_000);
+    expect(overview.worstDaysOverdue).toBe(5);
+    expect(overview.nextDueDate).toContain('2026-07-05');
+    expect(overview.nextInstallment?.installmentNumber).toBe(1);
+    expect(JSON.stringify(loan)).toBe(before);
+  });
+
+  it('la pestaña Resumen enseña condiciones y, sin desembolsar, los requisitos; no repite cifras de saldo', () => {
+    TestBed.configureTestingModule({ imports: [LoanSummaryComponent] });
+    const mount = (loan: LoanDetail) => {
+      const fixture = TestBed.createComponent(LoanSummaryComponent);
+      fixture.componentRef.setInput('loan', loan);
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    };
+    const active = mount({ ...loanFixture(), disbursementDate: '2026-06-01' });
+    expect(active).toContain('Condiciones del crédito');
+    expect(active).toContain('Capital de trabajo');
+    expect(active).toContain('Mensual');
+    expect(active).not.toContain('Requisitos para desembolsar');
+    expect(active).not.toContain('SALDO PENDIENTE');
+
+    const pending = mount({ ...loanFixture(), status: 'APPROVED_PENDING_DOCUMENTS', firstPaymentDate: undefined,
+      readiness: { identityDocumentComplete: true, signedContractComplete: false, signedContractCopyComplete: false,
+        missingRequirements: ['SIGNED_CONTRACT'] } } as unknown as LoanDetail);
+    expect(pending).toContain('Requisitos para desembolsar');
+    expect(pending).toContain('Planificada');
+    expect(pending).toMatch(/Contrato firmado\s*pendiente/);
+    expect(pending).toMatch(/Documento de identidad\s*completo/);
+  });
+
+  it('la cabecera nombra el estado una vez y no repite como siguiente paso el botón que ya ofrece', () => {
+    TestBed.configureTestingModule({ imports: [LoanDetailHeaderComponent], providers: [provideRouter([])] });
+    const mount = (inputs: Record<string, unknown>) => {
+      const fixture = TestBed.createComponent(LoanDetailHeaderComponent);
+      for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      return {
+        labels: [...element.querySelectorAll('a, button')].map((node) => node.textContent?.trim() ?? ''),
+        badges: element.querySelectorAll('app-status-badge').length,
+        text: element.textContent ?? ''
+      };
+    };
+    const active = mount({ loan: loanFixture(), canRegisterPayment: true });
+    expect(active.labels.filter((label) => label.includes('Registrar pago')).length).toBe(1);
+    expect(active.badges).toBe(1);
+    expect(active.text).toContain('Registra los cobros');
+
+    const ready = mount({ loan: { ...loanFixture(), status: 'READY_FOR_DISBURSEMENT' }, canDisburse: true });
+    expect(ready.labels.filter((label) => label === 'Confirmar desembolso').length).toBe(1);
+
+    // Sin permiso de desembolsar, el bloqueo se explica: no hay botón arriba que lo sustituya.
+    const blocked = mount({ loan: { ...loanFixture(), status: 'READY_FOR_DISBURSEMENT' }, canDisburse: false });
+    expect(blocked.text).toContain('Solo una persona con permiso de desembolsar');
   });
 
   it('delega acciones del encabezado mediante eventos tipados', () => {
@@ -95,13 +148,13 @@ describe('componentes del detalle de préstamo', () => {
     expect(action).toBe('APPROVE');
   });
 
-  it('mantiene etiquetas de pagos y condiciones en componente presentacional', () => {
+  it('mantiene etiquetas de pagos en componente presentacional', () => {
     const component = new LoanHistoryComponent();
     component.loan = loanFixture();
 
     expect(component.methodLabel('CASH')).toBe('Efectivo');
     expect(component.paymentTypeLabel(component.loan.payments[0])).toBe('Pago de cuota');
-    expect(component.frequencyLabel('MONTHLY')).toBe('Mensual');
+    expect(component.paymentDate('2026-07-03T12:00:00Z')).toContain('2026');
   });
 
   it('centraliza etiquetas documentales y solicitudes de archivo', () => {
@@ -113,6 +166,31 @@ describe('componentes del detalle de préstamo', () => {
 
     expect(component.documentTypeLabel('SIGNED_CONTRACT')).toBe('Contrato firmado');
     expect(target).toBe('doc-1');
+  });
+
+  it('un anexo elegido y no enviado se nombra, dice que falta adjuntarlo y se puede quitar', () => {
+    TestBed.configureTestingModule({ imports: [LoanDocumentsComponent] });
+    const fixture = TestBed.createComponent(LoanDocumentsComponent);
+    fixture.componentRef.setInput('loanStatus', 'ACTIVE');
+    fixture.componentRef.setInput('canManage', true);
+    fixture.componentRef.setInput('documentFile', new File(['%PDF-1.4'], 'anexo-garantia.pdf', { type: 'application/pdf' }));
+    fixture.componentRef.setInput('documentTitle', 'Anexo de garantía');
+    let cleared = 0;
+    fixture.componentInstance.supportingFileCleared.subscribe(() => { cleared += 1; });
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const notice = element.querySelector('[data-testid="pending-attachment"]');
+    expect(notice?.textContent).toContain('anexo-garantia.pdf');
+    expect(notice?.textContent).toContain('sin adjuntar todavía');
+    expect(notice?.getAttribute('role')).toBe('status');
+    const attach = [...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Adjuntar');
+    expect(attach?.disabled).toBeFalse();
+    (notice?.querySelector('button') as HTMLButtonElement).click();
+    expect(cleared).toBe(1);
+
+    fixture.componentRef.setInput('documentFile', null);
+    fixture.detectChanges();
+    expect(element.querySelector('[data-testid="pending-attachment"]')).toBeNull();
   });
 
   it('filtra metadatos vacíos en la auditoría', () => {

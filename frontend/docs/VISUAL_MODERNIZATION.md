@@ -1,5 +1,63 @@
 # Controles y distribución responsive —2026-11-05
 
+## Selector por fila y editor de roles —2026-11-08
+
+**GO técnico local; no es GO productivo.** Solo presentación: sin cambios de permisos, roles, RBAC, API ni datos.
+
+**Selector por fila (`row-select`).** El aspecto del selector «Asignado a» de Clientes pasa a ser una clase compartida
+en `shared/styles/_controls.scss`: en reposo se lee como texto con su flecha; al pasar, enfocar o abrir el panel
+(`aria-expanded`) recupera el aspecto de campo. Se aplica a los selectores que **guardan al cambiar dentro de una fila**:
+Clientes → «Asignado a» y Usuarios → Horarios de acceso → «Horario efectivo», que antes tenía borde completo. No se
+aplica a selectores que son campos de un formulario con su propio botón (contabilidad fiscal, pago de gastos y nómina,
+líneas de asiento): ahí deben seguir pareciendo campos por rellenar.
+
+**Editor de roles.** El último grupo («Empleados y nómina») y el último permiso quedaban bajo el pie del diálogo y no se
+podían marcar. Causa: el cuerpo se topaba con un alto fijo (`88vh - 150px`) que no coincidía con cabecera y pie reales,
+y el diálogo recortaba el resto. Ahora usa el patrón compartido de diálogos largos (`form-modal` + `panel-body`):
+cabecera y pie fijos, solo el cuerpo se desplaza. Medido antes/después (fondo del último grupo / límite visible, px):
+1440×900 780/764 → 744/751; 1280×720 612/595 → 576/583; 768×1024, último permiso 931/840 → 854/868; 390×844 786/764 →
+739/752.
+
+Pruebas: `LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.role-editor.config.ts bash deployment/tests/onboarding-local-e2e.test.sh`
+(`VISUAL_BROWSER`, `ROLE_EDITOR_DIR`, `ROLE_EDITOR_STAGE=before`): en cinco tamaños lleva al final cada zona con scroll,
+exige que el último grupo y el último permiso queden por encima del pie y marca ese permiso; comprueba el selector por
+fila en reposo, al pasar y con teclado. Chromium, WebKit y Firefox 6/6; revisión visual 4/4; frontend verify:full
+1703/1703. No probado: Safari/Edge instalados, Windows y dispositivos físicos.
+
+## Revisión de tarjetas, cobro, expediente y clientes —2026-11-07
+
+**GO técnico local; no es GO productivo.** Sobre las cinco capturas del propietario. Solo presentación: sin cambios de reglas financieras, API, permisos, datos ni versión.
+
+| Captura | Causa raíz | Corrección | Archivo |
+| --- | --- | --- | --- |
+| 1. Tarjeta con estado largo | Cabecera flexible sin salto y estado que no se parte: el estado estrechaba el nombre y partía el número; los tres datos no cabían en una tarjeta estrecha y se salían | El estado baja a su línea si no cabe; el número no se parte; la tarjeta es contenedor y, si es estrecha, oculta el icono decorativo de los datos | `loans.page.scss` |
+| 2 y 3. Formulario de cobro | El cuerpo del diálogo es a la vez rejilla y contenedor con scroll de alto limitado: el navegador encogía las filas al mínimo, 0 en los resultados (12px de caja, no se podía elegir) y 62px en «Fecha del cobro», que se salía | `grid-auto-rows: max-content` en el cuerpo con scroll de todos los diálogos largos | `styles.scss` |
+| 4. «Asignado a» por fila | Borde y fondo completos en cada fila; alto fijo 34px contra el mínimo de 42px del sistema | En reposo se lee como texto con su flecha y al pasar o enfocar es un campo; mínimo de 36px; nombre del cliente con ancho mínimo en la tabla | `clients-overview.component.scss` |
+| 5. Expediente | La tarjeta de sucursales tenía `margin-top: -8px` y montaba su borde sobre la fila de favoritos. Sin desembolsar, el resumen decía «Liquidado» y «0 / 0» | Márgenes sin solape; sin cronograma dice «Sin cuotas aún», «—» y «Sin cronograma» | `loan-detail.page.scss`, `loan-overview-panel.component.ts` |
+
+Los tres archivos de Préstamos figuran como protegidos por ruta en el inventario: el cambio es de presentación y el texto del resumen sale de la misma cifra de cuotas.
+
+### Evidencia
+
+`e2e/visual-review/review.e2e.ts` (config `playwright.visual-review.config.ts`) siembra el estado más largo, un nombre de seis palabras y un préstamo desembolsado, y mide a 360, 768, 1280 y 1440 px. Antes, con los mismos datos y el código de
+partida restaurado de forma temporal, en los tres motores y los cuatro anchos: número en 2 líneas, nombre en 5, tarjetas que se salen, favoritos y sucursales montados (−8px), «Liquidado» sin desembolsar, resultados de búsqueda en
+12px y fecha del cobro desbordada (71>68 px). Después, en modo estricto (`VISUAL_REVIEW_STRICT=1`): **Chromium, WebKit y Firefox 4/4**, sin ningún problema medido.
+
+| Prueba | Resultado |
+| --- | --- |
+| Revisión visual estricta, 4 anchos | Chromium 4/4, WebKit 4/4, Firefox 4/4 |
+| Matriz de 45 vistas × 5 anchos × 2 temas (`playwright.visual-audit.config.ts`) | 450 visitas, 0 incidencias, en cada motor |
+| Préstamos, recibo y responsive (`loans-ui-local`) | Chromium 40/40, WebKit 40/40 |
+| Consistencia visual | Chromium 9/9, WebKit 9/9 |
+| Frontend `verify:full` | 1686/1686, con las 2 pruebas nuevas del resumen sin cronograma |
+
+Capturas `antes-*` y `despues-*` por motor y ancho en `artifacts/visual-review/`, sin versionar.
+
+### Límites
+
+- **No probado:** Windows, Edge, Safari y Chrome instalados, y dispositivos físicos. Edge y Chrome usan el motor de Chromium, probado aquí; las fuentes de Windows son más anchas, así que el rótulo compacto se dejó con margen.
+- **Fuera de alcance:** el resto de la tabla de clientes y otras pantallas sin queja se revisaron solo con la matriz. El selector de cada fila sigue siendo uno por cliente porque asignar es por cliente; solo se aligeró su aspecto.
+
 ## Corte vigente: selectores y calendarios propios
 
 Sustituye la sección «Sistema compartido» en lo relativo a los popups nativos, que ya no se conservan

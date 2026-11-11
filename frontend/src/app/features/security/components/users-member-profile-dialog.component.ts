@@ -1,6 +1,7 @@
+import { RoleMembershipsComponent, type MembershipSnapshot } from './role-memberships.component';
 import { AppDatePipe } from '../../../shared/format/format.pipes';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ViewChild } from '@angular/core';
 import {
   LucideHistory as History,
   LucideUserRound as UserRound,
@@ -25,7 +26,7 @@ import { AuditPage } from '../pages/audit.page';
     CommonModule,
     IconComponent,
     AuditPage,
-    AccessibleDialogDirective
+    AccessibleDialogDirective, RoleMembershipsComponent
   ],
   templateUrl: './users-member-profile-dialog.component.html',
   styleUrl: './users-member-profile-dialog.component.scss'
@@ -42,6 +43,10 @@ export class TeamMemberProfileDialogComponent {
   @Output() readonly closeDialog = new EventEmitter<void>();
   @Output() readonly resetMfa = new EventEmitter<TeamMember>();
 
+  @Output() readonly membershipsChanged = new EventEmitter<MembershipSnapshot>();
+  membershipPending = false;
+  @ViewChild(RoleMembershipsComponent) private memberships?: RoleMembershipsComponent;
+  async close(): Promise<void> { if (!this.membershipPending && (!this.memberships || await this.memberships.confirmDiscardSelection())) this.closeDialog.emit(); }
   readonly icons = { History, UserRound, X };
   readonly operationalTypeLabel = operationalTypeLabel;
   tab: 'profile' | 'audit' = 'profile';
@@ -56,7 +61,7 @@ export class TeamMemberProfileDialogComponent {
 
   closeOnBackdrop(event: MouseEvent): void {
     if ((event.target as HTMLElement).classList.contains('modal-backdrop')) {
-      this.closeDialog.emit();
+      this.close();
     }
   }
 }

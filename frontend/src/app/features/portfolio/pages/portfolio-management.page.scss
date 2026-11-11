@@ -15,12 +15,6 @@
 */
 label { display: grid; gap: 7px; align-content: start; color: var(--text-neutral-strong); font-size: 12px; font-weight: 750; }
 input, select, textarea { width: 100%; min-height: 44px; padding: 11px 12px; border: 1px solid var(--border-accent-border); border-radius: 11px; background: var(--bg-neutral-surface); color: var(--text-accent-deep); }
-/*
-  Los selectores múltiples miden lo mismo entre sí, tengan dos opciones o
-  diez: si cada uno se ajusta a su contenido, cada fila de la rejilla arranca
-  a una altura distinta.
-*/
-select[multiple] { height: 118px; min-height: 118px; padding: 6px; }
 textarea { min-height: 78px; resize: vertical; }
 
 .filters { overflow: hidden; margin-bottom: 18px; }
@@ -74,9 +68,48 @@ td small { margin-top: 4px; color: var(--text-neutral-muted); }
   .portfolio-navigation, .filter-grid, .assignment-grid, .target-grid { grid-template-columns: 1fr; }
   .segment-bar { display: grid; }
   .wide { grid-column: auto; }
-  .filters summary small { display: none; }
+  .filters summary small { display: inline; }
   .assignment header, .history header, .job-progress div { flex-direction: column; align-items: start; gap: 8px; }
   .history header label { width: 100%; }
   .filter-actions, .assignment-actions { display: grid; }
   .filter-actions .button, .assignment-actions .button { width: 100%; }
+}
+
+.criteria-heading {display:flex;justify-content:space-between;align-items:start;gap:16px;padding:20px;flex-wrap:wrap;}
+.criteria-heading h2{margin:0;font-size:18px}.criteria-heading p{margin:6px 0 0;color:var(--text-neutral-muted)}
+.filter-groups{padding:0 18px 18px;display:grid;gap:10px}.filter-group{border:1px solid var(--border);border-radius:12px;min-width:0}
+.filter-group summary{display:flex;justify-content:space-between;gap:12px;padding:15px;cursor:pointer;font-weight:750}.filter-group summary small{color:var(--text-neutral-muted)}
+.filter-group .filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.group-clear{margin:0 18px 14px}
+.multi-filter{min-width:0;margin:0;border:1px solid var(--border);border-radius:10px;padding:12px}.multi-filter legend{font-weight:700;font-size:13px}
+.check-options{max-height:220px;overflow:auto;display:grid;gap:6px}.check-option{display:flex!important;align-items:center!important;gap:10px;padding:6px;min-height:36px}.check-option input{min-height:0;width:18px;height:18px;flex:0 0 auto}.check-option span{overflow-wrap:anywhere}
+.selection-context,.selection-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:16px}.selection-context{background:var(--bg-accent-subtle);border-radius:12px;margin-bottom:16px}.selection-context strong{color:var(--text-warning-strong)}
+.assignment-warning{padding:0 18px;color:var(--text-neutral-muted);line-height:1.6}.save-view{flex:1;min-width:0}.save-view summary{cursor:pointer;padding:12px;font-weight:700}.save-view-fields{display:flex;gap:12px;flex-wrap:wrap;padding:12px}.segment-bar label{min-width:min(230px,100%)}
+@media(max-width:700px){.filter-group .filter-grid,.essentials{grid-template-columns:minmax(0,1fr)}.filter-grid .wide{grid-column:auto}.filter-groups{padding:0 12px 12px}.selection-context>button,.selection-toolbar>button{max-width:100%;white-space:normal}.save-view-fields{flex-direction:column;align-items:stretch}}
+.essentials{grid-template-columns:minmax(0,2fr) minmax(180px,1fr)}.essentials .wide{grid-column:auto}
+@media(max-width:700px){.essentials{grid-template-columns:minmax(0,1fr)}}
+.active-filters{display:flex;flex-wrap:wrap;gap:8px;padding:0 18px 18px}.active-filters button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+.results header { flex-wrap: wrap; }
+.table-scroll:focus-visible { outline: 3px solid var(--text-accent-strong); outline-offset: -3px; }
+@media (max-width: 700px) {
+  .portfolio-navigation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+  .portfolio-navigation button { min-width: 0; overflow-wrap: anywhere; }
+  .results header { flex-direction: column; align-items: stretch; }
+}
+
+/* Tres columnas compartidas: el ancho del título no desplaza el contador. */
+.filters .filter-group > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.5rem 22px;
+  align-items: center;
+  gap: 12px;
+}
+.filters .filter-group > summary > span { min-width: 0; overflow-wrap: anywhere; }
+.filters .filter-group > summary > small {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  .filters .filter-group > summary { grid-template-columns: minmax(0, 1fr) 5rem 22px; gap: 8px; }
 }

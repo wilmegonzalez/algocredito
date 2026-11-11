@@ -152,7 +152,8 @@
                   </div>
                   @if (canManage) {
                     <div class="recipient-add">
-                      <select [(ngModel)]="recipientSelection[event.eventType]" [name]="'recipient-' + event.eventType">
+                      <label class="visually-hidden" [attr.for]="'notification-recipient-' + event.eventType">Agregar destinatario de la regla</label>
+                      <select [id]="'notification-recipient-' + event.eventType" [(ngModel)]="recipientSelection[event.eventType]" [name]="'recipient-' + event.eventType">
                         <option value="">Agregar destinatario…</option>
                         <optgroup label="Destinatarios dinámicos">
                           <option value="TYPE:OWNER">Propietario</option>

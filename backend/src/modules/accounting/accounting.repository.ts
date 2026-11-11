@@ -119,7 +119,11 @@ export type AccountingOperationType =
    * el pasivo CUSTOMER_DEPOSITS_LIABILITY. El gasto se reconoce una sola vez.
    */
   | 'ACCOUNT_INTEREST_ACCRUAL'
-  | 'ACCOUNT_INTEREST_CREDIT';
+  | 'ACCOUNT_INTEREST_CREDIT'
+  /** 188: comisión de mantenimiento: debita el pasivo de depósitos y acredita CUSTOMER_ACCOUNT_FEE_INCOME. */
+  | 'ACCOUNT_FEE_CHARGE'
+  /** 189: depósito por transferencia bancaria o cheque: debita la hoja del banco receptor y acredita el pasivo de depósitos. */
+  | 'CUSTOMER_ACCOUNT_BANK_DEPOSIT';
 
 export type AccountingEntryOperationType = AccountingOperationType
   | 'CASHIER_CLOSURE' | 'VAULT_CLOSURE';
@@ -184,7 +188,9 @@ export type AccountingAccountRole =
   | 'CUSTOMER_DEPOSITS_LIABILITY'
   /** 173: gasto financiero por intereses de ahorro e intereses devengados por pagar a titulares. */
   | 'CUSTOMER_SAVINGS_INTEREST_EXPENSE'
-  | 'CUSTOMER_SAVINGS_INTEREST_PAYABLE';
+  | 'CUSTOMER_SAVINGS_INTEREST_PAYABLE'
+  /** 188: ingreso por comisiones de mantenimiento de cuentas de clientes. */
+  | 'CUSTOMER_ACCOUNT_FEE_INCOME';
 
 export const ACCOUNTING_ACCOUNT_ROLES: AccountingAccountRole[] = [
   'LOAN_PRINCIPAL_RECEIVABLE', 'INTEREST_INCOME', 'LATE_FEE_INCOME',
@@ -197,7 +203,7 @@ export const ACCOUNTING_ACCOUNT_ROLES: AccountingAccountRole[] = [
   'LOAN_FEE_DEFERRED_INCOME', 'LOAN_FEE_PASS_THROUGH_PAYABLE', 'LOAN_FEE_TAX_PAYABLE',
   'LOAN_FEE_COST_RECOVERY', 'CREDIT_LOSS_EXPENSE', 'CREDIT_LOSS_ALLOWANCE',
   'CHARGE_OFF_LOSS_EXPENSE', 'CHARGED_OFF_RECOVERY_INCOME', 'CUSTOMER_DEPOSITS_LIABILITY',
-  'CUSTOMER_SAVINGS_INTEREST_EXPENSE', 'CUSTOMER_SAVINGS_INTEREST_PAYABLE'
+  'CUSTOMER_SAVINGS_INTEREST_EXPENSE', 'CUSTOMER_SAVINGS_INTEREST_PAYABLE', 'CUSTOMER_ACCOUNT_FEE_INCOME'
 ];
 
 /**

@@ -5,7 +5,7 @@
 >
   @if (mayCreate) {
     <button class="button primary" type="button" appModuleWriteAccess="employees"
-      (click)="openCreate()">
+      (click)="openCreate($event)">
       <lucide-icon [img]="icons.Plus" [size]="17" /> Nuevo empleado
     </button>
   }
@@ -130,7 +130,7 @@
                 <a class="button secondary small" [routerLink]="['/empleados', employee.id]">Ver ficha</a>
                 @if (mayEdit && employee.status !== 'TERMINATED') {
                   <button class="button ghost small" type="button" appModuleWriteAccess="employees"
-                    (click)="openEdit(employee)" [attr.aria-label]="'Editar a ' + employee.fullName">
+                    (click)="openEdit(employee, $event)" [attr.aria-label]="'Editar a ' + employee.fullName">
                     <lucide-icon [img]="icons.Pencil" [size]="15" /> Editar
                   </button>
                 }
@@ -175,7 +175,7 @@
               <a class="button secondary small" [routerLink]="['/empleados', employee.id]">Ver ficha</a>
               @if (mayEdit && employee.status !== 'TERMINATED') {
                 <button class="button ghost small" type="button" appModuleWriteAccess="employees"
-                  (click)="openEdit(employee)" [attr.aria-label]="'Editar a ' + employee.fullName">
+                  (click)="openEdit(employee, $event)" [attr.aria-label]="'Editar a ' + employee.fullName">
                   <lucide-icon [img]="icons.Pencil" [size]="15" /> Editar
                 </button>
               }
@@ -204,7 +204,7 @@
       </p>
       @if (!search && expiringInDays === '' && mayCreate) {
         <button class="button primary" type="button" appModuleWriteAccess="employees"
-          (click)="openCreate()">
+          (click)="openCreate($event)">
           <lucide-icon [img]="icons.Plus" [size]="16" /> Nuevo empleado
         </button>
       }

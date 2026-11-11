@@ -3,6 +3,9 @@
         eyebrow="SEGURIDAD"
         title="Auditoría"
         description="Consulta accesos, cambios y operaciones realizadas dentro de esta empresa.">
+        @if (canSeeSod) {
+          <a class="button secondary" routerLink="/auditoria/segregacion">Supervisión de funciones</a>
+        }
 </app-page-header>
     } @else {
       <div class="embedded-heading">
@@ -45,9 +48,10 @@
 
     <section class="surface filters">
       <form #filterForm="ngForm" (ngSubmit)="applyFilters()">
-        <label class="audit-search">
+        <label class="audit-search" for="audit-search-query">
+          <span class="visually-hidden">Buscar acción, usuario o identificador</span>
           <lucide-icon [img]="icons.Search" [size]="15" />
-          <input name="search" [(ngModel)]="filters.search" maxlength="120"
+          <input id="audit-search-query" name="search" [(ngModel)]="filters.search" maxlength="120"
             placeholder="Buscar acción, usuario o identificador…">
         </label>
         <label>Acción

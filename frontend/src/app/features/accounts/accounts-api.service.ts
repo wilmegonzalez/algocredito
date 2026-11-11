@@ -10,8 +10,11 @@ import type {
   AutoDebitExceptionDetail, AutoDebitExceptionFilters, AutoDebitExceptionNote, AutoDebitExceptionPage,
   AutoDebitAlertPriority, AccountInterestSummary, InterestTerms, InterestTermsInput, InterestVoucher, PendingInterestReversal,
   ProductInterestTermsView, AccountOpeningContext,
+  AccountFeesView, FeeTerms, FeeTermsInput, FeeVoucherDocument, PendingFeeRefund, ProductFeeTermsView,
+  AccountBankDepositsView, BankDeposit, BankDepositContext, BankDepositInput, BankDepositVoucherDocument, PendingBankDepositReversal,
+  AccountClosing, ClosingCompleteInput, ClosingContext, ClosingInput,
   TransferVoucher, AccountLoanPayment, LoanPaymentContext, LoanPaymentInput, LoanPaymentPage, LoanPaymentVoucher, AccountWithdrawal, WithdrawalContext, WithdrawalExecuteInput, WithdrawalInput, WithdrawalPage, WithdrawalVoucher,
-  AccountBalance, AccountHold, AccountList, AccountProduct, AccountProductVersionInput, AccountRestriction, AccountsAvailability, AccountStatus,
+  AccountBalance, AccountHold, AccountList, AccountsSummary, AccountMovementsFilters, AccountMovementsSummary, AccountMovementsDetail, AccountMovementsDetailFilters, AccountActivityState, AccountProduct, AccountProductVersionInput, AccountRestriction, AccountsAvailability, AccountStatus,
   AccountTerminology, ApprovedClientOption, IssuedStatement, IssuedStatementPage, StatementFilters, StatementView, ComplianceProfile, DeclarationInput, DeclarationReviewItem, IdentityLink, MyAccount, MyDeclaration, ComplianceProfileInput, CustomerAccount, CustomerAccountDetail, MovementFilters, MovementPage, PartyAffiliation
 } from './accounts.models';
 
@@ -45,14 +48,36 @@ export class AccountsApi extends ApiClient {
   createProduct(code: string, productType: string, version: AccountProductVersionInput) {
     return this.http.post<AccountProduct>(`${this.base}/accounts/products`, { code, productType, version });
   }
-  publishVersion(id: string, version: AccountProductVersionInput) {
-    return this.http.post<AccountProduct>(`${this.base}/accounts/products/${id}/versions`, version);
+  /** `expectedVersion`: versión vigente de la que se partió; si otra persona publicó antes, el backend responde 409. */
+  publishVersion(id: string, version: AccountProductVersionInput, expectedVersion?: number) {
+    return this.http.post<AccountProduct>(`${this.base}/accounts/products/${id}/versions`,
+      expectedVersion === undefined ? version : { ...version, expectedVersion });
   }
   changeProductStatus(id: string, status: 'ACTIVE' | 'INACTIVE', reason: string) {
     return this.http.post<AccountProduct>(`${this.base}/accounts/products/${id}/status`, { status, reason });
   }
-  accounts(filters: { status?: AccountStatus | ''; search?: string; page?: number; pageSize?: number; clientId?: string } = {}) {
+  accounts(filters: { status?: AccountStatus | ''; search?: string; page?: number; pageSize?: number; clientId?: string; activity?: AccountActivityState | '' } = {}) {
     return this.http.get<AccountList>(`${this.base}/accounts`, { params: this.optionalParams({ ...filters }) });
+  }
+  /** Totales por moneda del mismo conjunto filtrado del listado (sin paginación). */
+  accountsSummary(filters: { status?: AccountStatus | ''; search?: string; activity?: AccountActivityState | '' } = {}) {
+    return this.http.get<AccountsSummary>(`${this.base}/accounts/summary`, { params: this.optionalParams({ ...filters }) });
+  }
+  /** Reporte de saldos en CSV: todo el resultado filtrado; el servidor rechaza un conjunto demasiado grande. */
+  exportAccounts(filters: { status?: AccountStatus | ''; search?: string; activity?: AccountActivityState | '' } = {}) {
+    return this.http.get(`${this.base}/accounts/export`, { params: this.optionalParams({ ...filters }), responseType: 'blob' });
+  }
+  /** Reporte de movimientos del período: totales por tipo y moneda, con saldo inicial y final. */
+  accountMovementsSummary(filters: AccountMovementsFilters) {
+    return this.http.get<AccountMovementsSummary>(`${this.base}/accounts/movements/summary`, { params: this.optionalParams({ ...filters }) });
+  }
+  /** Cada movimiento del período en CSV; el servidor rechaza un archivo demasiado grande. */
+  /** Reporte consolidado: detalle paginado en el servidor con los mismos filtros que el archivo. */
+  accountMovementsDetail(filters: AccountMovementsDetailFilters) {
+    return this.http.get<AccountMovementsDetail>(`${this.base}/accounts/movements/detail`, { params: this.optionalParams({ ...filters }) });
+  }
+  exportAccountMovements(filters: AccountMovementsDetailFilters) {
+    return this.http.get(`${this.base}/accounts/movements/export`, { params: this.optionalParams({ ...filters }), responseType: 'blob' });
   }
   account(id: string) { return this.http.get<CustomerAccountDetail>(`${this.base}/accounts/${id}`); }
   requestOpening(productId: string, clientId: string, idempotencyKey: string, reason: string | null) {
@@ -86,6 +111,16 @@ export class AccountsApi extends ApiClient {
     return this.http.post<AccountDeposit>(`${this.base}/accounts/${id}/deposits`, input);
   }
   voucher(depositId: string) { return this.http.get<AccountVoucher>(`${this.base}/accounts/deposits/${depositId}/voucher`); }
+  // 187: cierre con saldo en un paso.
+  closingContext(id: string) { return this.http.get<ClosingContext>(`${this.base}/accounts/${id}/closing/context`); }
+  closings(id: string) { return this.http.get<{ items: AccountClosing[] }>(`${this.base}/accounts/${id}/closings`); }
+  createClosing(id: string, input: ClosingInput) { return this.http.post<AccountClosing>(`${this.base}/accounts/${id}/closings`, input); }
+  completeClosing(closingId: string, input: ClosingCompleteInput) {
+    return this.http.post<AccountClosing>(`${this.base}/accounts/closings/${closingId}/complete`, input);
+  }
+  cancelClosing(closingId: string, version: number, reason: string) {
+    return this.http.post<AccountClosing>(`${this.base}/accounts/closings/${closingId}/cancel`, { version, reason });
+  }
   withdrawalContext(id: string) { return this.http.get<WithdrawalContext>(`${this.base}/accounts/${id}/withdrawals/context`); }
   withdrawals(id: string, page = 1) {
     return this.http.get<WithdrawalPage>(`${this.base}/accounts/${id}/withdrawals`, { params: { page, pageSize: 10 } });
@@ -299,4 +334,67 @@ export class AccountsApi extends ApiClient {
     return this.http.get<InterestVoucher>(`${this.base}/accounts/interest-postings/${postingId}/voucher`,
       { params: reversal ? { type: 'reversal' } : {} });
   }
+
+  // 188: comisión de mantenimiento mensual. El cobro lo hace solo el proceso automático.
+  productFeeTerms(productId: string) {
+    return this.http.get<ProductFeeTermsView>(`${this.base}/accounts/products/${productId}/fee-terms`);
+  }
+  requestFeeTerms(productId: string, input: FeeTermsInput) {
+    return this.http.post<{ id: string; replayed: boolean }>(`${this.base}/accounts/products/${productId}/fee-terms`, input);
+  }
+  pendingFeeTerms() { return this.http.get<{ items: FeeTerms[] }>(`${this.base}/accounts/fee-terms/pending`); }
+  decideFeeTerms(termsId: string, action: 'approve' | 'reject' | 'cancel', version: number, reason: string | null) {
+    return this.http.post<{ id: string; status: string }>(`${this.base}/accounts/fee-terms/${termsId}/${action}`,
+      reason === null ? { version } : { version, reason });
+  }
+  accountFees(accountId: string, page = 1) {
+    return this.http.get<AccountFeesView>(`${this.base}/accounts/${accountId}/fees`, { params: { page, pageSize: 12 } });
+  }
+  requestFeeRefund(chargeId: string, reason: string, idempotencyKey: string) {
+    return this.http.post<{ id: string; replayed: boolean; status: string }>(`${this.base}/accounts/fee-charges/${chargeId}/refunds`,
+      { reason, idempotencyKey });
+  }
+  pendingFeeRefunds() { return this.http.get<{ items: PendingFeeRefund[] }>(`${this.base}/accounts/fee-refunds/pending`); }
+  decideFeeRefund(refundId: string, action: 'approve' | 'reject' | 'cancel', version: number, reason: string | null) {
+    return this.http.post<{ id: string; status: string; voucherNumber?: string }>(`${this.base}/accounts/fee-refunds/${refundId}/${action}`,
+      reason === null ? { version } : { version, reason });
+  }
+  feeVoucher(chargeId: string) {
+    return this.http.get<{ items: FeeVoucherDocument[] }>(`${this.base}/accounts/fee-charges/${chargeId}/voucher`);
+  }
+  // 189: depósitos por transferencia bancaria y cheque.
+  bankDepositContext(accountId: string) {
+    return this.http.get<BankDepositContext>(`${this.base}/accounts/${accountId}/bank-deposits/context`);
+  }
+  accountBankDeposits(accountId: string, page = 1) {
+    return this.http.get<AccountBankDepositsView>(`${this.base}/accounts/${accountId}/bank-deposits`, { params: { page, pageSize: 10 } });
+  }
+  registerBankDeposit(accountId: string, input: BankDepositInput) {
+    return this.http.post<BankDeposit & { replayed: boolean }>(`${this.base}/accounts/${accountId}/bank-deposits`, input);
+  }
+  pendingBankDeposits() { return this.http.get<{ items: BankDeposit[] }>(`${this.base}/accounts/bank-deposits/pending`); }
+  confirmBankDeposit(id: string, version: number, bankConfirmation: string) {
+    return this.http.post<BankDeposit & { replayed: boolean }>(`${this.base}/accounts/bank-deposits/${id}/confirm`, { version, bankConfirmation });
+  }
+  closeBankDeposit(id: string, action: 'reject' | 'return', version: number, reason: string) {
+    return this.http.post<BankDeposit>(`${this.base}/accounts/bank-deposits/${id}/${action}`, { version, reason });
+  }
+  requestBankDepositReversal(id: string, reason: string, evidence: string, idempotencyKey: string) {
+    return this.http.post<{ id: string; status: string; reviewReason: string | null; replayed: boolean }>(
+      `${this.base}/accounts/bank-deposits/${id}/reversals`, { reason, evidence, idempotencyKey });
+  }
+  pendingBankDepositReversals() {
+    return this.http.get<{ items: PendingBankDepositReversal[] }>(`${this.base}/accounts/bank-deposit-reversals/pending`);
+  }
+  decideBankDepositReversal(id: string, action: 'approve' | 'reject' | 'cancel', version: number, reason: string | null) {
+    return this.http.post<{ id: string; status: string; voucherNumber?: string }>(`${this.base}/accounts/bank-deposit-reversals/${id}/${action}`,
+      { version, reason });
+  }
+  bankDepositVoucher(id: string) {
+    return this.http.get<{ items: BankDepositVoucherDocument[] }>(`${this.base}/accounts/bank-deposits/${id}/voucher`);
+  }
+  importBankStatement(bankAccountId:string,csv:string){return this.http.post<{id:string;replayed:boolean}>(`${this.base}/accounts/bank-statements`,{bankAccountId,csv});}
+  reviewBankStatement(id:string){return this.http.get<import('./accounts.models').StatementReview>(`${this.base}/accounts/bank-statements/${id}`);}
+  confirmBankDepositFromStatement(id:string,version:number,bankConfirmation:string,statementCreditId:string){return this.http.post<unknown>(`${this.base}/accounts/bank-deposits/${id}/confirm`,{version,bankConfirmation,statementCreditId});}
+  statementBanks(){return this.http.get<{id:string;name:string;currency:string}[]>(`${this.base}/accounting/bank-accounts`);}
 }

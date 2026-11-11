@@ -62,7 +62,7 @@ test('el guardado del equipo devuelve la misma fila que el listado', () => {
   // hasta recargar el navegador.
   assert.match(userRepository, /export async function teamMembers/);
   const usages = userService.match(/usersRepository\.teamMembers\(/g) ?? [];
-  assert.equal(usages.length, 2, 'listado y guardado deben usar la misma consulta');
+  assert.equal(usages.length, 3, 'listado, guardado y reintento idempotente deben usar la misma consulta');
   for (const field of [
     'primaryBranchName', 'branches', 'operationalType', 'cashierStatus',
     'officerStatus', 'businessOfficerStatus', 'cashierCode',

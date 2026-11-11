@@ -1,3 +1,4 @@
+import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
 import { DraftStorageService } from '../../../shared/services/draft-storage.service';
 import { FormDraftSession } from '../../../shared/services/form-draft';
 import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
@@ -40,7 +41,7 @@ import {
 @Component({
   selector: 'app-employee-form-dialog',
   standalone: true,
-  imports: [UnsavedChangesDirective, DraftBannerComponent, ValidationFocusDirective, FormErrorSummaryComponent, CommonModule, FormsModule, IconComponent, ModuleWriteAccessDirective, AmountInputDirective, InputMaskDirective],
+  imports: [AccessibleDialogDirective, UnsavedChangesDirective, DraftBannerComponent, ValidationFocusDirective, FormErrorSummaryComponent, CommonModule, FormsModule, IconComponent, ModuleWriteAccessDirective, AmountInputDirective, InputMaskDirective],
   templateUrl: './employee-form-dialog.component.html'
 })
 export class EmployeeFormDialogComponent implements OnInit {

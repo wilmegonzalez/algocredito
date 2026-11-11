@@ -662,6 +662,12 @@ export async function addMovement(req: Request) {
     ) {
       throw controlled(403, 'CASH_ADJUSTMENT_DENIED', 'No tienes permiso para registrar ajustes formales.');
     }
+    // C-07 / F2: ajustar la propia gaveta es decidir el propio faltante, que el responsable no puede revisar
+    // (CASH_DIFFERENCE_SELF_REVIEW_DENIED). Restricción de identidad: combinar roles no la relaja. El propietario
+    // queda fuera, como en la revisión de su cierre, porque cierra su propia jornada sin revisión.
+    if (data.movementType === 'FORMAL_ADJUSTMENT' && session.responsible_user_id === auth.userId && !isOwner(req)) {
+      throw controlled(403, 'CASH_ADJUSTMENT_SELF_DENIED', 'No puedes ajustar formalmente la caja de la que eres responsable: lo hace otra persona con permiso.');
+    }
     /*
      * Reintento con la misma clave: se devuelve lo que ya existe.
      *

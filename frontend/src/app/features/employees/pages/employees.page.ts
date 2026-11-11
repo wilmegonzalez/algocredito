@@ -158,15 +158,18 @@ export class EmployeesPage implements OnInit {
     this.load();
   }
 
-  openCreate(): void {
+  openCreate(event?: Event): void {
     if (!this.session.canWriteModule('employees')) return;
+    // Safari no enfoca el botón al pulsarlo con ratón: conservar un origen concreto.
+    if (event?.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true });
     this.editing = null;
     this.showForm = true;
   }
 
-  openEdit(employee: Employee): void {
+  openEdit(employee: Employee, event?: Event): void {
     if (!this.session.hasPermission('employees.edit') || !this.session.canWriteModule('employees')
       || employee.status === 'TERMINATED') return;
+    if (event?.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true });
     this.editing = employee;
     this.showForm = true;
   }

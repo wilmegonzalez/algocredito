@@ -1,3 +1,4 @@
+import * as bankStatements from './bank-statement.service.js';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import * as service from './accounts.service.js';
 import * as enablement from './account-enablement.service.js';
@@ -13,6 +14,10 @@ import * as autoDebits from './account-autodebit.service.js';
 import * as autoDebitAlerts from './account-autodebit-alerts.service.js';
 import * as autoDebitExceptions from './account-autodebit-exceptions.service.js';
 import * as interest from './account-interest.service.js';
+import * as movementsReport from './account-movements-report.service.js';
+import * as closings from './account-closing.service.js';
+import * as fees from './account-fee.service.js';
+import * as bankDeposits from './account-bank-deposit.service.js';
 
 type Result = unknown | { status: number; body: unknown };
 function isStatusResult(value: unknown): value is { status: number; body: unknown } {
@@ -78,6 +83,25 @@ export const createProduct = handle(async req => ({ status: 201, body: await ser
 export const publishProductVersion = handle(async req => ({ status: 201, body: await service.publishProductVersion(req) }));
 export const changeProductStatus = handle(service.changeProductStatus);
 export const listAccounts = handle(service.listAccounts);
+export const accountsSummary = handle(service.accountsSummary);
+export const exportAccounts = file(async (req, res) => {
+  const csv = await service.exportAccounts(req);
+  res.type('text/csv; charset=utf-8')
+    .setHeader('Content-Disposition', 'attachment; filename="saldos-cuentas.csv"')
+    .setHeader('Cache-Control', 'no-store')
+    .send(csv);
+});
+/** Reporte de movimientos por período (2026-11-10): resumen por tipo y archivo CSV de cada movimiento. */
+export const accountMovementsSummary = handle(movementsReport.accountMovementsSummary);
+/** Reporte consolidado (2026-11-10): detalle paginado con los mismos filtros que el archivo. */
+export const accountMovementsDetail = handle(movementsReport.accountMovementsDetail);
+export const exportAccountMovements = file(async (req, res) => {
+  const csv = await movementsReport.exportAccountMovements(req);
+  res.type('text/csv; charset=utf-8')
+    .setHeader('Content-Disposition', 'attachment; filename="movimientos-cuentas.csv"')
+    .setHeader('Cache-Control', 'no-store')
+    .send(csv);
+});
 export const accountDetail = handle(service.accountDetail);
 export const myAccounts = handle(service.myAccounts);
 export const openingContext = handle(service.openingContext);
@@ -245,3 +269,53 @@ export const withdrawInstitutionLink=handle(req=>enablement.endInstitutionLink(r
 export const revokeInstitutionLink=handle(req=>enablement.endInstitutionLink(req,'REVOKED'));
 export const uploadEnablementDocument=handle(enablement.uploadEnablementDocument);
 export const enablementDocumentContent=file(enablement.enablementDocumentContent);
+
+// 187: cierre de una cuenta con saldo en un paso.
+export const closingContext = handle(closings.closingContext);
+export const accountClosings = handle(closings.accountClosings);
+export const closingDetail = handle(closings.closingDetail);
+export const createClosing = handle(async req => {
+  const result = await closings.createClosing(req);
+  return { status: result.replayed ? 200 : 201, body: result };
+});
+export const completeClosing = handle(closings.completeClosing);
+export const cancelClosing = handle(closings.cancelClosing);
+
+// 188: comisión de mantenimiento mensual.
+export const productFeeTerms = handle(fees.productFeeTerms);
+export const requestFeeTerms = handle(async req => {
+  const result = await fees.requestFeeTerms(req);
+  return { status: result.replayed ? 200 : 201, body: result };
+});
+export const pendingFeeTerms = handle(fees.pendingFeeTerms);
+export const approveFeeTerms = handle(req => fees.decideFeeTerms(req, 'APPROVED'));
+export const rejectFeeTerms = handle(req => fees.decideFeeTerms(req, 'REJECTED'));
+export const cancelFeeTerms = handle(fees.cancelFeeTerms);
+export const accountFees = handle(fees.accountFees);
+export const feeVoucher = handle(fees.feeVoucher);
+export const requestFeeRefund = handle(async req => {
+  const result = await fees.requestFeeRefund(req);
+  return { status: result.replayed ? 200 : 201, body: result };
+});
+export const pendingFeeRefunds = handle(fees.pendingFeeRefunds);
+export const approveFeeRefund = handle(req => fees.decideFeeRefund(req, 'APPROVE'));
+export const rejectFeeRefund = handle(req => fees.decideFeeRefund(req, 'REJECT'));
+export const cancelFeeRefund = handle(fees.cancelFeeRefund);
+// 189: depósitos por transferencia bancaria y cheque.
+export const bankDepositContext = handle(bankDeposits.bankDepositContext);
+export const registerBankDeposit = handle(bankDeposits.registerBankDeposit);
+export const accountBankDeposits = handle(bankDeposits.accountBankDeposits);
+export const pendingBankDeposits = handle(bankDeposits.pendingBankDeposits);
+export const bankDepositDetail = handle(bankDeposits.bankDepositDetail);
+export const bankDepositVoucher = handle(bankDeposits.bankDepositVoucher);
+export const confirmBankDeposit = handle(bankDeposits.confirmBankDeposit);
+export const rejectBankDeposit = handle(req => bankDeposits.closeBankDeposit(req, 'REJECTED'));
+export const returnBankDeposit = handle(req => bankDeposits.closeBankDeposit(req, 'RETURNED'));
+export const requestBankDepositReversal = handle(bankDeposits.requestBankDepositReversal);
+export const pendingBankDepositReversals = handle(bankDeposits.pendingBankDepositReversals);
+export const approveBankDepositReversal = handle(req => bankDeposits.decideBankDepositReversal(req, 'APPROVE'));
+export const rejectBankDepositReversal = handle(req => bankDeposits.decideBankDepositReversal(req, 'REJECT'));
+export const cancelBankDepositReversal = handle(bankDeposits.cancelBankDepositReversal);
+
+export const importBankStatement = handle(bankStatements.importStatement);
+export const reviewBankStatement = handle(bankStatements.statementReview);

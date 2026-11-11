@@ -49,13 +49,18 @@ export interface AccountProduct {
   loanPaymentsEnabled?: boolean; loanPaymentApprovalThreshold?: string | null;
   /** 171: la cuenta puede respaldar débitos automáticos de cuotas (exige pagos de préstamos). */
   loanAutodebitEnabled?: boolean;
-  versions?: Array<{ version: number; name: string; changeReason: string; createdAt: string }>;
+  versions?: Array<{ version: number; name: string; changeReason: string; createdAt: string; createdByName?: string | null }>;
 }
 
 export interface AccountProductVersionInput {
   name: string; description?: string | null; requiresAffiliation: boolean; affiliationType: 'MEMBER' | null;
   minDueDiligenceLevel: DueDiligenceLevel | null; requiresIdentityDocument: boolean;
   requiresOpeningApproval: boolean; maxAccountsPerClient: number | null; changeReason: string;
+  /** Saldos y retiros: texto decimal exacto; null, sin límite. */
+  minOpeningAmount?: string | null; minBalance?: string | null; maxWithdrawalPerOperation?: string | null;
+  maxWithdrawalPerDay?: string | null; dualControlThreshold?: string | null;
+  /** Días sin actividad del titular para marcar la cuenta inactiva; null, sin seguimiento. */
+  dormancyDays?: number | null;
   /** 169: los límites solo valen con transferencias habilitadas; el backend lo valida. */
   transfersEnabled?: boolean; maxTransferPerOperation?: string | null; maxTransferPerDay?: string | null;
   transferApprovalThreshold?: string | null;
@@ -68,6 +73,8 @@ export interface AccountProductVersionInput {
 export interface AccountCapabilities {
   canApprove: boolean; canReject: boolean; canSuspend: boolean; canReactivate: boolean;
   canRestrict: boolean; canClose: boolean; selfApprovalBlocked: boolean;
+  /** 187: cierre en un paso entregando el saldo en caja o a otra cuenta del titular. */
+  canCloseWithBalance?: boolean;
   /** 161: el usuario tiene relación con una parte de la cuenta. */
   conflictBlocked?: boolean;
   /** 161: falta una declaración de conflictos vigente. */
@@ -94,8 +101,12 @@ export interface CustomerAccount {
   /** 162: saldos derivados del subledger, texto decimal exacto (nunca Number). */
   ledgerBalance: string; heldBalance: string; minimumBalance: string; availableBalance: string;
   balanceSource: 'SUBLEDGER'; monetaryOperations: MonetaryOperations;
+  /** Inactividad (2026-11-09): calculada en el servidor con la actividad del titular; solo marca y avisa. */
+  dormancyDays?: number | null; lastCustomerActivityOn?: string | null; dormantOn?: string | null;
+  activityState?: AccountActivityState;
   capabilities?: AccountCapabilities;
 }
+export type AccountActivityState = 'NOT_APPLICABLE' | 'ACTIVE' | 'APPROACHING' | 'DORMANT';
 
 export interface CustomerAccountDetail extends CustomerAccount {
   parties: Array<{ id: string; clientId: string; role: string; validFrom: string; validUntil: string | null; firstName: string; lastName: string }>;
@@ -104,6 +115,33 @@ export interface CustomerAccountDetail extends CustomerAccount {
 }
 
 export interface AccountList { items: CustomerAccount[]; total: number; page: number; pageSize: number; monetaryOperations: MonetaryOperations }
+/** Totales del listado filtrado por moneda; saldos como texto decimal exacto del subledger. */
+export interface AccountsTotal { currency: string; accounts: number; activeAccounts: number; dormantAccounts?: number; ledgerBalance: string; heldBalance: string }
+export interface AccountsSummary { totals: AccountsTotal[] }
+
+/** Reporte de movimientos por período (2026-11-10): cada movimiento en su fecha; un reverso, en la suya. */
+/** Filtros de cuenta: valen para el resumen, el detalle y el archivo. */
+export interface AccountMovementsFilters { from: string; to: string; productId?: string; branchId?: string; account?: string; currency?: string }
+export type AccountMovementState = 'ORIGINAL' | 'REVERSED' | 'CORRECTION';
+/** Tipo y estado acotan solo el detalle y el archivo, nunca el resumen. */
+export interface AccountMovementsDetailFilters extends AccountMovementsFilters {
+  type?: string; state?: AccountMovementState; page?: number; pageSize?: number;
+}
+export interface AccountMovementsDetailItem {
+  id: string; accountId: string; operationalDate: string; recordedAt: string; accountNumber: string | null; holderName: string | null;
+  product: string; branch: string; movementType: string; kind: string; concept: string; direction: 'CREDIT' | 'DEBIT'; amount: string;
+  currency: string; balanceAfter: string; state: AccountMovementState; closing: boolean; voucher: string | null;
+  cashOperation: string | null; counterpart: string | null; loan: string | null; correctsVoucher: string | null;
+  correctsDate: string | null; reversedByVoucher: string | null; reversedOn: string | null;
+}
+export interface AccountMovementsDetail {
+  from: string; to: string; total: number; page: number; pageSize: number; holderNamesIncluded: boolean; items: AccountMovementsDetailItem[];
+}
+export interface AccountMovementsTotal { currency: string; movements: number; credits: string; debits: string; net: string;
+  accounts: number; openingBalance: string; closingBalance: string }
+export interface AccountMovementsGroup { currency: string; group: string; kind: string; concept: string; reversal: boolean;
+  count: number; credits: string; debits: string; net: string }
+export interface AccountMovementsSummary { from: string; to: string; totals: AccountMovementsTotal[]; groups: AccountMovementsGroup[] }
 
 export interface PartyAffiliation {
   id: string; clientId: string; affiliationType: string; memberReference: string | null; status: 'ACTIVE' | 'ENDED';
@@ -668,3 +706,134 @@ export interface AccountOpeningContext {
   items: Array<{ productId: string; eligible: boolean; code: string | null; message: string | null }>;
   capacity: { used: number; limit: number | null; remaining: number | null; canRequest: boolean };
 }
+
+// 187: cierre de una cuenta con saldo en un paso.
+export type ClosingMethod = 'CASH' | 'TRANSFER';
+export type ClosingStage = 'AWAITING_APPROVAL' | 'READY_TO_DELIVER' | 'READY_TO_CLOSE' | 'DELIVERY_ENDED'
+  | 'COMPLETED' | 'CANCELLED' | 'PROCESSING';
+export interface AccountClosing {
+  id: string; accountId: string; accountNumber: string; method: ClosingMethod | 'NONE';
+  destinationAccountId: string | null; destinationAccountNumber: string | null; amount: string; currency: string;
+  requiresApproval: boolean; status: 'PENDING' | 'COMPLETED' | 'CANCELLED'; stage: ClosingStage;
+  withdrawalId: string | null; withdrawalStatus: string | null; transferId: string | null; transferStatus: string | null;
+  reason: string; requestedByName: string | null; requestedAt: string; completedAt: string | null;
+  cancelledAt: string | null; cancelReason: string | null; version: number;
+  capabilities: { canComplete: boolean; canCancel: boolean; approverCannotDeliver: boolean };
+  replayed?: boolean;
+}
+export interface ClosingContext {
+  accountId: string; accountNumber: string; version: number; status: string; restriction: string; currency: string;
+  holderClientId: string | null; ledgerBalance: string; heldBalance: string | null; minimumBalance: string | null;
+  pendingInterest: string; expectedAmount: string;
+  holds: Array<{ id: string; kind: string; amount: string; reason: string; sourceType: string }>;
+  blockers: string[];
+  cash: { allowed: boolean; canDeliver: boolean; requiresApproval: boolean; approvalThreshold: string | null;
+    maxPerOperation: string | null; maxPerDay: string | null };
+  transfer: { allowed: boolean; enabled: boolean; canExecute: boolean; requiresApproval: boolean; approvalThreshold: string | null;
+    maxPerOperation: string | null; destinations: Array<{ id: string; accountNumber: string; productName: string }> };
+  openClosing: AccountClosing | null;
+}
+export interface ClosingInput {
+  version: number; method: ClosingMethod; holderClientId: string; expectedAmount: string;
+  destinationAccountId: string | null; cashSessionId: string | null; deliveredLines: DenominationLine[];
+  reason: string; idempotencyKey: string;
+}
+export interface ClosingCompleteInput {
+  version: number; cashSessionId: string | null; deliveredLines: DenominationLine[]; idempotencyKey: string;
+}
+
+/** Comisión de mantenimiento mensual (188). */
+export type FeeTermsStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+export type FeeChargeStatus = 'PROCESSING' | 'CHARGED' | 'WAIVED' | 'NOT_CHARGED_FUNDS' | 'NOT_CHARGED_STATUS' | 'REVERSED';
+export type FeeRefundStatus = 'PENDING' | 'PROCESSING' | 'EXECUTED' | 'REJECTED' | 'CANCELLED';
+export interface FeeTerms {
+  id: string; productId: string; monthlyFee: string; waiverBalance: string | null; taxTreatment: 'EXEMPT_DOCUMENTED' | null;
+  taxBasis: string | null; effectiveFrom: string; status: FeeTermsStatus; requestReason: string; requestedAt: string;
+  requestedByName: string | null; decidedAt: string | null; decidedByName: string | null; decisionReason: string | null;
+  version: number; productName?: string;
+  capabilities: { canDecide: boolean; canCancel: boolean; selfDecisionBlocked: boolean };
+}
+export interface ProductFeeTermsView {
+  today: string; firstAllowed: string; current: FeeTerms | null; next: FeeTerms | null; pending: FeeTerms[]; history: FeeTerms[];
+  capabilities: { canRequest: boolean };
+}
+export interface FeeTermsInput {
+  monthlyFee: string; waiverBalance: string | null; taxTreatment: 'EXEMPT_DOCUMENTED' | null; taxBasis: string | null;
+  effectiveFrom: string; reason: string; idempotencyKey: string;
+}
+export interface FeeCharge {
+  id: string; periodStart: string; periodEnd: string; fee: string; amount: string; currency: string; status: FeeChargeStatus;
+  closingBalance: string; chargedOn: string; voucherNumber: string | null; refundId: string | null; refundStatus: FeeRefundStatus | null;
+  refundReason: string | null; refundVersion: number | null; refundRequestedByName: string | null; refundVoucherNumber: string | null;
+  capabilities: { canRequestRefund: boolean; canDecideRefund: boolean; canCancelRefund: boolean; selfDecisionBlocked: boolean };
+}
+export interface AccountFeesView {
+  terms: { monthlyFee: string; waiverBalance: string | null; effectiveFrom: string } | null;
+  total: number; page: number; pageSize: number; items: FeeCharge[];
+}
+export interface PendingFeeRefund {
+  id: string; chargeId: string; accountId: string; accountNumber: string; amount: string; currency: string; reason: string;
+  requestedAt: string; requestedByName: string | null; version: number; periodStart: string; voucherNumber: string;
+  capabilities: { canDecide: boolean; selfDecisionBlocked: boolean };
+}
+export interface FeeVoucherDocument {
+  documentType: 'ACCOUNT_FEE_CHARGE' | 'ACCOUNT_FEE_REFUND'; voucherNumber: string; snapshotSha256: string; issuedAt: string;
+  snapshot: {
+    documentType: 'ACCOUNT_FEE_CHARGE' | 'ACCOUNT_FEE_REFUND'; voucherNumber: string; amount: string; currency: string;
+    company: { name: string | null; taxIdType: string | null; taxId: string | null }; branch: { name: string | null };
+    operator?: { name: string | null; automatic: boolean }; journalEntryNumber?: string;
+    account: { accountNumber: string; productName: string; holderName: string | null; ledgerBalanceAfter: string };
+    period?: { start: string; end?: string }; fiscal?: string; reason?: string; originalVoucherNumber?: string; operationalDate: string;
+  };
+}
+
+/** 189: depósitos por transferencia bancaria y cheque. Registrar no acredita: otra persona confirma en el banco. */
+export type BankDepositChannel = 'TRANSFER' | 'CHECK';
+export type BankDepositStatus = 'RECEIVED' | 'PROCESSING' | 'CREDITED' | 'REJECTED' | 'RETURNED' | 'EXPIRED' | 'REVERSED';
+export type BankDepositReversalStatus = 'PENDING' | 'PROCESSING' | 'EXECUTED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED' | 'REVIEW_REQUIRED';
+export interface BankDeposit {
+  id: string; accountId: string; accountNumber: string; channel: BankDepositChannel; status: BankDepositStatus;
+  bankAccountId: string; bankName: string; amount: string; currency: string; bankReference: string | null; valueDate: string;
+  payerName: string; payerDocument: string | null; payerBank: string | null; checkAccount: string | null; checkNumber: string | null;
+  note: string | null; representedOf: string | null; expiresAt: string; registeredAt: string; registeredByName: string | null;
+  confirmedAt: string | null; confirmedByName: string | null; bankConfirmation: string | null; closedAt: string | null;
+  closedByName: string | null; closeReason: string | null; operationalDate: string | null; voucherNumber: string | null; version: number;
+  holderName: string | null; reversalId: string | null; reversalStatus: BankDepositReversalStatus | null; reversalVersion: number | null;
+  reversalReviewReason: string | null; reversalVoucherNumber: string | null;
+  capabilities: { canConfirm: boolean; selfConfirmationBlocked: boolean; canReject: boolean; canReturn: boolean; canRequestReversal: boolean;
+    canDecideReversal: boolean; canCancelReversal: boolean; selfReversalDecisionBlocked: boolean };
+}
+export interface AccountBankDepositsView {
+  total: number; page: number; pageSize: number; inTransit: { count: number; amount: string }; items: BankDeposit[];
+}
+export interface BankDepositContext {
+  accountId: string; accountNumber: string; currency: string; branchId: string; branchName: string; holderClientId: string | null;
+  pendingDays: number; bankAccounts: Array<{ id: string; name: string; glAccountCode: string }>;
+  returnedChecks: Array<{ id: string; payerBank: string; checkNumber: string; amount: string; returnedAt: string }>;
+}
+export interface BankDepositInput {
+  channel: BankDepositChannel; bankAccountId: string; amount: string; bankReference: string | null; valueDate: string; payerName: string;
+  payerDocument: string | null; payerBank: string | null; checkAccount: string | null; checkNumber: string | null; note: string | null;
+  representedOf: string | null; idempotencyKey: string;
+}
+export interface PendingBankDepositReversal {
+  id: string; bankDepositId: string; accountId: string; accountNumber: string; amount: string; currency: string;
+  status: BankDepositReversalStatus; reason: string; evidence: string; reviewReason: string | null; requestedAt: string;
+  requestedByName: string | null; expiresAt: string; version: number; channel: BankDepositChannel; voucherNumber: string | null;
+  capabilities: { canDecide: boolean; canCancel: boolean; selfDecisionBlocked: boolean };
+}
+export interface BankDepositVoucherDocument {
+  documentType: 'ACCOUNT_BANK_DEPOSIT' | 'ACCOUNT_BANK_DEPOSIT_REVERSAL'; voucherNumber: string; snapshotSha256: string; issuedAt: string;
+  snapshot: {
+    documentType: 'ACCOUNT_BANK_DEPOSIT' | 'ACCOUNT_BANK_DEPOSIT_REVERSAL'; voucherNumber: string; channel: BankDepositChannel;
+    amount: string; currency: string; company?: { name: string | null; taxIdType: string | null; taxId: string | null };
+    branch?: { name: string | null }; operator?: { name: string | null }; journalEntryNumber?: string;
+    account: { accountNumber: string; productName?: string; ledgerBalanceAfter: string };
+    bank?: { name: string }; bankReference?: string | null; valueDate?: string;
+    payer?: { name: string; document: string | null; bank: string | null }; check?: { account: string | null; number: string } | null;
+    bankConfirmation?: string; originalVoucherNumber?: string; reason?: string; operationalDate: string;
+  };
+}
+
+export interface StatementCandidate {id:string;version:number;amount:string;currency:string;date:string;canConfirm:boolean}
+export interface StatementReview {id:string;credits:{id:string;transactionId:string;date:string;amount:string;currency:string;reference:string;usedBy:string|null;classification:string;candidates:StatementCandidate[]}[]}

@@ -9,6 +9,7 @@
         <button class="button secondary" (click)="load()">Reintentar</button>
       </div>
     } @else {
+      <!-- 1. Quién, en qué estado y qué decisión toca: identidad, estado y siguiente paso. -->
       <app-loan-detail-header
         [loan]="loan"
         [canViewOperations]="canViewOperations"
@@ -22,113 +23,130 @@
         [approvable]="approvable"
         [canDisburse]="canDisburse"
         [canRegisterPayment]="canRegisterPayment"
-        (actionRequested)="handleHeaderAction($event)" />
-
-      <div class="favorite-row">
-        <app-favorite-toggle
+        [canViewClient]="canViewClient"
+        (actionRequested)="handleHeaderAction($event)">
+        <app-favorite-toggle favorite
           kind="LOAN"
           [itemId]="loan.id"
           [label]="'Préstamo ' + loan.loanNumber"
           [caption]="loan.clientName"
           [route]="'/prestamos/' + loan.id" />
-        <span>Fijar este préstamo en tus favoritos</span>
-      </div>
+      </app-loan-detail-header>
 
-      <section class="branch-context-card" aria-label="Sucursales del préstamo">
-        <div>
-          <span>Sucursal de origen</span>
-          <strong>{{ loan.originBranchName || 'Sucursal principal' }}</strong>
-          <small>Origen histórico del crédito.</small>
-        </div>
-        <div>
-          <span>Sucursal administradora</span>
-          <strong>{{ loan.servicingBranchName || 'Sucursal principal' }}</strong>
-          <small>Administra actualmente esta cartera.</small>
-        </div>
-        @if (canTransferBranch) {
-          <div class="branch-transfer">
-            <label>Nueva sucursal
-              <select [(ngModel)]="transferBranchId">
-                <option value="">Selecciona una sucursal</option>
-                @for (branch of branches; track branch.id) {
-                  @if (branch.id !== loan.servicingBranchId) {
-                    <option [value]="branch.id">{{ branch.name }}</option>
-                  }
-                }
-              </select>
-            </label>
-            <label>Motivo
-              <input [(ngModel)]="transferReason" maxlength="500"
-                placeholder="Explica por qué se transfiere">
-            </label>
-            <button class="button secondary" [disabled]="transferringBranch"
-              (click)="transferBranch()">
-              {{ transferringBranch ? 'Transfiriendo…' : 'Transferir cartera' }}
-            </button>
-          </div>
-        }
-      </section>
-
-      <!--
-        Saldo, próxima cuota, mora y avance antes que nada: es lo que
-        contesta "¿cómo va este préstamo?" sin bajar a la amortización.
-      -->
+      <!-- 2. Cómo va: saldo, próxima cuota, vencido, mora y avance (o lo pactado, si aún no se desembolsa). -->
       <app-loan-overview-panel [loan]="loan" />
 
+      <!-- 3. Lo que se hace a menudo, siempre a mano. Cobrar ya es el botón principal de la cabecera. -->
       <app-quick-actions [actions]="quickActions"
         label="Acciones rápidas del préstamo" />
 
-      <app-loan-summary [loan]="loan" />
-      <app-loan-history [loan]="loan" />
-
       <!--
-        Historia completa: pagos, gestiones, promesas, documentos,
-        aprobaciones, desembolsos y cambios de responsable, reunidos desde
-        sus propias tablas. Sustituye al historial suelto de oficiales, que
-        era una porción de esto mismo.
+        4. El resto del expediente, por pestañas. Solo se monta la pestaña abierta: cronograma, débitos y actividad
+        se consultan al abrirlas. La pestaña viaja en la URL (?vista=), así «Ver amortización» y «Contrato» llevan
+        a su sitio y la vista se puede compartir.
       -->
-      <app-entity-timeline entityKind="LOAN" [entityId]="loan.id" />
+      <nav class="workspace-navigation loan-tabs" aria-label="Secciones del préstamo" role="tablist"
+        (keydown)="onTabKeydown($event)">
+        @for (item of tabs; track item.id) {
+          <button type="button" role="tab" [id]="'loan-tab-' + item.id" [attr.aria-controls]="'loan-panel-' + item.id"
+            [attr.aria-selected]="tab === item.id" [attr.tabindex]="tab === item.id ? 0 : -1"
+            [class.active]="tab === item.id" (click)="selectTab(item.id)">
+            <strong>{{ item.label }}@if (item.count) { <span class="tab-count">{{ item.count }}</span> }@if (item.pending) { <span class="tab-pending" aria-hidden="true"></span> }</strong>
+            <small>{{ item.hint }}</small>
+          </button>
+        }
+      </nav>
 
-      <app-amortization-schedule
-        [loanId]="loan.id"
-        [currency]="loan.currency" />
+      <div class="loan-panel" role="tabpanel" [id]="'loan-panel-' + tab" [attr.aria-labelledby]="'loan-tab-' + tab"
+        tabindex="-1">
+        @switch (tab) {
+          @case ('resumen') {
+            <app-loan-summary [loan]="loan" />
+          }
+          @case ('pagos') {
+            <app-loan-history [loan]="loan" />
+            @if (canViewAutoDebit) {
+              <app-autodebit-mandates [loanId]="loan.id" />
+            }
+          }
+          @case ('cronograma') {
+            <app-amortization-schedule
+              [loanId]="loan.id"
+              [currency]="loan.currency" />
+          }
+          @case ('documentos') {
+            <app-loan-documents
+              [loanStatus]="loan.status"
+              [contracts]="contracts"
+              [documents]="documents"
+              [canManage]="canManageContracts"
+              [hasContractTemplate]="hasContractTemplate"
+              [canArchive]="canArchiveContracts"
+              [(documentType)]="documentType"
+              [(documentTitle)]="documentTitle"
+              [documentFile]="documentFile"
+              [uploadingDocument]="uploadingDocument"
+              (generateRequested)="generateContract()"
+              (contractFileRequested)="contractPdf($event.contract, $event.download)"
+              (contractPrintRequested)="printContract($event)"
+              (signedFileRequested)="signedContractCopy($event.contract, $event.download)"
+              (signRequested)="openSign($event)"
+              (signedCopySelected)="uploadSignedCopy($event.contract, $event.event)"
+              (archiveRequested)="openArchive($event.kind, $event.id, $event.label)"
+              (supportingFileSelected)="selectSupportingDocument($event)"
+              (supportingFileCleared)="discardAttachment()"
+              (supportingUploadRequested)="uploadSupportingDocument()"
+              (documentFileRequested)="openLoanDocument($event.document, $event.download)"
+              (documentPrintRequested)="printLoanDocument($event)" />
+          }
+          @case ('actividad') {
+            <!--
+              Historia completa: pagos, gestiones, promesas, documentos, aprobaciones, desembolsos y cambios de
+              responsable, reunidos desde sus propias tablas.
+            -->
+            <app-entity-timeline entityKind="LOAN" [entityId]="loan.id" />
+            @if (canViewAudit) {
+              <app-loan-audit
+                [events]="auditEvents"
+                [total]="auditTotal"
+                [page]="auditPage"
+                [totalPages]="auditTotalPages"
+                (pageChange)="loadAuditPage($event)" />
+            }
+          }
+          @case ('administracion') {
+            <section class="surface admin-panel" aria-labelledby="loan-branches-title">
+              <div class="surface-header">
+                <div><h2 id="loan-branches-title">Sucursales del préstamo</h2><p>Dónde se originó y quién lo administra hoy</p></div>
+                @if (canTransferBranch) {
+                  <button type="button" class="button secondary" (click)="openTransfer($event)">Transferir a otra sucursal</button>
+                }
+              </div>
+              <dl class="branch-facts">
+                <div>
+                  <dt>Sucursal de origen</dt>
+                  <dd>{{ loan.originBranchName || 'Sucursal principal' }}</dd>
+                  <dd class="note">Origen histórico del crédito. No cambia.</dd>
+                </div>
+                <div>
+                  <dt>Sucursal administradora</dt>
+                  <dd>{{ loan.servicingBranchName || 'Sucursal principal' }}</dd>
+                  <dd class="note">Administra actualmente esta cartera.</dd>
+                </div>
+              </dl>
+            </section>
+          }
+        }
+      </div>
 
-      @if (canViewAutoDebit) {
-        <app-autodebit-mandates [loanId]="loan.id" />
-      }
-
-      @if (canViewContracts) {
-        <app-loan-documents
-          [loanStatus]="loan.status"
-          [contracts]="contracts"
-          [documents]="documents"
-          [canManage]="canManageContracts"
-          [hasContractTemplate]="hasContractTemplate"
-          [canArchive]="canArchiveContracts"
-          [(documentType)]="documentType"
-          [(documentTitle)]="documentTitle"
-          [documentFile]="documentFile"
-          [uploadingDocument]="uploadingDocument"
-          (generateRequested)="generateContract()"
-          (contractFileRequested)="contractPdf($event.contract, $event.download)"
-          (contractPrintRequested)="printContract($event)"
-          (signedFileRequested)="signedContractCopy($event.contract, $event.download)"
-          (signRequested)="openSign($event)"
-          (signedCopySelected)="uploadSignedCopy($event.contract, $event.event)"
-          (archiveRequested)="openArchive($event.kind, $event.id, $event.label)"
-          (supportingFileSelected)="selectSupportingDocument($event)"
-          (supportingUploadRequested)="uploadSupportingDocument()"
-          (documentFileRequested)="openLoanDocument($event.document, $event.download)"
-          (documentPrintRequested)="printLoanDocument($event)" />
-      }
-
-      @if (canViewAudit) {
-        <app-loan-audit
-          [events]="auditEvents"
-          [total]="auditTotal"
-          [page]="auditPage"
-          [totalPages]="auditTotalPages"
-          (pageChange)="loadAuditPage($event)" />
+      @if (transferOpen) {
+        <app-loan-branch-transfer-dialog
+          [branches]="branches"
+          [currentBranchId]="loan.servicingBranchId"
+          [currentBranchName]="loan.servicingBranchName || 'Sucursal principal'"
+          [transferring]="transferringBranch"
+          (closeRequested)="closeTransfer()"
+          (submitted)="transferBranch($event)" />
       }
 
       @if (actionMode) {

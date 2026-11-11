@@ -850,6 +850,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   min-height: 0;
   overflow-y: auto;
   align-content: start;
+  /*
+    El bloque es a la vez la rejilla y el contenedor que se desplaza, con alto
+    limitado por la ventana. Con filas `auto`, el navegador las encogía hasta el
+    mínimo de cada campo: 0 para una lista con su propio scroll (los resultados
+    de búsqueda de préstamos quedaban en 12px) y el `min-height` declarado para
+    los demás (el texto de «Fecha del cobro» se salía de su caja). Cada fila
+    mide lo que su contenido, y lo que sobra se desplaza.
+  */
+  grid-auto-rows: max-content;
 }
 .modal-backdrop.form-modal :is(.modal-actions, .modal-footer) {
   flex: 0 0 auto;
@@ -877,6 +886,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   min-height: 0;
   overflow-y: auto;
   align-content: start;
+  grid-auto-rows: max-content;
 }
 
 .modal { width: min(100%, 620px); max-height: min(90vh, 800px); overflow: auto; background: var(--bg-neutral-surface); border-radius: 18px; box-shadow: 0 30px 80px rgba(5, 14, 9, .25); }
@@ -952,7 +962,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 */
 .modal-body { display: grid; gap: 15px; padding: 22px 26px; }
 .modal-body > .form-grid { padding: 0; }
-.modal-backdrop.form-modal .modal-body.panel-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; }
+.modal-backdrop.form-modal .modal-body.panel-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; grid-auto-rows: max-content; }
 .modal-actions, .modal-footer {
   position: sticky;
   bottom: 0;

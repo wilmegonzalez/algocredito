@@ -1,0 +1,73 @@
+/* Supervisión de funciones: mismos controles de filtro que Auditoría, para que se lean como una misma familia. */
+:host { display: block; }
+
+.sod-policy { display: flex; gap: 9px; align-items: flex-start; margin: 0 0 14px; padding: 11px 14px; border: 1px solid var(--border-accent-soft); border-radius: 11px; background: var(--bg-accent-subtle); color: var(--text-accent-deep); font-size: 12px; line-height: 1.5; }
+.sod-policy lucide-icon { flex: 0 0 auto; margin-top: 2px; }
+.sod-omitted { margin: 0 0 14px; color: var(--text-neutral-muted); font-size: 12px; }
+
+.filters { margin-bottom: 14px; padding: 13px; }
+/* Flexible y no rejilla fija: la sucursal solo aparece con varias sucursales, y una rejilla de columnas contadas
+   dejaba las acciones en una columna estrecha, con un botón encima del otro. */
+.filters form { display: flex; flex-wrap: wrap; gap: 9px; align-items: flex-end; }
+.filters label { display: grid; gap: 6px; flex: 1 1 128px; min-width: 0; color: var(--text-neutral-muted); font-size: 11px; font-weight: 800; }
+.filters label.sod-search { flex: 2 1 220px; }
+.filters input, .filters select { width: 100%; min-width: 0; height: 39px; border: 1px solid var(--border-neutral-border); border-radius: 9px; background: var(--bg-neutral-surface); color: var(--text-accent-strong); padding: 0 10px; outline: 0; font-size: 12px; }
+.filters input:focus, .filters select:focus { border-color: var(--border-accent-muted); box-shadow: 0 0 0 3px rgba(64, 182, 112, .1); }
+.filters .form-error { margin: 10px 0 0; }
+.filter-actions { display: flex; flex: 0 0 auto; gap: 8px; justify-content: flex-end; margin-left: auto; }
+.sod-search { position: relative; }
+.sod-search lucide-icon { position: absolute; left: 11px; bottom: 12px; z-index: 1; color: var(--text-neutral-muted); }
+.sod-search input { padding-left: 34px; }
+
+.sod-summary { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.sod-card { display: grid; gap: 10px; padding: 13px 14px; border: 1px solid var(--border); border-radius: 13px; background: var(--bg-neutral-surface); min-width: 0; }
+.sod-card.selected { border-color: var(--border-accent-border); background: var(--bg-accent-subtle); }
+.sod-card-main { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'title total' 'hint total'; gap: 3px 10px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.sod-card-main strong { grid-area: title; font-size: 13px; color: var(--text-neutral-strong); }
+.sod-card-main small { grid-area: hint; color: var(--text-neutral-muted); font-size: 11px; line-height: 1.35; }
+.sod-card-total { grid-area: total; align-self: center; font: 700 19px var(--font-display); color: var(--text-accent-strong); font-variant-numeric: tabular-nums; }
+.sod-card-main:focus-visible, .sod-card-split button:focus-visible { outline: 2px solid var(--border-accent-border); outline-offset: 2px; border-radius: 6px; }
+.sod-card-split { display: flex; flex-wrap: wrap; gap: 6px; }
+.sod-card-split button { display: inline-flex; gap: 4px; align-items: baseline; min-height: 30px; padding: 4px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-neutral-surface); color: var(--text-neutral-strong); font-size: 12px; font-weight: 700; cursor: pointer; font-variant-numeric: tabular-nums; }
+.sod-card-split button span { font-weight: 500; color: var(--text-neutral-muted); }
+.sod-card-empty { color: var(--text-neutral-muted); font-size: 11px; }
+.sod-card-split .tone-warning { border-color: var(--border-warning-soft, var(--border)); background: var(--bg-warning-subtle); }
+.sod-card-split .tone-positive { background: var(--bg-accent-subtle); }
+
+.sod-table td { vertical-align: top; }
+.sod-table td.control { min-width: 170px; color: var(--text-neutral-strong); font-size: 12px; font-weight: 600; }
+.sod-table td.operation strong { display: block; font-size: 12px; color: var(--text-neutral-strong); overflow-wrap: anywhere; }
+.sod-table td.operation small { display: block; margin-top: 3px; color: var(--text-neutral-muted); font-size: 11px; }
+.sod-table td.steps { min-width: 220px; }
+.sod-table td.steps span { display: block; font-size: 12px; line-height: 1.5; color: var(--text-neutral-strong); }
+.sod-table td.steps b { color: var(--text-neutral-muted); font-weight: 700; }
+.table-wrap.is-refreshing { opacity: .6; transition: opacity .15s ease; }
+
+.sod-modal { max-width: 620px; }
+.sod-detail { display: grid; gap: 16px; padding: 18px 24px; }
+.sod-verdict { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 11px; background: var(--bg-neutral-surface); }
+.sod-verdict p { margin: 0; color: var(--text-neutral-muted); font-size: 12px; line-height: 1.5; }
+.sod-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.sod-steps li { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; counter-increment: step; }
+.sod-steps li::before { content: counter(step); grid-row: span 3; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--bg-accent-subtle); color: var(--text-accent-strong); font-size: 12px; font-weight: 700; }
+.sod-steps strong { font-size: 13px; color: var(--text-neutral-strong); }
+.sod-steps span { font-size: 13px; color: var(--text-neutral-strong); overflow-wrap: anywhere; }
+.sod-steps small { font-size: 11px; color: var(--text-neutral-muted); }
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0; }
+.detail-grid div { display: grid; gap: 4px; min-width: 0; }
+.detail-grid dt { font-size: 11px; letter-spacing: .09em; font-weight: 800; color: var(--text-neutral-muted); text-transform: uppercase; }
+.detail-grid dd { margin: 0; font-size: 13px; color: var(--text-neutral-strong); overflow-wrap: anywhere; }
+.detail-grid .mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+
+@media (max-width: 700px) {
+  .filters label { flex-basis: calc(50% - 5px); }
+  .filters label.sod-search, .filter-actions { flex-basis: 100%; }
+  /* En un teléfono el resumen no puede empujar la lista ocho tarjetas abajo: dos columnas y sin la explicación. */
+  .sod-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .sod-card { padding: 10px 11px; gap: 7px; }
+  .sod-card-main { grid-template-areas: 'title total'; }
+  .sod-card-main small { display: none; }
+  .sod-card-main strong { font-size: 12px; }
+  .sod-card-total { font-size: 16px; }
+  .sod-card-split button { min-height: 26px; padding: 2px 7px; font-size: 11px; }
+}

@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
   "target": {
-    "baselineVersion": 186,
-    "schemaSha256": "31157b865f8fa73813aa246db7af73ef3529417455823cf14cca4b9624170d20",
-    "dataSha256": "c6bf550199b8d277aaf2e26e98bc07a6d40051def993c520a58d391429b9c319"
+    "baselineVersion": 190,
+    "schemaSha256": "d88003cdb5dd5a5a40f3af8d3a1e1659a76dc984493d7461c7077284a7ecf0d3",
+    "dataSha256": "5f358b845a9b0fed617f77f56f89cdf29735d61617bcdd012b1e5310a439e213"
   },
-  "assessedAt": "2026-11-03",
+  "assessedAt": "2026-11-11",
   "validationCandidates": [
     140,
     141,
@@ -52,7 +52,11 @@
     183,
     184,
     185,
-    186
+    186,
+    187,
+    188,
+    189,
+    190
   ],
   "baselines": {
     "91": {
@@ -248,172 +252,172 @@
     "140": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "141": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "142": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "143": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "144": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "145": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "146": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "147": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "148": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "149": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "150": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "151": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "152": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "153": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "154": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "155": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "156": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "157": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "158": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "159": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "160": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "161": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "162": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "163": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "164": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "165": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "166": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "167": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "168": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "169": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "170": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "171": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "172": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "173": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "174": {
       "reconstruction": "NOT VERIFIED",
@@ -423,27 +427,27 @@
     "175": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "176": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "177": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "178": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "179": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
+      "reason": "Executed original archive\u2192180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31."
     },
     "180": {
       "reconstruction": "PASS",
@@ -473,12 +477,32 @@
     "185": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Canonical185 build/restore, official184→185 and185→185 with historical data, nonowner runtime/RLS, idempotence and all negative guards PASS in disposable PG17,2026-11-02."
+      "reason": "Canonical185 build/restore, official184\u2192185 and185\u2192185 with historical data, nonowner runtime/RLS, idempotence and all negative guards PASS in disposable PG17,2026-11-02."
     },
     "186": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Canonical186 build/restore, official185→186 and186→186 with historical data, nonowner runtime/RLS, idempotence and negative guards PASS in disposable PG17,2026-11-03."
+      "reason": "Canonical186 build/restore, official185\u2192186 and186\u2192186 with historical data, nonowner runtime/RLS, idempotence and negative guards PASS in disposable PG17,2026-11-03."
+    },
+    "187": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical187 build/restore, official186\u2192187 and187\u2192187 with historical data, nonowner runtime/RLS, idempotence and negative guards PASS in disposable PG17,2026-11-10."
+    },
+    "188": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical188 build/restore, official187\u2192188 and188\u2192188 with historical data, nonowner runtime/RLS, idempotence and negative guards PASS in disposable PG17,2026-11-10."
+    },
+    "189": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical189 build/restore, official188\u2192189 and189\u2192189 with historical data, nonowner runtime/RLS, idempotence and negative guards PASS in disposable PG17,2026-11-10."
+    },
+    "190": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical190 history build/restore and official current-baseline route, matrix, runtime/RLS and idempotency PASS."
     }
   },
   "historyRoutes": {
@@ -514,11 +538,15 @@
     "183": "PASS",
     "184": "PASS",
     "185": "PASS",
-    "186": "PASS"
+    "186": "PASS",
+    "187": "PASS",
+    "188": "PASS",
+    "189": "PASS",
+    "190": "PASS"
   },
   "freshInstall": "PASS",
-  "evidence": "deployment/reports/baseline-compatibility-evidence-v186.json",
-  "migrationInventorySha256": "9db262764af6b7da384a2d61974df1888d46df9ee3a3f08327a7a58f29b9ae7d",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v190.json",
+  "migrationInventorySha256": "7a4fe7910b58ead076cb1aab29f33ffd0a4f666053e6bfbfc15bbb8e6d1c1182",
   "evidenceTests": [
     "deployment/tests/baseline-compatibility.test.sh",
     "deployment/tests/fresh-install.test.sh",
@@ -529,8 +557,11 @@
     "deployment/tests/upgrade-178-179-independent-admin.test.sh",
     "deployment/tests/admin-history-prefix-upgrades.test.sh",
     "deployment/tests/upgrade-179-180-savings-eligibility.test.sh",
-    "deployment/tests/upgrade-185-186-client-communications.test.sh"
+    "deployment/tests/upgrade-185-186-client-communications.test.sh",
+    "deployment/tests/upgrade-186-187-customer-account-closings.test.sh",
+    "deployment/tests/upgrade-187-188-customer-account-fees.test.sh",
+    "deployment/tests/upgrade-188-189-customer-account-bank-deposits.test.sh"
   ],
-  "freshInstallEvidence": "Canonical186 build/restore; official fresh install and185→186 proof recorded. Earlier routes composed through immutable185, no rerun claimed.",
-  "historyEvidence": "deployment/reports/history-compatibility-evidence-v186.json"
+  "freshInstallEvidence": "Canonical190 build/restore, official fresh-install190 and migration-matrix190 PASS; logs artifacts/bank-statement-assistance.",
+  "historyEvidence": "deployment/reports/history-compatibility-evidence-v190.json"
 }

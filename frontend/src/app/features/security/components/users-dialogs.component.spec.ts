@@ -1,3 +1,4 @@
+import { SessionService } from '../../../core/session.service';
 import { fakeAsync, flushMicrotasks, TestBed } from '@angular/core/testing';
 import type { NgForm } from '@angular/forms';
 import { of } from 'rxjs';
@@ -54,8 +55,23 @@ function validForm(): NgForm {
 describe('TeamMemberProfileDialogComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [TeamMemberProfileDialogComponent]
+      imports: [TeamMemberProfileDialogComponent],
+      providers: [
+        {provide: SecurityApiService, useValue: {users: () => of([member]), roles: () => of({roles: []})}},
+        {provide: SessionService, useValue: {hasPermission: (p: string) => p === 'team.view', session: () => null}},
+        {provide: ConfirmationService, useValue: {ask: async () => false}},
+        {provide: ToastService, useValue: {success: () => undefined}}
+      ]
     }).compileComponents();
+  });
+
+  it('el perfil conserva la función real sin Caja y no la confunde con una asignación', () => {
+    const fixture=TestBed.createComponent(TeamMemberProfileDialogComponent);
+    fixture.componentRef.setInput('member',{...member,operationalType:'BUSINESS_OFFICER'});
+    fixture.componentRef.setInput('cashModuleEnabled',false);fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Oficial de negocios');
+    expect(fixture.nativeElement.textContent).toContain('Función de cartera');
+    expect(fixture.nativeElement.textContent).not.toContain('Sin asignación operativa activa en Caja');
   });
 
   it('presenta identidad y emite acciones sin decidir permisos', () => {

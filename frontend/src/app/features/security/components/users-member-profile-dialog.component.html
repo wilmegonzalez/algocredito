@@ -6,18 +6,18 @@
         <h2 id="member-profile-title">{{ member.name }}</h2>
         <p>{{ member.email }} · {{ member.roleName }}</p>
       </div>
-      <button class="close-button" type="button" (click)="closeDialog.emit()"
+      <button class="close-button" type="button" (click)="close()" [disabled]="membershipPending"
         aria-label="Cerrar perfil del usuario">
         <lucide-icon [img]="icons.X" [size]="18" />
       </button>
     </div>
     <nav class="member-tabs segmented-control" aria-label="Secciones del usuario" role="tablist">
-      <button type="button" role="tab" [attr.aria-selected]="tab === 'profile'"
+      <button type="button" role="tab" [disabled]="membershipPending" [attr.aria-selected]="tab === 'profile'"
         [class.active]="tab === 'profile'" (click)="tab = 'profile'">
         <lucide-icon [img]="icons.UserRound" [size]="16" /> Perfil
       </button>
       @if (canViewAudit) {
-        <button type="button" role="tab" [attr.aria-selected]="tab === 'audit'"
+        <button type="button" role="tab" [disabled]="membershipPending" [attr.aria-selected]="tab === 'audit'"
           [class.active]="tab === 'audit'" (click)="tab = 'audit'">
           <lucide-icon [img]="icons.History" [size]="16" /> Auditoría
         </button>
@@ -25,12 +25,16 @@
     </nav>
     @if (tab === 'profile') {
       <div class="profile-sections">
-        @if (cashModuleEnabled) {
+        <section class="profile-section"><app-role-memberships [member]="member" (changed)="membershipsChanged.emit($event)" (pending)="membershipPending = $event" /></section>
         <section class="profile-section">
           <h3 class="section-title">Información operativa</h3>
           <div class="profile-detail-grid">
-            <article><small>TIPO DE USUARIO</small><strong>{{ operationalTypeLabel(member.operationalType) }}</strong></article>
-            @if (operationalLoading) {
+            <article><small>FUNCIÓN OPERATIVA</small><strong>{{ operationalTypeLabel(member.operationalType) }}</strong></article>
+            @if(!cashModuleEnabled && (member.operationalType === 'CASHIER' || member.operationalType === 'CASH_OFFICER')){
+              <article class="full"><strong>El módulo de Caja está deshabilitado.</strong><small>La función registrada se conserva; no habilita operaciones de Caja.</small></article>
+            } @else if(member.operationalType === 'GENERAL' || member.operationalType === 'BUSINESS_OFFICER'){
+              <article class="full"><strong>{{member.operationalType === 'BUSINESS_OFFICER' ? 'Función de cartera; no es una asignación de Caja.' : 'Sin función especializada.'}}</strong></article>
+            } @else if (operationalLoading) {
               <article class="full"><div class="skeleton" style="height:52px"></div></article>
             } @else if (operationalError) {
               <article class="full"><small>ASIGNACIÓN</small><strong class="operational-error">{{ operationalError }}</strong></article>
@@ -59,7 +63,6 @@
             }
           </div>
         </section>
-        }
 
         <section class="profile-section">
           <h3 class="section-title">Seguridad y accesos</h3>

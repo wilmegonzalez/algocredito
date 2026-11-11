@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { NumberingModule } from '../numbering/numbering.rules.js';
+import { ACCOUNT_ACTIVITY_STATES } from './account-dormancy.js';
 
 /**
  * Cuentas de Clientes, fase 1 (schema 160).
@@ -114,6 +115,15 @@ export const productCreateSchema = z.object({
   version: productVersionSchema
 }).strict();
 
+/**
+ * Publicación de una versión nueva. `expectedVersion` es la versión vigente desde la que se preparó el cambio:
+ * si otra persona publicó antes, la publicación se rechaza en lugar de pisar su versión con datos viejos.
+ * Opcional para no romper integraciones que publican sin él.
+ */
+export const productVersionPublishSchema = z.object({
+  expectedVersion: z.number().refine(Number.isInteger, 'Expected integer, received float').min(1).optional()
+}).passthrough();
+
 export const productStatusSchema = z.object({
   status: z.enum(['ACTIVE', 'INACTIVE']),
   reason
@@ -142,9 +152,16 @@ export const accountListSchema = z.object({
   productId: z.string().guid('Invalid uuid').optional(),
   clientId: z.string().guid('Invalid uuid').optional(),
   search: z.string().trim().max(60).optional(),
+  /** Inactividad calculada (account-dormancy): ACTIVE es «al día», no el estado de la cuenta. */
+  activity: z.enum(ACCOUNT_ACTIVITY_STATES).optional(),
   page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(10_000).default(1),
   pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100).default(25)
 }).strict();
+
+/** Mismos filtros que el listado, sin paginación: totales y exportación abarcan todo el resultado. */
+export const accountReportSchema = accountListSchema.omit({ page: true, pageSize: true }).strict();
+/** Tope de filas de un archivo; por encima se pide acotar, no se recorta en silencio. */
+export const ACCOUNT_EXPORT_MAX_ROWS = 5000;
 
 export const terminologySchema = z.object({
   labels: z.partialRecord(z.enum(TERM_KEYS), z.string().trim().min(1).max(40)

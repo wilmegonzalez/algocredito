@@ -447,6 +447,7 @@
     [branchId]="workflow.detail.session.branchId"
     [currency]="workflow.detail.session.currency"
     [correctionOnly]="workflow.movementCorrectionOnly"
+    [canAdjust]="workflow.canFormalAdjustDetail"
     (closed)="workflow.showMovement = false"
     (submitted)="saveMovement($event)"
     (evidenceSelected)="workflow.uploadMovementEvidence($event)"

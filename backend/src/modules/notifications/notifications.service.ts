@@ -29,7 +29,8 @@ const resourcePermission: Record<string, string> = {
   payment: 'payments.view',
   profile: 'notifications.view',
   operational_alert: 'organization.view',
-  account_autodebit_alert: 'accounts.view'
+  account_autodebit_alert: 'accounts.view',
+  customer_account: 'accounts.view'
 };
 
 export const getNotifications: RequestHandler = async (req, res, next) => {

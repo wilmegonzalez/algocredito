@@ -28,6 +28,7 @@ no se listan aquí.
 | `CASH_ADDITIONAL_FUND_REQUIRES_DELIVERY` | 409 | Esta caja está asignada a un cajero. El oficial debe registrar una entrega de fondo con sus denominaciones para que el cajero confirme la recepción. |
 | `CASH_ADDITIONAL_FUND_REQUIRES_OFFICER` | 403 | Solo el oficial de caja puede entregar fondos adicionales durante la jornada. |
 | `CASH_ADJUSTMENT_DENIED` | 403 | No tienes permiso para registrar ajustes formales. |
+| `CASH_ADJUSTMENT_SELF_DENIED` | 403 | No puedes ajustar formalmente la caja de la que eres responsable: lo hace otra persona con permiso. |
 | `CASH_CLOSURE_EVIDENCE_INVALID` | 409 | Una evidencia del cierre no existe o pertenece a otra jornada. |
 | `CASH_CLOSURE_NOT_FOUND` | 409 | La jornada no tiene una declaración de cierre para cerrar directamente. |
 | `CASH_CURRENCY_REQUIRED` | 400 | Indica una moneda válida de tres letras. |

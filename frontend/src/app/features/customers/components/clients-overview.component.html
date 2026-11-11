@@ -174,7 +174,7 @@
                   @if (canAssign) {
                     <select
                       #assignmentSelect
-                      class="assignment-select"
+                      class="assignment-select row-select"
                       [attr.aria-label]="'Asignar responsable a ' + fullName(client)"
                       [ngModel]="client.assignedToId || ''"
                       (ngModelChange)="assign(client, $event, assignmentSelect)"

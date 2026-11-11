@@ -1,0 +1,99 @@
+@if (!hidden) {
+  <section class="surface" aria-labelledby="fees-title" data-testid="account-fees">
+    <div class="surface-header">
+      <div><h2 id="fees-title"><lucide-icon [img]="icons.Receipt" [size]="16" aria-hidden="true" /> Comisiones de mantenimiento</h2>
+        <p>El proceso automático las registra al cerrar cada mes; ninguna pantalla las cobra.</p></div>
+    </div>
+    @if (error) { <p class="notice error inner" role="alert">{{ error }}</p> }
+    @if (loading && !view) { <p class="empty" role="status">Consultando comisiones…</p> }
+
+    @if (view; as v) {
+      <div class="terms" data-testid="fees-terms">
+        @if (v.terms; as t) {
+          @if (t.monthlyFee !== '0.00') {
+            <span>Comisión vigente <strong>{{ money(t.monthlyFee) }} al mes</strong></span>
+            <span>@if (t.waiverBalance) { Exenta si el saldo al cierre del mes llega a <strong>{{ money(t.waiverBalance) }}</strong> } @else { Sin exención por saldo }</span>
+          } @else { <span>El producto dejó de cobrar comisión.</span> }
+        } @else { <span>El producto no cobra comisión este mes.</span> }
+      </div>
+
+      @for (doc of vouchers; track doc.voucherNumber) {
+        <article class="voucher" [attr.aria-labelledby]="'fee-voucher-' + doc.voucherNumber" data-testid="fee-voucher">
+          <header>
+            <h3 [id]="'fee-voucher-' + doc.voucherNumber"><lucide-icon [img]="icons.Receipt" [size]="16" aria-hidden="true" />
+              {{ doc.documentType === 'ACCOUNT_FEE_CHARGE' ? 'Comprobante de comisión' : 'Comprobante de devolución de comisión' }}
+              {{ doc.snapshot.voucherNumber }}</h3>
+            <span>{{ doc.snapshot.company.name }}</span>
+          </header>
+          <dl>
+            <div><dt>Cuenta</dt><dd>{{ doc.snapshot.account.accountNumber }} · {{ doc.snapshot.account.holderName }}</dd></div>
+            <div><dt>Producto</dt><dd>{{ doc.snapshot.account.productName }}</dd></div>
+            @if (doc.snapshot.period; as p) {
+              <div><dt>Mes</dt><dd>{{ date(p.start) }}@if (p.end) { a {{ date(p.end) }} }</dd></div>
+            }
+            <div><dt>Importe</dt><dd><strong data-testid="fee-voucher-amount">{{ money(doc.snapshot.amount) }} {{ doc.snapshot.currency }}</strong></dd></div>
+            <div><dt>Saldo después</dt><dd>{{ money(doc.snapshot.account.ledgerBalanceAfter) }}</dd></div>
+            <div><dt>Fecha operativa</dt><dd>{{ date(doc.snapshot.operationalDate) }}</dd></div>
+            @if (doc.snapshot.journalEntryNumber) { <div><dt>Asiento</dt><dd>{{ doc.snapshot.journalEntryNumber }}</dd></div> }
+            <div><dt>Sucursal</dt><dd>{{ doc.snapshot.branch.name }}</dd></div>
+            @if (doc.snapshot.operator; as o) { <div><dt>Registrado por</dt><dd>{{ o.automatic ? 'Proceso automático' : o.name }}</dd></div> }
+            @if (doc.snapshot.fiscal) { <div><dt>Tratamiento fiscal</dt><dd>{{ doc.snapshot.fiscal }}</dd></div> }
+            @if (doc.snapshot.originalVoucherNumber) { <div><dt>Comisión original</dt><dd>{{ doc.snapshot.originalVoucherNumber }}</dd></div> }
+            @if (doc.snapshot.reason) { <div><dt>Motivo de la devolución</dt><dd>{{ doc.snapshot.reason }}</dd></div> }
+          </dl>
+        </article>
+      }
+      @if (vouchers.length) {
+        <div class="action-row no-print voucher-actions">
+          <button type="button" class="button secondary small" (click)="vouchers = []">Cerrar</button>
+          <button type="button" class="button primary small" (click)="print()"><lucide-icon [img]="icons.Printer" [size]="14" aria-hidden="true" /> Imprimir</button>
+        </div>
+      }
+
+      @if (v.items.length) {
+        <div class="table-wrap">
+          <table class="data-table" data-testid="fees-table">
+            <thead><tr><th>Mes</th><th>Estado</th><th>Comprobante</th><th class="amount">Importe</th><th></th></tr></thead>
+            <tbody>
+              @for (item of v.items; track item.id) {
+                <tr data-testid="fee-row">
+                  <td>{{ period(item) }}<small>Saldo al cierre {{ money(item.closingBalance) }} · comisión {{ money(item.fee) }}</small></td>
+                  <td><app-status-badge [label]="statusLabels[item.status]" [tone]="tone(item.status)" />
+                    @if (item.refundStatus && item.refundStatus !== 'EXECUTED') { <small>{{ refundLabels[item.refundStatus] }}</small> }
+                    @if (item.capabilities.selfDecisionBlocked) { <small>Pediste la devolución: la decide otra persona.</small> }</td>
+                  <td>{{ item.voucherNumber || '—' }}@if (item.refundVoucherNumber) { <small>{{ item.refundVoucherNumber }}</small> }</td>
+                  <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
+                  <td class="actions">
+                    @if (item.voucherNumber) {
+                      <button type="button" class="button ghost small" (click)="openVoucher(item)" data-testid="fee-reprint">Comprobante</button>
+                    }
+                    @if (item.capabilities.canRequestRefund) {
+                      <button type="button" class="button ghost small" [disabled]="busy" (click)="requestRefund(item)" data-testid="fee-refund">
+                        <lucide-icon [img]="icons.Undo" [size]="14" aria-hidden="true" /> Devolver</button>
+                    }
+                    @if (item.capabilities.canDecideRefund) {
+                      <button type="button" class="button secondary small" [disabled]="busy" (click)="decideRefund(item, 'approve')" data-testid="fee-refund-approve">Aprobar devolución</button>
+                      <button type="button" class="button ghost small" [disabled]="busy" (click)="decideRefund(item, 'reject')">Rechazar</button>
+                    }
+                    @if (item.capabilities.canCancelRefund) {
+                      <button type="button" class="button ghost small" [disabled]="busy" (click)="decideRefund(item, 'cancel')">Cancelar devolución</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (lastPage > 1) {
+          <div class="pager">
+            <button type="button" class="button ghost small" [disabled]="loading || page <= 1" (click)="go(-1)">Anterior</button>
+            <span>Página {{ page }} de {{ lastPage }}</span>
+            <button type="button" class="button ghost small" [disabled]="loading || page >= lastPage" (click)="go(1)">Siguiente</button>
+          </div>
+        }
+      } @else {
+        <p class="empty">Todavía no hay meses cerrados con comisión.</p>
+      }
+    }
+  </section>
+}

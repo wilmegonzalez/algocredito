@@ -23,24 +23,19 @@
       <div class="receipt-loading">Cargando recibo…</div>
     } @else if (error) {
       <div class="form-error receipt-error" role="alert">{{ error }}</div>
-    } @else if (documentUrl) {
+    } @else if (documentHtml) {
       <!--
-        El mismo documento que se imprime y se descarga.
-        
-        `allow-same-origin` es imprescindible, no un permiso de más: un
-        `blob:` pertenece al origen que lo creó, y un `sandbox` vacío da al
-        iframe un origen opaco que no puede leerlo. El resultado era un marco
-        en blanco mientras imprimir y descargar sí funcionaban, porque esos
-        dos no pasan por el iframe.
-        
-        Sigue sin `allow-scripts`, que es lo que importa: sin él no se ejecuta
-        nada dentro del marco. Combinar ambos sería lo peligroso —un documento
-        podría salirse de su propio aislamiento—; por separado, `allow-same-origin`
-        solo permite leer el blob. Tampoco hay formularios, ventanas emergentes
-        ni navegación del documento principal.
+        El mismo documento que se imprime y se descarga, en `srcdoc`: un `blob:`
+        lo bloquea la CSP de producción (`frame-src 'self'`). Sandbox vacío: sin
+        scripts, formularios, ventanas ni acceso al origen de la aplicación.
       -->
       <iframe class="receipt-frame" title="Vista previa del recibo"
-        sandbox="allow-same-origin" [src]="documentUrl"></iframe>
+        sandbox="" [srcdoc]="documentHtml"></iframe>
+    } @else {
+      <!-- Nunca un marco vacío: el cobro ya está registrado y el PDF sigue disponible. -->
+      <div class="form-error receipt-error" role="alert">
+        No pudimos mostrar la vista previa del recibo. El pago está registrado: puedes descargar el PDF o volver a abrir el recibo.
+      </div>
     }
 
     @if (paymentId && !loading && !error) {

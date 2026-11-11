@@ -87,7 +87,7 @@
                     @if (member.roleCode === 'OWNER') {
                       <span class="owner-access">Sin restricciones</span>
                     } @else if (canAssignSchedule(member)) {
-                      <select class="compact-select"
+                      <select class="compact-select row-select"
                         [attr.aria-label]="'Horario de acceso de ' + member.name"
                         [ngModel]="member.accessScheduleId || ''"
                         (ngModelChange)="assignSchedule(member, $event, assignmentSelect)"

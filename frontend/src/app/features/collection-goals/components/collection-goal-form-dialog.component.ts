@@ -1,3 +1,4 @@
+import {AmountInputDirective} from '../../../shared/ui/amount-input.directive';
 import { CurrencyNamePipe } from '../../../shared/format/format.pipes';
 import {
   Component,
@@ -33,7 +34,7 @@ import type {
 @Component({
   selector: 'app-collection-goal-form-dialog',
   standalone: true,
-  imports: [ CurrencyNamePipe,
+  imports: [ AmountInputDirective, CurrencyNamePipe,
     FormsModule,
     IconComponent,
     MonthPickerComponent,

@@ -61,7 +61,7 @@ export const statementListSchema = z.object({
 export type MovementKind = 'DEPOSIT' | 'WITHDRAWAL' | 'DEPOSIT_REVERSAL' | 'WITHDRAWAL_REVERSAL'
   | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'TRANSFER_OUT_REVERSAL' | 'TRANSFER_IN_REVERSAL'
   | 'LOAN_PAYMENT' | 'LOAN_PRINCIPAL_PAYMENT' | 'LOAN_PAYMENT_REVERSAL' | 'INTEREST_CREDIT' | 'INTEREST_REVERSAL'
-  | 'COMPENSATION' | 'OTHER';
+  | 'FEE_CHARGE' | 'FEE_REFUND' | 'BANK_TRANSFER_IN' | 'CHECK_DEPOSIT' | 'BANK_DEPOSIT_REVERSAL' | 'COMPENSATION' | 'OTHER';
 
 export const MOVEMENT_KIND_LABELS: Record<MovementKind, string> = {
   DEPOSIT: 'Depósito en efectivo',
@@ -77,6 +77,11 @@ export const MOVEMENT_KIND_LABELS: Record<MovementKind, string> = {
   LOAN_PAYMENT_REVERSAL: 'Reverso de pago de préstamo',
   INTEREST_CREDIT: 'Intereses acreditados',
   INTEREST_REVERSAL: 'Reverso de intereses',
+  FEE_CHARGE: 'Comisión de mantenimiento',
+  FEE_REFUND: 'Devolución de comisión',
+  BANK_TRANSFER_IN: 'Transferencia bancaria recibida',
+  CHECK_DEPOSIT: 'Depósito de cheque',
+  BANK_DEPOSIT_REVERSAL: 'Reverso de depósito bancario',
   COMPENSATION: 'Compensación',
   OTHER: 'Movimiento'
 };
@@ -97,6 +102,12 @@ export function movementKind(type: string, direction: string, reversalOf: string
   }
   // 173: acreditación de intereses de ahorro; su reverso aprobado la debita.
   if (type === 'INTEREST_CREDIT') return reversalOf ? (direction === 'DEBIT' ? 'INTEREST_REVERSAL' : 'COMPENSATION') : 'INTEREST_CREDIT';
+  // 188: comisión de mantenimiento cobrada; su devolución aprobada la acredita.
+  if (type === 'FEE_DEBIT') return reversalOf ? (direction === 'CREDIT' ? 'FEE_REFUND' : 'COMPENSATION') : 'FEE_CHARGE';
+  // 189: depósito por transferencia bancaria o cheque confirmado; su reverso aprobado lo debita.
+  if (type === 'BANK_TRANSFER_IN' || type === 'CHECK_DEPOSIT') {
+    return reversalOf ? (direction === 'DEBIT' ? 'BANK_DEPOSIT_REVERSAL' : 'COMPENSATION') : type;
+  }
   return reversalOf ? 'COMPENSATION' : 'OTHER';
 }
 

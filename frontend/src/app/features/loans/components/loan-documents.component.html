@@ -89,9 +89,19 @@
       </label>
       <label class="copy-upload">
         <lucide-icon [img]="icons.Upload" [size]="14" />
-        {{ documentFile?.name || 'Seleccionar archivo' }}
-        <input type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="supportingFileSelected.emit($event)">
+        {{ documentFile ? 'Cambiar archivo' : 'Seleccionar archivo' }}
+        <input #supportingInput type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="supportingFileSelected.emit($event)">
       </label>
+      <!--
+        El archivo elegido vive en la ficha, no en este campo: sigue aquí al volver de otra pestaña. Se dice cuál es,
+        que aún no se ha enviado, y se puede quitar.
+      -->
+      @if (documentFile) {
+        <p class="pending-file" role="status" data-testid="pending-attachment">
+          <span><strong>{{ documentFile.name }}</strong> · sin adjuntar todavía</span>
+          <button type="button" class="link-button" (click)="supportingInput.value = ''; supportingFileCleared.emit()">Quitar</button>
+        </p>
+      }
       <button class="button secondary"
         [disabled]="uploadingDocument || !documentFile || documentTitle.trim().length < 3"
         (click)="supportingUploadRequested.emit()">

@@ -11,6 +11,7 @@ import {
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import type { LoanDetail } from '../models/loans.models';
+import type { WorkflowAction } from '../../../shared/ui/workflow-status.component';
 import { isLiveLoanStatus } from '../../../shared/utils/loan-status';
 
 export type LoanHeaderAction = 'EDIT' | 'REJECT' | 'APPROVE' | 'DISBURSE';
@@ -38,6 +39,7 @@ export class LoanDetailHeaderComponent {
   @Input() approvable = false;
   @Input() canDisburse = false;
   @Input() canRegisterPayment = false;
+  @Input() canViewClient = false;
 
   @Output() readonly actionRequested = new EventEmitter<LoanHeaderAction>();
 
@@ -52,6 +54,25 @@ export class LoanDetailHeaderComponent {
       month: 'short',
       year: 'numeric'
     }).format(new Date(`${datePart}T12:00:00`));
+  }
+
+  /** Cobrar es la acción principal de un préstamo vivo con saldo. */
+  get showsPayment(): boolean {
+    return this.canRegisterPayment && isLiveLoanStatus(this.loan.status) && this.loan.balance > 0;
+  }
+
+  /**
+   * La acción del siguiente paso, salvo que ya sea un botón de la cabecera: se explica, no se repite.
+   * Una acción bloqueada sí se enseña, porque dice por qué no procede.
+   */
+  get workflowAction(): WorkflowAction | null {
+    const action = this.workflow.action;
+    if (!action || action.blockedReason) return action;
+    const inHeader = (action.code === 'APPROVE' && this.canApprove && this.approvable)
+      || (action.code === 'DISBURSE' && this.canDisburse && this.loan.status === 'READY_FOR_DISBURSEMENT')
+      || (action.code === 'EDIT' && this.canEdit && this.editable)
+      || (action.route === '/pagos' && this.showsPayment);
+    return inHeader ? null : action;
   }
 
   get workflow(): LoanWorkflowView {

@@ -19,11 +19,14 @@ import { AccountTransferComponent } from '../components/account-transfer.compone
 import { AccountLoanPaymentsComponent } from '../components/account-loan-payments.component';
 import { AutoDebitMandatesComponent } from '../components/autodebit-mandates.component';
 import { AccountInterestComponent } from '../components/account-interest.component';
+import { AccountFeesComponent } from '../components/account-fees.component';
+import { AccountBankDepositsComponent } from '../components/account-bank-deposits.component';
+import { AccountClosingComponent } from '../components/account-closing.component';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { AccountsApi } from '../accounts-api.service';
 import {
-  ACCOUNT_EVENT_LABELS, ACCOUNT_RESTRICTION_LABELS, ACCOUNT_STATUS_LABELS, accountStatusTone, holderName
+  ACCOUNT_EVENT_LABELS, ACCOUNT_RESTRICTION_LABELS, ACCOUNT_STATUS_LABELS, accountStatusTone, formatCalendarDate, holderName
 } from '../accounts.labels';
 import type { AccountRestriction, CustomerAccountDetail } from '../accounts.models';
 
@@ -40,8 +43,8 @@ const ACTION_COPY: Record<Action, { title: string; message: string; confirm: str
 @Component({
   standalone: true,
   imports: [AccountOperationsComponent, CommonModule, FormsModule, RouterLink, IconComponent, StatusBadgeComponent, AccountLedgerComponent, AccountDepositComponent,
-    AccountWithdrawalComponent, AccountTransferComponent, AccountLoanPaymentsComponent, AutoDebitMandatesComponent, AccountInterestComponent,
-    AccountStatementsComponent, ClientEmailPreferenceComponent],
+    AccountWithdrawalComponent, AccountTransferComponent, AccountLoanPaymentsComponent, AutoDebitMandatesComponent, AccountInterestComponent, AccountFeesComponent, AccountBankDepositsComponent,
+    AccountStatementsComponent, ClientEmailPreferenceComponent, AccountClosingComponent],
   templateUrl: './account-detail.page.html',
   styleUrl: './account-detail.page.scss'
 })
@@ -54,6 +57,7 @@ export class AccountDetailPage implements OnInit {
   private readonly destroy = inject(DestroyRef);
   readonly icons = { ArrowLeft, Info, Wallet };
   readonly statusLabels = ACCOUNT_STATUS_LABELS;
+  readonly calendar = formatCalendarDate;
   readonly restrictionLabels = ACCOUNT_RESTRICTION_LABELS;
   readonly restrictions = Object.keys(ACCOUNT_RESTRICTION_LABELS) as AccountRestriction[];
   readonly eventLabels = ACCOUNT_EVENT_LABELS;

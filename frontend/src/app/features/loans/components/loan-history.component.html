@@ -1,7 +1,6 @@
-<div class="detail-grid">
   <section class="surface history">
     <div class="surface-header">
-      <div><h2>Historial dentro del préstamo</h2><p>Cada abono, fecha, recibo y cuota afectada</p></div>
+      <div><h2>Pagos del préstamo</h2><p>Cada abono, fecha, recibo y cuota afectada</p></div>
       <span class="history-count">{{ loan.payments.length }} pago{{ loan.payments.length === 1 ? '' : 's' }}</span>
     </div>
     @if (loan.payments.length) {
@@ -60,18 +59,3 @@
       <app-empty-state [icon]="icons.ReceiptText" title="Este préstamo aún no tiene pagos" message="El primer abono aparecerá aquí con todos sus datos." compact />
     }
   </section>
-
-  <aside class="surface terms">
-    <div class="surface-header"><div><h2>Condiciones</h2><p>Información original del crédito</p></div></div>
-    <div class="term-list">
-      <span><small>CLIENTE</small><strong>{{ loan.clientName }}</strong><em>{{ loan.phone || 'Sin teléfono' }}</em></span>
-      <span><small>CAPITAL</small><strong>{{ money(loan.principal) }}</strong></span>
-      <span><small>INTERÉS ANUAL</small><strong>{{ loan.annualInterestRate | number:'1.0-2' }}%</strong></span>
-      <span><small>INTERÉS TOTAL</small><strong>{{ money(loan.totalInterest) }}</strong></span>
-      <span><small>TOTAL A COBRAR</small><strong>{{ money(loan.totalPayable) }}</strong></span>
-      <span><small>FRECUENCIA</small><strong>{{ frequencyLabel(loan.frequency) }}</strong></span>
-      <span><small>PRIMERA CUOTA</small><strong>{{ dateOnly(loan.firstPaymentDate) }}</strong></span>
-      <span><small>PROPÓSITO</small><strong>{{ loan.purpose || 'No especificado' }}</strong></span>
-    </div>
-  </aside>
-</div>

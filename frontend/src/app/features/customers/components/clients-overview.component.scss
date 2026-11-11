@@ -37,7 +37,8 @@
 
 
 .approval-meta { display: block; margin-top: 5px; color: var(--text-neutral-muted); font-size: 11px; }
-.assignment-select { min-width: 135px; height: 34px; padding: 0 9px; border: 1px solid var(--border-neutral-border); border-radius: 8px; color: var(--text-neutral-strong); background: var(--bg-neutral-surface); font-size: 12px; }
+/* Aspecto de selector por fila: clase compartida `row-select` (shared/styles/_controls.scss). */
+.assignment-select { min-width: 135px; max-width: 100%; }
 .assignment-name { color: var(--text-neutral-muted); font-size: 12px; }
 .archived-toggle { display: flex; align-items: center; gap: 7px; color: var(--text-neutral-muted); font-size: 12px; font-weight: 700; cursor: pointer; }
 .archived-toggle input { width: 15px; height: 15px; accent-color: var(--text-accent-strong); }
@@ -70,6 +71,8 @@
 
 /* Tabla: la vista de partida, para comparar crédito, préstamos y estado. */
 .clients-table .data-table td { vertical-align: middle; }
+/* La tabla ya se desplaza en horizontal: el nombre no se estrecha hasta partirse palabra a palabra. */
+.clients-table .data-table td[data-label="Cliente"] { min-width: 13rem; }
 .clients-table tbody tr { transition: background .15s ease; }
 .clients-table tbody tr:hover, .clients-table tbody tr:focus-within { background: var(--bg-accent-surface); }
 .clients-table td.numeric, .clients-table th.numeric { text-align: right; font-variant-numeric: tabular-nums; }
