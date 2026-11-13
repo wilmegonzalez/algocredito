@@ -123,7 +123,7 @@ test('la guarda de política conserva nombre, tabla variable y bloque de ejecuci
 /** Idempotency also holds when the entire migration is one guarded transaction. */
 function atomicLedgerGuard(source:string,version:number):boolean {
  const sql=source.replace(/\/\*[\s\S]*?\*\//g,'').replace(/--[^\n]*/g,'').replace(/^\\set[^\n]*/gm,'').trim();
- const outer=/^BEGIN;\s*DO\s+\$(\w+)\$([\s\S]*)\$\1\$;\s*COMMIT;$/i.exec(sql);
+ const outer=/^BEGIN;\s*DO\s+\$(\w*)\$([\s\S]*)\$\1\$;\s*COMMIT;$/i.exec(sql);
  if(!outer)return false;
  const body=outer[2]!.trim();
  const start=new RegExp('^(?:DECLARE\\s+(?:definition text;\\s*needle text:=\\x27[^\\x27]*\\x27;\\s*|(?:[A-Za-z_][\\w]* text;\\s*)+)?)?BEGIN\\s+IF EXISTS\\s*\\(SELECT 1 FROM schema_migrations WHERE version\\s*=\\s*'+version+'\\s*\\) THEN RETURN;\\s*END IF;', 'i');
@@ -134,12 +134,14 @@ function atomicLedgerGuard(source:string,version:number):boolean {
  * Never exempt that tail: it goes through the original object/constraint checks. */
 function unguardedSource(source:string,version:number):string{
  const clean=source.replace(/\/\*[\s\S]*?\*\//g,'').replace(/--[^\n]*/g,'').replace(/^\\set[^\n]*/gm,'').trim();
- const parts=/^BEGIN;\s*(DO\s+\$(\w+)\$[\s\S]*?\$\2\$;)([\s\S]*)COMMIT;$/i.exec(clean);
+ const parts=/^BEGIN;\s*(DO\s+\$(\w*)\$[\s\S]*?\$\2\$;)([\s\S]*)COMMIT;$/i.exec(clean);
  return parts&&atomicLedgerGuard(`BEGIN;${parts[1]}COMMIT;`,version)?parts[3]!:source;
 }
 test('atomic repeatability requires full transaction, exact version, first guard and last ledger',()=>{
  const valid="BEGIN;DO $upgrade$ BEGIN IF EXISTS(SELECT 1 FROM schema_migrations WHERE version=999) THEN RETURN;END IF;CREATE TABLE example(id int);INSERT INTO schema_migrations(version,name) VALUES(999,'example');END $upgrade$;COMMIT;";
  assert.equal(atomicLedgerGuard(valid,999),true);
+ assert.equal(atomicLedgerGuard(valid.replaceAll('$upgrade$',()=> '$$'),999),true);
+ assert.equal(atomicLedgerGuard(valid.replaceAll('$upgrade$',()=> '$$').replace('version=999','version=998'),999),false);
  // 188: la misma guarda con espacios alrededor del igual y de la lista de columnas.
  assert.equal(atomicLedgerGuard("BEGIN;DO $upgrade$ BEGIN IF EXISTS (SELECT 1 FROM schema_migrations WHERE version = 999) THEN RETURN; END IF;CREATE TABLE example(id int);INSERT INTO schema_migrations(version, name) VALUES (999, 'example');END $upgrade$;COMMIT;",999),true);
  assert.equal(atomicLedgerGuard("BEGIN;DO $upgrade$ BEGIN IF EXISTS (SELECT 1 FROM schema_migrations WHERE version = 998) THEN RETURN; END IF;CREATE TABLE example(id int);INSERT INTO schema_migrations(version, name) VALUES (999, 'example');END $upgrade$;COMMIT;",999),false);

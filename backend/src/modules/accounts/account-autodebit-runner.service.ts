@@ -223,11 +223,11 @@ const minor = (text: string) => moneyToMinor(text);
  * Reclama y procesa una ejecución vencida en la transacción del llamador. Devuelve
  * su resultado, o null si no queda ninguna disponible (o la toma otra instancia).
  */
-async function processNext(client: PoolClient, tenantId: string, asOf: Date | null, settings: SettingsRow): Promise<AttemptOutcome | null> {
+async function processNext(client: PoolClient, tenantId: string, asOf: Date | null, settings: SettingsRow, executionId?: string): Promise<AttemptOutcome | null> {
   const execution = (await client.query<ExecutionRow>(`SELECT id, mandate_id, loan_id, account_id, obligation_due_date::text,
       attempts, max_attempts, retry_interval_minutes FROM customer_account_autodebit_executions
-     WHERE tenant_id=$1 AND status IN ('SCHEDULED','RETRY_PENDING') AND next_attempt_at <= coalesce($2::timestamptz, CURRENT_TIMESTAMP)
-     ORDER BY next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED`, [tenantId, asOf?.toISOString() ?? null])).rows[0];
+     WHERE tenant_id=$1 AND status IN ('SCHEDULED','RETRY_PENDING') AND next_attempt_at <= coalesce($2::timestamptz, CURRENT_TIMESTAMP) AND ($3::uuid IS NULL OR id=$3)
+     ORDER BY next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED`, [tenantId, asOf?.toISOString() ?? null, executionId ?? null])).rows[0];
   if (!execution) return null;
   const attemptNo = execution.attempts + 1;
   const record = (outcome: AttemptOutcome, extra: { amountDue?: string | null; available?: string | null; detail?: string | null } = {}) =>
@@ -326,7 +326,8 @@ function errorCode(error: unknown) {
 }
 
 function errorDetail(error: unknown) {
-  return (errorCode(error) || 'Error desconocido').replace(/\s+/g, ' ').slice(0, 300);
+  const code = (error as { code?: string }).code;
+  return (code && ['55P03','40P01'].includes(code) ? code : errorCode(error) || 'Error desconocido').replace(/\s+/g, ' ').slice(0, 300);
 }
 
 /** Intento append-only y nuevo estado de la ejecución; el intento va primero para que la ejecución lo encuentre. */
@@ -354,4 +355,30 @@ async function recordAttempt(client: PoolClient, tenantId: string, execution: Ex
       ...(success ? { paymentId: success.paymentId, receiptNumber: success.receiptNumber, voucherNumber: success.voucherNumber } : {})
     });
   return outcome;
+}
+
+/** Additional attempt explicitly authorized by191; same canonical claim/cobro/record code. */
+export async function executeManualAutoDebit(client: PoolClient, tenantId: string, executionId: string,
+  actorId: string, reason: string, key: string, expectedVersion: number) {
+  const clock=await tenantClock(client,tenantId,null);
+  if(!clock.enabled||!clock.settings||!insideWindow(clock.localTime,clock.settings.window_start,clock.settings.window_end))
+    throw Object.assign(new Error('El débito está deshabilitado o fuera de su horario.'),{status:409,code:'AUTODEBIT_MANUAL_WINDOW'});
+  const x=(await client.query<ExecutionRow & {version:number;branch_id:string}>(`SELECT x.*,m.branch_id FROM customer_account_autodebit_executions x
+    JOIN customer_account_autodebit_mandates m ON m.tenant_id=x.tenant_id AND m.id=x.mandate_id
+    WHERE x.tenant_id=$1 AND x.id=$2 FOR UPDATE OF x`,[tenantId,executionId])).rows[0];
+  if(!x) throw Object.assign(new Error('Débito no encontrado.'),{status:404,code:'AUTODEBIT_NOT_FOUND'});
+  await client.query('SELECT id FROM customer_account_autodebit_mandates WHERE tenant_id=$1 AND id=$2 FOR SHARE',[tenantId,x.mandate_id]);
+  await lockForPayment(client,tenantId,x.loan_id,x.account_id);
+  await client.query('SELECT autodebit_manual_actor_191($1,$2,$3)',[tenantId,actorId,x.account_id]);
+  await client.query(`INSERT INTO customer_account_autodebit_manual_retries(tenant_id,execution_id,branch_id,requested_by,idempotency_key,reason,expected_version,attempt_no)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,[tenantId,executionId,x.branch_id,actorId,key,reason,expectedVersion,x.attempts+1]);
+  await client.query(`UPDATE customer_account_autodebit_executions SET manual_retry_used=true,status='RETRY_PENDING',next_attempt_at=CURRENT_TIMESTAMP,
+    completed_at=NULL,version=version+1 WHERE tenant_id=$1 AND id=$2`,[tenantId,executionId]);
+  await ensureAutoDebitExecutorMembership(client,tenantId);
+  const outcome=await processNext(client,tenantId,null,clock.settings,executionId);
+  if(!outcome||!['SUCCEEDED','INSUFFICIENT_FUNDS','TECHNICAL_ERROR'].includes(outcome))
+    throw Object.assign(new Error('La cuota o las condiciones actuales ya no permiten este reintento.'),{status:409,code:'AUTODEBIT_MANUAL_NOT_ELIGIBLE'});
+  await audit(client,tenantId,actorId,'ACCOUNT_AUTODEBIT_MANUAL_RETRIED','customer-account',x.account_id,
+    {executionId,reason,idempotencyKey:key,attemptNo:x.attempts+1,outcome});
+  return {executionId,attemptNo:x.attempts+1,outcome,replayed:false};
 }

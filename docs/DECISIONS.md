@@ -2317,3 +2317,11 @@ Una sugerencia no acredita; otra persona confirma cada depósito sin excepción 
 Se reutilizan banco, RLS, permisos y motor189; una fila se consume una sola vez y no
 se libera al revertir. CSV inicial explícito con ID bancario estable, sin adivinar
 formatos bancarios ni confirmar cheques automáticamente. [Contrato y alcance](../backend/docs/accounts/BANK_STATEMENT_ASSISTANCE.md).
+
+## 2026-11-12 — Un adicional manual de débito, autorización expresa
+
+SoloFAILED recuperable (fondos insuficientes o55P03/40P01 comprobado), una vez por
+ejecución sin reiniciar contadores, conservando ventana/intervalo. Ambos permisos
+existentes, motivo y autoridad/SoD vigente. El propietario autorizó guardas y nueva191;
+no reasignaciones, segundo motor ni bypass de mandato/cuota pagada. El intento adicional
+fallido terminaFAILED sin nuevo presupuesto automático. [Contrato](../backend/docs/accounts/AUTODEBIT_MANUAL_RETRY_PROPOSAL.md).

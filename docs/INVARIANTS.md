@@ -1648,3 +1648,12 @@ importe, referencia y fecha deben corresponder; el reverso no libera evidencia p
 reacreditar. Sigue prohibida autoconfirmación, incluso OWNER. La evidencia no se
 reescribe ni elimina y permanece bajo FORCE RLS/sucursal; no acredita autenticidad
 bancaria por sí sola. Sin cambios de préstamos, fórmulas, intereses o asientos previos.
+
+## Reintento manual de débitos191
+
+A lo sumo un adicional por ejecución fallida recuperable, con solicitud única e
+inmutable. No reinicia intentos/max_attempts ni sustituye obligación, cuenta o mandato.
+Ventana e intervalo vigentes, ambos permisos, motivo y SoD canónica; revalidación
+financiera inmediatamente antes del cobro. Solicitud, intento, auditoría y dinero
+atómicos; replay no ejecuta de nuevo. Fallos ambiguos, cuota pagada y mandato
+revocado no autorizan el adicional.191 y baseline inmutables desde pruebas locales.

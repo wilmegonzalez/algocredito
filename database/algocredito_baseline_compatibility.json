@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
   "target": {
-    "baselineVersion": 190,
-    "schemaSha256": "d88003cdb5dd5a5a40f3af8d3a1e1659a76dc984493d7461c7077284a7ecf0d3",
-    "dataSha256": "5f358b845a9b0fed617f77f56f89cdf29735d61617bcdd012b1e5310a439e213"
+    "baselineVersion": 191,
+    "schemaSha256": "a3c9c1157e47ee2c0f45cc11f52bd80ffbf6bd15501659724ccbe2787b11a56b",
+    "dataSha256": "e7d9f964176fe92ae1886f43f245b15ad67a8796d4b3a2ca2638786db22519c8"
   },
-  "assessedAt": "2026-11-11",
+  "assessedAt": "2026-11-13",
   "validationCandidates": [
     140,
     141,
@@ -56,7 +56,8 @@
     187,
     188,
     189,
-    190
+    190,
+    191
   ],
   "baselines": {
     "91": {
@@ -503,6 +504,11 @@
       "reconstruction": "PASS",
       "upgrade": "PASS",
       "reason": "Canonical190 history build/restore and official current-baseline route, matrix, runtime/RLS and idempotency PASS."
+    },
+    "191": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical191 history build/restore; original baseline191 and 190->191 official migrator, runtime/RLS and idempotence PASS."
     }
   },
   "historyRoutes": {
@@ -542,11 +548,12 @@
     "187": "PASS",
     "188": "PASS",
     "189": "PASS",
-    "190": "PASS"
+    "190": "PASS",
+    "191": "PASS"
   },
   "freshInstall": "PASS",
-  "evidence": "deployment/reports/baseline-compatibility-evidence-v190.json",
-  "migrationInventorySha256": "7a4fe7910b58ead076cb1aab29f33ffd0a4f666053e6bfbfc15bbb8e6d1c1182",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v191.json",
+  "migrationInventorySha256": "4236d59cd9f575714103db0e9fd5e87f674c87b639610666d7d47a9dff3fc2e4",
   "evidenceTests": [
     "deployment/tests/baseline-compatibility.test.sh",
     "deployment/tests/fresh-install.test.sh",
@@ -560,8 +567,9 @@
     "deployment/tests/upgrade-185-186-client-communications.test.sh",
     "deployment/tests/upgrade-186-187-customer-account-closings.test.sh",
     "deployment/tests/upgrade-187-188-customer-account-fees.test.sh",
-    "deployment/tests/upgrade-188-189-customer-account-bank-deposits.test.sh"
+    "deployment/tests/upgrade-188-189-customer-account-bank-deposits.test.sh",
+    "deployment/tests/upgrade-190-191-autodebit-manual.test.sh"
   ],
-  "freshInstallEvidence": "Canonical190 build/restore, official fresh-install190 and migration-matrix190 PASS; logs artifacts/bank-statement-assistance.",
-  "historyEvidence": "deployment/reports/history-compatibility-evidence-v190.json"
+  "freshInstallEvidence": "Canonical191 build/restore, fresh/empty, migration matrix and190->191 old296 tables unchanged/restore PASS; artifacts/autodebit-manual191.",
+  "historyEvidence": "deployment/reports/history-compatibility-evidence-v191.json"
 }

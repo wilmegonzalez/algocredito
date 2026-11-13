@@ -223,7 +223,7 @@ test('160–171: producto, declaración, aprobación, número, firma, conflictos
   const opening = page.getByRole('dialog', { name: 'Solicitar apertura' });
   await opening.getByTestId('opening-client-search').fill('Lucía');
   await opening.getByRole('button', { name: 'Buscar', exact: true }).click();
-  await opening.getByLabel(/Lucía Ahorro/).check();
+  await opening.getByLabel(/Lucía Ahorro/).click();
   const requested = page.waitForResponse(r => r.url().endsWith('/api/accounts') && r.request().method() === 'POST');
   await opening.getByTestId('opening-submit').click();
   expect((await requested).status()).toBe(201);
@@ -395,7 +395,7 @@ test('160–171: producto, declaración, aprobación, número, firma, conflictos
   const second = page.getByRole('dialog', { name: 'Solicitar apertura' });
   await second.getByTestId('opening-client-search').fill('Lucía');
   await second.getByRole('button', { name: 'Buscar', exact: true }).click();
-  await second.getByLabel(/Lucía Ahorro/).check();
+  await second.getByLabel(/Lucía Ahorro/).click();
   const requestedSecond = page.waitForResponse(r => r.url().endsWith('/api/accounts') && r.request().method() === 'POST');
   await second.getByTestId('opening-submit').click();
   expect((await requestedSecond).status()).toBe(201);

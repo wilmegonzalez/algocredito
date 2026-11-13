@@ -3,6 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { BranchSelectionService } from '../../core/branch-selection.service';
+import { ConfirmationService } from '../../core/confirmation.service';
+import { SessionService } from '../../core/session.service';
 import { ToastService } from '../../core/toast.service';
 import { AccountsApi } from './accounts-api.service';
 import type { AutoDebitException, AutoDebitExceptionDetail, AutoDebitExceptionPage } from './accounts.models';
@@ -36,12 +38,15 @@ function detail(overrides: Partial<AutoDebitExceptionDetail> = {}): AutoDebitExc
 
 describe('Cuentas de Clientes — excepciones de débitos automáticos', () => {
   let api: jasmine.SpyObj<AccountsApi>;
+  let paymentsAllowed = true;
+  const confirmation={askReason:jasmine.createSpy('askReason')};
   const toast = { success: jasmine.createSpy('success'), error: jasmine.createSpy('error'), info: jasmine.createSpy('info') };
   const branches = { context: signal<any>({ branches: [{ id: 'b-1', code: 'P', name: 'Principal', isMain: true },
     { id: 'b-2', code: 'N', name: 'Norte', isMain: false }] }) };
 
   beforeEach(() => {
-    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['autoDebitExceptions', 'autoDebitException', 'addAutoDebitExceptionNote']);
+    paymentsAllowed = true;confirmation.askReason.calls.reset();confirmation.askReason.and.resolveTo('Fondos verificados');
+    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['autoDebitExceptions', 'autoDebitException', 'addAutoDebitExceptionNote','retryAutoDebit']);
     api.autoDebitExceptions.and.returnValue(of(page([item(), item({ id: 'x-2', status: 'RETRY_PENDING', situation: 'RESCHEDULED',
       attempts: 1, nextAttemptAt: '2026-10-22T14:00:00Z', requiresAttention: false, openAlertId: null, openAlertStatus: null,
       failure: { failureClass: 'BUSINESS', title: 'Fondos insuficientes', transient: true, explanation: 'Sin saldo.' },
@@ -49,6 +54,8 @@ describe('Cuentas de Clientes — excepciones de débitos automáticos', () => {
     api.autoDebitException.and.returnValue(of(detail()));
     toast.success.calls.reset();
     TestBed.configureTestingModule({ imports: [AutoDebitExceptionsComponent], providers: [provideRouter([]),
+      { provide: ConfirmationService, useValue:confirmation },
+      { provide: SessionService, useValue: { hasPermission: () => paymentsAllowed } },
       { provide: AccountsApi, useValue: api }, { provide: ToastService, useValue: toast },
       { provide: BranchSelectionService, useValue: branches }] });
   });
@@ -167,4 +174,59 @@ describe('Cuentas de Clientes — excepciones de débitos automáticos', () => {
     f.detectChanges();
     expect(api.autoDebitException).toHaveBeenCalledWith('x-9');
   });
+  it('un error invalida los contadores anteriores', () => {
+    const f = mount(); api.autoDebitExceptions.and.returnValue(throwError(() => ({status:503})));
+    f.componentInstance.load(); refresh(f); expect(f.componentInstance.summary).toBeNull();
+  });
+  it('cerrar invalida el detalle pendiente y no permite reabrirlo con una respuesta tardía', () => {
+    const pending = new Subject<AutoDebitExceptionDetail>(); api.autoDebitException.and.returnValue(pending);
+    const f = mount(); f.componentInstance.openById('x-1'); f.componentInstance.close();
+    pending.next(detail()); refresh(f); expect(testid(f,'exception-detail')).toBeNull();
+  });
+  it('no cierra ni cambia de ejecución mientras guarda una observación', () => {
+    const f = mount(); const c = f.componentInstance; c.openById('x-1');
+    api.addAutoDebitExceptionNote.and.returnValue(new Subject()); c.noteText='Seguimiento';c.addNote();
+    c.close(); expect(c.detail?.id).toBe('x-1'); api.autoDebitException.calls.reset();
+    c.openById('x-2'); expect(api.autoDebitException).not.toHaveBeenCalled();
+  });
+
+  it('sin acceso a Pagos dirige la recuperación a la cuenta, sin ofrecer un cobro indebido', () => {
+    paymentsAllowed=false; const f=mount(); f.componentInstance.openById('x-1');refresh(f);
+    expect(testid(f,'exception-collect')).toBeNull();
+    expect(testid(f,'exception-account-recovery')?.getAttribute('href')).toBe('/cuentas/acc-1');
+  });
+
+  it('191: reintento solo con capacidad y conserva clave tras perder respuesta, sin doble envío', async()=>{
+    api.autoDebitException.and.returnValue(of(detail({version:2,capabilities:{canNote:true,canCollect:true,canRetry:true}})));
+    const f=mount(),c=f.componentInstance;c.openById('x-1');refresh(f);
+    expect(testid(f,'exception-retry')).not.toBeNull();
+    const pending=new Subject<{executionId:string;attemptNo:number;outcome:string;replayed:boolean}>();
+    api.retryAutoDebit.and.returnValue(pending);await c.retry();await c.retry();
+    expect(api.retryAutoDebit).toHaveBeenCalledTimes(1);const sent=api.retryAutoDebit.calls.mostRecent().args;
+    pending.error({status:0});api.retryAutoDebit.and.returnValue(throwError(()=>({status:0})));await c.retry();
+    expect(api.retryAutoDebit.calls.mostRecent().args).toEqual(sent);expect(confirmation.askReason).toHaveBeenCalledTimes(1);
+    expect(c.detailError).toBeTruthy();expect(c.detail?.id).toBe('x-1');
+  });
+  it('191: cancelación y falta de capacidad nunca envían un cobro', async()=>{
+    const f=mount(),c=f.componentInstance;c.openById('x-1');await c.retry();expect(api.retryAutoDebit).not.toHaveBeenCalled();
+    api.autoDebitException.and.returnValue(of(detail({version:2,capabilities:{canNote:false,canCollect:false,canRetry:true}})));
+    c.openById('x-1');confirmation.askReason.and.resolveTo(null);await c.retry();expect(api.retryAutoDebit).not.toHaveBeenCalled();expect(c.retryBusy).toBeFalse();
+  });
+  it('191: éxito refresca historial y lista; el resultado no queda como cobro pendiente', async()=>{
+    api.autoDebitException.and.returnValues(of(detail({version:2,capabilities:{canNote:false,canCollect:true,canRetry:true}})),of(detail({version:4,status:'SUCCEEDED',situation:'COMPLETED',capabilities:{canNote:false,canCollect:false,canRetry:false}})));
+    api.retryAutoDebit.and.returnValue(of({executionId:'x-1',attemptNo:4,outcome:'SUCCEEDED',replayed:false}));
+    const f=mount(),c=f.componentInstance;c.openById('x-1');await c.retry();refresh(f);
+    expect(c.detail?.status).toBe('SUCCEEDED');expect(testid(f,'exception-retry')).toBeNull();
+    expect(api.autoDebitExceptions).toHaveBeenCalledTimes(2);expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('191: muestra errores de reintento aunque el actor no pueda registrar observaciones', async()=>{
+    api.autoDebitException.and.returnValue(of(detail({version:2,capabilities:{canNote:false,canCollect:false,canRetry:true}})));
+    api.retryAutoDebit.and.returnValue(throwError(()=>({status:0})));
+    const f=mount(),c=f.componentInstance;c.openById('x-1');await c.retry();refresh(f);
+    expect(testid(f,'exception-note-form')).toBeNull();
+    expect(testid(f,'exception-detail')!.querySelector('[role=alert]')?.textContent).toContain(c.detailError);
+    expect(c.detailError).toBeTruthy();
+  });
+
 });

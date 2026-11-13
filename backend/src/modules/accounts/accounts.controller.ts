@@ -1,3 +1,4 @@
+import {retryAutoDebit} from './account-autodebit-manual-retry.service.js';
 import * as bankStatements from './bank-statement.service.js';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import * as service from './accounts.service.js';
@@ -319,3 +320,5 @@ export const cancelBankDepositReversal = handle(bankDeposits.cancelBankDepositRe
 
 export const importBankStatement = handle(bankStatements.importStatement);
 export const reviewBankStatement = handle(bankStatements.statementReview);
+
+export const manualAutoDebitRetry = handle(retryAutoDebit);

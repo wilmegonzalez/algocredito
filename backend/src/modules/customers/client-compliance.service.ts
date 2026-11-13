@@ -9,6 +9,7 @@ import { fail } from '../accounts/account-gates.js';
 import { complianceProfileSchema, complianceReviewSchema } from '../accounts/accounts.rules.js';
 import { assignedPortfolioOnly } from '../../shared/http/request-helpers.js';
 import { assertClientInScope, CLIENT_IN_PORTFOLIO_SQL } from './client-scope.js';
+import { assertAuthorizedBranch } from '../branches/branch-access.service.js';
 
 /**
  * Perfil de cumplimiento del cliente (schema 160).
@@ -143,21 +144,64 @@ export async function reviewComplianceProfile(req: Request) {
   return complianceProfile(req);
 }
 
-const queueQuery=z.object({search:z.string().trim().max(80).default(''),page:z.coerce.number().int().min(1).max(10000).default(1),pageSize:z.coerce.number().int().min(1).max(50).default(20)}).strict();
+const emptyToUndefined=(value:unknown)=>value===''?undefined:value;
+/** Campos de orden permitidos: la consulta nunca interpola texto del cliente. */
+const QUEUE_SORTS=['preparedAt','client','risk','preparedBy','branch'] as const;
+const queueQuery=z.object({
+ search:z.string().trim().max(80).default(''),
+ page:z.coerce.number().int().min(1).max(10000).default(1),
+ pageSize:z.coerce.number().int().min(1).max(50).default(20),
+ risk:z.preprocess(emptyToUndefined,z.enum(['LOW','MEDIUM','HIGH']).optional()),
+ branchId:z.preprocess(emptyToUndefined,z.string().guid('Invalid uuid').optional()),
+ preparedBy:z.preprocess(emptyToUndefined,z.string().guid('Invalid uuid').optional()),
+ sort:z.preprocess(emptyToUndefined,z.enum(QUEUE_SORTS).default('preparedAt')),
+ order:z.preprocess(emptyToUndefined,z.enum(['asc','desc']).default('asc'))
+}).strict();
+const QUEUE_BRANCH_SQL='COALESCE(c.servicing_branch_id,c.origin_branch_id)';
+const QUEUE_ORDER:Record<(typeof QUEUE_SORTS)[number],(dir:'ASC'|'DESC')=>string>={
+ preparedAt:dir=>`p.prepared_at ${dir}, p.id`,
+ client:dir=>`lower(concat_ws(' ',c.first_name,c.last_name)) ${dir}, p.prepared_at, p.id`,
+ risk:dir=>`CASE p.risk_rating WHEN 'LOW' THEN 1 WHEN 'MEDIUM' THEN 2 ELSE 3 END ${dir}, p.prepared_at, p.id`,
+ preparedBy:dir=>`lower(u.name) ${dir}, p.prepared_at, p.id`,
+ branch:dir=>`lower(b.name) ${dir} NULLS LAST, p.prepared_at, p.id`
+};
+/**
+ * Bandeja de evaluaciones pendientes de revisión. Búsqueda, filtros, orden y paginación son de PostgreSQL.
+ * El alcance (empresa, sucursales por RLS y cartera asignada) se aplica siempre; los filtros solo lo estrechan.
+ * «Preparador» es quien registró la versión; el sistema no guarda asignación de revisor, así que no se expone.
+ */
 export async function complianceReviewQueue(req:Request){
  const auth=authOf(req),query=queueQuery.parse(req.query);
+ if(query.branchId)assertAuthorizedBranch(req,query.branchId);
+ const limited=assignedPortfolioOnly(req);
  return repository.withTenant(auth.tenantId,async client=>{
-   const predicate=`p.tenant_id=$1 AND NOT c.is_anonymized AND NOT EXISTS(SELECT 1 FROM client_compliance_reviews r WHERE r.tenant_id=p.tenant_id AND r.profile_id=p.id)
+   const from=`FROM client_compliance_profiles p JOIN clients c ON c.tenant_id=p.tenant_id AND c.id=p.client_id
+     JOIN users u ON u.id=p.prepared_by
+     LEFT JOIN branches b ON b.tenant_id=c.tenant_id AND b.id=${QUEUE_BRANCH_SQL}`;
+   // Alcance: pendiente (última versión sin revisión), no anonimizado y cartera asignada cuando corresponde.
+   const base=`p.tenant_id=$1 AND NOT c.is_anonymized AND NOT EXISTS(SELECT 1 FROM client_compliance_reviews r WHERE r.tenant_id=p.tenant_id AND r.profile_id=p.id)
     AND NOT EXISTS(SELECT 1 FROM client_compliance_profiles n WHERE n.tenant_id=p.tenant_id AND n.client_id=p.client_id AND n.version>p.version)
-    AND ($2='' OR concat_ws(' ',c.first_name,c.last_name) ILIKE '%'||$2||'%')`;
-   const limited=assignedPortfolioOnly(req);
-   const scope=(flag:string)=>`AND (${flag}::boolean=false OR ${CLIENT_IN_PORTFOLIO_SQL('c','$3::uuid')})`;
-   const count=await client.query<{total:number}>(`SELECT count(*)::int AS total FROM client_compliance_profiles p JOIN clients c ON c.tenant_id=p.tenant_id AND c.id=p.client_id WHERE ${predicate} ${scope('$4')}`,[auth.tenantId,query.search,auth.userId,limited]);
+    AND ($2::boolean=false OR ${CLIENT_IN_PORTFOLIO_SQL('c','$3::uuid')})`;
+   const scopeParams:unknown[]=[auth.tenantId,limited,auth.userId];
+   const params=[...scopeParams];const where=[base];
+   const add=(sql:(n:number)=>string,value:unknown)=>{params.push(value);where.push(sql(params.length));};
+   if(query.search)add(n=>`concat_ws(' ',c.first_name,c.last_name) ILIKE '%'||$${n}||'%'`,query.search);
+   if(query.risk)add(n=>`p.risk_rating=$${n}`,query.risk);
+   if(query.branchId)add(n=>`${QUEUE_BRANCH_SQL}=$${n}::uuid`,query.branchId);
+   if(query.preparedBy)add(n=>`p.prepared_by=$${n}::uuid`,query.preparedBy);
+   const predicate=where.join(' AND ');
+   const dir=query.order==='desc'?'DESC':'ASC';
+   const count=await client.query<{total:number}>(`SELECT count(*)::int AS total ${from} WHERE ${predicate}`,params);
+   const limit=params.length+1;
    const rows=await client.query(`SELECT p.id,p.client_id AS "clientId",concat_ws(' ',c.first_name,c.last_name) AS "clientName",p.version,p.prepared_at AS "preparedAt",
-     u.name AS "preparedByName",p.risk_rating AS "riskRating",p.prepared_by=$3 AS "preparedByMe"
-     FROM client_compliance_profiles p JOIN clients c ON c.tenant_id=p.tenant_id AND c.id=p.client_id
-     JOIN users u ON u.id=p.prepared_by WHERE ${predicate} ${scope('$6')} ORDER BY p.prepared_at,p.id LIMIT $4 OFFSET $5`,
-     [auth.tenantId,query.search,auth.userId,query.pageSize,(query.page-1)*query.pageSize,limited]);
-   return {items:rows.rows,total:count.rows[0]!.total,page:query.page,pageSize:query.pageSize};
+     u.name AS "preparedByName",p.prepared_by AS "preparedById",p.risk_rating AS "riskRating",p.prepared_by=$3 AS "preparedByMe",
+     ${QUEUE_BRANCH_SQL} AS "branchId",b.name AS "branchName"
+     ${from} WHERE ${predicate} ORDER BY ${QUEUE_ORDER[query.sort](dir)} LIMIT $${limit} OFFSET $${limit+1}`,
+     [...params,query.pageSize,(query.page-1)*query.pageSize]);
+   // Opciones de los filtros: sucursales y preparadores de lo pendiente dentro del alcance, sin aplicar los filtros elegidos.
+   const preparers=await client.query<{id:string;name:string}>(`SELECT DISTINCT u.id,u.name ${from} WHERE ${base} ORDER BY u.name,u.id LIMIT 200`,scopeParams);
+   const branches=await client.query<{id:string;name:string}>(`SELECT DISTINCT ${QUEUE_BRANCH_SQL} AS id,b.name ${from} WHERE ${base} AND ${QUEUE_BRANCH_SQL} IS NOT NULL ORDER BY b.name,${QUEUE_BRANCH_SQL} LIMIT 200`,scopeParams);
+   return {items:rows.rows,total:count.rows[0]!.total,page:query.page,pageSize:query.pageSize,sort:query.sort,order:query.order,
+     filters:{preparers:preparers.rows,branches:branches.rows}};
  },{readOnlySnapshot:true});
 }

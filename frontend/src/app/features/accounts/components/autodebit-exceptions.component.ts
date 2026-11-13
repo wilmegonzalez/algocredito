@@ -8,6 +8,8 @@ import { RouterLink } from '@angular/router';
 import { LucideX as X } from '@lucide/angular';
 import { finalize, type Subscription } from 'rxjs';
 import { BranchSelectionService } from '../../../core/branch-selection.service';
+import { ConfirmationService } from '../../../core/confirmation.service';
+import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
 import { IconComponent } from '../../../shared/ui/icon.component';
@@ -44,7 +46,7 @@ const OBLIGATION_LABELS: Readonly<Record<AutoDebitObligationState, string>> = {
 
 /**
  * Bandeja de débitos automáticos para gestionar excepciones. Solo consulta y
- * registra observaciones: no reintenta, no cobra ni cambia estados. La cuota
+ * registra observaciones;191 permite un único reintento expresamente autorizado. La cuota
  * pendiente se recupera con el cobro canónico de Pagos, que vuelve a validar
  * mandato, fondos y préstamo. El servidor decide alcance y permisos.
  */
@@ -58,6 +60,9 @@ const OBLIGATION_LABELS: Readonly<Record<AutoDebitObligationState, string>> = {
 })
 export class AutoDebitExceptionsComponent implements OnInit, OnChanges {
   private readonly api = inject(AccountsApi);
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly session = inject(SessionService);
+  get canUsePayments() { return this.session.hasPermission('payments.view') && this.session.hasPermission('payments.create'); }
   private readonly toast = inject(ToastService);
   private readonly branches = inject(BranchSelectionService);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -82,6 +87,8 @@ export class AutoDebitExceptionsComponent implements OnInit, OnChanges {
   detail: AutoDebitExceptionDetail | null = null;
   detailError = ''; noteText = ''; noteBusy = false; private noteKey = newIdempotencyKey();
   private request: Subscription | null = null;
+  detailLoading = false;
+  private detailGeneration = 0;
 
   get branchOptions() { return this.branches.context()?.branches ?? []; }
   get pages() { return Math.max(1, Math.ceil(this.total / this.pageSize)); }
@@ -95,7 +102,7 @@ export class AutoDebitExceptionsComponent implements OnInit, OnChanges {
   load() {
     if (this.periodInvalid) { this.error = 'El período es inválido: la fecha inicial es posterior a la final.'; return; }
     this.request?.unsubscribe();
-    this.loading = true; this.error = '';
+    this.loading = true; this.error = ''; this.summary = null;
     this.request = this.api.autoDebitExceptions({ view: this.view, page: this.page, pageSize: this.pageSize,
       branchId: this.branchId || undefined, search: this.search.trim() || undefined, from: this.from || undefined, to: this.to || undefined })
       .pipe(finalize(() => { this.loading = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
@@ -111,19 +118,51 @@ export class AutoDebitExceptionsComponent implements OnInit, OnChanges {
 
   open(item: AutoDebitException) { this.openById(item.id); }
   openById(id: string) {
-    this.detailError = '';
-    this.api.autoDebitException(id).pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: detail => { this.detail = detail; this.noteText = ''; this.noteKey = newIdempotencyKey(); },
-        error: e => { this.error = apiErrorMessage(e, 'No pudimos abrir el débito automático.'); }
-      });
+    if (this.noteBusy || this.retryBusy) return;
+    const generation = ++this.detailGeneration;
+    this.detailError = ''; this.detail = null; this.detailLoading = true;
+    this.api.autoDebitException(id).pipe(finalize(() => {
+      if (generation === this.detailGeneration) this.detailLoading = false;
+      this.cdr.markForCheck();
+    }), takeUntilDestroyed(this.destroy)).subscribe({
+      next: detail => { if (generation !== this.detailGeneration) return;
+        this.detail = detail; this.noteText = ''; this.noteKey = newIdempotencyKey(); },
+      error: e => { if (generation === this.detailGeneration)
+        this.detailError = apiErrorMessage(e, 'No pudimos abrir el débito automático. Vuelve a seleccionar su detalle.'); }
+    });
   }
-  close() { this.detail = null; this.detailError = ''; }
+  close() {
+    if (this.noteBusy || this.retryBusy) return;
+    ++this.detailGeneration; this.detailLoading = false; this.detail = null; this.detailError = '';
+  }
   backdrop(event: MouseEvent) { if (event.target === event.currentTarget) this.close(); }
+
+  retryBusy = false;
+  private retryPayload: {id:string;body:{reason:string;idempotencyKey:string;expectedVersion:number}} | null = null;
+  get retryUnconfirmed() { return this.retryPayload?.id === this.detail?.id; }
+  async retry() {
+    const detail=this.detail;
+    if(!detail||this.retryBusy||this.noteBusy||(!detail.capabilities.canRetry&&!this.retryUnconfirmed)||!detail.version)return;
+    this.retryBusy=true;this.detailError='';
+    if(!this.retryUnconfirmed){
+      const reason=await this.confirmation.askReason({title:'Reintentar cobro',message:'Se permite un único intento manual adicional. Se verificará nuevamente la cuota, el mandato y la cuenta antes de cobrar. No se reinician los intentos automáticos.',confirmLabel:'Reintentar cobro',reason:{label:'Motivo',minLength:3,maxLength:500}});
+      if(reason===null){this.retryBusy=false;this.cdr.markForCheck();return;}
+      this.retryPayload={id:detail.id,body:{reason,idempotencyKey:newIdempotencyKey(),expectedVersion:detail.version}};
+    }
+    const request=this.retryPayload!;
+    this.api.retryAutoDebit(request.id,request.body).pipe(takeUntilDestroyed(this.destroy),finalize(()=>{this.retryBusy=false;this.cdr.markForCheck();})).subscribe({
+      next: result=>{
+        this.retryPayload=null;this.retryBusy=false;
+        this.toast.success(result.outcome==='SUCCEEDED'?'Cobro confirmado. Consulta el recibo y el historial.':'Intento registrado: '+(this.outcomeLabels[result.outcome]||'no se completó el cobro')+'.');
+        this.openById(detail.id);this.load();
+      },
+      error:e=>{this.detailError=apiErrorMessage(e,'No pudimos confirmar el resultado. Reenvía la misma solicitud para verificarla sin duplicar el cobro.');}
+    });
+  }
 
   addNote() {
     const detail = this.detail, note = this.noteText.trim();
-    if (!detail || this.noteBusy || note.length < 3) return;
+    if (!detail || this.noteBusy || this.retryBusy || note.length < 3) return;
     this.noteBusy = true; this.detailError = '';
     // La misma clave en un reintento devuelve la misma observación, sin duplicarla.
     this.api.addAutoDebitExceptionNote(detail.id, note, this.noteKey)

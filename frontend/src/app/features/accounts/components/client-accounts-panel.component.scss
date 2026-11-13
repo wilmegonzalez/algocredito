@@ -27,3 +27,54 @@
 .compliance-history{margin:0 20px 16px;}
 .record-fields strong,.opening-requirement li{overflow-wrap:anywhere;}
 .form-grid :is(input,select,textarea){width:100%;min-width:0;box-sizing:border-box;}
+
+/* --- Cumplimiento: siguiente paso, resumen, evidencia e historial --- */
+.next-step { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin: 0 20px 16px; padding: 14px 16px;
+  border: 1px solid var(--border-neutral-subtle); border-radius: 12px; background: var(--bg-neutral-subtle); }
+.next-step[data-tone="info"] { border-color: var(--border-accent-muted, var(--border-neutral-subtle)); background: var(--bg-accent-subtle); }
+.next-step[data-tone="warning"] { border-color: var(--border-warning-soft, var(--border-neutral-subtle)); background: var(--bg-warning-subtle); }
+.next-step[data-tone="success"] { border-color: var(--border-accent-border, var(--border-neutral-subtle)); background: var(--bg-accent-subtle); }
+.next-copy { display: grid; gap: 4px; flex: 1 1 280px; min-width: 0; }
+.next-copy strong { font-size: 13.5px; }
+.next-copy p, .next-copy a { margin: 0; font-size: 12.5px; color: var(--text-neutral-strong); }
+.reviewer-list { margin: 2px 0 0; padding-left: 18px; font-size: 12.5px; }
+.next-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
+
+.assessment { display: grid; gap: 14px; padding: 0 20px 16px; }
+.verdict { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; padding: 12px 14px; border: 1px solid var(--border-neutral-subtle); border-radius: 12px; }
+.verdict > div { display: grid; gap: 6px; justify-items: start; }
+.verdict small, .facts dt, .note small { color: var(--text-neutral-muted); font-size: 11px; font-weight: 700; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; margin: 0; }
+.facts > div { display: grid; gap: 2px; min-width: 0; }
+.facts dd { margin: 0; font-size: 12.5px; font-weight: 650; overflow-wrap: anywhere; }
+.note { display: grid; gap: 4px; padding: 10px 14px; border-left: 3px solid var(--border-neutral-border, var(--border)); background: var(--bg-neutral-subtle); border-radius: 0 10px 10px 0; }
+.note p { margin: 0; font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.note.decision[data-decision="APPROVED"] { border-left-color: var(--text-accent-strong); }
+.note.decision[data-decision="RETURNED"] { border-left-color: var(--text-warning-muted); }
+.meta { margin: 0; color: var(--text-neutral-muted); font-size: 11.5px; }
+
+.evidence { display: grid; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--border-neutral-subtle); }
+.evidence-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.evidence-head h3 { margin: 0 auto 0 0; font-size: 13px; }
+.doc-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
+.doc-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.evidence p { margin: 0; }
+
+.compliance-history { margin: 0; padding: 12px 20px 16px; border-top: 1px solid var(--border-neutral-subtle); }
+.compliance-history summary { cursor: pointer; font-size: 12.5px; font-weight: 700; }
+.history-list { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
+.history-list li { display: grid; gap: 4px; padding-left: 12px; border-left: 2px solid var(--border-neutral-subtle); font-size: 12.5px; }
+.history-list p { margin: 0; overflow-wrap: anywhere; }
+.history-head { display: flex; align-items: center; gap: 10px; }
+.review-reason { color: var(--text-neutral-muted); font-style: italic; }
+
+.profile-form { display: grid; gap: 16px; padding: 16px 20px 20px; border-top: 1px solid var(--border); }
+.form-block { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.form-block legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 800; }
+.form-block .form-grid { border-top: 0; padding: 0; }
+.form-actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 0 0; background: var(--bg-neutral-surface, var(--surface)); border-top: 1px solid var(--border-neutral-subtle); }
+@media (max-width: 560px) { .next-actions { margin-left: 0; width: 100%; } .next-actions .button { flex: 1 1 auto; } .form-actions .button { flex: 1 1 0; } }
+.opening-requirement .button { margin: 0 8px 6px 0; }
+.block { display: grid; gap: 10px; }
+.block h3 { margin: 0; font-size: 13px; font-weight: 800; }
+.assessment { gap: 18px; }

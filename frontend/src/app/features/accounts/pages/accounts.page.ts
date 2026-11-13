@@ -5,7 +5,7 @@ import { ClientAccountsPanelComponent } from '../components/client-accounts-pane
 import { AccountEnablementComponent } from '../components/account-enablement.component';
 import { AccountOperationsComponent } from '../components/account-operations.component';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, HostListener, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -179,7 +179,7 @@ export class AccountsPage implements OnInit {
   loading = false; busy = false; error = '';
 
   opening: { open: boolean; productId: string; clientSearch: string; clients: ApprovedClientOption[]; clientId: string;
-    reason: string; key: string; error: string } = this.emptyOpening();
+    reason: string; key: string; error: string; searching: boolean; searched: boolean; searchedTerm: string } = this.emptyOpening();
   productForm: ProductForm | null = null;
   /** Versión nueva: configuración vigente para detectar si hay cambios y su historial. */
   private productBaseline = '';
@@ -690,7 +690,8 @@ export class AccountsPage implements OnInit {
 
   // --- Apertura ---------------------------------------------------------------
   private emptyOpening() {
-    return { open: false, productId: '', clientSearch: '', clients: [] as ApprovedClientOption[], clientId: '', reason: '', key: '', error: '' };
+    return { open: false, productId: '', clientSearch: '', clients: [] as ApprovedClientOption[], clientId: '', reason: '', key: '', error: '',
+      searching: false, searched: false, searchedTerm: '' };
   }
   startOpening() {
     if (!this.canOpen || !this.commercialAvailable || this.availability?.capacity?.canRequest === false) return;
@@ -702,12 +703,35 @@ export class AccountsPage implements OnInit {
   async closeOpening() { if (!this.busy && await this.unsaved.confirmDiscard('los datos sin guardar')) {this.openingCompletion=null;this.opening = this.emptyOpening();} }
   searchClients() {
     const search = this.opening.clientSearch.trim();
-    if (search.length < 2 || this.busy) return;
-    const key = this.opening.key; this.opening.error = '';
+    if (search.length < 2 || this.busy || this.opening.searching) return;
+    const key = this.opening.key; this.opening.error = ''; this.opening.searching = true;
     this.api.approvedClients(search).pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({ next: page => { if (this.opening.key !== key || this.opening.clientSearch.trim() !== search) return;
-          this.opening.clients = page.items; if (!page.items.length) this.opening.error = 'No encontramos clientes aprobados con esos datos. Puedes registrar uno nuevo o revisar su expediente en Clientes.'; this.cdr.markForCheck(); },
-        error: e => { this.opening.error = apiErrorMessage(e, 'No pudimos buscar clientes.'); this.cdr.markForCheck(); } });
+      .subscribe({ next: page => { if (this.opening.key !== key) return; this.opening.searching = false;
+          if (this.opening.clientSearch.trim() !== search) { this.cdr.markForCheck(); return; }
+          this.opening.clients = page.items; this.opening.searched = true; this.opening.searchedTerm = search; this.cdr.markForCheck(); },
+        error: e => { if (this.opening.key !== key) return; this.opening.searching = false; this.opening.error = apiErrorMessage(e, 'No pudimos buscar clientes.'); this.cdr.markForCheck(); } });
+  }
+  /** Vuelve a la búsqueda conservando los resultados para elegir a otra persona sin repetirla. */
+  changeOpeningClient() {
+    if (this.busy) return;
+    this.opening.clientId = ''; this.opening.productId = ''; this.opening.error = '';
+    this.openingContext = null; this.openingInterest = null; this.openingChecking = false; this.openingDesiredProductId = '';
+    this.openingCheckVersion++; this.cdr.markForCheck();
+  }
+  /** Por qué todavía no se puede enviar; vacío cuando la solicitud procede. */
+  get openingSubmitHint(): string {
+    if (!this.opening.clientId) return 'Elige al titular para continuar.';
+    if (this.openingChecking || !this.openingContext) return 'Comprobando requisitos…';
+    if (!this.openingContext.capacity.canRequest) return 'Se alcanzó el límite de cuentas del plan.';
+    if (!this.eligibleOpeningProducts.length) return 'Completa los requisitos pendientes del titular.';
+    if (!this.opening.productId) return 'Elige un producto.';
+    return '';
+  }
+  /** Al volver de completar un requisito en otra pestaña o ventana, el estado se actualiza solo. */
+  @HostListener('window:focus')
+  refreshOpeningOnFocus() {
+    if (!this.opening.open || this.creatingOpeningClient || this.openingCompletion || this.busy || this.openingChecking) return;
+    if (this.opening.clientId && this.blockedOpeningProducts.length) this.selectOpeningClient(this.opening.clientId);
   }
   submitOpening() {
     if (this.busy || this.openingChecking || !this.openingContext?.capacity.canRequest
@@ -750,6 +774,48 @@ export class AccountsPage implements OnInit {
         },
         error: e => this.toast.error(apiErrorMessage(e, 'No pudimos registrar la decisión.'))
       });
+  }
+
+  historyProductId: string | null = null;
+  productHistory: AccountProduct['versions'] | null = null;
+  historyLoading = false;
+  historyError = '';
+  private historyGeneration = 0;
+  showProductHistory(product: AccountProduct) {
+    const generation = ++this.historyGeneration;
+    this.historyProductId = product.id; this.productHistory = null; this.historyError = ''; this.historyLoading = true;
+    this.api.product(product.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: detail => { if (generation !== this.historyGeneration) return;
+        this.productHistory = detail.versions ?? []; this.historyLoading = false; this.cdr.markForCheck(); },
+      error: e => { if (generation !== this.historyGeneration) return;
+        this.historyError = apiErrorMessage(e, 'No pudimos consultar el historial.'); this.historyLoading = false; this.cdr.markForCheck(); }
+    });
+  }
+  closeProductHistory() { ++this.historyGeneration; this.historyProductId = null; }
+  get productComparison(): Array<{ label: string; before: string; after: string }> {
+    if (!this.productForm || this.productForm.mode !== 'version' || !this.productBaseline) return [];
+    const previous = JSON.parse(this.productBaseline) as Record<string, unknown>;
+    const proposed = JSON.parse(this.settingsKey(this.productForm)) as Record<string, unknown>;
+    const labels: Record<string, string> = {
+      name: 'Nombre', description: 'Descripción', requiresAffiliation: 'Afiliación vigente',
+      minDueDiligenceLevel: 'Debida diligencia mínima', requiresIdentityDocument: 'Documento vigente',
+      requiresOpeningApproval: 'Aprobación de apertura', maxAccountsPerClient: 'Cuentas por cliente',
+      minOpeningAmount: 'Importe mínimo de apertura', minBalance: 'Saldo mínimo',
+      maxWithdrawalPerOperation: 'Retiro máximo por operación', maxWithdrawalPerDay: 'Retiro máximo diario',
+      dualControlThreshold: 'Doble control desde', dormancyDays: 'Días para inactividad',
+      transfersEnabled: 'Transferencias internas', transferApprovalThreshold: 'Aprobación de transferencia desde',
+      maxTransferPerOperation: 'Transferencia máxima por operación', maxTransferPerDay: 'Transferencia máxima diaria',
+      loanPaymentsEnabled: 'Pagos de préstamos', loanPaymentApprovalThreshold: 'Aprobación de pago desde',
+      loanAutodebitEnabled: 'Débitos automáticos'
+    };
+    const display = (key: string, value: unknown): string => {
+      if (value == null || value === '') return 'Sin configurar';
+      if (typeof value === 'boolean') return value ? 'Sí' : 'No';
+      if (key === 'minDueDiligenceLevel') return this.diligenceLabels[value as DueDiligenceLevel];
+      return String(value);
+    };
+    return Object.entries(labels).filter(([key]) => previous[key] !== proposed[key])
+      .map(([key, label]) => ({ label, before: display(key, previous[key]), after: display(key, proposed[key]) }));
   }
 
   // --- Productos --------------------------------------------------------------

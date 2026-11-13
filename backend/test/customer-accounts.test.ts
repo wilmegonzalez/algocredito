@@ -108,7 +108,7 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   const routeSource = readFileSync(new URL('../src/modules/accounts/accounts.routes.ts', import.meta.url), 'utf8');
   const declared = [...routeSource.matchAll(/accountsRouter\.(get|post|put|patch|delete)\('([^']+)'/g)]
     .map(match => [match[1]!, match[2]!] as const);
-  assert.equal(declared.length, 180);
+  assert.equal(declared.length, 181);
   // 189: depósitos por transferencia bancaria y cheque: registrar, confirmar (otra persona), rechazar, devolver y reversar.
   const bankRoutes = declared.filter(([, path]) => /bank-deposit/.test(path));
   assert.deepEqual(bankRoutes.map(([method, path]) => `${method} ${path}`).sort(), [
@@ -163,6 +163,7 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
     'post /accounts/autodebit/alerts/:alertId/resolve',
     'get /accounts/autodebit/exceptions', 'get /accounts/autodebit/exceptions/:executionId',
     'post /accounts/autodebit/exceptions/:executionId/notes',
+    'post /accounts/autodebit/exceptions/:executionId/retry',
     'get /accounts/autodebit/context', 'get /accounts/autodebit/executions', 'get /accounts/autodebit/mandates',
     'get /accounts/autodebit/mandates/:mandateId', 'get /accounts/autodebit/settings', 'post /accounts/autodebit/mandates',
     'post /accounts/autodebit/mandates/:mandateId/approve', 'post /accounts/autodebit/mandates/:mandateId/reactivate',
@@ -233,7 +234,7 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   // Contabilidad registran sus hechos con sus propios servicios.
   const writes = [...source.matchAll(/(?:INSERT\s+INTO|UPDATE)\s+(?!SET\b|OF\b|SKIP\b|NOWAIT\b)([a-z_]+)/gi)].map(match => match[1]!.toLowerCase());
   //177 permite únicamente la revisión de identidad legal; conserva la prohibición de DML monetario directo.
-  const allowed = new Set(['bank_statement_imports','bank_statement_credits','bank_statement_import_credits','bank_statement_deposit_matches','tenant_operator_versions','account_type_declarations', 'account_enablement_documents', 'stored_files', 'account_institution_links',
+  const allowed = new Set(['bank_statement_imports','bank_statement_credits','bank_statement_import_credits','bank_statement_deposit_matches', 'customer_account_autodebit_manual_retries','tenant_operator_versions','account_type_declarations', 'account_enablement_documents', 'stored_files', 'account_institution_links',
     'account_products', 'account_product_versions', 'customer_accounts', 'customer_account_parties',
     'customer_account_status_events', 'tenant_terminology', 'party_affiliations', 'client_compliance_profiles',
     'client_compliance_reviews', 'customer_account_holds', 'customer_account_movements', 'customer_account_deposits',

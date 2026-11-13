@@ -1,3 +1,4 @@
+import {manualRetryAvailability} from './account-autodebit-manual-retry.service.js';
 import type { Request } from 'express';
 import type { PoolClient } from 'pg';
 import { accountsRepository as repository } from './accounts.repository.js';
@@ -38,7 +39,7 @@ const columns = `x.id, x.mandate_id AS "mandateId", x.loan_id AS "loanId", l.loa
   x.account_id AS "accountId", a.account_number AS "accountNumber", m.client_id AS "clientId",
   c.first_name AS "holderFirstName", c.last_name AS "holderLastName", m.branch_id AS "branchId", b.name AS "branchName",
   x.obligation_due_date::text AS "obligationDueDate", x.scheduled_for::text AS "scheduledFor", x.status,
-  x.attempts, x.max_attempts AS "maxAttempts", x.next_attempt_at AS "nextAttemptAt", x.last_outcome AS "lastOutcome",
+  x.version, x.attempts, x.max_attempts AS "maxAttempts", x.next_attempt_at AS "nextAttemptAt", x.last_outcome AS "lastOutcome",
   x.last_detail AS "lastDetail", x.receipt_number AS "receiptNumber", x.voucher_number AS "voucherNumber",
   x.amount::text AS amount, m.currency, x.updated_at AS "updatedAt", x.completed_at AS "completedAt",
   coalesce(ob.state,'UNKNOWN') AS "obligationState", oa.id AS "openAlertId", oa.status AS "openAlertStatus"`;
@@ -148,6 +149,7 @@ export async function autoDebitExceptionDetail(req: Request) {
   const auth = authOf(req), id = executionIdOf(req);
   const scopeUser = assignedPortfolioOnly(req) ? auth.userId : null;
   const showHolder = hasPermission(auth, 'clients.view');
+  const canRetry = await manualRetryAvailability(req);
   return repository.withTenant(auth.tenantId, async client => {
     const row = await executionById(client, auth.tenantId, id, scopeUser);
     const attempts = (await client.query<{ outcome: string; detail: string | null }>(`SELECT t.attempt_no AS "attemptNo", t.outcome,
@@ -161,11 +163,14 @@ export async function autoDebitExceptionDetail(req: Request) {
         al.last_raised_at AS "lastRaisedAt", al.resolved_at AS "resolvedAt", al.resolution_note AS "resolutionNote"
         FROM customer_account_autodebit_alerts al WHERE al.tenant_id=$1 AND al.execution_id=$2 ORDER BY al.last_raised_at DESC`,
     [auth.tenantId, id])).rows;
+    const manualRetry=(await client.query(`SELECT r.requested_at AS "requestedAt",r.attempt_no AS "attemptNo",r.reason,u.name AS "actorName"
+      FROM customer_account_autodebit_manual_retries r LEFT JOIN users u ON u.id=r.requested_by
+      WHERE r.tenant_id=$1 AND r.execution_id=$2`,[auth.tenantId,id])).rows[0]??null;
     const manage = hasPermission(auth, 'accounts.autodebit.manage');
     return {
-      ...present(row, showHolder), attemptHistory: attempts, alerts, notes: await notesOf(client, auth.tenantId, row.accountId, id),
+      ...present(row, showHolder), manualRetry, attemptHistory: attempts, alerts, notes: await notesOf(client, auth.tenantId, row.accountId, id),
       capabilities: {
-        canNote: manage,
+        canNote: manage, canRetry,
         // La recuperación es el cobro canónico de Pagos, con sus propios permisos y validaciones.
         canCollect: row.status === 'FAILED' && row.obligationState !== 'PAID'
           && (hasPermission(auth, 'accounts.loan-payments.create') || hasPermission(auth, 'payments.create'))

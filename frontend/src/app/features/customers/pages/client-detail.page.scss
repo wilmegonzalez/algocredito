@@ -67,3 +67,7 @@
 .file-picker { position: relative; }
 .file-picker input { width: 1px; height: 1px; min-width: 0; min-height: 0; max-width: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .file-picker:focus-within span { outline: 2px solid var(--border-accent-border); outline-offset: 2px; }
+
+/* Ver y descargar: mismo cuadro, mismo eje y sin los mínimos de botón global, para que queden alineados. */
+.doc-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; align-self: center; }
+.doc-actions button { box-sizing: border-box; width: 34px; height: 34px; min-width: 34px; min-height: 34px; padding: 0; margin: 0; flex: 0 0 34px; display: inline-grid; place-items: center; line-height: 1; }

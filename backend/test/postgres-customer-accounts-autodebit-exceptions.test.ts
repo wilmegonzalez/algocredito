@@ -358,7 +358,7 @@ test('PostgreSQL: bandeja de excepciones de débitos automáticos', { skip: !ena
     assert.equal(detail.attemptHistory.length, 3);
     assert.ok(detail.attemptHistory.every((a: any) => a.failure?.title === 'Fondos insuficientes'));
     assert.equal(detail.alerts[0].kind, 'RETRIES_EXHAUSTED');
-    assert.deepEqual(detail.capabilities, { canNote: true, canCollect: true });
+    assert.deepEqual(detail.capabilities, { canNote: true, canCollect: true, canRetry: false });
     // Consultar no cambia nada (salvo lo que el worker hizo en esta prueba).
     const after = await money(w);
     await listX(w, f.ownerId, { view: 'ALL' }); await detailX(w, f.ownerId, s.executionId);
@@ -483,7 +483,7 @@ test('PostgreSQL: bandeja de excepciones de débitos automáticos', { skip: !ena
     assert.ok(names((await legacy(autodebit.listAutoDebitExecutions)).items) > 0 && names([shownDetail, ...shownDetail.executions]) > 0,
       'con clients.view se conserva el nombre');
     const limited = await detailX(w, w.teller, s.executionId, viewer);
-    assert.deepEqual(limited.capabilities, { canNote: false, canCollect: false });
+    assert.deepEqual(limited.capabilities, { canNote: false, canCollect: false, canRetry: false });
     await rejects(noteX(w, w.teller, s.executionId, 'Sin permiso', randomUUID(), viewer), 'FORBIDDEN', 403);
     // Conflicto de interés: aunque tenga todos los permisos (OWNER incluido).
     const related = await member(f, 'relacionado-exc');

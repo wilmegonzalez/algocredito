@@ -567,6 +567,7 @@
               <li>{{ product.loanPaymentsEnabled ? 'Paga préstamos del titular' : 'Sin pagos de préstamos' }}@if (product.loanPaymentApprovalThreshold) { · aprobación desde {{ money(product.loanPaymentApprovalThreshold) }} }@if (product.loanAutodebitEnabled) { · débitos automáticos }</li>
             </ul>
             <div class="collection-actions">
+              <button type="button" class="button secondary small" (click)="showProductHistory(product)" [attr.aria-expanded]="historyProductId === product.id" data-testid="product-history">Historial</button>
               <button type="button" class="button ghost small" (click)="openInterestTerms(product)" data-testid="product-interest">Intereses</button>
               <button type="button" class="button ghost small" (click)="openFeeTerms(product)" data-testid="product-fee">Comisión</button>
               @if (canVersion(product)) {
@@ -576,6 +577,19 @@
                 <button type="button" class="button small" [class.danger]="product.status==='ACTIVE'" [class.secondary]="product.status!=='ACTIVE'" (click)="toggleProduct(product)">{{ product.status === 'ACTIVE' ? 'Desactivar' : 'Activar' }}</button>
               }
             </div>
+            @if (historyProductId === product.id) {
+              <section class="product-history-panel" aria-label="Historial del producto" data-testid="product-history-panel">
+                <div class="action-row"><h3>Versiones de {{ product.code }}</h3><button type="button" class="button secondary small" (click)="closeProductHistory()">Cerrar historial</button></div>
+                <p>La fecha de publicación marca desde cuándo se utiliza en nuevas solicitudes. Las cuentas y solicitudes anteriores conservan su versión.</p>
+                @if (historyLoading) { <p role="status">Consultando historial…</p> }
+                @else if (historyError) { <p class="notice error" role="alert">{{ historyError }}</p><button class="button secondary small" type="button" (click)="showProductHistory(product)">Reintentar historial</button> }
+                @else {
+                  <ol>@for (item of productHistory; track item.version) {
+                    <li><strong>Versión {{ item.version }} · {{ item.name }}</strong><p>Publicada desde {{ item.createdAt | date:'dd/MM/yyyy HH:mm' }} · {{ item.createdByName || 'Autor no informado' }}</p><p>{{ item.changeReason }}</p></li>
+                  } @empty { <li>No hay versiones registradas.</li> }</ol>
+                }
+              </section>
+            }
           </article>
         }
       </div>
@@ -637,104 +651,119 @@
   <div class="modal-backdrop form-modal" (mousedown)="backdrop($event, closeOpening.bind(this))">
     <section class="modal opening-modal" role="dialog" aria-modal="true" aria-labelledby="opening-title" appAccessibleDialog>
       <div class="modal-header">
-        <div><h2 id="opening-title">Solicitar apertura</h2><p>Identifica al cliente, revisa las condiciones y envía su solicitud.</p></div>
+        <div><h2 id="opening-title">Solicitar apertura</h2><p>Elige al titular y el producto. Los requisitos se comprueban solos.</p></div>
         <button class="close-button" type="button" [disabled]="busy" (click)="closeOpening()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
       </div>
       <form (ngSubmit)="submitOpening()" [hidden]="openingCompletion !== null">
         <div class="modal-body panel-body opening-body">
-          <section aria-labelledby="opening-client-title">
-            <div class="opening-section-title"><h3 id="opening-client-title">1. Identificar al cliente</h3>
-              @if (canCreateOpeningClient) { <button type="button" class="button secondary small" data-testid="opening-new-client" [disabled]="busy" (click)="creatingOpeningClient = true">Registrar cliente</button> }
+          <section class="opening-step" aria-labelledby="opening-client-title">
+            <div class="opening-section-title"><h3 id="opening-client-title"><span class="step-number" aria-hidden="true">1</span> Titular</h3>
+              @if (canCreateOpeningClient && !opening.clientId) { <button type="button" class="button ghost small" data-testid="opening-new-client" [disabled]="busy" (click)="creatingOpeningClient = true">Registrar cliente nuevo</button> }
             </div>
-            <label>Buscar por nombre o documento
-              <span class="search-row"><input name="clientSearch" [(ngModel)]="opening.clientSearch" placeholder="Nombre o documento" (keydown.enter)="$event.preventDefault(); searchClients()" data-testid="opening-client-search" [disabled]="busy" />
-                <button type="button" class="button secondary small" [disabled]="busy || opening.clientSearch.trim().length < 2" (click)="searchClients()">Buscar</button></span>
-            </label>
-            @if (pendingOpeningClient; as client) {
-              <div class="notice" role="status" data-testid="opening-client-pending">
-                <strong>{{ client.firstName }} {{ client.lastName }} registrado.</strong>
-                <p>Su expediente requiere revisión antes de solicitar una cuenta. No se ha reservado cupo ni creado una cuenta.</p>
-                <button type="button" class="button secondary small" (click)="openClientRequirement('ACCOUNT_HOLDER_NOT_ELIGIBLE')">Consultar expediente del cliente</button>
-                <button type="button" class="button secondary small" (click)="refreshOpeningClient()">Comprobar aprobación</button>
+            @if (!opening.clientId) {
+              <div class="client-search">
+                <label class="visually-hidden" for="opening-client-search">Buscar cliente por nombre o documento</label>
+                <input id="opening-client-search" name="clientSearch" type="search" autocomplete="off" [(ngModel)]="opening.clientSearch" placeholder="Buscar por nombre o documento" (ngModelChange)="opening.searched = false" (keydown.enter)="$event.preventDefault(); searchClients()" data-testid="opening-client-search" [disabled]="busy" />
+                <button type="button" class="button secondary" [disabled]="busy || opening.searching || opening.clientSearch.trim().length < 2" (click)="searchClients()">{{ opening.searching ? 'Buscando…' : 'Buscar' }}</button>
+              </div>
+              @if (opening.clientSearch.trim().length < 2 && !opening.clients.length) { <p class="hint">Escribe al menos 2 caracteres. Solo aparecen clientes aprobados.</p> }
+              @if (pendingOpeningClient; as client) {
+                <div class="notice" role="status" data-testid="opening-client-pending">
+                  <strong>{{ client.firstName }} {{ client.lastName }} registrado.</strong>
+                  <p>Su expediente debe aprobarse antes de abrirle una cuenta. No se ha reservado cupo ni creado una cuenta.</p>
+                  <div class="action-row">
+                    <button type="button" class="button secondary small" (click)="openClientRequirement('ACCOUNT_HOLDER_NOT_ELIGIBLE')">Ver expediente</button>
+                    <button type="button" class="button secondary small" (click)="refreshOpeningClient()">Comprobar aprobación</button>
+                  </div>
+                </div>
+              }
+              @if (opening.clients.length) {
+                <div class="client-results" role="radiogroup" aria-label="Clientes aprobados">
+                  @for (client of opening.clients; track client.id) {
+                    <label class="client-option"><input type="radio" name="clientId" [value]="client.id" [ngModel]="opening.clientId" (ngModelChange)="selectOpeningClient($event)" [disabled]="busy" />
+                      <span class="client-name">{{ client.firstName }} {{ client.lastName }}</span>
+                      @if (client.documentNumber) { <small>{{ client.documentNumber }}</small> }</label>
+                  }
+                </div>
+              } @else if (opening.searched && !opening.searching && !pendingOpeningClient) {
+                <p class="notice" role="status" data-testid="opening-no-results">No hay clientes aprobados que coincidan con «{{ opening.searchedTerm }}».
+                  @if (canCreateOpeningClient) { Puedes registrarlo como cliente nuevo. } @else { Si acaba de registrarse, su expediente puede estar pendiente de aprobación. }</p>
+              }
+            } @else {
+              <div class="holder-chip" data-testid="opening-client-selected">
+                <div><small>Titular</small><strong>{{ openingClientName }}</strong></div>
+                @if (openingChecking) { <span class="muted" role="status">Comprobando requisitos…</span> }
+                <button type="button" class="button ghost small" [disabled]="busy" (click)="changeOpeningClient()">Cambiar</button>
               </div>
             }
-            @if (opening.clients.length) {
-              <fieldset class="client-options"><legend>Clientes aprobados</legend>
-                @for (client of opening.clients; track client.id) {
-                  <label class="option"><input type="radio" name="clientId" [value]="client.id" [ngModel]="opening.clientId" (ngModelChange)="selectOpeningClient($event)" [disabled]="busy" />
-                    {{ client.firstName }} {{ client.lastName }} <small>{{ client.documentNumber }}</small></label>
-                }
-              </fieldset>
-            }
-            @if(opening.clientId){<p class="hint" data-testid="opening-client-selected">Titular seleccionado: <strong>{{openingClientName}}</strong></p>}
-            @if (openingChecking) { <p role="status">Revisando los requisitos del cliente…</p> }
           </section>
-          <section aria-labelledby="opening-product-title">
-            <div class="opening-section-title"><h3 id="opening-product-title">2. Elegir el producto</h3>
-              @if (opening.clientId) { <button type="button" class="button secondary small" [disabled]="busy || openingChecking" (click)="selectOpeningClient(opening.clientId)">Revisar requisitos</button> }
-            </div>
-            <label>Producto *
-              <select name="productId" [(ngModel)]="opening.productId" (ngModelChange)="openingProductChanged()" required data-testid="opening-product" [disabled]="busy || !openingContext || openingChecking">
-                <option value="" disabled>Selecciona un producto disponible para el cliente</option>
-                @for (product of eligibleOpeningProducts; track product.id) { <option [value]="product.id">{{ product.name }} · {{ product.currency }}</option> }
-              </select>
-            </label>
-            @if (!opening.clientId) { <p class="hint">Selecciona primero al titular para consultar los productos que puede abrir.</p> }
-            @if (openingContext && !openingContext.items.length) { <p class="notice" role="status">No hay productos disponibles con la autorización y configuración vigentes de la empresa.</p> }
-            @for (item of blockedOpeningProducts; track item.productId) {
-              <div class="notice" role="status" data-testid="opening-requirement"><strong>{{ openingProductName(item.productId) }}:</strong> {{ item.message }}
-                <div class="action-row">
-                  @if(item.code==='ACCOUNT_AFFILIATION_REQUIRED' && canCompleteMembership){<button type="button" class="button secondary small" (click)="completeOpeningRequirement(item.code,item.productId)">Registrar o revisar socio</button>}
-                  @else if(item.code==='ACCOUNT_COMPLIANCE_REQUIRED' && canCompleteCompliance){<button type="button" class="button secondary small" (click)="completeOpeningRequirement(item.code,item.productId)">{{canPrepareCompliance ? 'Completar cumplimiento' : 'Consultar cumplimiento'}}</button>}
-                  @else{<button type="button" class="button secondary small" (click)="openClientRequirement(item.code,item.productId)">{{item.code==='ACCOUNT_IDENTITY_DOCUMENT_REQUIRED' && !canCompleteDocuments ? 'Consultar expediente' : 'Completar en el expediente'}}</button>}
-                  @if(item.code==='ACCOUNT_IDENTITY_DOCUMENT_REQUIRED' && !canCompleteDocuments){<small>Una persona con permiso para actualizar documentos debe completar este requisito.</small>}
-                  @if(item.code==='ACCOUNT_AFFILIATION_REQUIRED' && !canCompleteMembership){<small>Una persona con permiso para gestionar cuentas debe registrar o revisar la afiliación.</small>}
-                </div>
-              </div>
-            }
-            @if (selectedOpeningProduct; as product) {
-              @if (openingContext) {
-                <div class="opening-summary" data-testid="opening-conditions">
-                  <strong>{{ product.name }} · {{ product.productTypeLabel }}</strong>
-                  @if (product.description) { <p>{{ product.description }}</p> }
-                  <dl><div><dt>Sucursal del cliente</dt><dd>{{ openingContext.branchName }}</dd></div>
-                    <div><dt>Depósito de apertura (referencia)</dt><dd>{{ product.minOpeningAmount === null ? 'Sin mínimo configurado' : money(product.minOpeningAmount) + ' ' + product.currency }}</dd></div>
-                    <div><dt>Saldo mínimo</dt><dd>{{ product.minBalance === null ? 'Sin mínimo configurado' : money(product.minBalance) + ' ' + product.currency }}</dd></div>
-                  </dl>
-                  <p>Requisitos comprobados: cliente aprobado y vigente@if (product.requiresIdentityDocument) {, documento de identidad vigente}@if (product.requiresAffiliation) {, afiliación vigente}@if (product.minDueDiligenceLevel) {, perfil de cumplimiento revisado}.</p>
-                  @if (openingInterest?.current; as interest) {
-                    <p>Remuneración: {{ interest.remunerated ? rate(interest.annualRate) + ' anual' : 'Sin remuneración' }}. Vigente desde {{ interest.effectiveFrom | date:'dd/MM/yyyy' }}.</p>
-                  } @else if (openingInterest) { <p>Sin condiciones de remuneración vigentes.</p> }
-                  @if (openingInterestError) { <p class="form-error" role="alert">{{ openingInterestError }}</p> }
-                </div>
+
+          <section class="opening-step" [class.step-disabled]="!opening.clientId" aria-labelledby="opening-product-title">
+            <div class="opening-section-title"><h3 id="opening-product-title"><span class="step-number" aria-hidden="true">2</span> Producto</h3></div>
+            @if (!opening.clientId) {
+              <p class="hint">Primero elige al titular para ver los productos que puede abrir.</p>
+            } @else {
+              @if (eligibleOpeningProducts.length) {
+                <label class="visually-hidden" for="opening-product">Producto</label>
+                <select id="opening-product" name="productId" [(ngModel)]="opening.productId" (ngModelChange)="openingProductChanged()" required data-testid="opening-product" [disabled]="busy || !openingContext || openingChecking">
+                  <option value="" disabled>Selecciona un producto disponible</option>
+                  @for (product of eligibleOpeningProducts; track product.id) { <option [value]="product.id">{{ product.name }} · {{ product.currency }}</option> }
+                </select>
+              } @else if (openingContext && !openingChecking) {
+                <p class="notice" role="status">{{ blockedOpeningProducts.length ? 'Ningún producto está listo para este titular todavía. Completa los requisitos pendientes:' : 'No hay productos disponibles con la autorización y configuración vigentes de la empresa.' }}</p>
+              }
+              @if (blockedOpeningProducts.length) {
+                <ul class="requirement-list" aria-label="Requisitos pendientes">
+                  @for (item of blockedOpeningProducts; track item.productId) {
+                    <li data-testid="opening-requirement"><div><strong>{{ openingProductName(item.productId) }}</strong><span>{{ item.message }}</span></div>
+                      <div class="action-row">
+                        @if(item.code==='ACCOUNT_AFFILIATION_REQUIRED' && canCompleteMembership){<button type="button" class="button secondary small" (click)="completeOpeningRequirement(item.code,item.productId)">Registrar o revisar socio</button>}
+                        @else if(item.code==='ACCOUNT_COMPLIANCE_REQUIRED' && canCompleteCompliance){<button type="button" class="button secondary small" (click)="completeOpeningRequirement(item.code,item.productId)">{{canPrepareCompliance ? 'Completar cumplimiento' : 'Consultar cumplimiento'}}</button>}
+                        @else if(item.code==='ACCOUNT_AFFILIATION_REQUIRED' || (item.code==='ACCOUNT_COMPLIANCE_REQUIRED') || (item.code==='ACCOUNT_IDENTITY_DOCUMENT_REQUIRED' && !canCompleteDocuments)){<small class="muted">{{ item.code==='ACCOUNT_AFFILIATION_REQUIRED' ? 'Lo registra una persona con permiso para gestionar cuentas.' : item.code==='ACCOUNT_COMPLIANCE_REQUIRED' ? 'Lo consulta una persona con acceso a cumplimiento.' : 'Lo completa una persona con permiso para actualizar documentos.' }}</small>}
+                        @if(item.code!=='ACCOUNT_AFFILIATION_REQUIRED' && item.code!=='ACCOUNT_COMPLIANCE_REQUIRED' && !(item.code==='ACCOUNT_IDENTITY_DOCUMENT_REQUIRED' && !canCompleteDocuments)){<button type="button" class="button secondary small" (click)="openClientRequirement(item.code,item.productId)">Completar en el expediente</button>}
+                      </div></li>
+                  }
+                </ul>
+                <div class="action-row"><button type="button" class="button ghost small" [disabled]="busy || openingChecking" (click)="selectOpeningClient(opening.clientId)">Volver a comprobar</button></div>
+              }
+              @if (selectedOpeningProduct; as product) {
+                @if (openingContext) {
+                  <div class="opening-summary" data-testid="opening-conditions">
+                    <div class="summary-head"><strong>{{ product.name }}</strong><span class="muted">{{ product.productTypeLabel }}</span></div>
+                    @if (product.description) { <p class="muted">{{ product.description }}</p> }
+                    <dl><div><dt>Sucursal</dt><dd>{{ openingContext.branchName }}</dd></div>
+                      <div><dt>Depósito de apertura</dt><dd>{{ product.minOpeningAmount === null ? 'Sin mínimo' : money(product.minOpeningAmount) + ' ' + product.currency }}</dd></div>
+                      <div><dt>Saldo mínimo</dt><dd>{{ product.minBalance === null ? 'Sin mínimo' : money(product.minBalance) + ' ' + product.currency }}</dd></div>
+                      <div><dt>Remuneración</dt><dd>@if (openingInterest?.current; as interest) { {{ interest.remunerated ? rate(interest.annualRate) + ' anual' : 'Sin remuneración' }} } @else if (openingInterest) { Sin condiciones de remuneración vigentes } @else { — }</dd></div>
+                    </dl>
+                    <p class="checked-line">Requisitos comprobados: cliente aprobado y vigente@if (product.requiresIdentityDocument) {, documento de identidad vigente}@if (product.requiresAffiliation) {, afiliación vigente}@if (product.minDueDiligenceLevel) {, perfil de cumplimiento revisado}.</p>
+                    @if (openingInterestError) { <p class="form-error" role="alert">{{ openingInterestError }}</p> }
+                  </div>
+                }
               }
             }
           </section>
-          <section aria-labelledby="opening-review-title">
-            <h3 id="opening-review-title">3. Revisar y solicitar</h3>
-            <p>Otra persona autorizada revisará la solicitud cuando el producto requiera aprobación. El número se asigna al activar la cuenta, con saldo 0.00. No se recibe ni registra dinero en este paso.</p>
-            @if (openingContext?.capacity; as capacity) {
-              <p class="hint">Cuentas utilizadas: {{ capacity.used }} de {{ capacity.limit === null ? 'ilimitadas' : capacity.limit }}.
-                @if (capacity.remaining !== null) { Disponibles: {{ capacity.remaining }}. }
-                La solicitud pendiente reserva un cupo.
-                @if (!capacity.canRequest) { Has alcanzado el límite de cuentas de tu plan. }
-              </p>
-            }
-            <label>Motivo u observación <textarea name="reason" [(ngModel)]="opening.reason" maxlength="1000" [disabled]="busy"></textarea></label>
+
+          <section class="opening-step" [class.step-disabled]="!opening.productId" aria-labelledby="opening-review-title">
+            <div class="opening-section-title"><h3 id="opening-review-title"><span class="step-number" aria-hidden="true">3</span> Solicitud</h3></div>
+            <label class="inline-label" for="opening-reason">Observación <span class="muted">(opcional)</span></label>
+            <textarea id="opening-reason" name="reason" rows="2" [(ngModel)]="opening.reason" maxlength="1000" [disabled]="busy" placeholder="Contexto para quien revise la solicitud"></textarea>
+            <p class="hint">Quien solicita no puede aprobar la apertura. El número se asigna al activar la cuenta y no se registra dinero en este paso.
+              @if (openingContext?.capacity; as capacity) { @if (capacity.limit !== null) { Cupo de cuentas: {{ capacity.used }} de {{ capacity.limit }}. } @if (!capacity.canRequest) { <strong>Se alcanzó el límite de cuentas del plan.</strong> } }</p>
           </section>
           @if (opening.error) { <div class="form-error" role="alert">{{ opening.error }}</div> }
         </div>
         <div class="modal-actions">
+          @if (openingSubmitHint; as hint) { <small class="submit-hint" data-testid="opening-submit-hint">{{ hint }}</small> }
           <button type="button" class="button secondary" [disabled]="busy" (click)="closeOpening()">Cancelar</button>
-          <button type="submit" class="button primary" [disabled]="busy || openingChecking || !openingContext || !openingContext.capacity.canRequest || !opening.productId || !opening.clientId || !eligibleOpeningProducts.length" data-testid="opening-submit">{{ busy ? 'Enviando…' : 'Solicitar apertura' }}</button>
+          <button type="submit" class="button primary" [disabled]="busy || !!openingSubmitHint" data-testid="opening-submit">{{ busy ? 'Enviando…' : 'Solicitar apertura' }}</button>
         </div>
       </form>
       @if(openingCompletion; as section){
         <div class="modal-body panel-body opening-body" data-testid="opening-completion">
-          <h3>{{openingClientName}}</h3>
-          <p>Completa únicamente el requisito pendiente del cliente seleccionado. Su registro y la apertura se mantienen separados.</p>
+          <div class="completion-head"><div><small class="muted">Requisito pendiente</small><h3>{{openingClientName}}</h3></div>
+            <button type="button" class="button secondary" [disabled]="busy" (click)="returnFromOpeningCompletion()">Volver a la apertura y comprobar</button></div>
           <app-client-accounts-panel [clientId]="opening.clientId" [clientApproved]="true" [section]="section" [openingReturn]="openingReturnContext" (requirementsChanged)="selectOpeningClient(opening.clientId)" />
-          <button type="button" class="button secondary" [disabled]="busy" (click)="returnFromOpeningCompletion()">Volver a la apertura y comprobar</button>
         </div>
       }
     </section>
@@ -844,6 +873,15 @@
           }
 
           @if (productForm.mode === 'version') {
+            <section class="full product-comparison" aria-labelledby="product-comparison-title" data-testid="product-comparison">
+              <h3 id="product-comparison-title">Revisa los cambios antes de publicar</h3>
+              <p>Versión {{ productForm.expectedVersion }} → {{ productForm.expectedVersion! + 1 }}. Solo para nuevas solicitudes; no modifica cuentas existentes.</p>
+              @if (productComparison.length) {
+                <div class="table-wrap"><table class="data-table"><caption>Condiciones modificadas</caption><thead><tr><th>Condición</th><th>Anterior</th><th>Propuesta</th></tr></thead><tbody>
+                @for (change of productComparison; track change.label) { <tr><th scope="row">{{ change.label }}</th><td>{{ change.before }}</td><td>{{ change.after }}</td></tr> }
+                </tbody></table></div>
+              } @else { <p>No hay cambios en las condiciones.</p> }
+            </section>
             <label class="full">Motivo del cambio *
               <textarea name="changeReason" [(ngModel)]="productForm.changeReason" required minlength="3" maxlength="1000"
                 placeholder="Qué cambia y por qué" data-testid="product-change-reason"></textarea>
@@ -868,7 +906,7 @@
               }
             </details>
           }
-          <p class="field-note full">La aprobación independiente de cada apertura es obligatoria para productos de captación. Las condiciones de intereses se administran por separado y requieren su propia aprobación.</p>
+          <p class="field-note full">La aprobación independiente de cada apertura es obligatoria para productos de captación. Las tasas se administran en «Intereses», con sus fechas de vigencia y aprobación independiente. Pueden alcanzar cuentas existentes del producto conforme a esas condiciones aprobadas; no se modifican al publicar esta versión.</p>
           @if (productError) {
             <div class="form-error full" role="alert">{{ productError }}
               @if (productStale) {

@@ -33,10 +33,10 @@
               @if(canManage){<button type="button" class="button secondary small" (click)="focusMemberRegistration()">Registrar o revisar socio</button>}
               @else{<p>Una persona con permiso para gestionar cuentas debe registrar o revisar la afiliación.</p>}
             }@else if(requirement.code==='ACCOUNT_COMPLIANCE_REQUIRED'){
-              <a class="button secondary small" routerLink="/clientes/cumplimiento" [state]="openingNavigation.encode(openingReturn)" [queryParams]="{cliente:clientId}">Ir a la revisión de cumplimiento</a>
-              <p>Consulta el bloque Cumplimiento de este expediente. La preparación y la revisión requieren sus respectivos permisos y personas distintas.</p>
+              @if(canViewCompliance){<a class="button secondary small" routerLink="/clientes/cumplimiento" [state]="openingNavigation.encode(openingReturn)" [queryParams]="{cliente:clientId}">Ir a la revisión de cumplimiento</a>}
+              @else{<p>Lo completa una persona con acceso a cumplimiento.</p>}
             }@else if(requirement.code==='ACCOUNT_IDENTITY_DOCUMENT_REQUIRED'){
-              @if(canUploadIdentityDocuments){<p>Actualiza el documento en la pestaña Documentos de este expediente y vuelve a comprobar.</p>}
+              @if(canUploadIdentityDocuments){<p>Actualiza el documento en la pestaña Documentos y vuelve a comprobar.</p>}
               @else{<p>Una persona con permiso para actualizar documentos debe completar este requisito.</p>}
             }
             <button type="button" class="button secondary small" (click)="checkOpeningRequirements()">Volver a comprobar</button>
@@ -89,81 +89,117 @@
 }
 
 @if (canViewCompliance && compliance && (!section || section==='compliance')) {
-  <section class="surface" aria-labelledby="client-compliance-title" data-testid="client-compliance">
+  <section class="surface compliance" aria-labelledby="client-compliance-title" data-testid="client-compliance">
     <div class="surface-header">
-      <div><h2 id="client-compliance-title">Cumplimiento</h2>@if(compliance.clientName){<p><strong>Cliente: {{compliance.clientName}}</strong></p>}<p>Prepara la evaluación con la información del expediente. Otra persona autorizada debe revisarla.</p></div>
-      <app-status-badge [label]="complianceLabels[compliance.state]" [tone]="compliance.state === 'CURRENT' ? 'POSITIVE' : compliance.state === 'MISSING' ? 'NEUTRAL' : 'WARNING'" data-testid="compliance-state" />
+      <div><h2 id="client-compliance-title">Cumplimiento</h2>@if(compliance.clientName && !inQueue){<p>Cliente: <strong>{{compliance.clientName}}</strong></p>}</div>
+      <app-status-badge [label]="complianceLabels[compliance.state]" [tone]="compliance.state === 'CURRENT' ? 'POSITIVE' : compliance.state === 'MISSING' ? 'NEUTRAL' : compliance.state === 'EXPIRED' ? 'NEGATIVE' : 'WARNING'" data-testid="compliance-state" />
     </div>
-    <div class="action-row compliance-actions"><a class="button secondary small" routerLink="/clientes/cumplimiento" [state]="openingNavigation.encode(openingReturn)">Bandeja de revisión de cumplimiento</a></div>
-    @if (compliance.current; as current) {
-      <div class="surface-body record-fields">
-        <div><small>Versión</small><strong>{{ current.version }}</strong></div>
-        <div><small>Nacionalidad</small><strong>{{countryName(current.nationality)}}</strong></div>
-        <div><small>Residencia</small><strong>{{countryName(current.residenceCountry)}}</strong></div>
-        <div><small>Actividad económica</small><strong>{{current.economicActivity}}</strong></div>
-        <div><small>Movimiento mensual esperado</small><strong>{{bandLabels[current.expectedMonthlyBand]}}</strong></div>
-        <div><small>Persona expuesta</small><strong>{{ pepLabels[current.pepStatus] }}</strong></div>
-        <div><small>Riesgo</small><strong>{{ riskLabels[current.riskRating] }}</strong></div>
-        <div><small>Debida diligencia</small><strong>{{ diligenceLabels[current.dueDiligenceLevel] }}</strong></div>
-        <div><small>Origen de fondos</small><strong>{{ fundsLabels[current.sourceOfFunds] }}</strong>@if(current.sourceOfFundsDetail){<span>{{current.sourceOfFundsDetail}}</span>}</div>
-        <div><small>Próxima revisión</small><strong>{{ current.nextReviewOn }}</strong></div>
-        <div><small>Preparado por</small><strong>{{ current.preparedByName || '—' }}</strong></div>
-        <div><small>Revisión</small><strong>{{ current.decision ? (current.decision === 'APPROVED' ? 'Aprobado' : 'Devuelto') + ' · ' + (current.reviewedByName || '') : 'Pendiente' }}</strong></div>
-        @if(current.notes){<div class="full"><small>Evaluación y verificaciones realizadas</small><strong>{{current.notes}}</strong></div>}
-        @if(current.reviewReason){<div class="full"><small>Observaciones del revisor</small><strong>{{current.reviewReason}}</strong></div>}
-      </div>
-      @if(compliance.state==='PENDING_REVIEW'){
-        <div class="opening-requirement" role="status" data-testid="compliance-next-step">
-          <p>Esta evaluación espera una revisión independiente.</p>
-          @if(compliance.reviewBlockReason==='DECLARATION'){<p>Actualiza tu declaración de conflictos en <a routerLink="/perfil">Mi perfil → Integridad y mis cuentas</a> y vuelve a comprobar.</p>}
-          @if(compliance.reviewBlockReason==='CONFLICT_OR_BRANCH'){<p>No puedes revisar este expediente por tu relación con el cliente o el alcance de sucursales. Debe actuar otra persona autorizada.</p>}
-          @if(compliance.reviewers?.length){<p>Personas con permiso y acceso a esta sucursal:</p><ul>@for(person of compliance.reviewers;track person.id){<li>{{person.name}} · {{person.declarationCurrent?'declaración de conflictos vigente':'debe actualizar su declaración de conflictos antes de revisar'}}</li>}</ul>}
-          @else{<p>No hay otra persona habilitada para revisar este expediente. El propietario debe asignar el permiso de revisión y acceso a la sucursal a una persona distinta, sin conflicto con el cliente. No puede aprobar su propia evaluación.</p>@if(canManageUsers){<a class="button secondary small" routerLink="/usuarios">Gestionar usuarios y permisos</a>}}
-          <button type="button" class="button secondary small" (click)="load()">Actualizar estado de revisión</button>
-        </div>
-      }
-      @if(compliance.history.length>1){<details class="compliance-history"><summary>Historial de evaluaciones y decisiones</summary><ul class="row-list">@for(item of compliance.history;track item.id){<li><strong>Versión {{item.version}}</strong><span>{{item.preparedByName}} · {{item.preparedAt | date:'medium'}}</span><span>{{item.decision==='APPROVED'?'Aprobada':item.decision==='RETURNED'?'Devuelta':'Pendiente'}} {{item.reviewedByName||''}}</span><p>{{item.notes}}</p><p>{{item.reviewReason}}</p></li>}</ul></details>}
-    } @else { <p class="empty">El cliente no tiene perfil de cumplimiento. Esto no lo convierte en socio ni impide registrarlo exclusivamente para préstamos.</p> }
-    <div class="action-row compliance-actions">
-      <a class="button secondary small" [routerLink]="['/clientes',clientId]" [queryParams]="{seccion:'documents'}" [state]="openingNavigation.encode(openingReturn,clientId)">Consultar documentos del cliente</a>
-      @if (canReviewCompliance && compliance.canReviewLatest) {
-        <button type="button" class="button primary small" [disabled]="busy" (click)="review('APPROVED')" data-testid="compliance-approve">Aprobar perfil</button>
-        <button type="button" class="button danger ghost small" [disabled]="busy" (click)="review('RETURNED')">Devolver</button>
-      } @else if (canReviewCompliance && compliance.state === 'PENDING_REVIEW' && (!compliance.reviewBlockReason || compliance.reviewBlockReason==='PREPARER')) {
-        <small class="muted" data-testid="compliance-self-review">Preparaste esta versión: debe revisarla otra persona.</small>
-      }
-      @if (canEditCompliance && !profileForm) {
-        <button type="button" class="button secondary small" (click)="startProfile()" data-testid="compliance-prepare">{{ compliance.current ? 'Preparar nueva versión' : 'Preparar perfil' }}</button>
-      }
-    </div>
-    @if (profileForm) {
-      <form class="form-grid" appUnsavedChanges (ngSubmit)="saveProfile()" #profile="ngForm">
-        <label>Nacionalidad * <select name="nationality" [(ngModel)]="profileForm.nationality" required><option value="">Selecciona el país</option>@for(country of countries;track country.code){<option [value]="country.code">{{country.name}}</option>}</select></label>
-        <label>País de residencia * <select name="residenceCountry" [(ngModel)]="profileForm.residenceCountry" required><option value="">Selecciona el país</option>@for(country of countries;track country.code){<option [value]="country.code">{{country.name}}</option>}</select></label>
-        <label>Persona expuesta *
-          <select name="pepStatus" [(ngModel)]="profileForm.pepStatus" required><option value="">Selecciona una opción</option>@for (key of keys(pepLabels); track key) { <option [value]="key">{{ pepLabels[key] }}</option> }</select></label>
-        <label>Riesgo *
-          <select name="riskRating" [(ngModel)]="profileForm.riskRating" required><option value="">Selecciona una opción</option>@for (key of keys(riskLabels); track key) { <option [value]="key">{{ riskLabels[key] }}</option> }</select></label>
-        <label class="full">Actividad económica * <input name="economicActivity" [(ngModel)]="profileForm.economicActivity" required minlength="2" maxlength="160" /></label>
-        <label>Origen de fondos *
-          <select name="sourceOfFunds" [(ngModel)]="profileForm.sourceOfFunds" required><option value="">Selecciona una opción</option>@for (key of keys(fundsLabels); track key) { <option [value]="key">{{ fundsLabels[key] }}</option> }</select></label>
-        <label>Movimiento mensual esperado *
-          <select name="expectedMonthlyBand" [(ngModel)]="profileForm.expectedMonthlyBand" required><option value="">Selecciona una opción</option>@for (key of keys(bandLabels); track key) { <option [value]="key">{{ bandLabels[key] }}</option> }</select></label>
-        @if (profileForm.sourceOfFunds === 'OTHER') {
-          <label class="full">Detalle del origen * <input name="sourceOfFundsDetail" [(ngModel)]="profileForm.sourceOfFundsDetail" required minlength="3" maxlength="500" /></label>
+
+    <div class="next-step" [attr.data-tone]="nextStep.tone" role="status" data-testid="compliance-next-step">
+      <div class="next-copy">
+        <strong>{{ nextStep.title }}</strong>
+        @if (nextStep.text) { <p [attr.data-testid]="nextStep.selfReview ? 'compliance-self-review' : null">{{ nextStep.text }}</p> }
+        @if (nextStep.reviewers.length) {
+          <ul class="reviewer-list" aria-label="Personas que pueden revisarla">@for (person of nextStep.reviewers; track person.id) {<li>{{ person.name }}@if(!person.declarationCurrent){ <span class="muted">· debe actualizar su declaración de conflictos antes de revisar</span>}</li>}</ul>
         }
-        <label>Debida diligencia *
-          <select name="dueDiligenceLevel" [(ngModel)]="profileForm.dueDiligenceLevel" required><option value="">Selecciona el nivel</option>
-            <option value="SIMPLIFIED" [disabled]="profileRequiresEnhanced">Simplificada</option><option value="STANDARD" [disabled]="profileRequiresEnhanced">Estándar</option><option value="ENHANCED">Reforzada</option></select>
-          <small class="hint">Persona expuesta o riesgo alto exigen reforzada.</small>@if(profileRequiresEnhanced){<small class="hint" role="status">Selecciona Reforzada y detalla las verificaciones adicionales en la evaluación antes de enviarla.</small>}</label>
-        <label class="full">Evaluación y verificaciones realizadas * <textarea name="assessment" [(ngModel)]="profileForm.notes" required minlength="10" maxlength="1000" rows="3"></textarea><small class="hint">Explica el riesgo elegido, cómo verificaste la condición de persona expuesta y qué evidencia examinaste. No se asigna riesgo automáticamente. Incluye las comprobaciones adicionales cuando corresponda.</small></label>
-        @if(compliance.documents?.length){<label class="full">Documento del expediente utilizado <select name="identityDocumentId" [(ngModel)]="profileForm.identityDocumentId"><option [ngValue]="null">Sin documento vinculado</option>@for(document of compliance.documents;track document.id){<option [value]="document.id">{{document.documentType==='CEDULA'?'Cédula':'Pasaporte'}} · {{document.side==='FRONT'?'Anverso':'Reverso'}} · versión {{document.version}} {{document.expiresOn?'· vence '+document.expiresOn:''}}</option>}</select></label>}
-        <p class="full hint"><a [routerLink]="['/clientes',clientId]" [queryParams]="{seccion:'documents'}">Consultar o actualizar documentos del expediente</a>. Guarda la evaluación antes de salir; si cambia la evidencia, prepara una nueva versión para revisión.</p>
-        <label>Próxima revisión * <input type="date" name="nextReviewOn" [(ngModel)]="profileForm.nextReviewOn" required /></label>
-        @if (profileError) { <div class="form-error full" role="alert">{{ profileError }}</div> }
-        <div class="full action-row">
-          <button type="button" class="button secondary small" (click)="cancelProfile()">Cancelar</button>
-          <button type="submit" class="button primary small" [disabled]="busy || profile.invalid || (profileRequiresEnhanced && profileForm.dueDiligenceLevel!=='ENHANCED')" data-testid="compliance-save">Guardar para revisión</button>
+        @if (nextStep.profileLink) { <a routerLink="/perfil">Actualizar mi declaración de conflictos</a> }
+      </div>
+      <div class="next-actions">
+        @if (canReviewCompliance && compliance.canReviewLatest) {
+          <button type="button" class="button primary" [disabled]="busy" (click)="review('APPROVED')" data-testid="compliance-approve">Aprobar perfil</button>
+          <button type="button" class="button danger ghost" [disabled]="busy" (click)="review('RETURNED')">Devolver</button>
+        }
+        @if (canEditCompliance && !profileForm) {
+          <button type="button" class="button small" [class.primary]="nextStep.preparePrimary" [class.secondary]="!nextStep.preparePrimary" (click)="startProfile()" data-testid="compliance-prepare">{{ compliance.current ? 'Preparar nueva versión' : 'Preparar perfil' }}</button>
+        }
+        @if (nextStep.canRefresh) { <button type="button" class="button ghost small" (click)="load()">Actualizar estado</button> }
+      </div>
+    </div>
+
+    @if (compliance.current; as current) {
+      <div class="assessment">
+        <section class="block" aria-labelledby="cmp-risk"><h3 id="cmp-risk">Evaluación de riesgo y debida diligencia</h3>
+          <div class="verdict">
+            <div><small>Riesgo</small><app-status-badge [label]="riskLabels[current.riskRating]" [tone]="current.riskRating==='HIGH' ? 'NEGATIVE' : current.riskRating==='MEDIUM' ? 'WARNING' : 'POSITIVE'" /></div>
+            <div><small>Debida diligencia</small><strong>{{ diligenceLabels[current.dueDiligenceLevel] }}</strong></div>
+            <div><small>Persona expuesta</small><strong>{{ pepLabels[current.pepStatus] }}</strong></div>
+          </div>
+          @if(current.notes){<div class="note"><small>Evaluación y verificaciones realizadas</small><p>{{current.notes}}</p></div>}
+        </section>
+        <section class="block" aria-labelledby="cmp-client"><h3 id="cmp-client">Información del cliente</h3>
+          <dl class="facts">
+            <div><dt>Nacionalidad</dt><dd>{{countryName(current.nationality)}}</dd></div>
+            <div><dt>Residencia</dt><dd>{{countryName(current.residenceCountry)}}</dd></div>
+            <div><dt>Actividad económica</dt><dd>{{current.economicActivity}}</dd></div>
+            <div><dt>Origen de fondos</dt><dd>{{ fundsLabels[current.sourceOfFunds] }}@if(current.sourceOfFundsDetail){ · {{current.sourceOfFundsDetail}}}</dd></div>
+            <div><dt>Movimiento mensual esperado</dt><dd>{{bandLabels[current.expectedMonthlyBand]}}</dd></div>
+          </dl>
+        </section>
+        <section class="block" aria-labelledby="cmp-decision"><h3 id="cmp-decision">Revisión y decisión</h3>
+          @if(current.decision){<div class="note decision" [attr.data-decision]="current.decision"><small>{{ current.decision==='APPROVED' ? 'Aprobada' : 'Devuelta' }} por {{ current.reviewedByName || 'el revisor' }}</small>@if(current.reviewReason){<p>{{current.reviewReason}}</p>}</div>}
+          @else {<p class="muted">Sin decisión todavía.</p>}
+          <p class="meta">Versión {{ current.version }} · Preparada por {{ current.preparedByName || '—' }}@if(current.preparedAt){ el {{ current.preparedAt | date:'mediumDate' }}} · Próxima revisión {{ current.nextReviewOn }}</p>
+        </section>
+      </div>
+    } @else { <p class="empty">Este cliente no tiene perfil de cumplimiento. Solo se exige para productos que lo requieren; no impide registrarlo para préstamos.</p> }
+
+    <div class="evidence">
+      <div class="evidence-head"><h3>Documentos y evidencias</h3>
+        <a class="button secondary small" [routerLink]="['/clientes',clientId]" [queryParams]="{seccion:'documents'}" [state]="openingNavigation.encode(openingReturn,clientId)">Consultar documentos del cliente</a>
+        @if (!inQueue) { <a class="button ghost small" routerLink="/clientes/cumplimiento" [state]="openingNavigation.encode(openingReturn)">Bandeja de revisión de cumplimiento</a> }</div>
+      @if (compliance.documents?.length) {
+        <ul class="doc-list">@for (document of compliance.documents; track document.id) {<li><span>{{ document.documentType==='CEDULA' ? 'Cédula' : 'Pasaporte' }} · {{ document.side==='FRONT' ? 'Anverso' : 'Reverso' }} · versión {{ document.version }}</span>@if(document.expiresOn){<span class="muted">vence {{ document.expiresOn }}</span>}@if(compliance.current?.identityDocumentId===document.id){<app-status-badge label="Usado en la evaluación" tone="INFO" />}</li>}</ul>
+      } @else { <p class="muted">No hay documentos de identidad vigentes en el expediente.</p> }
+    </div>
+
+    @if (compliance.history.length>1) {
+      <details class="compliance-history"><summary>Historial de evaluaciones ({{ compliance.history.length }})</summary>
+        <ol class="history-list">@for (item of compliance.history; track item.id) {<li><div class="history-head"><strong>Versión {{ item.version }}</strong><app-status-badge [label]="item.decision==='APPROVED' ? 'Aprobada' : item.decision==='RETURNED' ? 'Devuelta' : 'Pendiente'" [tone]="item.decision==='APPROVED' ? 'POSITIVE' : item.decision==='RETURNED' ? 'WARNING' : 'NEUTRAL'" /></div>
+          <span class="muted">Preparó {{ item.preparedByName }} · {{ item.preparedAt | date:'medium' }}@if(item.reviewedByName){ · Revisó {{ item.reviewedByName }}}</span>
+          @if(item.notes){<p>{{ item.notes }}</p>}@if(item.reviewReason){<p class="review-reason">«{{ item.reviewReason }}»</p>}</li>}</ol>
+      </details>
+    }
+
+    @if (profileForm) {
+      <form class="profile-form" appUnsavedChanges (ngSubmit)="saveProfile()" #profile="ngForm" aria-label="Preparar evaluación de cumplimiento">
+        <fieldset class="form-block"><legend>Perfil del cliente</legend>
+          <div class="form-grid">
+            <label>Nacionalidad * <select name="nationality" [(ngModel)]="profileForm.nationality" required><option value="">Selecciona el país</option>@for(country of countries;track country.code){<option [value]="country.code">{{country.name}}</option>}</select></label>
+            <label>País de residencia * <select name="residenceCountry" [(ngModel)]="profileForm.residenceCountry" required><option value="">Selecciona el país</option>@for(country of countries;track country.code){<option [value]="country.code">{{country.name}}</option>}</select></label>
+            <label class="full">Actividad económica * <input name="economicActivity" [(ngModel)]="profileForm.economicActivity" required minlength="2" maxlength="160" /></label>
+            <label>Origen de fondos *
+              <select name="sourceOfFunds" [(ngModel)]="profileForm.sourceOfFunds" required><option value="">Selecciona una opción</option>@for (key of keys(fundsLabels); track key) { <option [value]="key">{{ fundsLabels[key] }}</option> }</select></label>
+            <label>Movimiento mensual esperado *
+              <select name="expectedMonthlyBand" [(ngModel)]="profileForm.expectedMonthlyBand" required><option value="">Selecciona una opción</option>@for (key of keys(bandLabels); track key) { <option [value]="key">{{ bandLabels[key] }}</option> }</select></label>
+            @if (profileForm.sourceOfFunds === 'OTHER') {
+              <label class="full">Detalle del origen * <input name="sourceOfFundsDetail" [(ngModel)]="profileForm.sourceOfFundsDetail" required minlength="3" maxlength="500" /></label>
+            }
+          </div>
+        </fieldset>
+        <fieldset class="form-block"><legend>Evaluación de riesgo</legend>
+          <div class="form-grid">
+            <label>Persona expuesta *
+              <select name="pepStatus" [(ngModel)]="profileForm.pepStatus" required><option value="">Selecciona una opción</option>@for (key of keys(pepLabels); track key) { <option [value]="key">{{ pepLabels[key] }}</option> }</select></label>
+            <label>Riesgo *
+              <select name="riskRating" [(ngModel)]="profileForm.riskRating" required><option value="">Selecciona una opción</option>@for (key of keys(riskLabels); track key) { <option [value]="key">{{ riskLabels[key] }}</option> }</select></label>
+            <label>Debida diligencia *
+              <select name="dueDiligenceLevel" [(ngModel)]="profileForm.dueDiligenceLevel" required><option value="">Selecciona el nivel</option>
+                <option value="SIMPLIFIED" [disabled]="profileRequiresEnhanced">Simplificada</option><option value="STANDARD" [disabled]="profileRequiresEnhanced">Estándar</option><option value="ENHANCED">Reforzada</option></select>
+              <small class="hint">{{ profileRequiresEnhanced ? 'Persona expuesta o riesgo alto: selecciona Reforzada y detalla las verificaciones adicionales.' : 'Persona expuesta o riesgo alto exigen reforzada.' }}</small></label>
+            <label>Próxima revisión * <input type="date" name="nextReviewOn" [(ngModel)]="profileForm.nextReviewOn" required /></label>
+            <label class="full">Evaluación y verificaciones realizadas * <textarea name="assessment" [(ngModel)]="profileForm.notes" required minlength="10" maxlength="1000" rows="3"></textarea><small class="hint">Explica el riesgo elegido, cómo verificaste la condición de persona expuesta y qué evidencia examinaste. No se asigna riesgo automáticamente.</small></label>
+          </div>
+        </fieldset>
+        <fieldset class="form-block"><legend>Evidencia</legend>
+          <div class="form-grid">
+            @if(compliance.documents?.length){<label class="full">Documento del expediente utilizado <select name="identityDocumentId" [(ngModel)]="profileForm.identityDocumentId"><option [ngValue]="null">Sin documento vinculado</option>@for(document of compliance.documents;track document.id){<option [value]="document.id">{{document.documentType==='CEDULA'?'Cédula':'Pasaporte'}} · {{document.side==='FRONT'?'Anverso':'Reverso'}} · versión {{document.version}} {{document.expiresOn?'· vence '+document.expiresOn:''}}</option>}</select></label>}
+            <p class="full hint"><a [routerLink]="['/clientes',clientId]" [queryParams]="{seccion:'documents'}">Consultar o actualizar documentos del expediente</a>. Guarda la evaluación antes de salir; si cambia la evidencia, prepara una nueva versión.</p>
+          </div>
+        </fieldset>
+        @if (profileError) { <div class="form-error" role="alert">{{ profileError }}</div> }
+        <div class="form-actions">
+          <button type="button" class="button secondary" (click)="cancelProfile()">Cancelar</button>
+          <button type="submit" class="button primary" [disabled]="busy || profile.invalid || (profileRequiresEnhanced && profileForm.dueDiligenceLevel!=='ENHANCED')" data-testid="compliance-save">Guardar para revisión</button>
         </div>
       </form>
     }

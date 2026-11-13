@@ -1,0 +1,2 @@
+import {defineConfig} from '@playwright/test';
+export default defineConfig({testDir:'./e2e/autodebit-manual',testMatch:'**/*.e2e.ts',workers:1,timeout:90_000,expect:{timeout:15_000},reporter:[['list']],use:{trace:'retain-on-failure',viewport:{width:1280,height:900}},projects:[{name:'desktop',use:{browserName:'chromium'}},{name:'tablet',use:{browserName:'webkit',viewport:{width:768,height:1024}}}]});

@@ -282,12 +282,12 @@ test('PostgreSQL 171: débitos automáticos de cuotas desde cuentas', { skip: !e
     return active;
   }
   const run = (w: World, asOf: Date = new Date()) => runner.runAutoDebits({ tenantId: w.f.tenantId, asOf });
-  const executions = async (w: World, mandateId: string) => (await sql(w.f, `SELECT id, status, attempts, last_outcome, loan_payment_id,
+  const executions = async (w: World, mandateId: string) => (await sql(w.f, `SELECT id, status, version, attempts, last_outcome, last_detail, loan_payment_id,
       payment_id, receipt_number, voucher_number, amount::text AS amount, next_attempt_at, obligation_due_date::text AS due
     FROM customer_account_autodebit_executions WHERE tenant_id=$1 AND mandate_id=$2 ORDER BY obligation_due_date`,
   [w.f.tenantId, mandateId])).rows;
   const attempts = async (w: World, executionId: string) => (await sql(w.f, `SELECT attempt_no, outcome, amount_due::text AS amount_due,
-      available::text AS available, executor_id FROM customer_account_autodebit_attempts WHERE tenant_id=$1 AND execution_id=$2
+      available::text AS available, detail, executor_id FROM customer_account_autodebit_attempts WHERE tenant_id=$1 AND execution_id=$2
      ORDER BY attempt_no`, [w.f.tenantId, executionId])).rows;
   const balance = async (w: World, accountId: string) =>
     await call(w.f, () => ledger.accountBalance(req(w.f, w.f.ownerId, {}, { accountId }))) as any;
@@ -301,9 +301,10 @@ test('PostgreSQL 171: débitos automáticos de cuotas desde cuentas', { skip: !e
       (SELECT count(*)::int FROM cash_movements WHERE tenant_id=$1) AS cash,
       (SELECT count(*)::int FROM commercial_numbering_issues WHERE tenant_id=$1
         AND module IN ('CASH_INCOME','CASH_EGRESS')) AS cash_series`, [w.f.tenantId])).rows[0];
-  async function induce(table: string, condition: string, work: () => Promise<void>) {
+  async function induce(table: string, condition: string, work: () => Promise<void>, sqlstate = 'P0001') {
+    assert.match(sqlstate, /^[A-Z0-9]{5}$/);
     await pool.query(`CREATE OR REPLACE FUNCTION zz_test_fail_171() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN IF ${condition} THEN RAISE EXCEPTION 'TEST_INDUCED_FAILURE_171'; END IF; RETURN NEW; END $$`);
+      BEGIN IF ${condition} THEN RAISE EXCEPTION 'TEST_INDUCED_FAILURE_171' USING ERRCODE='${sqlstate}'; END IF; RETURN NEW; END $$`);
     await pool.query(`CREATE TRIGGER zz_test_fail_171 BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION zz_test_fail_171()`);
     try { await work(); } finally { await pool.query(`DROP TRIGGER zz_test_fail_171 ON ${table}`); }
   }
@@ -947,4 +948,94 @@ test('PostgreSQL 171: débitos automáticos de cuotas desde cuentas', { skip: !e
       [f.tenantId, [carlosLoan.id, anaLoan.id]])).rows[0].n, 0);
     await reconcile(w);
   });
+  await t.test('191 manual: one extra attempt, concurrent replay, paid/revoked/permissions and audit rollback', async()=>{
+    const {retryAutoDebit}=await import('../src/modules/accounts/account-autodebit-manual-retry.service.js');
+    const recovery=await world('manual191',{settings:{maxAttempts:1}});const f=recovery.f;
+    const makeFailed=async()=>{
+      const person=await customer(f),account=await activeAccount(recovery,person),credit=await loan(recovery,person);
+      const mandate=await activeMandate(recovery,credit.id,account.id);await run(recovery);
+      const [x]=await executions(recovery,mandate.id);assert.equal(x.status,'FAILED');assert.equal(x.attempts,1);
+      // Only synthetic time is aged; never modifies a real database or history.
+      await pool.query('ALTER TABLE customer_account_autodebit_attempts DISABLE TRIGGER customer_account_autodebit_attempts_immutable_171');
+      try{await sql(f,"UPDATE customer_account_autodebit_attempts SET attempted_at=now()-interval '16 minutes' WHERE tenant_id=$1 AND execution_id=$2",[f.tenantId,x.id]);}
+      finally{await pool.query('ALTER TABLE customer_account_autodebit_attempts ENABLE TRIGGER customer_account_autodebit_attempts_immutable_171');}
+      return {x,account,credit,mandate};
+    };
+    const first=await makeFailed();await fund(recovery,first.account,'20000.00');
+    const body={reason:'Fondos verificados para recuperar la cuota',expectedVersion:first.x.version,idempotencyKey:randomUUID()};
+    const invokeRetry=(x:any,b:any,actor=recovery.approver,permissions=['*'])=>call(f,()=>retryAutoDebit(req(f,actor,b,{executionId:x.id},{permissions})));
+    // Both permissions are mandatory; no database request may be created on denial.
+    await rejects(invokeRetry(first.x,body,recovery.approver,['accounts.autodebit.approve']),'AUTODEBIT_MANUAL_FORBIDDEN',403);
+    const exceptions=await import('../src/modules/accounts/account-autodebit-exceptions.service.js');
+    const eligible=await call(f,()=>exceptions.autoDebitExceptionDetail(req(f,recovery.approver,{}, {executionId:first.x.id}))) as any;
+    assert.equal(eligible.capabilities.canRetry,true);assert.equal(eligible.version,first.x.version);
+    await rejects(sql(f,`INSERT INTO customer_account_autodebit_manual_retries(tenant_id,execution_id,branch_id,requested_by,idempotency_key,reason,expected_version,attempt_no)
+      SELECT $1,$2,m.branch_id,$3,$4,'Solicitud incompleta sintética',$5,2 FROM customer_account_autodebit_mandates m WHERE m.tenant_id=$1 AND m.id=$6`,
+      [f.tenantId,first.x.id,recovery.approver,randomUUID(),first.x.version,first.mandate.id]),'AUTODEBIT_MANUAL_INCOMPLETE');
+    const original=await attempts(recovery,first.x.id);
+    const results=await Promise.all([invokeRetry(first.x,body),invokeRetry(first.x,body)]);
+    assert.equal(results[0].outcome,'SUCCEEDED');assert.equal(results[1].replayed,true);
+    const history=await attempts(recovery,first.x.id);assert.equal(history.length,2);assert.deepEqual(history[0],original[0]);
+    assert.equal(history[1].outcome,'SUCCEEDED');
+    const recovered=await call(f,()=>exceptions.autoDebitExceptionDetail(req(f,recovery.approver,{}, {executionId:first.x.id}))) as any;
+    assert.equal(recovered.capabilities.canRetry,false);assert.equal(recovered.manualRetry.reason,body.reason);
+    assert.equal((await sql(w.f,'SELECT count(*)::int n FROM customer_account_autodebit_manual_retries WHERE execution_id=$1',[first.x.id])).rows[0].n,0,'other tenant cannot read manual retry');
+    await rejects(sql(f,'UPDATE customer_account_autodebit_manual_retries SET reason=$2 WHERE execution_id=$1',[first.x.id,'Historia alterada']),'AUTODEBIT_MANUAL_IMMUTABLE');
+    await rejects(sql(f,'DELETE FROM customer_account_autodebit_manual_retries WHERE execution_id=$1',[first.x.id]),'AUTODEBIT_MANUAL_IMMUTABLE');
+
+assert.equal((await executions(recovery,first.mandate.id))[0].attempts,2);
+    await rejects(invokeRetry(first.x,{...body,idempotencyKey:randomUUID()}),'AUTODEBIT_MANUAL_ALREADY_REQUESTED',409);
+    await run(recovery);assert.equal((await attempts(recovery,first.x.id)).length,2);await reconcile(recovery);
+    const exhausted=await makeFailed();const retryBody={...body,expectedVersion:exhausted.x.version,idempotencyKey:randomUUID()};
+    const noFunds=await invokeRetry(exhausted.x,retryBody);assert.equal(noFunds.outcome,'INSUFFICIENT_FUNDS');
+    await fund(recovery,exhausted.account,'20000.00');await run(recovery,minutesLater(30));
+    assert.equal((await attempts(recovery,exhausted.x.id)).length,2,'manual failure never schedules more attempts');
+    const revoked=await makeFailed();await transition(recovery,revoked.mandate,'revoke',recovery.manager,'Titular revocó');
+    await rejects(invokeRetry(revoked.x,{...body,expectedVersion:revoked.x.version,idempotencyKey:randomUUID()}),'AUTODEBIT_MANUAL_NOT_ELIGIBLE',409);
+    assert.equal((await attempts(recovery,revoked.x.id)).length,1);
+    const paid=await makeFailed();
+    await call(f,()=>invoke(postPayments,req(f,f.ownerId,{loanId:paid.credit.id,amount:Number(paid.credit.firstInstallment),method:'TRANSFER',reference:'MANUAL191-PAID',paymentType:'INSTALLMENT',collectorIsRecorder:true,idempotencyKey:randomUUID()})));
+    await rejects(invokeRetry(paid.x,{...body,expectedVersion:paid.x.version,idempotencyKey:randomUUID()}),'AUTODEBIT_MANUAL_NOT_ELIGIBLE',409);
+    assert.equal((await attempts(recovery,paid.x.id)).length,1);
+    const audited=await makeFailed();await fund(recovery,audited.account,'20000.00');
+    const auditBody={...body,expectedVersion:audited.x.version,idempotencyKey:randomUUID()};const beforeAudit=await counts(recovery);
+    await induce('audit_logs',"NEW.action='ACCOUNT_AUTODEBIT_MANUAL_RETRIED'",async()=>{
+      await rejects(invokeRetry(audited.x,auditBody),'TEST_INDUCED_FAILURE_171');
+    });
+    assert.deepEqual(await counts(recovery),beforeAudit);assert.equal((await attempts(recovery,audited.x.id)).length,1);
+    assert.equal((await sql(f,'SELECT count(*)::int n FROM customer_account_autodebit_manual_retries WHERE tenant_id=$1 AND execution_id=$2',[f.tenantId,audited.x.id])).rows[0].n,0);
+    await pool.query('UPDATE users SET is_active=false WHERE id=$1',[recovery.approver]);
+    try{await rejects(invokeRetry(audited.x,auditBody),'AUTODEBIT_MANUAL_FORBIDDEN',403);}
+    finally{await pool.query('UPDATE users SET is_active=true WHERE id=$1',[recovery.approver]);}
+    await saveSettings(f,{windowStart:'00:00',windowEnd:'00:01'});
+    await rejects(invokeRetry(audited.x,auditBody),'AUTODEBIT_MANUAL_WINDOW',409);
+    await saveSettings(f,{windowStart:'08:00',windowEnd:'17:00'});
+    assert.equal((await invokeRetry(audited.x,auditBody)).outcome,'SUCCEEDED');await reconcile(recovery);
+    // Exact transient SQLSTATE is retained; canonical SAVEPOINT rolls money back before a manual recovery.
+    for(const sqlstate of ['55P03','40P01']){
+      const person=await customer(f),account=await activeAccount(recovery,person),credit=await loan(recovery,person);
+      await fund(recovery,account,'20000.00');const mandate=await activeMandate(recovery,credit.id,account.id);
+      const beforeTransient=await counts(recovery);
+      await induce('payment_allocations','true',async()=>{await run(recovery);},sqlstate);
+      const [x]=await executions(recovery,mandate.id);assert.equal(x.status,'FAILED');assert.equal(x.last_outcome,'TECHNICAL_ERROR');assert.equal(x.last_detail,sqlstate);
+      assert.deepEqual(await counts(recovery),beforeTransient);
+      await pool.query('ALTER TABLE customer_account_autodebit_attempts DISABLE TRIGGER customer_account_autodebit_attempts_immutable_171');
+      try{await sql(f,"UPDATE customer_account_autodebit_attempts SET attempted_at=now()-interval '16 minutes' WHERE tenant_id=$1 AND execution_id=$2",[f.tenantId,x.id]);}
+      finally{await pool.query('ALTER TABLE customer_account_autodebit_attempts ENABLE TRIGGER customer_account_autodebit_attempts_immutable_171');}
+      assert.equal((await invokeRetry(x,{...body,expectedVersion:x.version,idempotencyKey:randomUUID()})).outcome,'SUCCEEDED');
+      const history=await attempts(recovery,x.id);assert.equal(history.length,2);assert.equal(history[0].detail,sqlstate);await reconcile(recovery);
+    }
+    const ten=await world('manual-max10',{settings:{maxAttempts:10}});const person=await customer(ten.f);
+    const tenAccount=await activeAccount(ten,person),tenLoan=await loan(ten,person),tenMandate=await activeMandate(ten,tenLoan.id,tenAccount.id);
+    for(let n=0;n<10;n++)await run(ten,minutesLater(n*16));
+    const [tenX]=await executions(ten,tenMandate.id);assert.equal(tenX.attempts,10);assert.equal(tenX.status,'FAILED');
+    await pool.query('ALTER TABLE customer_account_autodebit_attempts DISABLE TRIGGER customer_account_autodebit_attempts_immutable_171');
+    try{await sql(ten.f,"UPDATE customer_account_autodebit_attempts SET attempted_at=now()-interval '16 minutes' WHERE tenant_id=$1 AND execution_id=$2",[ten.f.tenantId,tenX.id]);}
+    finally{await pool.query('ALTER TABLE customer_account_autodebit_attempts ENABLE TRIGGER customer_account_autodebit_attempts_immutable_171');}
+    await fund(ten,tenAccount,'20000.00');
+    assert.equal((await call(ten.f,()=>retryAutoDebit(req(ten.f,ten.approver,{...body,expectedVersion:tenX.version,idempotencyKey:randomUUID()},{executionId:tenX.id})))).outcome,'SUCCEEDED');
+    assert.equal((await attempts(ten,tenX.id)).length,11);await reconcile(ten);
+
+  });
+
 });

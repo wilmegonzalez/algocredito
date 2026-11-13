@@ -591,12 +591,14 @@ export interface AutoDebitExceptionPage { items: AutoDebitException[]; total: nu
   summary: AutoDebitExceptionSummary }
 export interface AutoDebitExceptionNote { id: string; note: string; actorName: string | null; recordedAt: string }
 export interface AutoDebitExceptionDetail extends AutoDebitException {
+  version?: number;
+  manualRetry?: {requestedAt:string;attemptNo:number;reason:string;actorName:string|null}|null;
   attemptHistory: Array<{ attemptNo: number; outcome: string; amountDue: string | null; available: string | null; detail: string | null;
     attemptedAt: string; failure: AutoDebitFailure | null }>;
   alerts: Array<{ id: string; kind: AutoDebitAlertKind; status: AutoDebitAlertStatus; resolution: string | null; version: number;
     lastRaisedAt: string; resolvedAt: string | null; resolutionNote: string | null }>;
   notes: AutoDebitExceptionNote[];
-  capabilities: { canNote: boolean; canCollect: boolean };
+  capabilities: { canNote: boolean; canCollect: boolean; canRetry?: boolean };
 }
 export interface AutoDebitExceptionFilters { view?: AutoDebitExceptionView; branchId?: string; loanId?: string; clientId?: string;
   search?: string; from?: string; to?: string; page?: number; pageSize?: number }

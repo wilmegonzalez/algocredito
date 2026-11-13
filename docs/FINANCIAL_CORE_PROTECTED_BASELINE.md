@@ -330,3 +330,14 @@ RED/GREEN, ejecución financiera y límites de historia están en el
 [informe canónicoX](../backend/docs/HISTORICAL_DATA_INTEGRITY_AUDIT.md#x-audit152--historical-closing-rounds--immutable-snapshot-preservation)
 y el estado actual en PROJECT_STATE. No inventar releaseCommit ni certificación
 productiva; no modificación de DB persistente ni commit/push/tag/deploy.
+
+## Extensión autorizada — reintento manual191 —2026-11-13
+
+Autorización expresa de cuatro reglas, runner y guardas protegidas y nueva191.
+Un solo adicional recuperable, mismos importes/motor y controles; sin reset ni cambio
+histórico. Recertificación ejecutada: PostgreSQL1643PASS/0FAIL/8SKIP (P0/Financial
+E2E incluidos), focal31/31 y UI real Chromium/WebKit2/2. Ocho omisiones permanecen
+identificadas en el log, no aprobadas por inferencia. Nuevas pruebas ampliaron el
+focal después de la ejecución completa, sin nuevo cambio financiero posterior.
+Upgrade/restore190→191 conserva296 tablas. Solo alcance local probado; no producción
+ni certificación Admin191. [Contrato y evidencia](../backend/docs/accounts/AUTODEBIT_MANUAL_RETRY_PROPOSAL.md).

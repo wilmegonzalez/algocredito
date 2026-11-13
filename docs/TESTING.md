@@ -4671,3 +4671,17 @@ existentes y CSS Suscripciones13.67kB/aviso12kB conservados; no se elevan presup
 Pendientes de Windows, dispositivos/lectores y estados/fichas no ejercitados impiden
 certificación integral; ver [informe](../frontend/docs/VISUAL_MODERNIZATION.md).
 Logs/capturas e inventario en `artifacts/visual-modernization/`, ignorados por Git.
+
+## Reintento manual191 —2026-11-13
+
+`postgres-customer-accounts-autodebit.test.ts` caso191 y excepciones existentes:
+concurrencia/replay, permisos, pago/revocación, auditoría fallida, horario,
+transitorios55P03/40P01 inducidos, max10→11, RLS e inmutabilidad. Ejecutar mediante
+`deployment/tests/postgres-complete.test.sh` (clúster propio). Upgrade y restore:
+`deployment/tests/upgrade-190-191-autodebit-manual.test.sh`. Navegador:
+`playwright.autodebit-manual.config.ts` con fixture canónico de onboarding y
+ACCOUNTS_UI_E2E/ACCOUNTS_INTEGRATION_UI_E2E; esta tarea usó copia temporal del arnés
+con `npx ng build --configuration development`, pues el propietario prohibió builds
+productivos. No ejecutar el arnés original si sigue vigente esa prohibición.
+UI unitarias `account-autodebit-exceptions.spec.ts`; verify y pruebas sin la fase
+build de `verify:full`. [Evidencia y límites](../backend/docs/accounts/AUTODEBIT_MANUAL_RETRY_PROPOSAL.md).

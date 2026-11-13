@@ -1,5 +1,48 @@
 # Estado actual — AlgoCrédito
 
+## Reintento manual de débitos fallidos191 —2026-11-13
+
+**GO técnico local del módulo; NO-GO de liberación conjunta/productiva.**
+Implementación autorizada de un único adicional por ejecuciónFAILED recuperable,
+con ambos permisos, motivo, ventana/intervalo y autoridad vigente. Reutiliza runner,
+cobro170, locks, SAVEPOINT, idempotencia, auditoría y REC/MOV; revalida la obligación
+bajo locks, no reinicia contadores ni cambia importes/fórmulas. Fuente/baseline191;
+191 no aplicada a persistente;187–190 intactas. PostgreSQL completo1643PASS/0FAIL/8SKIP,
+focal31/31, backend1175PASS, frontend1816/1816 y verify, Chromium/WebKit2/2 reales, upgrade190→191 con296 tablas
+anteriores idénticas/restore;51 rutas baseline y fresh/empty/historia/matrizPASS.
+Producto1.5.3 sin cambiar; sin builds productivos, commit, push, empaquetado ni deploy.
+**Compatibilidad Admin191 pendiente: no usar el GO local del módulo para liberar el par.**
+[Contrato, evidencia, límites y actualización](../backend/docs/accounts/AUTODEBIT_MANUAL_RETRY_PROPOSAL.md#implementación-autorizada-2026-11-12-cierre2026-11-13).
+
+## Apertura de cuentas y revisión de cumplimiento: rediseño UX —2026-11-12
+
+**GO técnico local de presentación; NO-GO productivo.** Solicitud de apertura en tres pasos (buscador y
+resultados ya no se superponen, estado vacío y «Cambiar» titular, requisitos accionables, envío con motivo) y
+expediente de cumplimiento por secciones con una acción principal según el estado, bandeja en dos columnas y
+historial plegado. Un usuario operativo ya no recibe instrucciones para administrar roles; solo `team.manage`
+ve ese acceso. Solo frontend: sin backend, RBAC/RLS, SoD, Financial Core, schema ni versión. Unitarias 1800/1800,
+`verify` PASS, E2E de apertura Chromium 6/6 y WebKit móvil 2/2. **Corrección 2026-11-12:** la revisión de cumplimiento pasó a bandeja estándar (tabla, búsqueda y paginación en servidor) con vista de detalle propia; sin «Gestionar usuarios» en ese flujo; unitarias 1809/1809, E2E Chromium 9/9 y WebKit 3/3. **Filtros y orden (2026-11-12, autorizados):** `GET /clients/compliance-reviews` admite `risk`, `branchId`, `preparedBy`, `sort` (lista permitida) y `order`, más facetas, todo en PostgreSQL y compatible con las solicitudes anteriores; «responsable» pasó a «preparado por» porque no se almacena asignación de revisor. PostgreSQL completo 1642 PASS/0 FAIL/8 omitidas (incluye 3000 expedientes), frontend 1812/1812, E2E Chromium 9/9 y WebKit 3/3. Pendiente previo ajeno: `e2e/accounts/accounts.e2e.ts`
+falla en HEAD por el filtro de inactividad. Sin commit/push/build/deploy.
+[Detalle, capacidades ausentes y límites](../frontend/docs/ACCOUNT_OPENING_COMPLIANCE_UX.md).
+
+## Cierre de preparación conjunta —2026-11-11
+
+GO técnico local para solicitar autorización de commit y release; NO-GO productivo.
+Compatibilidad explícita público1.5.3/Admin1.5.2, sin aumentar versiones; Bash5 e
+instalaciónPASS y par9/9. Admin de ensayo dirty conserva su bloqueo; pendientes
+commits autorizados y verificación del par definitivo limpio. [Cierre](../../algocredito-admin/docs/RELEASE_CLOSURE_2026-11-11.md).
+
+
+## Revisión conjunta de liberación —2026-11-11
+
+Público ya confirmado por el propietario en090d354/version1.5.3/schema190, limpio al
+inicio; Admin sigue1.5.2 con31 archivos pendientes. GO para preparación, **NO-GO para
+sellar par definitivo/productivo** por versión desigual y Admin dirty. Sin cambios
+funcionales. Cruce runtime61PASS/1SKIP opcional, recuperación297 tablas/secuencias,
+workers/readiness200, audits backend0/0; ensayo público temporal íntegro, Admin
+empaquetador rechaza dirty. [Inventario, pruebas y checklist](release/JOINT_RELEASE_READINESS_2026-11-11.md).
+
+
 ## Extractos bancarios y confirmación asistida —2026-11-11
 
 **GO técnico local del módulo público; NO-GO productivo.** Autorización
@@ -2636,7 +2679,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-11-11**
+**Última actualización: 2026-11-13**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -3474,7 +3517,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.3**.
+- Producto / objetivo estable: **1.5.4**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

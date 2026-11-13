@@ -7,7 +7,7 @@ import { EXECUTION_STATUSES } from './account-autodebit.rules.js';
  * Solo explican lo que ya registraron el worker (171) y el barrido de alertas
  * (172): ninguna de estas funciones cambia una ejecución, cobra ni reintenta.
  * Los errores SQL del intento técnico (55P03, 40P01) llegan al registro como la
- * primera palabra del mensaje de PostgreSQL; aquí se traducen a un lenguaje de
+ * SQLSTATE desde191 (o primera palabra en registros anteriores); aquí se traducen a un lenguaje de
  * operación, sin mostrar códigos ni trazas.
  */
 
@@ -44,11 +44,11 @@ export function explainFailure(outcome: string | null | undefined, detail: strin
   if (BUSINESS[outcome]) return { failureClass: 'BUSINESS', ...BUSINESS[outcome]! };
   if (OPERATIONAL[outcome]) return { failureClass: 'OPERATIONAL', ...OPERATIONAL[outcome]! };
   const word = String(detail ?? '').trim().split(/\s/)[0]?.toLowerCase() ?? '';
-  if (word === 'deadlock') {
+  if (word === 'deadlock' || word === '40p01') {
     return { failureClass: 'TECHNICAL', title: 'Conflicto entre procesos simultáneos', transient: true,
       explanation: 'Dos procesos intentaron usar el mismo préstamo o cuenta a la vez. No se movió dinero.' };
   }
-  if (word === 'canceling' || word === 'could' || word === 'lock') {
+  if (word === '55p03' || word === 'canceling' || word === 'could' || word === 'lock') {
     return { failureClass: 'TECHNICAL', title: 'Préstamo o cuenta ocupados', transient: true,
       explanation: 'Otra operación estaba usando el préstamo o la cuenta y el cobro no pudo esperar más. No se movió dinero.' };
   }

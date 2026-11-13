@@ -1,3 +1,87 @@
+> Actualización191,2026-11-13: la recuperación incorpora un único reintento manual
+> controlado autorizado; el seguimiento anterior y los cobros en Pagos se conservan.
+> [Contrato vigente, permisos y pruebas](AUTODEBIT_MANUAL_RETRY_PROPOSAL.md#implementación-autorizada-2026-11-12-cierre2026-11-13).
+
+# Cierre de recuperación y seguimiento —2026-11-12
+
+## Cambios realizados
+
+Se reutilizan la bandeja existente171/172, vistas por estado, filtros por sucursal,
+cuenta/préstamo/cliente/vencimiento, causas clasificadas, intentos con fecha e importe
+cuando se registró, observaciones append-only, permisos y cobro canónico. No se
+crea otra cola, otro cobro ni otro sistema de autorizaciones.
+
+Correcciones puntuales frontend en autodebit-exceptions.component.ts/html/scss:
+- Invalidación de contadores al consultar y ante error: no mostrar cantidades de
+  una consulta anterior como si fueran actuales.
+- Detalle con carga/error independientes y generación de consulta; respuestas
+  tardías tras cerrar/cambiar ejecución no reabren ni sustituyen la selección.
+- Guardado de observaciones bloquea cerrar/cambiar ejecución/editar texto. Se
+  conserva la clave idempotente al reintentar tras un error y el historial existente.
+- Acción explícita para refrescar estado y revisar cuenta/autorizaciones vigentes.
+- Recuperación hacia Pagos solo si el frontend tiene payments.view y payments.create,
+  además de canCollect del servidor; en otro caso se dirige a revisar la cuenta.
+  Esto no concede permiso ni crea operación: el destino vuelve a validar sus controles.
+- Importe cobrado diferenciado del importe de cada intento; ausencia de importe no
+  se presenta como cero. Fecha de actualización etiquetada como tal, sin fingir que
+  sea la fecha de fallo (cada intento conserva su fecha real).
+- Texto explícito: un cobro manual NO reejecuta el débito, ni reinicia sus contadores.
+  Transferencias, Caja u otros medios conservan sus validaciones propias; no se
+  afirma que todo pago manual exige el mandato de débito automático.
+
+## Límite financiero: reintento manual y asignaciones
+
+NO existe endpoint aprobado que reabra una ejecución FAILED, adelante RETRY_PENDING,
+reinicie contadores o cambie su cuenta/obligación. La autorización de esta tarea
+exige documentar cambios protegidos antes de implementarlos: **esa parte queda
+pendiente de autorización específica**, no sustituida por un botón que cobre por
+fuera del motor171. No se retocan workers, SQL, cálculos, límites, saldos o asientos.
+
+Para definir ese reintento se requieren decisiones sobre estados admisibles,
+consumo de intentos, máximo/ventana/vencimiento y autoridad. Cualquier contrato
+posterior debe revalidar cuota aún pendiente, mandato activo, elegibilidad/cuenta,
+producto/tenant, alcance, SoD, ejecución previa e idempotencia bajo los locks
+canónicos. No implementar un reset de FAILED como atajo. No se diseñó ni aplicó
+migración nueva. La reactivación/revocación/reemplazo de mandatos ya disponible en
+la cuenta conserva su aprobación independiente y no reabre una ejecución agotada.
+La asignación de una ejecución fallida a otra persona no tiene capacidad aprobada
+existente: no se inventa. Se mantienen observaciones y alertas con auditoría.
+
+## Pruebas ejecutadas
+
+Evidencia en artifacts/autodebit-recovery/ (ignorada por Git).
+- RED:3FAIL/9PASS en la suite de interfaz: contadores obsoletos, respuesta tardía
+  y cierre/cambio durante guardado. Casos conservados después de corregir.
+- GREEN focal inicial:27/27 cuentas/débitos/alertas/excepciones.
+- Final: npm run verify PASS; frontend ChromeHeadless completo1801/1801PASS,
+  sin build de producción. Pruebas de navegación por permisos e idempotencia de
+  observaciones incluidas; suites existentes no debilitadas.
+- PostgreSQL:45/45PASS,0SKIP, tres suites existentes de débitos/alertas/excepciones.
+  Incluye dos workers, caída/reinicio, pagos/retiros/transferencias/revocación
+  concurrentes, cuotas pagadas, mandatos vencidos/inactivos, restricciones,
+  fondos/reintentos limitados, RLS, permisos, auditoría y conciliación canónica.
+
+La primera invocación usó por error security-sweep-local con fixtures que importan
+la autorización regulatoria como dueño:3FAIL REGULATORY_IMPORT_FORBIDDEN,0PASS.
+No se alteró esa protección. La ejecución correcta usa una copia TEMPORAL del
+arnés oficial postgres-complete con selección de las tres suites; dueño no superuser,
+FORCE RLS y rol runtime auxiliar oficiales. Solo initdb loopback desechable; no lee
+.env. Fuente reproducible del arnés focal en artifacts/autodebit-recovery/.
+No se presenta el primer intento fallido como prueba aprobada ni se amplían ACL.
+
+No ejecutado: WebKit/Firefox, nuevo E2E de navegador/API, suites financieras globales
+sin relación, builds productivos, empaquetado, deploy o bases persistentes. No se
+modificó backend/API ni versión1.5.3/schema190/migraciones/baselines/Admin. Se
+preservan cambios previos de versiones de productos y documentación de release.
+
+Los cambios de seguimiento son funcionales y probados localmente; el reintento
+manual y las asignaciones nuevas siguen sin implementarse por el límite anterior.
+El cobro canónico puede resolver obligaciones por medios legítimos sin que un
+mandato revocado autorice un débito desde la cuenta. Ningún enlace prueba que la
+cuota siga pendiente: servidor y transacción vuelven a decidir al confirmar.
+
+---
+
 # Gestión de excepciones de débitos automáticos — 2026-11-03
 
 Estado: **GO técnico local de la bandeja y el seguimiento; NO-GO productivo.**

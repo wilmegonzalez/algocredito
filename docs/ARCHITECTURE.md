@@ -1184,3 +1184,12 @@ La confirmación189 admite `statementCreditId` opcional; su consumo y el crédit
 confirman juntos por la transacción existente, con SoD189 y auditoría. Se requiere
 `accounting.view` y `accounts.deposits.approve`, sin cartera limitada y con sucursal
 válida. El contrato manual anterior continúa. [Formato, tablas, seguridad y límites](../backend/docs/accounts/BANK_STATEMENT_ASSISTANCE.md).
+
+## Reintento manual191 —2026-11-13
+
+POST `/api/accounts/autodebit/exceptions/:executionId/retry`, body estricto
+`reason/idempotencyKey/expectedVersion`; permisos existentes de aprobar débito Y
+crear pago desde cuenta. Servicio limitado invoca el runner canónico, una sola
+transacción con request191, intento171, cobro170 y auditoría. GET detalle añade
+versión, capacidad y constancia manual; ninguna concesión desde el navegador.
+[Contrato y recuperación](../backend/docs/accounts/AUTODEBIT_MANUAL_RETRY_PROPOSAL.md#implementación-autorizada-2026-11-12-cierre2026-11-13).

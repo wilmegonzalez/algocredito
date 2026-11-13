@@ -703,6 +703,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   ACCOUNT_AUTODEBIT_ATTEMPT_FAILED: 'Intento de débito automático sin cobro',
   ACCOUNT_AUTODEBIT_ALERT_ACKNOWLEDGED: 'Alerta de débito automático reconocida',
   ACCOUNT_AUTODEBIT_ALERT_RESOLVED: 'Alerta de débito automático atendida',
+  ACCOUNT_AUTODEBIT_MANUAL_RETRIED: 'Reintento manual de débito automático registrado',
   ACCOUNT_AUTODEBIT_EXCEPTION_NOTED: 'Observación registrada en un débito automático',
   ACCOUNT_INTEREST_TERMS_REQUESTED: 'Condiciones de interés solicitadas',
   ACCOUNT_INTEREST_TERMS_APPROVED: 'Condiciones de interés aprobadas',

@@ -569,3 +569,7 @@ SELECT 'REVOKE ALL ON FUNCTION platform_admin_savings_review_181(uuid,uuid,uuid,
 SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON bank_statement_imports,bank_statement_credits,bank_statement_import_credits,bank_statement_deposit_matches FROM %I', :'app_role')
  WHERE to_regclass('public.bank_statement_imports') IS NOT NULL
 \gexec
+
+--191: manual recovery requests are append-only.
+SELECT format('REVOKE UPDATE,DELETE,TRUNCATE ON customer_account_autodebit_manual_retries FROM %I', :'app_role')
+ WHERE to_regclass('public.customer_account_autodebit_manual_retries') IS NOT NULL \gexec

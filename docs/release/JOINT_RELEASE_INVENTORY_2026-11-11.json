@@ -1,0 +1,1752 @@
+{
+  "algocredito": {
+    "head": "090d3549ef1d2991fa533e314ebc3e6e6348446b",
+    "files": [],
+    "counts": {},
+    "committedReleaseDelta": [
+      {
+        "status": "A",
+        "path": "backend/docs/accounts/BANK_STATEMENT_ASSISTANCE.md",
+        "sha256": "348e8e3d28ef91375a110374cd009574d4496d5c0a3ae30ac79da3ecdc2518f6"
+      },
+      {
+        "status": "A",
+        "path": "backend/docs/accounts/BANK_STATEMENT_ASSISTANCE_PROPOSAL.md",
+        "sha256": "770254c920dc2517589cec8cc51c4f444d385bfccf62ef31fccb414cd067a4ed"
+      },
+      {
+        "status": "M",
+        "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_ARCHITECTURE.md",
+        "sha256": "73aca1d69787761885e68c766dbd418cc230feaeb04622acc9e70e434503b037"
+      },
+      {
+        "status": "A",
+        "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_NON_CASH_DEPOSITS_DESIGN.md",
+        "sha256": "fcc967278414a9d3aebd76cedb1ddc62c1ae530b21ea56978e34a356f01e7608"
+      },
+      {
+        "status": "A",
+        "path": "backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md",
+        "sha256": "1f367eb458ce041bb5d301c682c17a6a344ae0604564071fa1c13865da54a0f2"
+      },
+      {
+        "status": "M",
+        "path": "backend/docs/cash/ERROR_CATALOG.md",
+        "sha256": "b6a271184f0c2f02d5956eb4e9681955fdc028972d3aa83347a6e6c81fa74d04"
+      },
+      {
+        "status": "M",
+        "path": "backend/package-lock.json",
+        "sha256": "7a18d4099e196ab06b302b220c7d2f88816f9659853822a86f1a25ee3deb3999"
+      },
+      {
+        "status": "M",
+        "path": "backend/package.json",
+        "sha256": "6b2e9a99780ab6a16317f1b525e0b4a0d3b4c43f040ce3d48df50c986adb1f67"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/core/config/environment.ts",
+        "sha256": "536f9772427d4ac4b21467c93a0f2ae17a84c889961117832df14215b697a3e5"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/core/database/retention.service.ts",
+        "sha256": "fca2d91ce93909a9e15b6e4e248c7fc8026fd0077f2f06fe1d0ae256c57ff079"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/core/http/database-guard-catalog.ts",
+        "sha256": "be34e93e24e5d2b43fd37f41650beb01c729d1465ff4238b1c39a9fd6d2b46d6"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/core/http/error.middleware.ts",
+        "sha256": "090d6c860c30ad035510d0d198b75766a1c6c9da953c03600afb8f9e85eead1f"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/core/security/permissions.ts",
+        "sha256": "0ce420289fb7bcb020a661ead169951df2a1909c58cc23d44b8f1bffbb14f883"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/accounting/accounting.repository.ts",
+        "sha256": "14d34e9017cd3349b28410ec945095f2e79b72880e7561e017e693dfd2bdc1e3"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/accounting/accounting.schemas.ts",
+        "sha256": "d04e07067b5fe076882d0a3ccc1f6279aa8a53a20b75c8b562072ecda0aa2ab9"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/accounting/operational-accounting.service.ts",
+        "sha256": "35c0198ba025d45423b6efa7c3c0e2d9022a4a9bdcaa0bd7fa5dec0736282ea3"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/accounts/account-bank-deposit.rules.ts",
+        "sha256": "a0b2505d9c0fde01b68d80fc3ff56180d843e99ea0b8ec4d1f04e78ebbf61f68"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/accounts/account-bank-deposit.service.ts",
+        "sha256": "ba43f3a2971643ad65e1d21010bd239a0858667b20fd3eb9f3a63168626f7d5c"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/accounts/account-closing.rules.ts",
+        "sha256": "12e75311e0c2d7aa6740d05a40cb024d8a5771f8ba8ac81d8ea78e2d4ee027e8"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/accounts/account-closing.service.ts",
+        "sha256": "2036c96dadd8785d82cdd89e19a1157ce0fb620c5ba501778d1e69b8c35e0388"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/accounts/account-dormancy.ts",
+        "sha256": "6e7798e4231b7f26f1f4c2029d83bf3ecb0db56a4fba0644bf2f81a3434a9b3d"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/accounts/account-fee-runner.service.ts",
+        "sha256": "440bc33ecd7ded7d63763e4b7613e19ec20ebac9c8fbcf7caf8d425d4cd202d4"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/accounts/account-fee.rules.ts",
+        "sha256": "c544e73556be9c91cba4c2683edb8396c35bce010cbd877357a31c6896da433d"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/accounts/account-fee.service.ts",
+        "sha256": "2bf141bfc412bfe7cf74c719d001d4e51884c92ab9907c983ad75fde405f8975"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/accounts/account-interest.service.ts",
+        "sha256": "20a9c88e009d85c16efac18c729e438f639d4f487f28abc5eea9ac8b1d071b70"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/accounts/account-movements-report.service.ts",
+        "sha256": "32c230c51a0727f4c507670870fd92ccc00213280033c37a0c75fc7980a8085d"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/accounts/account-operation-worker.service.ts",
+        "sha256": "ea9c06709c3484a8930ecfac6c63bd6a8909c40ec9a76f627dfb62117ad07a62"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/accounts/account-portfolio-scope.ts",
+        "sha256": "f03f6857a344d13b234ecfcaebcc78fb31c4489123db24777bec1a5d929d67c8"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/accounts/account-statement.rules.ts",
+        "sha256": "2ce94c154a3874c7633f9ee060bfa1a6997284c8fbfda297ad25d903a3cc59e3"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/accounts/account-transfer.service.ts",
+        "sha256": "f7d5ffd9707f3a48a6a56fa9d2bbacd80310d47902eab169931504d860af6c28"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/accounts/account-withdrawal.service.ts",
+        "sha256": "7fb2ae12d019d309ac57d61545563ebf1422661001917e2e24518069fa3ed7e3"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/accounts/accounts.controller.ts",
+        "sha256": "9b2d2cae3e58fcdb7d399af96aa60b15405bddd23b7e7ea3247a9ce8a6f23659"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/accounts/accounts.routes.ts",
+        "sha256": "1466d5a2994d2c084735226e736f2090528ec2c4480c8103fa8f6e4b83af8a98"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/accounts/accounts.rules.ts",
+        "sha256": "9d1c7dd272c876f2971cf2ab953c376e962b573f12ee98fd0ae1acc75aa58d31"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/accounts/accounts.service.ts",
+        "sha256": "09107f9c9c0aff7ccf383b924e14d126c1969fbc1f841e83bbfc9c61c1437138"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/accounts/bank-statement.rules.ts",
+        "sha256": "d5aa177469dda5f1924d535d64888b9b507d6bb45e77cd2f427b8e1d31f8f0f6"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/accounts/bank-statement.service.ts",
+        "sha256": "bdd639049a41dbf2638699a628f8fb2188b37d556234581da955112050ceefc4"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/api.routes.ts",
+        "sha256": "21f36db6cfc4425c2eda29dab5f54a1ef68517133ea08e55679c6c5dc8d77838"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/cash/cash.service.ts",
+        "sha256": "1e79dfd773b5b33f7adc61283b526d5f9906da57b0316f9aa83c89be4bc4a8e3"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/communications/communications.catalog.ts",
+        "sha256": "fd714d6455caec9abb87a190b37b4a63bb62456e28466fe4fce1b06254647930"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/communications/communications.worker.ts",
+        "sha256": "3f3d4dc3ebfdd029a8b2895fcc6134557a48604f2ffa6e45d22236f86575935c"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/notifications/notification-channel.ts",
+        "sha256": "fedd42033b6a35fd6fcb5d76ae90a4320ddc4654880d0b1106f639736d334317"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/notifications/notification-worker.service.ts",
+        "sha256": "1ae94b0a5e9db20d58d99b12b36c568bebccee9fefd0639b20e7bac0cb5245c7"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/notifications/notifications.repository.ts",
+        "sha256": "829d643a61764f4303f73a55437f5229c734a65b27bbcde15f5804724e8cfa2a"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/notifications/notifications.service.ts",
+        "sha256": "d82272442ab7a0a7a48332fae79a520bff91c51b897aae8632c6745d16e9d57b"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/sod-supervision/sod-supervision.controller.ts",
+        "sha256": "2cf3b7027d8a8e364667214aee76c314f0ef0bd8eec77ce794872418dfdbed82"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/sod-supervision/sod-supervision.repository.ts",
+        "sha256": "64a9634724db8236ab74b1a1304c5f7ac58dd31e291aecf94ed902ddfa891e5f"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/sod-supervision/sod-supervision.routes.ts",
+        "sha256": "b4ff8dcff132abd5e8eee46a30824c234b1c3aa92f6789529d26d835d3210059"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/sod-supervision/sod-supervision.schemas.ts",
+        "sha256": "fa8750283cdff5953b104a6ed97450269221301c1279b1aae7f90ed28630cfa5"
+      },
+      {
+        "status": "A",
+        "path": "backend/src/modules/sod-supervision/sod-supervision.service.ts",
+        "sha256": "d319f8e9c4515f23c73b50dfaea0edb41b3279086d458f65be9c7863d04522a7"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/users/users.controller.ts",
+        "sha256": "8a88c0356eacad9471c3c4f4dd8fab2d5a29c423ff8c9b813ce5834136438e5f"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/users/users.routes.ts",
+        "sha256": "8f4edb6fed816deb1549e06f2a58d60f8c87829c9bf4f369a7c9099ddbdcd41f"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/users/users.schemas.ts",
+        "sha256": "6b99e8e4053850ecbe2fc80941251c6b5ba417af1239271f8c492e23be386e93"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/modules/users/users.service.ts",
+        "sha256": "5c6ccf9a248cbba87e5186925a3bd6c4ab78ff5434bd718b1a40b358facd0f32"
+      },
+      {
+        "status": "M",
+        "path": "backend/src/shared/system-actors.ts",
+        "sha256": "6de94c997652db2677b563b1a23c8acea3b188d572451d48d7eabe16f43e8333"
+      },
+      {
+        "status": "A",
+        "path": "backend/test/bank-statement.test.ts",
+        "sha256": "44f95fcdb03d35fc062270ae198a47bbddfb9ea37f9aa4290007cf641735557c"
+      },
+      {
+        "status": "M",
+        "path": "backend/test/customer-accounts.test.ts",
+        "sha256": "d237a57b5633927b7f9cf9b0ef63120958631318e4c8450c4d22417a564f87e4"
+      },
+      {
+        "status": "M",
+        "path": "backend/test/fixtures/accounts-e2e-seed.ts",
+        "sha256": "1eebd9e38fe9cd720085a62f27924ecd39ef34aa1baeeb95770cd611f083a7da"
+      },
+      {
+        "status": "A",
+        "path": "backend/test/fixtures/customer-account-closings-upgrade.ts",
+        "sha256": "f01524ccd2fa7b2cc674129c619b9fa4e0e4d9792b3fa472408352b044c79329"
+      },
+      {
+        "status": "A",
+        "path": "backend/test/fixtures/customer-account-fees-upgrade.ts",
+        "sha256": "ebdfd40677ab339f3aedd43ec42479cf28e108119610c9b5e7f5c4dc7c584f42"
+      },
+      {
+        "status": "M",
+        "path": "backend/test/fixtures/onboarding-e2e-server.ts",
+        "sha256": "df62417a02ad3a7fa528f524009de77cae01250986334706c18f47a26237a616"
+      },
+      {
+        "status": "M",
+        "path": "backend/test/migration-integrity.test.ts",
+        "sha256": "b3ae629012e657aa3b087012821b3d4fe7ba8da802a69bfed7477a568e318238"
+      },
+      {
+        "status": "M",
+        "path": "backend/test/notification-scheduling-bounds.test.ts",
+        "sha256": "4f5e8b77fbd6023ea789a75e6335fefcd5890e70cb106ca163536edaee47115d"
+      },
+      {
+        "status": "A",
+        "path": "backend/test/postgres-cash-self-adjustment.test.ts",
+        "sha256": "a95403d98adad8222f7bcec82cab9f94663a95f8461b0e4064e40ab41102018d"
+      },
+      {
+        "status": "A",
+        "path": "backend/test/postgres-customer-accounts-bank-deposits.test.ts",
+        "sha256": "a6c2a4f22af07b9196b33afd006626c36d5e12269f944d3ca804626dea310549"
+      },
+      {
+        "status": "A",
+        "path": "backend/test/postgres-customer-accounts-closing.test.ts",
+        "sha256": "59e16b526e12592c061695f3314213911b816e640402c9698c68ff1e3a8e20cf"
+      },
+      {
+        "status": "A",
+        "path": "backend/test/postgres-customer-accounts-dormancy.test.ts",
+        "sha256": "606f8a65846ba0ed52b3fe90c3ffe1967201e968d4b3534a95ebcbed8fcc6b2d"
+      },
+      {
+        "status": "A",
+        "path": "backend/test/postgres-customer-accounts-fees.test.ts",
+        "sha256": "ffe7728e88856a09253cb87b53e5d030badcaf68c39fb3f4e2194f4422e8fe00"
+      },
+      {
+        "status": "M",
+        "path": "backend/test/postgres-customer-accounts-integration.test.ts",
+        "sha256": "29bcaf3440c0dd73bcf438eb8c6378d4f1b388a245fca6da0b83831d14073c84"
+      },
+      {
+        "status": "M",
+        "path": "backend/test/postgres-customer-accounts-ledger.test.ts",
+        "sha256": "31979f32238fc9714de84229d3cd9590987f2d4ab15515585442f9ac7fd228f6"
+      },
+      {
+        "status": "A",
+        "path": "backend/test/postgres-customer-accounts-movements-report.test.ts",
+        "sha256": "fecccacf29e7f510c3061fe7efa49a4bc1b9f9a51c3d88749a9495177ab036d7"
+      },
+      {
+        "status": "A",
+        "path": "backend/test/postgres-customer-accounts-product-versions.test.ts",
+        "sha256": "3a40374f55ceba594507e0ff84d72fa0da8aec04ec7e24d965454b3f4090118f"
+      },
+      {
+        "status": "A",
+        "path": "backend/test/postgres-customer-accounts-report.test.ts",
+        "sha256": "878af6379f82725586221fb2a3bc594346c480f17e61b1fa9606c4f5d59fd999"
+      },
+      {
+        "status": "M",
+        "path": "backend/test/postgres-customer-accounts-withdrawals.test.ts",
+        "sha256": "b37857511aa8bd6841baf04fa2c95069dbe4c81a4b21f6c678cfdc58f9894ae6"
+      },
+      {
+        "status": "A",
+        "path": "backend/test/postgres-loan-overview-consistency.test.ts",
+        "sha256": "dd39ca0fa4a2bc01bd36083fdfa732d4dc1fb8ea9d693cfc626a83b375b16669"
+      },
+      {
+        "status": "M",
+        "path": "backend/test/postgres-rbac-authorization.test.ts",
+        "sha256": "ce86113d7f32d2e51964d9efc783184745cf19de7b2a1a087ba196e7289435ef"
+      },
+      {
+        "status": "A",
+        "path": "backend/test/postgres-role-memberships-management.test.ts",
+        "sha256": "c9aae27ab5e93e9e3485efe162b5324d3d901a18a7191fafa68bc17ea74b1b90"
+      },
+      {
+        "status": "A",
+        "path": "backend/test/postgres-sod-c07.test.ts",
+        "sha256": "64871bdc0d63e220998301594896e23d42044a4645d17b3c4edb029cd4310a45"
+      },
+      {
+        "status": "A",
+        "path": "backend/test/postgres-sod-supervision.test.ts",
+        "sha256": "0a982c1e65f2591c0a3e0d55e0b0638ad2f81673bc4874313129d3a4495ee830"
+      },
+      {
+        "status": "M",
+        "path": "backend/test/receipt-pdf.test.ts",
+        "sha256": "de51903b0da7df2d1603fa9332350e79218c46ec987cc0d8c7514d892e215af6"
+      },
+      {
+        "status": "M",
+        "path": "backend/test/workflow-security-search.test.ts",
+        "sha256": "6b46a2f6d18babe9932675b507b527a8c8003121ecb9305569d0649a1cb823b7"
+      },
+      {
+        "status": "M",
+        "path": "database/algocredito_baseline.json",
+        "sha256": "dd69f57cc3a3ec38b645a68e0e8d53f5ad9240464523b1a33b6d2d7899390eda"
+      },
+      {
+        "status": "M",
+        "path": "database/algocredito_baseline_compatibility.json",
+        "sha256": "a5304aad49b80f8d4ba8347302d95a95d7b2a21eba5452a720f11390301174f4"
+      },
+      {
+        "status": "M",
+        "path": "database/algocredito_baseline_fingerprints.json",
+        "sha256": "01a4c62640b5a4aa5aa00a2ddfbc7f066170f557284f5f04d729bf998301c679"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_baseline_v187.backup.sha256",
+        "sha256": "29110b40df32a7cab9f33abc13c1d0e87f250e0d8319f407bef0b566bedf8647"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_baseline_v187.backup.version",
+        "sha256": "32a3eb8a7e705be7a925ed34e3edfaa943216fca57c82616fe637811ebef66ce"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_baseline_v188.backup.sha256",
+        "sha256": "2feab23b4ffd1ac030ae1ccef8008ee116df5079d976941d4c54f3c278ab0255"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_baseline_v188.backup.version",
+        "sha256": "7ffa842bcdc9ae5580846bb8073b7177dfe024604a9a57ee675b73d73ce29f28"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_baseline_v189.backup.sha256",
+        "sha256": "02cf45dc6480ac8ed07d4f351ae7dd4430a982d67ec81ea4054274c74fc8192b"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_baseline_v189.backup.version",
+        "sha256": "f06f93d621eb3e0ee0831f6bec1903d2a0368696212bf1d7efe07b19d78c6bd5"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_baseline_v190.backup.sha256",
+        "sha256": "67302a896cbbb5a55ad4b4fd7fed82ee9013f577a3ee83eb39e6ef0dce0343cd"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_baseline_v190.backup.version",
+        "sha256": "7ef97be1c7cb2d665b8b9f75ee41270f4f8a38a7fc03a50dac4e0b8c75b03dc5"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_preflight_187_customer_account_closings.sql",
+        "sha256": "84faf5a9921b714251f575c1a0f1807749b04c7c8b275f3f2505c2b450cc2175"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_preflight_188_customer_account_fees.sql",
+        "sha256": "3487f94cb72df1af88edc1e8a6621af1ed4fb26286f1c4c754940bb43205c1b9"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_preflight_189_customer_account_bank_deposits.sql",
+        "sha256": "a231cc3032ef0e950dee4bf32cc11cecf740a7ce2b14511819bef4bc2193c53e"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_preflight_190_bank_statement_evidence.sql",
+        "sha256": "d671b151f76ec33cba0dd19286315e2b3207bf374132797a93debde8f20419f3"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_upgrade_187_customer_account_closings.sql",
+        "sha256": "05877f3fe3858e0ed086745ce63c9fcb929833b0593010c10ce2a19a36156b31"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_upgrade_188_customer_account_fees.sql",
+        "sha256": "951112661138b86b0a054e78c5cf7a59213a83a58b0ca2876f81ce3ff13d6691"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_upgrade_189_customer_account_bank_deposits.sql",
+        "sha256": "15b67b1dac6c807eedf25a5b7c45dd3964e0631420f5e7afa1aa6f86442e1bdb"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_upgrade_190_bank_statement_evidence.sql",
+        "sha256": "0035fb4f84dcdd1abdcba55078cdb321338e9ae4018f407014a33db7f83c3ca2"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_verify_187_customer_account_closings.sql",
+        "sha256": "b9269d44a8eeab6339ba5cefe6cb8982b22e898dfdd0f21788fed83bc13080f7"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_verify_188_customer_account_fees.sql",
+        "sha256": "712177c35ade69e1ef3c347436fbcec3c81d8e1b8bd1120f4f022a96bdf2cc0e"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_verify_189_customer_account_bank_deposits.sql",
+        "sha256": "b5ffccebf782467a97d58ee3f2f3cf153d7ee634331ca3fd7c39e27eed17c025"
+      },
+      {
+        "status": "A",
+        "path": "database/algocredito_verify_190_bank_statement_evidence.sql",
+        "sha256": "ead0bbf2d7c626e43773a48f622d81ffdeba2947f3b70916aff2c69d06169559"
+      },
+      {
+        "status": "A",
+        "path": "deployment/reports/baseline-compatibility-evidence-v187.json",
+        "sha256": "62f1d67b7604a08bdfab7bb813dfcf795e96127adc0fabdee17578fc6656ecb9"
+      },
+      {
+        "status": "A",
+        "path": "deployment/reports/baseline-compatibility-evidence-v188.json",
+        "sha256": "8adf83fa48749fc8217b5949565e76a5afd1ff920c58f6390ae7093d942a1728"
+      },
+      {
+        "status": "A",
+        "path": "deployment/reports/baseline-compatibility-evidence-v189.json",
+        "sha256": "21fea68ffc3839926409c3d4d5abfed95095c31668827e829db02b947d0c334b"
+      },
+      {
+        "status": "A",
+        "path": "deployment/reports/baseline-compatibility-evidence-v190.json",
+        "sha256": "1a6fc25dece16ff55b19a5727852dd74c70f0e1a7498fb1ae38b1c4ba1b5699f"
+      },
+      {
+        "status": "A",
+        "path": "deployment/reports/baseline-compatibility-policy-v186.json",
+        "sha256": "ec185fbd9e2ab8966f4635cd05dfee61460eac3d32ccb1a268d8ae3c63037fb0"
+      },
+      {
+        "status": "A",
+        "path": "deployment/reports/baseline-compatibility-policy-v187.json",
+        "sha256": "30495937577951f7faac32c0a4bd5d41b505dd736b25d24ba49670812ec53548"
+      },
+      {
+        "status": "A",
+        "path": "deployment/reports/baseline-compatibility-policy-v188.json",
+        "sha256": "1abc723e2e3d18bbd94a227981dd1efd33aaec7dd4771011529997e63a5a67b7"
+      },
+      {
+        "status": "A",
+        "path": "deployment/reports/baseline-compatibility-policy-v189.json",
+        "sha256": "03347fca5e56c71820f2ebf02d78107aba3eeabbb2099b39364a1082a745b15a"
+      },
+      {
+        "status": "A",
+        "path": "deployment/reports/history-compatibility-evidence-v187.json",
+        "sha256": "5901d92f9a73732c3dc3e6d799439de00d56821494de6313142fb1b213db6821"
+      },
+      {
+        "status": "A",
+        "path": "deployment/reports/history-compatibility-evidence-v188.json",
+        "sha256": "a384422f2cbd2b0386a27fef87bf07031f2fd89f80ff6ca429c450d2e697421b"
+      },
+      {
+        "status": "A",
+        "path": "deployment/reports/history-compatibility-evidence-v189.json",
+        "sha256": "99f82ca66ed2ef9cc3e02dbe2802abaa3a44533ea28122dace1efc1af389a0e0"
+      },
+      {
+        "status": "A",
+        "path": "deployment/reports/history-compatibility-evidence-v190.json",
+        "sha256": "9cac0599084964266e58fa44050690c9f2dcdbacb5a43ede62d7acb26a079c6b"
+      },
+      {
+        "status": "M",
+        "path": "deployment/scripts/lib/runtime-privileges.sql",
+        "sha256": "e7aa8e0f60c532e6c20a565215c64daec7bc9efc4241d4d6b53cf79eab04458c"
+      },
+      {
+        "status": "A",
+        "path": "deployment/tests/lib/render-frontend-csp.py",
+        "sha256": "b67eb663e597972db2e3ebb4c10e09e78cd874c8ade6e839dac5353aa88f6503"
+      },
+      {
+        "status": "M",
+        "path": "deployment/tests/onboarding-local-e2e.test.sh",
+        "sha256": "aa9571efed0ea8c7b15d9d83ef3e327d3dbc24cb5a83727b14625a8b4d3fd0e5"
+      },
+      {
+        "status": "A",
+        "path": "deployment/tests/upgrade-186-187-customer-account-closings.test.sh",
+        "sha256": "6806d3430f8f876943f10eaa971443aacc51504e3a885d53539c7112fb190c9c"
+      },
+      {
+        "status": "A",
+        "path": "deployment/tests/upgrade-187-188-customer-account-fees.test.sh",
+        "sha256": "02a33dc2095da6d52a0c5eb893c0da48c795881831ca11487e608738caa89041"
+      },
+      {
+        "status": "A",
+        "path": "deployment/tests/upgrade-188-189-customer-account-bank-deposits.test.sh",
+        "sha256": "3a6869d81ef0cfad3773c4770f6052509d06e85f535f20467b80dbc101b6424c"
+      },
+      {
+        "status": "M",
+        "path": "deployment/tests/upgrade-numbering-current.test.sh",
+        "sha256": "f1a4c5cbd72946f981551e9c43f5ec8f8e08c910485330c6167da9ab6733a11e"
+      },
+      {
+        "status": "M",
+        "path": "docs/ACCOUNTING_AUTHORIZATION_AUDIT_R02.md",
+        "sha256": "597c54752a6d8b9a4867ceee50e915cdf4722d0a862e949a03fd07f873ebc25a"
+      },
+      {
+        "status": "M",
+        "path": "docs/ARCHITECTURE.md",
+        "sha256": "0f216d47b6d59e0a9ee27d552f71254967b9b3e7deeeefa8d6bbbf53c5db1931"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "sha256": "a064d40246901064caac5dde3275f239a885cef7c939664a0942ba6805a81370"
+      },
+      {
+        "status": "M",
+        "path": "docs/FINANCIAL_CORE_PROTECTED_BASELINE.md",
+        "sha256": "e7bf3fe3c6a2e91c9d00cea0e6b31cd5a61173233d6e4271c5f97349b97bc1a2"
+      },
+      {
+        "status": "A",
+        "path": "docs/FRONTEND_TEST_COUNT_AUDIT.md",
+        "sha256": "03de7c8d747bbe4df12a15a66c9240b2120faff064a08835f314c10d78021600"
+      },
+      {
+        "status": "M",
+        "path": "docs/INVARIANTS.md",
+        "sha256": "40352e59ca550c3203b4633456569821126561c6e91439b970b35e927bd16d04"
+      },
+      {
+        "status": "M",
+        "path": "docs/PROJECT_STATE.md",
+        "sha256": "132f4847b338d930a47edce3482166e16353c2cc927be91a45f446d0463dcd57"
+      },
+      {
+        "status": "A",
+        "path": "docs/SOD_C07_AUDIT.md",
+        "sha256": "1bcd3a4976f44b35d6aeba93184debbc6622c67ae3d064a8442403e15b347b0c"
+      },
+      {
+        "status": "M",
+        "path": "docs/TESTING.md",
+        "sha256": "d0b46107a9ca91c2e0f7529c1bfc24ce7445f059277cf074aa1df4f106b0f473"
+      },
+      {
+        "status": "A",
+        "path": "docs/UX_UI_TRANSVERSAL_AUDIT_2026-11-08.md",
+        "sha256": "fb7dcad06c7a4606178d893008372bae2a4e695e01d451f97931e6b9f1c7b94f"
+      },
+      {
+        "status": "A",
+        "path": "frontend/docs/COLLECTION_GOAL_MODAL.md",
+        "sha256": "74e73f54cb36bcbaaa7c356558fdc9aab0cef95b925511288c18edf7ffcdf4cd"
+      },
+      {
+        "status": "A",
+        "path": "frontend/docs/LOAN_FILE_REDESIGN.md",
+        "sha256": "ed50297dcfe6384b887da529e7a841b1fcce858f30d0182a8a1dae9f7554cfeb"
+      },
+      {
+        "status": "A",
+        "path": "frontend/docs/PORTFOLIO_MANAGEMENT_UX.md",
+        "sha256": "0ae2f546d7c218a71d3df6c21ae839cbdc503349f848b588aa57319f4de96d6f"
+      },
+      {
+        "status": "A",
+        "path": "frontend/docs/RECEIPT_VIEWER.md",
+        "sha256": "f12d59f236c24acd8ea642dd9dff77a78bb934df75f4e9afc8a4501b0b3b6e34"
+      },
+      {
+        "status": "A",
+        "path": "frontend/docs/ROLES_UX_REDESIGN.md",
+        "sha256": "41b0416c5c230da7a21350e6e06dc27d60fbe0f438e2562c1837120d80655a7b"
+      },
+      {
+        "status": "A",
+        "path": "frontend/docs/ROLE_MEMBERSHIPS.md",
+        "sha256": "1ecf04221542af1d59ea896d7f764e8c3152aa8c4a4410d48e4d2f01848d2452"
+      },
+      {
+        "status": "M",
+        "path": "frontend/docs/VISUAL_MODERNIZATION.md",
+        "sha256": "f40e6b59a87614aa186eacabc4a64fa3cfafd3d9c5a05b63dfa3ca187761b3cf"
+      },
+      {
+        "status": "M",
+        "path": "frontend/e2e/access.e2e.ts",
+        "sha256": "674f272849dc91ab51f0ee228940922a840c5ccc22df41b0c17a0b916807bfcb"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/accounts-report/accounts-report.e2e.ts",
+        "sha256": "96d5ef885c19f8c3305a0bce42886e971241018b7972515169d9d069ba02108d"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/accounts-report/bank-statement.e2e.ts",
+        "sha256": "63693202a7c638042c345b7ec763ba15504a47100bb28731b9d8131bf9783a31"
+      },
+      {
+        "status": "M",
+        "path": "frontend/e2e/accounts/accounts.e2e.ts",
+        "sha256": "2152a31ae6ae825345d3c95a77c35ea33dadffe7a3b7e52eb55054b9ce4103e7"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/goal-modal/create.e2e.ts",
+        "sha256": "805821a3b3f48767d459c92972a999bc5054ebdab0d570f67f397ecaf9fa4af5"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/loan-file/loan-file.e2e.ts",
+        "sha256": "f2b7aa8a56a8dc4da77cfe88dd9b229635c1e3fe2988b285f9fcbeea54d30df3"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/portfolio-ux/setup.ts",
+        "sha256": "8d95d6d089cd27e8b850e9c5bdcd7b333a648626477742d21cdce3953f522474"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/portfolio-ux/teardown.ts",
+        "sha256": "e6756fa454b987e6425ac1ee2ac040065cf77c2db08d56afa989da5cf0857800"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/portfolio-ux/workflow.e2e.ts",
+        "sha256": "e17c6222689f727b1c7f981391793053d1ecf03666a7231c74d7e3d8971789dd"
+      },
+      {
+        "status": "M",
+        "path": "frontend/e2e/receipt.e2e.ts",
+        "sha256": "3cfc6dade418d52fddcbd4ffb55f2fcdd24111f4bb59f5beb419794ba006c095"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/role-editor/role-editor.e2e.ts",
+        "sha256": "f9c8cab82e152ac948bb76593b7290971668a3c448cba590c931b2f622a439ab"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/role-memberships/memberships.e2e.ts",
+        "sha256": "cd1329a47833c8832fa265dbc27c05c950f2a685921f006596e7dde3815e2a1b"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/roles-design/design.e2e.ts",
+        "sha256": "d9ef64eea6bcd909565428e46e0e54c0b3a7bb8a31dd2398e981c8b415318b26"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/roles-design/operational-functions.e2e.ts",
+        "sha256": "5c9abd26e0782e7ed6b023a4d8fd6cea13e825111508ad90314aacceee3b0025"
+      },
+      {
+        "status": "M",
+        "path": "frontend/e2e/seed.ts",
+        "sha256": "d23ec4cf03e87a8b9440a3d56bb6b54a4579b8b694ce607394b07acfefed4ffe"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/sod-supervision/sod-supervision.e2e.ts",
+        "sha256": "73cd9ca5dda69b7ab50f142148a0f0762d7a830da35cbda7e5e1dbbd1d0d223a"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/ux-audit/audit.e2e.ts",
+        "sha256": "5dfc6065b37b6ea559d73be6ed748a681570b820e1cba6e12c9a898131ef76e2"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/ux-audit/focused.e2e.ts",
+        "sha256": "906bde17aa29c039831136615fefb4ca9031759343af195daf115dc2e79d0324"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/ux-p1/accessibility.e2e.ts",
+        "sha256": "a8c79f5b66bbf46fc0809c685622447c767a6570e2a5bef6bfb734772430ff78"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/ux-p2/layout.e2e.ts",
+        "sha256": "87e690e49f1d01feb32c00e6372b62d167d446bbd4965d062c8fb61bc5220c17"
+      },
+      {
+        "status": "A",
+        "path": "frontend/e2e/visual-review/review.e2e.ts",
+        "sha256": "3d2a4e8ba24c1885b9a56047a4c86f8bf0c8ac5276515e2e0d10eddb354010b3"
+      },
+      {
+        "status": "M",
+        "path": "frontend/package-lock.json",
+        "sha256": "59def396ba3e4bda585cd10059daa60b7e3c828c7d65713dd4d3bcbdc4340dab"
+      },
+      {
+        "status": "M",
+        "path": "frontend/package.json",
+        "sha256": "939f7e5cda761018586706b35b38b7e3cecad290fda7d0f0350d302b4c48634d"
+      },
+      {
+        "status": "A",
+        "path": "frontend/playwright.accounts-report.config.ts",
+        "sha256": "aa098f8fa988fffea0a748ef0a4232c10e7ea49f16edea81c59d6c1604eeaae8"
+      },
+      {
+        "status": "A",
+        "path": "frontend/playwright.bank-statement.config.ts",
+        "sha256": "8a1a64b721b82a0a03a82d3cf75660747151fcafb58e84238af94f0fe588b06b"
+      },
+      {
+        "status": "A",
+        "path": "frontend/playwright.goal-modal.config.ts",
+        "sha256": "75a19dbe5a5024d5d21e06a81075bbbf9037c32a119fb716f9e2356d27da606f"
+      },
+      {
+        "status": "A",
+        "path": "frontend/playwright.loan-file.config.ts",
+        "sha256": "cae46b8718977e637f6539cc9d881801ab7ccf23314dd254c89d2a1f2d6147a3"
+      },
+      {
+        "status": "A",
+        "path": "frontend/playwright.portfolio-ux.config.ts",
+        "sha256": "4a733e49cf7df9248a2c0f67f7d80cef10509456907563be537ce55b995df627"
+      },
+      {
+        "status": "A",
+        "path": "frontend/playwright.role-editor.config.ts",
+        "sha256": "c3960327404b75c25a730b0630ed5a21bc8e86398371148cc5c90cbdb00e3c76"
+      },
+      {
+        "status": "A",
+        "path": "frontend/playwright.role-memberships.config.ts",
+        "sha256": "ed67fbee4691bbedd3a4c9c57488232b4359ac031af11dd4c34c66e783112de0"
+      },
+      {
+        "status": "A",
+        "path": "frontend/playwright.roles-design.config.ts",
+        "sha256": "0fd09a5c6c228294602d966352dc795485a5695363c59fc64d3761348482adc8"
+      },
+      {
+        "status": "A",
+        "path": "frontend/playwright.roles-followup.config.ts",
+        "sha256": "c7ecc7d7bb1f1525f0add6507858d259414c4dd59f58fb9008ae7aec3a23cc86"
+      },
+      {
+        "status": "A",
+        "path": "frontend/playwright.sod-supervision.config.ts",
+        "sha256": "e363928557e0086e30ca0fd9c5cbe8f57702bb1080a985a974510e3d9d2e20e5"
+      },
+      {
+        "status": "A",
+        "path": "frontend/playwright.ux-audit.config.ts",
+        "sha256": "0b5781a4be6400ba08d98f960999d0b8a250b34199989d4351188ca229e376cf"
+      },
+      {
+        "status": "A",
+        "path": "frontend/playwright.ux-p1-regression.config.ts",
+        "sha256": "33f27062def9a9dd1002feb208b4d8d4aa9a1aeafb383338938612bb625993b7"
+      },
+      {
+        "status": "A",
+        "path": "frontend/playwright.ux-p1.config.ts",
+        "sha256": "2ae038be02db8d137bfb07a47bf266328de58c41159113f112653d6364bf1966"
+      },
+      {
+        "status": "A",
+        "path": "frontend/playwright.ux-p2.config.ts",
+        "sha256": "d0e1634f79c4c2993ef65eb9fbbb7b54472f5b590b88bc4b30c7e93210bb9a91"
+      },
+      {
+        "status": "A",
+        "path": "frontend/playwright.visual-review.config.ts",
+        "sha256": "9b5deb338b468e9345e4db56114a4900bdfb03e3048dbd0fb12e2c30146c0196"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/app.routes.ts",
+        "sha256": "15725a8f5f6a9c9865424389b3b482d226a6fdc7a511be66d36917186cc367a6"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/core/build-info.ts",
+        "sha256": "ee9ae53ec3ef79c2c9eb5632aea11d0bc62c4b5679e58e78d3ab72466505a8f2"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/accounting/application/accounting-overview.facade.ts",
+        "sha256": "a4edce29a0dee30484409219fd2bceaf97345b1a5f85270283eb238235de5bb3"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/accounting/components/operational-accounting.component.html",
+        "sha256": "b92f0b56121616c827c63bf9138af0aa184c0698a0bbdd63f5fad9d92990a73e"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/accounting/components/operational-accounting.component.spec.ts",
+        "sha256": "ceeeaa5cc708be2d7c4ea4e85676133288fb6ca5950152d9b35e91556fcb0b2e"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/accounting/domain/accounting-page.logic.ts",
+        "sha256": "8eba4dbc6df7a65cefa53f61e44394a9aa379b1eceb21774bc06034917f5a7ed"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/accounting/models/accounting.models.ts",
+        "sha256": "e7ae01e4dcb3b38b498771829549af96a7957b5f1e4b2314ef9e5b1139bd1b33"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/account-bank-deposits.spec.ts",
+        "sha256": "e0196182acb7eec36dea63ce9003872030ce9b45d8dc95c71d3f2a52066c8143"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/account-closing.spec.ts",
+        "sha256": "b98ebb066cfbcab1024e71b834effa957604030e36e3cd80823b59a73e0b7d65"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/account-fees.spec.ts",
+        "sha256": "2675948f019fa08da234e223195ae9f44a0bc70072a1166db289d33467ccd194"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/account-movements-report.spec.ts",
+        "sha256": "ff0ed8eabf283dc9a8c850214353944bc70059aa44ae8207d0a2271c590b3f4b"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/accounts/accounts-api.service.ts",
+        "sha256": "f557d499f06ad4314cfa8dbf292ebc0dd208d49b90c719674f9c56e6a89c9111"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/accounts/accounts-security.spec.ts",
+        "sha256": "ca776986ebb39563637526ec15b3652f8796ee37934e5f08b79cd79307cd1c2e"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/accounts/accounts.labels.ts",
+        "sha256": "9e5ee3ae6a9164c5180b943b0fae5e40ad1815035df44db7d8d60fa6cba2cebc"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/accounts/accounts.models.ts",
+        "sha256": "1010c08ce4453543851ee47dbde5897c6b44f34219cdea059268607a316ace85"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/accounts/accounts.spec.ts",
+        "sha256": "f2b6cb4dcb72bc220370e1b664b3802c4b4e0682c65991c5bf8e3a47c7b1171b"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/bank-statement-review.spec.ts",
+        "sha256": "8c3326f262a0e888ef2c5379c8fc97d00eeeb6515079ee53ed07b1ce5701b36a"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/account-bank-deposits.component.html",
+        "sha256": "79e56a884d8aeca5b4fd873584c6c4600486f6f23fa7829a1b35d47734895a40"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/account-bank-deposits.component.scss",
+        "sha256": "a85ae045a22b50cb49fbe506c57dd41b24e6b13fe337ce92c96ccb250e903f69"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/account-bank-deposits.component.ts",
+        "sha256": "a07e2895ff407eb83ea6716e879ec56a1e87d9a6e039ef86daf02a5c9de4209a"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/account-closing.component.html",
+        "sha256": "998187955ee4f5221b271a15b0a72cadc126cb5dc3e3211d1c77b7187a56787e"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/account-closing.component.scss",
+        "sha256": "f9b3c59a06d06f2fc9057201b13998cd26d2a27a82530e7e7ba38caa3580e3e9"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/account-closing.component.ts",
+        "sha256": "9f06be8655f73860232371f289bf5116866016b34e92a51641dcfdd9bafa70ce"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/account-fees.component.html",
+        "sha256": "54eec987c2ff40a6025a0a130183ec33ce383532a423e77405cf6820b8ef624c"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/account-fees.component.scss",
+        "sha256": "37193035a0ec232bed14eb44ac1edb98736abe8bf1cd2c1815726470afcebda6"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/account-fees.component.ts",
+        "sha256": "66ed33780867bfd512b278e954ef23e19fcf355252166bdf33b5184904ffb8af"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/account-movements-report.component.html",
+        "sha256": "3bfdc82f7f02ca992f6bb0a38268e7697b60ad71c2b5ff190781270cd2fd6efa"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/account-movements-report.component.scss",
+        "sha256": "61b357f9f28fac93df6e1d05669fa6c4b12973313f89b1e08388514d0cb84b3b"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/account-movements-report.component.ts",
+        "sha256": "f0c9a86cb2b894daf81c98093362064d8adeaacae69fddffe28f80f64a4c7619"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/bank-statement-review.component.ts",
+        "sha256": "4f096bd6bd655bee0a7363abb48c629da238b1e46cea4d8bd0d2efb4d4ef5f76"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/product-fee-terms.component.html",
+        "sha256": "9ee1ee7d43cb6b7ace99b0f058cd65cbaccc5bb7e569176e0c504d1b5fc0adea"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/product-fee-terms.component.scss",
+        "sha256": "407eb29836d17f50d88eb62b5394a7bcdde10525d89cf305fcb701db21959331"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/accounts/components/product-fee-terms.component.ts",
+        "sha256": "9bc6234e925493cf594e39c32946e14754d066d42766f5590b9babccfa57fdac"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/accounts/pages/account-detail.page.html",
+        "sha256": "8563a212fced13c794c3c2684bf94efec50d90b7e23746989df147843c553a40"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/accounts/pages/account-detail.page.ts",
+        "sha256": "031f04978a246e79c1183987c4cfb24f9a2c7970c5aba94e8246eb710d6d3f9d"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/accounts/pages/accounts.page.html",
+        "sha256": "62152b2ddcf6934e0b71294c81418e2c6bf8b0e8b1ac97ed6381f972d4265e8d"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/accounts/pages/accounts.page.scss",
+        "sha256": "d2c2b41c84b19ba23c08de86c316bbbf16cdf6ea2b131a7ab9f4dcac53a4ab50"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/accounts/pages/accounts.page.ts",
+        "sha256": "500ab84da6e040da878986a7ecf06048666f736151540fcfd56b0888105e53ac"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/cash/application/cash-session-workflow.facade.ts",
+        "sha256": "e23dbcba2575cd653a0808c397b0a729f20cc91d67a5c4a51ad88c0aa65efa28"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/cash/components/cash-movement-dialog.component.html",
+        "sha256": "4d934578512b755169865bcaf2f0c09d3cebda66e60243850b6a47a5f7aeb263"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/cash/components/cash-movement-dialog.component.ts",
+        "sha256": "d4427f7209e5b95519be3874c1b26a519bbd596eeaa85c5048193bb4dbc964df"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/cash/domain/cash-page.logic.spec.ts",
+        "sha256": "75877379a2ab5d2f72722ca32da1b5d516294435ec69f455c6e0ef1927a113e9"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/cash/domain/cash-page.logic.ts",
+        "sha256": "2f6056bb4f23a054871515f4e8f731b84046748fe0877e6b39a211a537722e57"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/cash/pages/cash.page.html",
+        "sha256": "97e651721e5663c118f90929197a397fd37539d57fd91ac43736f21ee438bbc3"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/collection-goals/components/collection-goal-card.component.scss",
+        "sha256": "dcebc450ee9902a73bc6defb4c3deb0594267e7ca7497208033f7ed95c6aac42"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/collection-goals/components/collection-goal-form-dialog.component.html",
+        "sha256": "43b5d74de02836a5d38ea0e3dd5a6793ef88df1363234e71f8b1664ac8e83574"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/collection-goals/components/collection-goal-form-dialog.component.ts",
+        "sha256": "61b430087803ea21be3a210669e94da52c07adaa95fe493c37b49ac6ee4ab2bf"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/collection-goals/pages/collection-goals.page.html",
+        "sha256": "2e293d5316c623eb134b75d80b033175bf617e8caf06015c52542469786eab3c"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/collection-goals/pages/collection-goals.page.spec.ts",
+        "sha256": "9c0a5aa1bfe8cc7b1dc3ab194a3c2f23a23c1ba4ead73f4d0ab9227e1cd6c55c"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/collection-goals/pages/collection-goals.page.ts",
+        "sha256": "04a4e0b6b45a8724a7eb8c0b7548853aa9b99aef52d7eac5d1bdf53ac8e0db15"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/customers/components/clients-overview.component.html",
+        "sha256": "fb878c326a461acf4c0ae270dc19d008f377ae46040195a377847b2cbeeae0ca"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/customers/components/clients-overview.component.scss",
+        "sha256": "0b74d2185a038048e50ba307d4a57bd22b20c29b58385116bfd37301b4dab84c"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/employees/components/employee-form-dialog.component.html",
+        "sha256": "fced8f413c96b18e855005faf975e9d553564f2153ed43de7da48edabccc43da"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/employees/components/employee-form-dialog.component.spec.ts",
+        "sha256": "b2ddac32507d79582b36ab7cfded309e8f0e1bf9612e2d265880e1b9a243d6b6"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/employees/components/employee-form-dialog.component.ts",
+        "sha256": "72a06c3483f6683c1956704c1cb7bf86b4fe79d551ac9b9a48c93d1526ddcf67"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/employees/pages/employees.page.html",
+        "sha256": "e98fd959ad174ea2aee4145c420714bd9419b5ce29033a1e15d198239fb8051d"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/employees/pages/employees.page.ts",
+        "sha256": "4061e1e4a62f85c74060b55ccca3801c069db2d58cf03cf27dd672c9a0590e7d"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/loans/components/loan-branch-transfer-dialog.component.ts",
+        "sha256": "b41cdc061258db51c54148cc23aa9fd0ecedd8055241540de71ea43fc8ba21f0"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/components/loan-detail-components.spec.ts",
+        "sha256": "50a4579c9635786e177a9e5718e88a2159c3157c88534731da6cd9db4d48a8d4"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/components/loan-detail-header.component.html",
+        "sha256": "fc24e72225d79e87e3ce81faa06bfe00b7e1979d88b4e98f7f840ac022645e49"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/components/loan-detail-header.component.scss",
+        "sha256": "201aa431707e8b3ad10ca32578dc33e5223689ba6f28403b0cbd7f8a5321eb1a"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/components/loan-detail-header.component.ts",
+        "sha256": "e59e0a54d7ce0027cbfc4517535ad7b8633da55212adac2062057707becb5215"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/components/loan-documents.component.html",
+        "sha256": "4098f2b79a3137203089a2ab2c84b97970f5c0dae3e5f653d07c57ba3aaeb2b0"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/components/loan-documents.component.scss",
+        "sha256": "2c957049bf1511049af44cb82017b404b9d537cb12ac39e28d507ddd95841ccf"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/components/loan-documents.component.ts",
+        "sha256": "b9deb072c0b268348f9b32e885ec3fefd2656e86e467ee459030234d3b646670"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/components/loan-history.component.html",
+        "sha256": "400a3d38e79c2ea2411ff9d92bb8ba3e21fdbb037d75a975412093ea37d255fd"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/loans/components/loan-overview-panel.component.spec.ts",
+        "sha256": "8da173601548b39817099cd476cc9987336405b43dcd0f6c26b406fee5b95283"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/components/loan-overview-panel.component.ts",
+        "sha256": "bfa6ec7af03450542221ecba3ecb7e66318994db2b2b165d197cde4e7b828fdd"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/components/loan-summary.component.html",
+        "sha256": "88ff6f35915c50eed53ea4216e4fc42ac422e1f1df2454c465a602483698ae02"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/components/loan-summary.component.scss",
+        "sha256": "faea176c90b081bc113951f2af87d857fe3a091bac419b33259010abe7472608"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/components/loan-summary.component.ts",
+        "sha256": "9a0e204fabe8e5caaf2c8ccf371442995f1dbb006941a7e7c9a6168d59acdf7f"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/pages/loan-detail.page.html",
+        "sha256": "b761410e403ff3f48cba2570b3924a715ffe7b03e088fdaeb3f73a1a12fff1e2"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/pages/loan-detail.page.scss",
+        "sha256": "c22a55b70cb199fae810b5aae6d4388b777e540c5fa3903ea0c6a30359a4a809"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/pages/loan-detail.page.ts",
+        "sha256": "ac3e32dfa89c8ec5818676ff2bde66750221a980f3c82d4002b66168a59f3ece"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/loans/pages/loans.page.scss",
+        "sha256": "dabb1ed0617ab2334ed5a66671b491c83adb1ec3b9cee3c0468ab3df4c537476"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/notifications/pages/notifications-accessibility.spec.ts",
+        "sha256": "e4789bbe36a25efed7b36a32ef78bb4a863709564e6b0bec873b7b94627cf3dc"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/notifications/pages/notifications.page.html",
+        "sha256": "63fadc0c443068a63158954fdf1b35bb445a5166f933f2fd31550416275fc6cc"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/operations/pages/work-inbox.page.ts",
+        "sha256": "5878435b7695ee51c19eec86a7817c599534d2a5204e9d3ee6140f06d8920c03"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/payments/components/payment-components.spec.ts",
+        "sha256": "fd39096c59a76fc494567c21b441403e3db737f578b5fec86726bbd86edae751"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/payments/components/payment-receipt-dialog.component.html",
+        "sha256": "b58314cbc649d3365b3c59402f98f4d6b6f09645e48b99082af2eda5b9b243ac"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/payments/components/payment-receipt-dialog.component.ts",
+        "sha256": "fc944e49d83e2b5a292489899f2c7a7acd2caddbf22a6890e4fd338ad71732c5"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/portfolio/domain/portfolio-filter-presentation.ts",
+        "sha256": "5d64caf2674667cf6fd659b9912ef184d4efc3ec6224b324155cf0591ce6ac8a"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/portfolio/pages/portfolio-management.page.html",
+        "sha256": "68cd88071815272a079d3a76c51778cb0fa67ea2f45b689f24de6a75c50a4854"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/portfolio/pages/portfolio-management.page.scss",
+        "sha256": "c5273831ec93702fd1bede002e463a3609d6e80b326b45e88e9e98a5ab99846c"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/portfolio/pages/portfolio-management.page.spec.ts",
+        "sha256": "65aa7525791cae565ad6f340a30674303979706a05df90fede04614fa4fee2be"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/portfolio/pages/portfolio-management.page.ts",
+        "sha256": "038df8f4e161882613a01aa4b8dcae0f3f1112f3c9e92a4a44343751f04e8bf3"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/security/components/role-memberships.component.html",
+        "sha256": "497ca9a4cf2d5059fad6e6481bc19ab4d5da05b8f469dd8585dfe87e5566b975"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/security/components/role-memberships.component.scss",
+        "sha256": "a18c2e09e2de8f1316877d2170a9f0f275c609589ee4469442b03ea0e1455af7"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/security/components/role-memberships.component.spec.ts",
+        "sha256": "0659c1ef1de32530364e0e57a8e3ecef086e9edd7a03eceae3406e948e6a4bf4"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/security/components/role-memberships.component.ts",
+        "sha256": "fca0325f34c2970b8ef9e24da9dd332478f441708fc539d9d780c6ee43e7c52d"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/components/users-dialogs.component.spec.ts",
+        "sha256": "b06f4d8fbb400f57d86ebcb8101cc6f51f5ee485edc408b6d643ca9f42d9bcda"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/components/users-member-profile-dialog.component.html",
+        "sha256": "1fe055424aeeb051c07d472be5e8214e2eaeb3a0bde794c7ec2e759b9b6ad8e1"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/components/users-member-profile-dialog.component.ts",
+        "sha256": "05a34e4086e27164acd4389bfa5bda7427b12c1caf38793ee5442c69d06adcc6"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/data-access/security-api.service.ts",
+        "sha256": "ab94ab654095ce5cd7b7f60a9e9d3def9b7d8ad5ea182a8aed37ad4a89a12c61"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/security/domain/sod-supervision.logic.ts",
+        "sha256": "6663f8f84b7d36b16677e78aa877e30717ba414b6abbdfc2548e58a2e637ced8"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/domain/users-page.operational.spec.ts",
+        "sha256": "e7399f54f88cfb27056a07947bf437becd57de248a7cf085c14af9ce43198a87"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/domain/users-page.operational.ts",
+        "sha256": "34d5f2ec408726c4644ee4868afe02289ba629221a72c288557fe7f0a5de1ab5"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/pages/access-schedules.page.html",
+        "sha256": "9ec94fc30b446d1e746d7b905d163dd5dbdce7a4be161d1a226fcca9da045bb2"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/pages/access-schedules.page.scss",
+        "sha256": "eb6d90d9bfc137e8f157f77e3f2dcef5fbede8d98cc27560873ba663270140e3"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/pages/audit.page.html",
+        "sha256": "cf4a8609250e2ec5abdcc74a5bb2f3603a8bb91aaf2be8da2d60ffc2ff5d3265"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/pages/audit.page.spec.ts",
+        "sha256": "86aa96cc3dac4c83702aec059b016e2c1493fdc6361235f22707480d1a1fec44"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/pages/audit.page.ts",
+        "sha256": "146dc35486bbcb19a36459c6265d72db549c0de64e50ef287a18cba782c5c923"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/pages/roles.page.html",
+        "sha256": "9403a115596b9c387c2c0ca0e85a09af96fc3fbffcec1b655e583d6e45c494f9"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/pages/roles.page.scss",
+        "sha256": "aa1316776425a8f6218339a2f9829b28ab5b4f5e971a6ba197748d42b72b65fe"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/pages/roles.page.spec.ts",
+        "sha256": "04988d338134757909156fa29f8b0386b1dc6257360f19e91f66e3d92afcb09f"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/pages/roles.page.ts",
+        "sha256": "95c5d49d043bce53d9b16b946d4fe3ca576e03372b37962468be1071074096f1"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/security/pages/sod-supervision.page.html",
+        "sha256": "a3042e73aff4fd66cd02053237e5db91691ac0f26955d4730038a3ccb2f89323"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/security/pages/sod-supervision.page.scss",
+        "sha256": "1fe8e7fdaefa5af98027d7a4a48e5c5117ed34b98219de35eb7e1990332a1ab3"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/security/pages/sod-supervision.page.spec.ts",
+        "sha256": "45a0eb2f298951c329490e37b9772bc60ba0b7a6accafd7f9a652673a18d61f6"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/features/security/pages/sod-supervision.page.ts",
+        "sha256": "38dc3d1ce6b30de12d06315e798a7c82819bd23df9c29399972968c34dd1619a"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/pages/users.page.html",
+        "sha256": "2ba0bc9123a733f0b4b20ecc23ffac62be8456abf4730d46dc6b0da3c9a4c4e3"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/pages/users.page.scss",
+        "sha256": "15cda6d5bc54cc961971917e80e6ab068c277755f3b9205aa0422e5f4be90e60"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/pages/users.page.spec.ts",
+        "sha256": "255002e4b6385898df05481cbccb05d996cf4ff228f1b538025491352499248b"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/features/security/pages/users.page.ts",
+        "sha256": "1215b91f18ecf876a288373e8ecde89eed60762100e8804c47990f569089d6b8"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/layout/app-shell.component.html",
+        "sha256": "0e76d1cc01ad61efec8cdf4ab25736a47ba1f0a498a9a66e4c62c24b22edab49"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/layout/app-shell.component.scss",
+        "sha256": "b81072dea3fd5fc83f99c5d99060b983a4f352e4b4ff08f95e22390f2486a8c1"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/layout/app-shell.component.ts",
+        "sha256": "5d88ced05288bf5dc2d344c60cb199bd729c40193e4b9cf92ca91ed65ad735b5"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/shared/styles/_controls.scss",
+        "sha256": "02e9155206a6b9e26a8d6f7e0e7ac6e51dc30d4b7b5fa7a62c8618d7e83a11ab"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/shared/ui/accessible-tables.directive.spec.ts",
+        "sha256": "f3e4ada7c22adec98a3e5b00e890950a91b174d55256adcf7b73d82eb9544b22"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/shared/ui/accessible-tables.directive.ts",
+        "sha256": "6a1caf9e82d80367d5aaaf8db601846f8885fdcab7e25ad7a205b8a7c3f54963"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/shared/ui/workflow-status.component.ts",
+        "sha256": "e2f3362df6f7d2026fe276a75c6ddb3d4eaa17428170ee82aa48d47bcc7364d0"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/shared/utils/blob-error.ts",
+        "sha256": "e6fef51d4f0f40de71a7cf138fd999ec38863caa56b069567db7119869708420"
+      },
+      {
+        "status": "A",
+        "path": "frontend/src/app/shared/utils/cash-movement-labels.ts",
+        "sha256": "a91d8effa0c313916cef3af29be9d5cff5bcbe44e25c078ef147e0e8ef9ba114"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/app/shared/utils/ui-language.ts",
+        "sha256": "f4e8d1f99245ab0bd3b23a55a2e1e2f228998ca17f058e9626c48b26f420b0b4"
+      },
+      {
+        "status": "M",
+        "path": "frontend/src/styles.scss",
+        "sha256": "5e2eb740b28a5a9a745b4d0be189bdb0f99df731cf184a70ca668b7cfdcbc300"
+      }
+    ]
+  },
+  "algocredito-admin": {
+    "head": "d720c2e83d7586edce5aad2006e650cb1966e345",
+    "files": [
+      {
+        "status": "M ",
+        "path": "backend/package-lock.json",
+        "bytes": 105626,
+        "sha256": "8b5b39ee867f56f4f748d8a9c781849921039966b366dc823064dce671fd48c2",
+        "reviewFlags": []
+      },
+      {
+        "status": "M ",
+        "path": "backend/package.json",
+        "bytes": 2173,
+        "sha256": "f361b05bc4c8d0971e6f65016515cf96dfed335f42e6e933a19514f5c6f99d1b",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "backend/src/admin/principal-contract.ts",
+        "bytes": 250,
+        "sha256": "b0b5bafe18b1690546bbd67b64062f3fde416e5d35f0af52fc0b050943d7cbd7",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "backend/src/admin/server.ts",
+        "bytes": 5466,
+        "sha256": "6b07f773129c582f3ad8cee15c1380849867a9336d07d836e664e2684f95ae89",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "backend/src/admin/services/connection-settings.service.ts",
+        "bytes": 12267,
+        "sha256": "56ffb820911ac1ab850031fac280847e2626bfff962da9f06a583f3e36d81d89",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "backend/src/admin/services/platform.service.ts",
+        "bytes": 18476,
+        "sha256": "85dda1a265e234e32043421d4ffc454c6e9c197e6a4e9a6c2b82f6224033137f",
+        "reviewFlags": []
+      },
+      {
+        "status": "M ",
+        "path": "backend/src/shared/smtp-client.ts",
+        "bytes": 15347,
+        "sha256": "36e4dabd2d1fd5708a1dd461184b4af1485c10ad05d694934c897258d29a6569",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "backend/test/admin-connection-settings.test.ts",
+        "bytes": 6629,
+        "sha256": "455fe44e172bc3cb05709581cdef721ec924c5b67f94776de0d2d750dcec3e58",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "backend/test/admin-principal-contract.test.ts",
+        "bytes": 469,
+        "sha256": "d29a8f4e4d8d20bb302374a8e6cdc186407bff8493f5a830012b2039ab1bdaf1",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "backend/test/fixtures/admin-settings-connections.ts",
+        "bytes": 14647,
+        "sha256": "bdabc67f477771393c0e628bb1eb0a1e1652a3619205e410aa74e2ea6def14eb",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "deployment/admin/scripts/lib/admin-common.sh",
+        "bytes": 8199,
+        "sha256": "0a87934aa0c170846080c544a3a0ff85bd3838da4f98c08975ff504ea0346fd0",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "deployment/admin/scripts/package-admin.sh",
+        "bytes": 14883,
+        "sha256": "b249e5cf4d4ebd498624b8bd9761605804257c2cc497f0f9b74ea3de9063cae3",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "deployment/tests/admin-database-separation-local.test.sh",
+        "bytes": 7572,
+        "sha256": "eaaaabdc640a890052c8ed3f305b29353b0d1f8cbd5f469fcd5db2e29e7907e1",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "deployment/tests/admin-principal-preflight.test.py",
+        "bytes": 2971,
+        "sha256": "a172ded7e25bbc1ae56cddc73b7966bb3b4c07c714eaa46423b991c7b69a0e21",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "deployment/tests/admin-settings-connections.test.sh",
+        "bytes": 4630,
+        "sha256": "82d1c7e9d76cbca8b7298150c94689404d9be7e90db36734d22f040028000784",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "deployment/tests/mvp-release-pair.test.py",
+        "bytes": 7424,
+        "sha256": "da57703d3080164b3dcf10e691c86100fca7426a62e8707c5575cfa50037cbe8",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "deployment/tests/with-principal-source.sh",
+        "bytes": 2342,
+        "sha256": "fef773edb24c3e3cd7565c662e1aa8f4309d360d87dec7722c91f6f26e957969",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "docs/ADMIN_CONNECTION_SETTINGS.md",
+        "bytes": 9602,
+        "sha256": "3b09beb6ad041f824f5ff587aebdecaf0e3b301fa724e80192c56108c727cc73",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "docs/ADMIN_PANEL.md",
+        "bytes": 39229,
+        "sha256": "62f8909bdaccf026e7a65248438ef5ee0d623a080edcfb99c0947be03d598100",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "docs/DECISIONS.md",
+        "bytes": 5390,
+        "sha256": "3596cc6ba3401ac8f5ee3e3823b6bccde56d73fd3609d354b1e9477126709bb6",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "docs/INVARIANTS.md",
+        "bytes": 4104,
+        "sha256": "2096c6c89657fdee90d6b8df9e61312ec2ece427c4e1f24752cbf4d79ca5419a",
+        "reviewFlags": []
+      },
+      {
+        "status": "MM",
+        "path": "docs/PROJECT_STATE.md",
+        "bytes": 29238,
+        "sha256": "03645ec6a7768dc684c2fbcd533b9f2ceacf9d35b30f105d984819adea148f32",
+        "reviewFlags": []
+      },
+      {
+        "status": " M",
+        "path": "docs/TESTING.md",
+        "bytes": 18643,
+        "sha256": "d7909444414d90ffe26021b8c8ffc02a356f75c5b660e0bc09f1548b2e58682e",
+        "reviewFlags": []
+      },
+      {
+        "status": "M ",
+        "path": "frontend/package-lock.json",
+        "bytes": 290539,
+        "sha256": "98e526835b1458eba65556877c2cedd09749f09e28663903f14457540dbcc28f",
+        "reviewFlags": []
+      },
+      {
+        "status": "M ",
+        "path": "frontend/package.json",
+        "bytes": 1375,
+        "sha256": "d1f6c9820818a94c77076c6f27f11395105ca2dff8c8106b4dff176585314abb",
+        "reviewFlags": []
+      },
+      {
+        "status": "M ",
+        "path": "integration/shared-source-origin.json",
+        "bytes": 5812,
+        "sha256": "0e10b88fc6c149e77ae05ea4dc828acb6b1605dd148122dff3b29ad0bd514e0a",
+        "reviewFlags": []
+      },
+      {
+        "status": "??",
+        "path": "backend/src/admin/connection-target-policy.ts",
+        "bytes": 1308,
+        "sha256": "5f4f2f2ae6c160738e9aa1f465f1dc44a48f47fde012f3c30a8f4c6022e179d9",
+        "reviewFlags": []
+      },
+      {
+        "status": "??",
+        "path": "deployment/tests/principal-contract-preservation.test.sh",
+        "bytes": 1500,
+        "sha256": "cd07437d5ea1d937c02b7cfd084592d121deb33c97cd100fd5e9ae10d6f354c1",
+        "reviewFlags": []
+      },
+      {
+        "status": "??",
+        "path": "docs/ADMIN_SCHEMA190_COMPATIBILITY.md",
+        "bytes": 4611,
+        "sha256": "4c95d939f2c188d2c94fd934f71b8bcd00968092af1da6da27602ac3ff40033b",
+        "reviewFlags": []
+      },
+      {
+        "status": "??",
+        "path": "docs/INSTANCE_CONNECTION_REVIEW_2026-11-09.md",
+        "bytes": 8664,
+        "sha256": "025d313f12098596d6c8f889c74e2834db93ca046c61c959921a4e9f0df888c5",
+        "reviewFlags": []
+      },
+      {
+        "status": "??",
+        "path": "docs/INTEGRATION_REVIEW.md",
+        "bytes": 6908,
+        "sha256": "335449ac9aa91b74a10593824bfdde741567764ca0a94f32d3ff040b13fde84c",
+        "reviewFlags": []
+      }
+    ],
+    "counts": {
+      "M ": 6,
+      " M": 19,
+      "MM": 1,
+      "??": 5
+    }
+  }
+}

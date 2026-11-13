@@ -168,8 +168,10 @@ describe('Cuentas de Clientes', () => {
     const f = TestBed.createComponent(AccountsPage); f.detectChanges();
     f.componentInstance.startOpening(); f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
     const dialog = f.nativeElement.querySelector('[aria-labelledby="opening-title"]');
-    expect(dialog.textContent).toContain('1. Identificar al cliente');
-    expect(dialog.textContent).toContain('Otra persona autorizada');
+    expect(dialog.textContent).toContain('Titular');
+    expect(dialog.textContent).toContain('Quien solicita no puede aprobar');
+    expect(dialog.querySelector('[data-testid="opening-submit"]').disabled).toBeTrue();
+    expect(dialog.querySelector('[data-testid="opening-submit-hint"]').textContent).toContain('Elige al titular');
     expect(dialog.querySelector('[data-testid="opening-new-client"]')).toBeNull();
   });
 
@@ -192,6 +194,24 @@ describe('Cuentas de Clientes', () => {
     const summary=f.nativeElement.querySelector('[data-testid="opening-conditions"]').textContent;
     expect(summary).toContain('Principal'); expect(summary).toContain('Requisitos comprobados');
     expect(api.requestOpening).not.toHaveBeenCalled();
+  });
+
+  it('apertura: búsqueda sin resultados lo dice junto al buscador y cambiar de titular conserva los resultados', () => {
+    const f = TestBed.createComponent(AccountsPage); f.detectChanges(); const page = f.componentInstance; const cdr = f.componentRef.injector.get(ChangeDetectorRef);
+    api.approvedClients.and.returnValue(of({ items: [] }));
+    page.startOpening(); page.opening.clientSearch = 'Zzz'; page.searchClients(); cdr.markForCheck(); f.detectChanges();
+    expect(f.nativeElement.querySelector('[data-testid="opening-no-results"]').textContent).toContain('«Zzz»');
+    expect(page.opening.error).toBe('');
+    api.approvedClients.and.returnValue(of({ items: [{ id: "c-1", firstName: "Lucía", lastName: "Ahorro", documentNumber: "402" }] }));
+    page.opening.clientSearch = 'Lu'; page.searchClients(); cdr.markForCheck(); f.detectChanges();
+    expect(f.nativeElement.querySelector('[role="radiogroup"]').textContent).toContain('Lucía Ahorro');
+    page.selectOpeningClient('c-1'); cdr.markForCheck(); f.detectChanges();
+    expect(f.nativeElement.querySelector('[data-testid="opening-client-selected"]').textContent).toContain('Lucía Ahorro');
+    expect(f.nativeElement.querySelector('[data-testid="opening-client-search"]')).toBeNull();
+    page.changeOpeningClient(); cdr.markForCheck(); f.detectChanges();
+    expect(page.opening.clientId).toBe(''); expect(page.opening.clients.length).toBe(1);
+    expect(f.nativeElement.querySelector('[role="radiogroup"]')).not.toBeNull();
+    expect(page.openingSubmitHint).toContain('Elige al titular');
   });
 
   it('3B: un requisito faltante no ofrece el producto para el titular', () => {
@@ -424,6 +444,44 @@ describe('Cuentas de Clientes', () => {
     f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
     return f;
   };
+
+  it('versiones: muestra comparación con valores anteriores y propuestos sin publicar', () => {
+    const f = versionPage(); const page = f.componentInstance;
+    page.newVersion(page.products[0]!); page.productForm!.dormancyDays = 180;
+    page.productForm!.minBalance = '800.00'; f.detectChanges();
+    const comparison = f.nativeElement.querySelector('[data-testid="product-comparison"]');
+    expect(comparison).not.toBeNull();
+    expect(comparison?.textContent).toContain('365'); expect(comparison?.textContent).toContain('180');
+    expect(comparison?.textContent).toContain('500.00'); expect(comparison?.textContent).toContain('800.00');
+    expect(api.publishVersion).not.toHaveBeenCalled();
+  });
+
+  it('versiones: permite consultar historia sin iniciar edición ni publicar', () => {
+    const f = versionPage(); const page = f.componentInstance;
+    const history = f.nativeElement.querySelector('[data-testid="product-history"]') as HTMLButtonElement;
+    expect(history).not.toBeNull(); history?.click(); f.detectChanges();
+    expect(f.nativeElement.querySelector('[data-testid="product-history-panel"]')?.textContent).toContain('Ana Admin');
+    expect(page.productForm).toBeNull(); expect(api.publishVersion).not.toHaveBeenCalled();
+  });
+
+  it('historial: un fallo no se convierte en lista vacía y se puede reintentar', () => {
+    const f = versionPage(); const page = f.componentInstance;
+    api.product.and.returnValue(throwError(() => ({ status: 503 })));
+    page.showProductHistory(page.products[0]!); f.detectChanges();
+    expect(page.historyError).toBeTruthy(); expect(page.productHistory).toBeNull();
+    expect(f.nativeElement.querySelector('[data-testid="product-history-panel"]')?.textContent).not.toContain('No hay versiones registradas');
+    api.product.and.returnValue(of({ ...vigente(), versions: [{ version: 3, name: 'Ahorro', changeReason: 'Cambio', createdAt: '2026-11-01T10:00:00Z' }] }));
+    page.showProductHistory(page.products[0]!); expect(page.historyError).toBe('');
+    expect(page.productHistory?.length).toBe(1);
+  });
+
+  it('historial: cerrar invalida respuestas tardías sin volver a abrirlo', () => {
+    const f = versionPage(); const page = f.componentInstance;
+    const late = new Subject<ReturnType<typeof vigente>>(); api.product.and.returnValue(late);
+    page.showProductHistory(page.products[0]!); page.closeProductHistory(); late.next(vigente());
+    expect(page.historyProductId).toBeNull(); expect(page.productHistory).toBeNull();
+    expect(api.publishVersion).not.toHaveBeenCalled();
+  });
 
   it('nueva versión: parte de la vigente, no publica sin cambios y conserva todo lo que no se toca', () => {
     const f = versionPage(); const page = f.componentInstance;
@@ -725,6 +783,26 @@ describe('Cuentas de Clientes', () => {
     it('explica la ausencia de un revisor sin ofrecer aprobación propia',()=>{
       permissions=['clients.compliance.view','clients.compliance.review'];api.compliance.and.returnValue(of(profile({reviewers:[],reviewBlockReason:'PREPARER'})));const f=mount();
       expect(f.nativeElement.textContent).toContain('No hay otra persona habilitada');expect(f.nativeElement.querySelector('[data-testid="compliance-approve"]')).toBeNull();expect(f.nativeElement.querySelector('a[href="/clientes/cumplimiento"]')).not.toBeNull();
+      // Un usuario operativo no recibe instrucciones ni acceso para administrar usuarios.
+      expect(f.nativeElement.querySelector('a[href="/usuarios"]')).toBeNull();expect(f.nativeElement.textContent).not.toContain('permiso de revisión');
+    });
+    it('cumplimiento nunca envía a administrar usuarios, ni siquiera a quien tiene team.manage',()=>{
+      permissions=['clients.compliance.view','clients.compliance.review','team.manage'];api.compliance.and.returnValue(of(profile({reviewers:[],reviewBlockReason:'PREPARER'})));const f=mount();
+      expect(f.nativeElement.querySelector('a[href="/usuarios"]')).toBeNull();expect(f.nativeElement.textContent).not.toContain('Gestionar usuarios');
+      expect(f.nativeElement.querySelector('[data-testid="compliance-next-step"]').textContent).toContain('queda en espera');
+    });
+    it('organiza el expediente en secciones y emite el nombre del cliente',()=>{
+      permissions=['clients.compliance.view'];api.compliance.and.returnValue(of(profile({clientName:'Ana Díaz'})));const f=mount();
+      const names:string[]=[];f.componentInstance.clientLoaded.subscribe(n=>names.push(n));f.componentInstance.load();f.detectChanges();
+      const text=f.nativeElement.textContent;
+      for(const section of ['Evaluación de riesgo y debida diligencia','Información del cliente','Revisión y decisión','Documentos y evidencias'])expect(text).toContain(section);
+      expect(names).toEqual(['Ana Díaz']);
+    });
+    it('muestra una sola acción principal según el estado del expediente',()=>{
+      permissions=['clients.compliance.view','clients.compliance.edit'];api.compliance.and.returnValue(of(profile({current:null,history:[],state:'MISSING'})));let f=mount();
+      expect(f.nativeElement.querySelector('[data-testid="compliance-prepare"]').classList).toContain('primary');expect(f.nativeElement.querySelector('[data-testid="compliance-approve"]')).toBeNull();
+      api.compliance.and.returnValue(of(profile({state:'CURRENT'})));f=mount();
+      expect(f.nativeElement.querySelector('[data-testid="compliance-prepare"]').classList).not.toContain('primary');expect(f.nativeElement.querySelector('[data-testid="compliance-next-step"]').textContent).toContain('Perfil vigente');
     });
     it('otro revisor ve aprobar y envía la decisión con motivo', async () => {
       permissions = ['clients.compliance.view', 'clients.compliance.review'];

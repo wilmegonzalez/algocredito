@@ -226,6 +226,9 @@ export class AccountsApi extends ApiClient {
       { params: this.optionalParams({ pageSize: 20, ...filters }) });
   }
   autoDebitException(id: string) { return this.http.get<AutoDebitExceptionDetail>(`${this.base}/accounts/autodebit/exceptions/${id}`); }
+  retryAutoDebit(id:string,body:{reason:string;idempotencyKey:string;expectedVersion:number}) {
+    return this.http.post<{executionId:string;attemptNo:number;outcome:string;replayed:boolean}>(`${this.base}/accounts/autodebit/exceptions/${id}/retry`,body);
+  }
   addAutoDebitExceptionNote(id: string, note: string, idempotencyKey: string) {
     return this.http.post<{ notes: AutoDebitExceptionNote[]; replayed: boolean }>(
       `${this.base}/accounts/autodebit/exceptions/${id}/notes`, { note, idempotencyKey });
@@ -292,7 +295,11 @@ export class AccountsApi extends ApiClient {
   endAffiliation(clientId: string, affiliationId: string, endedOn: string, reason: string) {
     return this.http.post<PartyAffiliation>(`${this.base}/clients/${clientId}/affiliations/${affiliationId}/end`, { endedOn, reason });
   }
-  complianceQueue(search='',page=1){return this.http.get<{items:Array<{id:string;clientId:string;clientName:string;version:number;preparedAt:string;preparedByName:string;riskRating:string;preparedByMe:boolean}>;total:number;page:number;pageSize:number}>(`${this.base}/clients/compliance-reviews`,{params:this.optionalParams({search,page,pageSize:20})});}
+  /** Bandeja de cumplimiento: búsqueda, filtros, orden y paginación los resuelve el servidor. */
+  complianceQueue(filters: ComplianceQueueFilters = {}) {
+    const { search = '', page = 1, pageSize = 20, ...rest } = filters;
+    return this.http.get<ComplianceQueue>(`${this.base}/clients/compliance-reviews`, { params: this.optionalParams({ search, page, pageSize, ...rest }) });
+  }
   compliance(clientId: string) { return this.http.get<ComplianceProfile>(`${this.base}/clients/${clientId}/compliance-profile`); }
   prepareCompliance(clientId: string, profile: ComplianceProfileInput) {
     return this.http.post<ComplianceProfile>(`${this.base}/clients/${clientId}/compliance-profile`, profile);
@@ -397,4 +404,22 @@ export class AccountsApi extends ApiClient {
   reviewBankStatement(id:string){return this.http.get<import('./accounts.models').StatementReview>(`${this.base}/accounts/bank-statements/${id}`);}
   confirmBankDepositFromStatement(id:string,version:number,bankConfirmation:string,statementCreditId:string){return this.http.post<unknown>(`${this.base}/accounts/bank-deposits/${id}/confirm`,{version,bankConfirmation,statementCreditId});}
   statementBanks(){return this.http.get<{id:string;name:string;currency:string}[]>(`${this.base}/accounting/bank-accounts`);}
+}
+
+export type ComplianceQueueSort = 'preparedAt' | 'client' | 'risk' | 'preparedBy' | 'branch';
+export interface ComplianceQueueFilters {
+  search?: string; page?: number; pageSize?: number;
+  risk?: 'LOW' | 'MEDIUM' | 'HIGH' | ''; branchId?: string; preparedBy?: string;
+  sort?: ComplianceQueueSort; order?: 'asc' | 'desc';
+}
+export interface ComplianceQueueItem {
+  id: string; clientId: string; clientName: string; version: number; preparedAt: string;
+  preparedById: string; preparedByName: string; riskRating: string; preparedByMe: boolean;
+  branchId: string | null; branchName: string | null;
+}
+export interface ComplianceQueue {
+  items: ComplianceQueueItem[]; total: number; page: number; pageSize: number;
+  sort: ComplianceQueueSort; order: 'asc' | 'desc';
+  /** Opciones de filtro del alcance de quien consulta. Los datos de asignación de revisor no existen. */
+  filters: { preparers: Array<{ id: string; name: string }>; branches: Array<{ id: string; name: string }> };
 }

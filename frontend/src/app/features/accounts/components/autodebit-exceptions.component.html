@@ -1,7 +1,7 @@
 <section class="surface" aria-labelledby="autodebit-exceptions-title" data-testid="autodebit-exceptions">
   <div class="surface-header">
     <div><h2 id="autodebit-exceptions-title">Débitos automáticos</h2>
-      <p>Consulta cada cobro automático, su motivo y la próxima acción. Desde aquí no se cobra ni se reintenta: una cuota pendiente se cobra en Pagos, que vuelve a validar mandato, fondos y préstamo.</p></div>
+      <p>Consulta cada cobro automático, su motivo y la próxima acción. Los fallos recuperables pueden admitir un único reintento manual autorizado. La recuperación mediante Pagos sigue siendo una operación distinta, con sus propias validaciones.</p></div>
   </div>
   <div class="segmented exception-views" role="group" aria-label="Vista de débitos">
     @for (option of views; track option.view) {
@@ -35,7 +35,7 @@
     <p class="empty" role="status" data-testid="exceptions-loading">Cargando débitos automáticos…</p>
   } @else if (items.length) {
     <div class="table-wrap"><table class="data-table" data-testid="exceptions-table" [attr.aria-busy]="loading">
-      <thead><tr><th>Situación</th><th>Préstamo</th><th>Cuota</th><th>Intentos</th><th>Motivo</th><th></th></tr></thead>
+      <thead><tr><th>Situación</th><th>Préstamo</th><th>Cuota</th><th>Intentos</th><th>Motivo</th><th>Acciones</th></tr></thead>
       <tbody>
         @for (item of items; track item.id) {
           <tr data-testid="exception-row" [attr.data-situation]="item.situation" [class.attention]="item.requiresAttention">
@@ -45,7 +45,7 @@
               <small><a [routerLink]="['/cuentas', item.accountId]">{{ item.accountNumber }}</a>@if (item.branchName) { · {{ item.branchName }} }</small></td>
             <td>Vence {{ item.obligationDueDate | date:'dd/MM/yyyy' }}<small>{{ obligationLabels[item.obligationState] }}</small>
               @if (item.amount) { <small>{{ money(item.amount) }} {{ item.currency }}</small> }</td>
-            <td>{{ item.attempts }} de {{ item.maxAttempts }}
+            <td>{{ item.attempts }} de {{ item.maxAttempts }}<small>Actualizado {{ item.updatedAt | date:'dd/MM/yyyy HH:mm' }}</small>
               @if (item.nextAttemptAt) { <small>Próximo {{ item.nextAttemptAt | date:'dd/MM/yyyy HH:mm' }}</small> }</td>
             <td>@if (item.failure) { <strong>{{ item.failure.title }}</strong><small>{{ classLabels[item.failure.failureClass] }}</small> }
               @else { <small>—</small> }</td>
@@ -64,15 +64,18 @@
   }
 </section>
 
+@if (detailLoading) { <p role="status">Consultando el detalle actualizado…</p> }
+@if (detailError && !detail) { <p class="notice error" role="alert">{{ detailError }}</p> }
 @if (detail) {
   <div class="modal-backdrop form-modal" (mousedown)="backdrop($event)">
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="exception-detail-title" data-testid="exception-detail" appAccessibleDialog>
       <div class="modal-header">
         <div><h2 id="exception-detail-title">Débito automático · {{ detail.loanNumber }}</h2>
           <p>@if (detail.holderName) { {{ detail.holderName }} · }{{ detail.accountNumber }}@if (detail.branchName) { · {{ detail.branchName }} }</p></div>
-        <button class="close-button" type="button" (click)="close()" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
+        <button class="close-button" type="button" (click)="close()" [disabled]="noteBusy || retryBusy" aria-label="Cerrar"><lucide-icon [img]="icons.X" [size]="18" /></button>
       </div>
       <div class="panel-body exception-body">
+        @if (detailError) { <p class="notice error" role="alert">{{ detailError }}</p> }
         <p class="notice" [class.warning]="detail.requiresAttention" [class.info]="!detail.requiresAttention" data-testid="exception-next-step">{{ detail.nextStep.message }}</p>
         @if (detail.failure) {
           <div class="failure" data-testid="exception-failure">
@@ -83,14 +86,28 @@
         <dl class="facts">
           <div><dt>Situación</dt><dd>{{ situation[detail.situation].label }}</dd></div>
           <div><dt>Cuota</dt><dd>Vence {{ detail.obligationDueDate | date:'dd/MM/yyyy' }} · {{ obligationLabels[detail.obligationState] }}</dd></div>
-          <div><dt>Intentos</dt><dd>{{ detail.attempts }} de {{ detail.maxAttempts }}</dd></div>
+          <div><dt>Importe cobrado</dt><dd>{{ detail.amount ? money(detail.amount) + ' ' + detail.currency : 'Sin importe cobrado registrado; consulta el importe de cada intento.' }}</dd></div>
+          <div><dt>Intentos registrados</dt><dd>{{ detail.attempts }} · máximo automático {{ detail.maxAttempts }}@if (detail.manualRetry) { · adicional manual utilizado }</dd></div>
           @if (detail.nextAttemptAt) { <div><dt>Próximo intento</dt><dd>{{ detail.nextAttemptAt | date:'dd/MM/yyyy HH:mm' }}</dd></div> }
           @if (detail.receiptNumber) { <div><dt>Recibo</dt><dd>{{ detail.receiptNumber }}@if (detail.voucherNumber) { · {{ detail.voucherNumber }} }</dd></div> }
         </dl>
         @if (detail.capabilities.canCollect) {
-          <a class="button primary small" [routerLink]="['/pagos']" [queryParams]="{ loanId: detail.loanId, accion: 'nuevo' }" data-testid="exception-collect">Cobrar la cuota en Pagos</a>
+          @if (canUsePayments) {
+            <a class="button primary small" [routerLink]="['/pagos']" [queryParams]="{ loanId: detail.loanId, accion: 'nuevo' }" data-testid="exception-collect">Cobrar la cuota en Pagos</a>
+          } @else {
+            <a class="button primary small" [routerLink]="['/cuentas', detail.accountId]" data-testid="exception-account-recovery">Revisar pago desde la cuenta</a>
+          }
         }
 
+        <div class="filter-actions">
+          <a class="button secondary small" [routerLink]="['/cuentas', detail.accountId]">Revisar cuenta y autorizaciones de débito</a>
+          <button type="button" class="button secondary small" [disabled]="noteBusy || retryBusy" (click)="openById(detail.id)">Actualizar estado del débito</button>
+        </div>
+        @if (detail.capabilities.canRetry || retryUnconfirmed) {
+          <button type="button" class="button primary small" [disabled]="noteBusy || retryBusy" (click)="retry()" data-testid="exception-retry">{{ retryBusy ? 'Procesando…' : retryUnconfirmed ? 'Verificar o completar la solicitud' : 'Reintentar cobro' }}</button>
+          <p class="muted small-note">Un único intento manual adicional, conservando historial y límites del mandato. Si se pierde la respuesta, reenviar esta solicitud no duplica el cobro.</p>
+        } @else { <p class="muted small-note">El reintento manual no está disponible: exige fallo recuperable, intervalo y horario cumplidos, permisos y condiciones vigentes; solo se permite una vez. Actualiza el estado después de resolver la causa.</p> }
+        @if (detail.manualRetry) { <p>Reintento manual {{ detail.manualRetry.attemptNo }} · {{ detail.manualRetry.requestedAt | date:'dd/MM/yyyy HH:mm' }} · {{ detail.manualRetry.actorName || 'Usuario autorizado' }}<br>{{ detail.manualRetry.reason }}</p> }
         <h3>Intentos</h3>
         @if (detail.attemptHistory.length) {
           <ol class="timeline" data-testid="exception-attempts">
@@ -123,14 +140,13 @@
         } @else { <p class="empty">Sin observaciones.</p> }
         @if (detail.capabilities.canNote) {
           <form class="note-form" (ngSubmit)="addNote()" data-testid="exception-note-form">
-            <label>Nueva observación<textarea name="note" rows="3" maxlength="1000" [(ngModel)]="noteText" (ngModelChange)="noteChanged()"
+            <label>Nueva observación<textarea name="note" [disabled]="noteBusy || retryBusy" rows="3" maxlength="1000" [(ngModel)]="noteText" (ngModelChange)="noteChanged()"
               placeholder="Qué se hizo o qué se acordó con el titular"></textarea></label>
-            @if (detailError) { <p class="notice error" role="alert">{{ detailError }}</p> }
             <button type="submit" class="button secondary small" [disabled]="noteBusy || noteText.trim().length < 3" data-testid="exception-note-save">Registrar observación</button>
           </form>
         }
       </div>
-      <div class="modal-actions"><button type="button" class="button secondary" (click)="close()">Cerrar</button></div>
+      <div class="modal-actions"><button type="button" class="button secondary" (click)="close()" [disabled]="noteBusy || retryBusy">Cerrar</button></div>
     </section>
   </div>
 }

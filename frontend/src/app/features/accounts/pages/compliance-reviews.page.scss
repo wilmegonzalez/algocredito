@@ -1,0 +1,29 @@
+:host { display: block; min-width: 0; }
+.return-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; }
+
+/* Mismos controles de filtro que Auditoría y Supervisión de funciones, para que se lean como una familia. */
+.filters { margin-bottom: 14px; padding: 13px; }
+.filters form { display: flex; flex-wrap: wrap; gap: 9px; align-items: flex-end; }
+.filters label { display: grid; gap: 6px; flex: 1 1 128px; min-width: 0; color: var(--text-neutral-muted); font-size: 11px; font-weight: 800; }
+.filters label.review-search { flex: 3 1 260px; position: relative; }
+.filters label.page-size { flex: 0 1 110px; }
+.filters input, .filters select { width: 100%; min-width: 0; height: 39px; border: 1px solid var(--border-neutral-border); border-radius: 9px; background: var(--bg-neutral-surface); color: var(--text-accent-strong); padding: 0 10px; outline: 0; font-size: 12px; }
+.filters input:focus, .filters select:focus { border-color: var(--border-accent-muted); box-shadow: 0 0 0 3px rgba(64, 182, 112, .1); }
+.review-search lucide-icon { position: absolute; left: 11px; bottom: 12px; z-index: 1; color: var(--text-neutral-muted); }
+.review-search input { padding-left: 34px; }
+.filter-actions { display: flex; flex: 0 0 auto; gap: 8px; justify-content: flex-end; margin-left: auto; }
+
+.review-table td small { display: block; color: var(--text-neutral-muted); }
+.review-table td.actions { text-align: right; white-space: nowrap; }
+.muted { color: var(--text-neutral-muted); }
+.load-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 16px 12px; padding: 10px 14px; border: 1px solid var(--border-danger-soft, var(--border)); border-radius: 10px; background: var(--bg-danger-subtle, transparent); color: var(--text-danger-strong, inherit); font-size: 12.5px; }
+@media (max-width: 760px) { .filters label.review-search, .filter-actions { flex-basis: 100%; } .filter-actions .button:not(.icon-only) { flex: 1 1 0; } }
+
+/* El texto solo para lectores de pantalla (columna de acciones y título de tabla) es absoluto: sin un contenedor
+   posicionado se ancla fuera del área con scroll y ensancha la página en móvil. */
+.table-wrap { position: relative; }
+
+.review-table th .sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.review-table th .sort:hover, .review-table th .sort:focus-visible { color: var(--text-accent-strong); }
+.review-table th[aria-sort="ascending"], .review-table th[aria-sort="descending"] { color: var(--text-accent-strong); }
+.filters label.page-size { flex: 0 1 100px; }

@@ -5,7 +5,7 @@
 .exception-filters label { display: grid; gap: 4px; font-size: 11px; color: var(--text-neutral-muted); min-width: 0; }
 .exception-filters .grow { flex: 1 1 200px; }
 .exception-filters input, .exception-filters select { min-width: 0; max-width: 100%; }
-.filter-actions { display: flex; gap: 6px; }
+.filter-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .inline-notice { margin: 0 20px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .data-table td > small { display: block; margin-top: 2px; color: var(--text-neutral-muted); font-size: 10.5px; }
 .data-table tr.attention td:first-child { box-shadow: inset 3px 0 0 var(--status-danger-border, #d64545); }

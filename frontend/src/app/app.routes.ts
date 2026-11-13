@@ -38,6 +38,7 @@ export const routes: Routes = [
       { path: 'puesta-en-marcha', canActivate: [permissionGuard('organization.view')], loadComponent: () => import('./features/readiness/pages/readiness.page').then((m) => m.ReadinessPage) },
       { path: 'clientes', canDeactivate: [unsavedChangesGuard], canActivate: [permissionGuard('clients.view')], loadComponent: () => import('./features/customers/pages/clients.page').then((m) => m.ClientsPage) },
       { path: 'clientes/cumplimiento', canDeactivate: [unsavedChangesGuard], canActivate: [permissionGuard('clients.compliance.view')], loadComponent: () => import('./features/accounts/pages/compliance-reviews.page').then(m=>m.ComplianceReviewsPage) },
+      { path: 'clientes/cumplimiento/:clienteId', canDeactivate: [unsavedChangesGuard], canActivate: [permissionGuard('clients.compliance.view')], loadComponent: () => import('./features/accounts/pages/compliance-review-detail.page').then(m=>m.ComplianceReviewDetailPage) },
       { path: 'clientes/:id', canActivate: [permissionGuard('clients.view')], loadComponent: () => import('./features/customers/pages/client-detail.page').then((m) => m.ClientDetailPage) },
       { path: 'configuracion/cuentas', data: { accountsSettings: true }, runGuardsAndResolvers: 'paramsOrQueryParamsChange', canDeactivate: [unsavedChangesGuard],
         canActivate: [permissionGuard('accounts.view'), anyPermissionGuard('accounts.products.manage', 'organization.manage', 'accounts.autodebit.configure', 'audit.view')],

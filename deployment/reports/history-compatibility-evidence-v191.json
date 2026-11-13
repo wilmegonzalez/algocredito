@@ -1,0 +1,17 @@
+{
+  "target": 191,
+  "date": "2026-11-13",
+  "executed": [
+    "upgrade-001-current.test.sh",
+    "migration-matrix.test.sh",
+    "fresh-install.test.sh",
+    "migrate-empty-database.test.sh",
+    "upgrade-190-191-autodebit-manual.test.sh"
+  ],
+  "history1": "PASS",
+  "history2": "PASS",
+  "verifyOnly191": "PASS",
+  "oldTablesUnchanged": 296,
+  "restore": "PASS",
+  "logs": "artifacts/autodebit-manual191/"
+}

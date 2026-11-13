@@ -3,7 +3,7 @@ import { COUNTRIES,countryName } from '../../../shared/utils/countries';
 import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
 import type { AccountOpeningNavigation } from '../../../shared/utils/account-opening-navigation';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, inject, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, HostListener, inject, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -50,7 +50,11 @@ export class ClientAccountsPanelComponent implements OnChanges {
   @Input() clientApproved = false;
   @Input() openingReturn:AccountOpeningNavigation|null=null;
   @Input() section: ClientAccountsSection | null = null;
+  /** Dentro de la bandeja de revisión no se ofrece volver a ella. */
+  @Input() inQueue = false;
   @Output() readonly requirementsChanged = new EventEmitter<void>();
+  /** Nombre del cliente cuando el expediente carga, para que la vista de detalle lo use de título. */
+  @Output() readonly clientLoaded = new EventEmitter<string>();
   private readonly unsaved=inject(UnsavedChangesService);
   private readonly api = inject(AccountsApi);
   private readonly session = inject(SessionService);
@@ -89,12 +93,55 @@ export class ClientAccountsPanelComponent implements OnChanges {
   profileForm: ProfileDraft | null = null;
   profileError = '';
 
+
+  /**
+   * Una sola explicación y una sola acción principal según el estado real del expediente.
+   * Los permisos de administración solo se mencionan a quien puede ejercerlos.
+   */
+  get nextStep(): { tone: 'info'|'warning'|'success'|'neutral'; title: string; text: string; reviewers: NonNullable<ComplianceProfile['reviewers']>;
+    profileLink: boolean; canRefresh: boolean; preparePrimary: boolean; selfReview: boolean } {
+    const c = this.compliance;
+    const base = { text: '', reviewers: [] as NonNullable<ComplianceProfile['reviewers']>, profileLink: false, canRefresh: false, preparePrimary: false, selfReview: false };
+    if (!c) return { tone: 'neutral', title: '', ...base };
+    switch (c.state) {
+      case 'MISSING':
+        return { tone: 'info', title: 'Falta preparar el perfil de cumplimiento', ...base, preparePrimary: true,
+          text: this.canEditCompliance ? 'Registra la evaluación con la información del expediente; luego otra persona la revisa.' : 'Una persona con permiso para preparar evaluaciones debe registrarla.' };
+      case 'RETURNED':
+        return { tone: 'warning', title: 'Devuelto para corrección', ...base, preparePrimary: true,
+          text: this.canEditCompliance ? 'Revisa las observaciones y registra una versión corregida.' : 'Quien lo preparó debe registrar una versión corregida.' };
+      case 'EXPIRED':
+        return { tone: 'warning', title: 'La evaluación venció', ...base, preparePrimary: true,
+          text: this.canEditCompliance ? 'Prepara una nueva versión para que vuelva a revisarse.' : 'Una persona con permiso para preparar evaluaciones debe renovarla.' };
+      case 'CURRENT':
+        return { tone: 'success', title: 'Perfil vigente', ...base, text: 'Próxima revisión: ' + (c.current?.nextReviewOn ?? '—') + '.' };
+      default: {
+        const title = 'Esta evaluación espera una revisión independiente';
+        if (this.canReviewCompliance && c.canReviewLatest) return { tone: 'info', title, ...base, text: 'Comprueba el expediente y registra tu decisión.' };
+        const out = { tone: 'info' as const, title, ...base, canRefresh: true };
+        const reviewers = c.reviewers ?? [];
+        // Sin otro revisor habilitado solo se informa el estado: administrar permisos pertenece a Administración.
+        const none = 'No hay otra persona habilitada para revisarla por ahora; queda en espera.';
+        if (c.reviewBlockReason === 'DECLARATION') return { ...out, text: 'Para poder revisarla debes tener vigente tu declaración de conflictos.', profileLink: true };
+        if (c.reviewBlockReason === 'CONFLICT_OR_BRANCH') return { ...out, text: 'Por tu relación con el cliente o tu alcance de sucursales, debe revisarla otra persona.', reviewers };
+        if (this.canReviewCompliance && (!c.reviewBlockReason || c.reviewBlockReason === 'PREPARER'))
+          return { ...out, selfReview: true, reviewers, text: 'Preparaste esta versión: debe revisarla otra persona.' + (reviewers.length ? '' : ' ' + none) };
+        if (reviewers.length) return { ...out, text: 'Puede revisarla:', reviewers };
+        return { ...out, text: none };
+      }
+    }
+  }
+  /** Al volver a esta ventana tras completar algo en otra parte, el estado se actualiza solo. */
+  @HostListener('window:focus')
+  refreshOnFocus() {
+    if (!this.busy && !this.profileForm && this.compliance?.state === 'PENDING_REVIEW' && !this.compliance.canReviewLatest) this.load();
+  }
+
   get profileRequiresEnhanced(){return this.profileForm?.riskRating==='HIGH'||['PEP','PEP_RELATED'].includes(this.profileForm?.pepStatus??'');}
   get canViewAccounts() { return this.session.hasPermission('accounts.view'); }
   get canUploadIdentityDocuments(){return this.session.hasPermission('clients.documents.upload');}
   get canOpen() { return this.session.hasPermission('accounts.open'); }
   get canManageNumbering(){return this.session.hasPermission('organization.manage');}
-  get canManageUsers(){return this.session.hasPermission('team.manage');}
   get canManage() { return this.session.hasPermission('accounts.manage'); }
   get canViewCompliance() { return this.session.hasPermission('clients.compliance.view'); }
   get canEditCompliance() { return this.session.hasPermission('clients.compliance.edit'); }
@@ -131,7 +178,7 @@ export class ClientAccountsPanelComponent implements OnChanges {
       .subscribe({ next: data => {if(current())this.affiliations = data.items;}, error: () => {if(current())this.error = 'No pudimos consultar la afiliación. Reintenta antes de registrar otra.';} });
     if (this.canViewCompliance && (!this.section || this.section==='compliance')) {
       this.api.compliance(this.clientId).pipe(finalize(done), takeUntilDestroyed(this.destroy))
-        .subscribe({ next: data => {if(current())this.compliance = data;}, error: e => {if(current())this.error = apiErrorMessage(e, 'No pudimos consultar el cumplimiento.');} });
+        .subscribe({ next: data => {if(current()){this.compliance = data;if(data.clientName)this.clientLoaded.emit(data.clientName);}}, error: e => {if(current())this.error = apiErrorMessage(e, 'No pudimos consultar el cumplimiento.');} });
     }
     this.checkOpeningRequirements();
   }
