@@ -1,3 +1,4 @@
+import * as bankDocuments from './bank-document.service.js';
 import {retryAutoDebit} from './account-autodebit-manual-retry.service.js';
 import * as bankStatements from './bank-statement.service.js';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
@@ -15,6 +16,7 @@ import * as autoDebits from './account-autodebit.service.js';
 import * as autoDebitAlerts from './account-autodebit-alerts.service.js';
 import * as autoDebitExceptions from './account-autodebit-exceptions.service.js';
 import * as interest from './account-interest.service.js';
+import * as dashboard from './account-dashboard.service.js';
 import * as movementsReport from './account-movements-report.service.js';
 import * as closings from './account-closing.service.js';
 import * as fees from './account-fee.service.js';
@@ -92,6 +94,8 @@ export const exportAccounts = file(async (req, res) => {
     .setHeader('Cache-Control', 'no-store')
     .send(csv);
 });
+/** Panel de Cuentas de ahorro (2026-11-13): indicadores y series agregados en PostgreSQL, solo lectura. */
+export const accountsDashboard = handle(dashboard.accountDashboard);
 /** Reporte de movimientos por período (2026-11-10): resumen por tipo y archivo CSV de cada movimiento. */
 export const accountMovementsSummary = handle(movementsReport.accountMovementsSummary);
 /** Reporte consolidado (2026-11-10): detalle paginado con los mismos filtros que el archivo. */
@@ -322,3 +326,8 @@ export const importBankStatement = handle(bankStatements.importStatement);
 export const reviewBankStatement = handle(bankStatements.statementReview);
 
 export const manualAutoDebitRetry = handle(retryAutoDebit);
+
+export const listBankDocuments=handle(bankDocuments.listBankDocuments);
+export const uploadBankDocument=handle(async req=>({status:201,body:await bankDocuments.uploadBankDocument(req)}));
+export const archiveBankDocument=handle(bankDocuments.archiveBankDocument);
+export const bankDocumentContent=bankDocuments.bankDocumentContent;

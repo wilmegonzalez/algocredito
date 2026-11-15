@@ -136,6 +136,7 @@
     }
   </div>
   @if (selected; as report) {
+    <app-bank-evidence targetType="RECONCILIATION" [targetId]="report.id" />
     <div class="surface-body">
       <p>Mayor: {{ report.currency }} {{ report.glBalance }} · Extracto: {{ report.statementBalance }} · Diferencia: {{ report.difference }}</p>
       <p>Movimientos registrados: {{ report.registeredMovements }} · Conciliados: {{ report.reconciledMovements }} · Pendientes: {{ report.unreconciledMovements }} · Estado: {{ report.status }}</p>

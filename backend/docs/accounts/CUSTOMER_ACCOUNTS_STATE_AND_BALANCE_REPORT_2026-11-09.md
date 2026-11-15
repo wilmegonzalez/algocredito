@@ -399,3 +399,15 @@ repetición completa en verde.
 **Límites.** Una cuenta cerrada no recibe cobros de meses anteriores pendientes: el cierre no los liquida. Un mes ya
 registrado como no cobrado no se reintenta. Solo DOP, sin impuestos sobre la comisión (si son exigibles, el producto
 no debe cobrar). Sin aplicación a ninguna base persistente.
+
+## 11. Panel de cuentas de ahorro (2026-11-13)
+
+Pestaña «Panel» de `/cuentas`; `GET /accounts/dashboard?from&to[&productId&branchId&currency]` (`accounts.view`, solo lectura, período de hasta 366 días que no termina después de hoy). Fecha de corte = `to`.
+
+- **Saldo** a una fecha (inicial = cierre del día anterior a `from`; final = al corte) frente a **movimientos** del período en su fecha operativa; todo sale del subledger inmutable en una pasada por cuenta (`GROUPING SETS` por moneda, producto y sucursal), sin cargar movimientos en el navegador.
+- **Depósitos** = efectivo, transferencia bancaria y cheque confirmados; **retiros** = efectivo. Los reversos se informan aparte y reducen la captación neta en su propia fecha. Las **transferencias internas** no son captación ni retiro (puente aparte). **Intereses**: acreditados netos de reverso; los devengados sin acreditar, aparte y a la fecha actual. **Comisiones**: cobradas menos devueltas. Puente: saldo inicial + captación neta + transferencias + pagos de préstamos + intereses + comisiones + otros = saldo final, sin residuo.
+- **Estado actual** (no histórico): activas, suspendidas, inactivas y próximas (misma regla de `account-dormancy`), solicitudes de apertura, retiros y transferencias por decidir y depósitos bancarios en tránsito; nunca entran en saldos ni movimientos.
+- **Alcance**: empresa y sucursal por RLS, sucursal pedida validada (403), cartera asignada con la misma condición del listado. Una moneda por bloque (hoy las cuentas son solo DOP por restricción de la base). Series: día (≤62 días), semana (≤183) o mes.
+- **Enlaces**: movimientos con período, producto, sucursal, moneda y tipo; listado de cuentas por estado o inactividad.
+- **Pruebas**: `postgres-customer-accounts-dashboard.test.ts` (saldo contra la función canónica 162, reversos posteriores, puente exacto, filtros, cartera, otra empresa, solo lectura y 40 000 movimientos) y `accounts-dashboard.spec.ts`; E2E `e2e/accounts-report/dashboard.e2e.ts`.
+- **Límites**: sin cierre anual del subledger ni «cuentas activas a una fecha pasada»; las cuentas con varias monedas no existen aún.

@@ -14,7 +14,7 @@ import type {
   AccountBankDepositsView, BankDeposit, BankDepositContext, BankDepositInput, BankDepositVoucherDocument, PendingBankDepositReversal,
   AccountClosing, ClosingCompleteInput, ClosingContext, ClosingInput,
   TransferVoucher, AccountLoanPayment, LoanPaymentContext, LoanPaymentInput, LoanPaymentPage, LoanPaymentVoucher, AccountWithdrawal, WithdrawalContext, WithdrawalExecuteInput, WithdrawalInput, WithdrawalPage, WithdrawalVoucher,
-  AccountBalance, AccountHold, AccountList, AccountsSummary, AccountMovementsFilters, AccountMovementsSummary, AccountMovementsDetail, AccountMovementsDetailFilters, AccountActivityState, AccountProduct, AccountProductVersionInput, AccountRestriction, AccountsAvailability, AccountStatus,
+  AccountBalance, AccountHold, AccountList, AccountsSummary, AccountMovementsFilters, AccountMovementsSummary, AccountsDashboard, AccountsDashboardFilters, AccountMovementsDetail, AccountMovementsDetailFilters, AccountActivityState, AccountProduct, AccountProductVersionInput, AccountRestriction, AccountsAvailability, AccountStatus,
   AccountTerminology, ApprovedClientOption, IssuedStatement, IssuedStatementPage, StatementFilters, StatementView, ComplianceProfile, DeclarationInput, DeclarationReviewItem, IdentityLink, MyAccount, MyDeclaration, ComplianceProfileInput, CustomerAccount, CustomerAccountDetail, MovementFilters, MovementPage, PartyAffiliation
 } from './accounts.models';
 
@@ -66,6 +66,10 @@ export class AccountsApi extends ApiClient {
   /** Reporte de saldos en CSV: todo el resultado filtrado; el servidor rechaza un conjunto demasiado grande. */
   exportAccounts(filters: { status?: AccountStatus | ''; search?: string; activity?: AccountActivityState | '' } = {}) {
     return this.http.get(`${this.base}/accounts/export`, { params: this.optionalParams({ ...filters }), responseType: 'blob' });
+  }
+  /** Panel de cuentas: indicadores y series del período, agregados en el servidor (solo consulta). */
+  accountsDashboard(filters: AccountsDashboardFilters) {
+    return this.http.get<AccountsDashboard>(`${this.base}/accounts/dashboard`, { params: this.optionalParams({ ...filters }) });
   }
   /** Reporte de movimientos del período: totales por tipo y moneda, con saldo inicial y final. */
   accountMovementsSummary(filters: AccountMovementsFilters) {

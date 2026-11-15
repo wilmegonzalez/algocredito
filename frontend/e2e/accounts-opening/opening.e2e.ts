@@ -134,13 +134,13 @@ test('cliente existente: requisitos anticipados → socio → documento → reto
  const queue=await initialQueue;expect(queue.status()).toBe(200);
  const queueData=await queue.json();expect(queueData.total).toBeGreaterThan(0);expect(queueData.items.some((i:any)=>i.clientId===seed.clientId)).toBe(true);
  const search=page.getByRole('searchbox',{name:'Buscar cliente'});
- await search.fill('sin-coincidencia-sintetica');await page.getByRole('button',{name:'Buscar',exact:true}).click();await expect(page.getByText('Sin resultados para estos filtros')).toBeVisible();await expect(page.locator('app-pagination-bar')).toHaveCount(0);
- await search.fill(queueData.items.find((i:any)=>i.clientId===seed.clientId).clientName);await page.getByRole('button',{name:'Buscar',exact:true}).click();const ownRow=page.getByRole('link',{name:/^Consultar expediente de /});await expect(ownRow).toBeVisible();await expect(page.getByRole('link',{name:/^Revisar expediente de /})).toHaveCount(0);await expect(page.locator('table.review-table')).toBeVisible();await capture('05a-bandeja');
+ await search.fill('sin-coincidencia-sintetica');await search.press('Enter');await expect(page.getByText('Sin resultados para estos filtros')).toBeVisible();await expect(page.locator('app-pagination-bar')).toHaveCount(0);
+ await search.fill(queueData.items.find((i:any)=>i.clientId===seed.clientId).clientName);await search.press('Enter');const ownRow=page.getByRole('link',{name:/^Consultar expediente de /});await expect(ownRow).toBeVisible();await expect(page.getByRole('link',{name:/^Revisar expediente de /})).toHaveCount(0);await expect(page.locator('table.review-table')).toBeVisible();await capture('05a-bandeja');
  // Filtro y orden reales (PostgreSQL): el riesgo de la evaluación sembrada es Medio.
- await page.locator('select[name="risk"]').selectOption('HIGH');await expect(page.getByText('Sin resultados para estos filtros')).toBeVisible();
- await page.locator('select[name="risk"]').selectOption('MEDIUM');await expect(ownRow).toBeVisible();
+ await page.getByRole('group',{name:'Filtrar por riesgo'}).getByRole('button',{name:'Alto',exact:true}).click();await expect(page.getByText('Sin resultados para estos filtros')).toBeVisible();
+ await page.getByRole('group',{name:'Filtrar por riesgo'}).getByRole('button',{name:'Medio',exact:true}).click();await expect(ownRow).toBeVisible();
  await page.locator('th button.sort',{hasText:/^CLIENTE/}).click();await expect(page.getByRole('columnheader',{name:/CLIENTE/})).toHaveAttribute('aria-sort','ascending');await expect(ownRow).toBeVisible();
- await page.getByRole('button',{name:'Restablecer búsqueda'}).click();await expect(page.locator('select[name="risk"]')).toHaveValue('');await expect(ownRow).toBeVisible();
+ await page.getByRole('button',{name:'Restablecer búsqueda'}).click();await expect(page.getByRole('group',{name:'Filtrar por riesgo'}).getByRole('button',{name:'Todos',exact:true})).toHaveAttribute('aria-pressed','true');await expect(ownRow).toBeVisible();
  await page.route('**/api/clients/compliance-reviews?**',route=>route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({message:'synthetic failure'})}));
  await page.getByRole('button',{name:'Actualizar bandeja',exact:true}).click();await expect(page.getByRole('alert')).toContainText('No pudimos consultar');await expect(page.getByText(/0 pendientes/)).toHaveCount(0);await expect(page.getByText('No hay evaluaciones pendientes')).toHaveCount(0);
  await page.unroute('**/api/clients/compliance-reviews?**');await page.getByRole('button',{name:'Reintentar',exact:true}).click();await expect(ownRow).toBeVisible();
@@ -201,11 +201,11 @@ test('bandeja con cientos de expedientes: paginación y búsqueda en el servidor
   await expect(rows.first()).toContainText('Cliente 020');expect(requests.at(-1)!.searchParams.get('page')).toBe('12');
   await page.getByLabel('Por página').selectOption('50');
   await expect(rows).toHaveCount(50);expect(requests.at(-1)!.searchParams.get('pageSize')).toBe('50');expect(requests.at(-1)!.searchParams.get('page')).toBe('1');
-  await page.getByRole('searchbox',{name:'Buscar cliente'}).fill('Cliente 240');await page.getByRole('button',{name:'Buscar',exact:true}).click();
+  await page.getByRole('searchbox',{name:'Buscar cliente'}).fill('Cliente 240');await page.getByRole('searchbox',{name:'Buscar cliente'}).press('Enter');
   await expect(rows).toHaveCount(1);await expect(page.getByText('1 expediente con estos filtros')).toBeVisible();expect(requests.at(-1)!.searchParams.get('search')).toBe('Cliente 240');
   await page.getByRole('button',{name:'Restablecer búsqueda'}).click();await expect(rows).toHaveCount(50);
   // Filtros combinados, enviados al servidor y con la paginación reiniciada.
-  await page.locator('select[name="risk"]').selectOption('HIGH');await expect(page.getByText('80 expedientes con estos filtros')).toBeVisible();
+  await page.getByRole('group',{name:'Filtrar por riesgo'}).getByRole('button',{name:'Alto',exact:true}).click();await expect(page.getByText('80 expedientes con estos filtros')).toBeVisible();
   await expect.poll(()=>requests.at(-1)!.searchParams.get('risk')).toBe('HIGH');expect(requests.at(-1)!.searchParams.get('page')).toBe('1');
   await page.locator('select[name="branchId"]').selectOption({label:'Norte'});await expect.poll(()=>requests.at(-1)!.searchParams.get('branchId')).toBe('b0');
   await page.locator('select[name="preparedBy"]').selectOption({label:'Bruno Preparador'});await expect.poll(()=>requests.at(-1)!.searchParams.get('preparedBy')).toBe('u1');
@@ -216,7 +216,7 @@ test('bandeja con cientos de expedientes: paginación y búsqueda en el servidor
   await expect(page.getByRole('columnheader',{name:/CLIENTE/})).toHaveAttribute('aria-sort','descending');
   await expect.poll(async()=>{const t=await rows.locator('td:first-child strong').allTextContents();return t.length>1&&JSON.stringify(t)===JSON.stringify([...t].sort().reverse());}).toBe(true);
   expect(await noOverflow(),'sin desbordamiento con filtros').toBe(true);
-  await page.locator('select[name="risk"]').selectOption('');await page.locator('select[name="branchId"]').selectOption('');await page.locator('select[name="preparedBy"]').selectOption('');
+  await page.getByRole('group',{name:'Filtrar por riesgo'}).getByRole('button',{name:'Todos',exact:true}).click();await page.locator('select[name="branchId"]').selectOption('');await page.locator('select[name="preparedBy"]').selectOption('');
   await page.getByRole('button',{name:'Restablecer búsqueda'}).click();await expect(rows).toHaveCount(50);
   await expect(page.getByRole('link',{name:/^(Revisar|Consultar) expediente de /}).first()).toBeVisible();
   expect(await noOverflow(),'sin desbordamiento tras filtrar').toBe(true);

@@ -1,5 +1,9 @@
 # Decisiones arquitectónicas vigentes
 
+## Extensión autorizada194 —2026-11-14
+
+El propietario solicita completar distintos titulares/distintas sucursales. Se retira únicamente titular único entre sucursales; se aplican las reglas ya existentes entre titulares, misma institución/moneda y acceso a ambas cuentas. Sin nuevos límites, comisiones ni cuentas puente.193 es inmutable;194 es nueva y solo se ensaya en desechables.
+
 ## Depósitos por transferencia bancaria y cheque —2026-11-10
 
 Decisión del propietario: aprobadas D1–D13 del [diseño](../backend/docs/accounts/CUSTOMER_ACCOUNTS_NON_CASH_DEPOSITS_DESIGN.md)
@@ -2325,3 +2329,11 @@ ejecución sin reiniciar contadores, conservando ventana/intervalo. Ambos permis
 existentes, motivo y autoridad/SoD vigente. El propietario autorizó guardas y nueva191;
 no reasignaciones, segundo motor ni bypass de mandato/cuota pagada. El intento adicional
 fallido terminaFAILED sin nuevo presupuesto automático. [Contrato](../backend/docs/accounts/AUTODEBIT_MANUAL_RETRY_PROPOSAL.md).
+
+## 2026-11-14 — Transferencias entre sucursales sin cuentas puente
+
+Autorización expresa del propietario. El modelo contable ya registra cada línea con su sucursal y no inventa cuentas puente (ACC-INV-023), así que una
+transferencia entre sucursales es `Dr` pasivo @origen / `Cr` pasivo @destino y cada sucursal muestra su posición. Se descartó añadir cuentas
+interoficinas (cambia el catálogo contable y su certificación). El acceso lo decide la RLS de sucursal existente (ambas cuentas visibles), sin permiso
+nuevo. Inicialmente solo el mismo titular entre sucursales, aunque la misma sucursal admite otros titulares. Cambio mínimo: migración 193 reemplaza solo
+dos guardas de 169. [Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_TRANSFERS_PHASE_2E.md#12-transferencias-entre-sucursales-2026-11-14).

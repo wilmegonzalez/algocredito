@@ -19,6 +19,12 @@ import * as controller from './accounts.controller.js';
  * ruta de comisiones, pagos mixtos ni ejecución manual de débitos.
  */
 export const accountsRouter = Router();
+const bankEvidenceRead=allowAnyPermission('accounts.view','accounting.view');
+const bankEvidenceWrite=allowAnyPermission('accounts.deposits.create','accounts.deposits.approve','accounting.journal.create','accounting.journal.post');
+accountsRouter.get('/accounts/bank-documents/:targetType/:targetId',bankEvidenceRead,controller.listBankDocuments);
+accountsRouter.post('/accounts/bank-documents/:targetType/:targetId',bankEvidenceWrite,express.raw({type:['application/pdf','image/jpeg','image/png'],limit:config.MAX_UPLOAD_BYTES}),controller.uploadBankDocument);
+accountsRouter.get('/accounts/bank-documents/:targetType/:targetId/:documentId/content',bankEvidenceRead,controller.bankDocumentContent);
+accountsRouter.post('/accounts/bank-documents/:targetType/:targetId/:documentId/archive',bankEvidenceWrite,controller.archiveBankDocument);
 const view = allowPermission('accounts.view');
 const scope = {
   accountId: accountReadScope('accountId'), depositId: accountReadScope('depositId'),
@@ -65,6 +71,7 @@ accountsRouter.get('/accounts', view, controller.listAccounts);
 // Reporte de saldos: totales por moneda y archivo del mismo conjunto filtrado del listado.
 accountsRouter.get('/accounts/summary', view, controller.accountsSummary);
 accountsRouter.get('/accounts/export', view, allowPermission('reports.export'), controller.exportAccounts);
+accountsRouter.get('/accounts/dashboard', view, controller.accountsDashboard);
 accountsRouter.get('/accounts/movements/summary', view, controller.accountMovementsSummary);
 accountsRouter.get('/accounts/movements/detail', view, controller.accountMovementsDetail);
 accountsRouter.get('/accounts/movements/export', view, allowPermission('reports.export'), controller.exportAccountMovements);

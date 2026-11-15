@@ -1,4 +1,5 @@
-    <main class="auth-shell">
+    <main class="auth-shell" [class.login-layout]="!registerMode && !setupMode">
+      @if (registerMode || setupMode) {
       <section class="auth-story">
         <a class="brand brand-light" href="/" [attr.aria-label]="appName()">
           <span class="brand-mark"><lucide-icon [img]="icons.Landmark" [size]="22" /></span>
@@ -19,17 +20,31 @@
         <p class="story-foot">Información protegida · Acceso por roles · Historial auditable</p>
       </section>
 
+      }
       <section class="auth-form-pane">
+        @if (!registerMode && !setupMode) {
+          <a class="login-brand" href="/" [attr.aria-label]="appName()">
+            <span class="brand-mark"><lucide-icon [img]="icons.Landmark" [size]="23" /></span>
+            <strong>{{ appName() }}</strong>
+          </a>
+        }
         <div class="auth-card">
-          <div class="mobile-brand">
+          @if (registerMode || setupMode) {
+          <a class="mobile-brand" href="/" [attr.aria-label]="appName()">
             <span class="brand-mark"><lucide-icon [img]="icons.Landmark" [size]="20" /></span>
             <strong>{{ appName() }}</strong>
-          </div>
-          <div>
-            <span class="eyebrow dark">{{ setupMode ? 'CONFIGURACIÓN INICIAL' : (registerMode ? 'CREA TU ESPACIO' : 'BIENVENIDO DE NUEVO') }}</span>
-            <h2>{{ setupMode ? 'Crea el primer propietario' : (registerMode ? 'Empieza gratis hoy' : 'Inicia sesión') }}</h2>
-            <p>{{ setupMode ? 'Inicializa de forma segura la empresa local.' : (registerMode ? '7 días para organizar y probar tu operación.' : 'Ingresa para ver el estado de tu cartera.') }}</p>
-          </div>
+          </a>
+          }
+          <header class="auth-heading">
+            @if (registerMode || setupMode) {
+              <span class="eyebrow dark">{{ setupMode ? 'CONFIGURACIÓN INICIAL' : 'CREA TU ESPACIO' }}</span>
+              <h2>{{ setupMode ? 'Crea el primer propietario' : 'Empieza gratis hoy' }}</h2>
+              <p>{{ setupMode ? 'Inicializa de forma segura la empresa local.' : '7 días para organizar y probar tu operación.' }}</p>
+            } @else {
+              <h1>Inicia sesión</h1>
+              <p>Continúa donde lo dejaste.</p>
+            }
+          </header>
 
           @if (recoveryCodes.length) {
             <section class="mfa-panel">
@@ -67,7 +82,7 @@
                     autocomplete="one-time-code"
                     [placeholder]="useRecoveryCode ? 'XXXX-XXXX-XXXX' : '000000'">
                 </label>
-                @if (error) { <div class="form-error">{{ error }}</div> }
+                @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
                 <button class="button primary wide" [disabled]="loading || !mfaCode">
                   {{ loading ? 'Verificando…' : 'Verificar y continuar' }}
                 </button>
@@ -91,7 +106,7 @@
                   <lucide-icon [img]="icons.ArrowRight" [size]="17" />
                 </button>
               }
-              @if (error) { <div class="form-error">{{ error }}</div> }
+              @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
               <button type="button" class="back-link" (click)="backToLogin()">Volver al inicio de sesión</button>
             </div>
           } @else {
@@ -183,13 +198,23 @@
               }
             } @else {
               <label>Correo electrónico o usuario
+                <span class="credential-field">
+                  <span class="field-icon" aria-hidden="true"><lucide-icon [img]="icons.Mail" [size]="19" /></span>
                 <input name="identifier" [(ngModel)]="model.identifier" required
-                  placeholder="tu@empresa.com o algoback" autocomplete="username">
+                  placeholder="tu@empresa.com" autocomplete="username" autocapitalize="none" spellcheck="false">
+                </span>
               </label>
             }
-            <label>Contraseña
+            <div class="password-group">
+              <div class="field-heading">
+                <label for="auth-password">Contraseña</label>
+                @if (!setupMode && !registerMode) {
+                  <a class="recovery-link" routerLink="/recuperar-contrasena">¿Olvidaste tu contraseña?</a>
+                }
+              </div>
               <span class="password-field">
-                <input name="password" [type]="showPassword ? 'text' : 'password'" [(ngModel)]="model.password"
+                @if (!setupMode && !registerMode) { <span class="field-icon" aria-hidden="true"><lucide-icon [img]="icons.LockKeyhole" [size]="19" /></span> }
+                <input id="auth-password" name="password" [type]="showPassword ? 'text' : 'password'" [(ngModel)]="model.password"
                   required [minlength]="registerMode || setupMode ? 12 : 1" [placeholder]="registerMode || setupMode ? 'Mínimo 12 caracteres' : 'Tu contraseña'"
                   [autocomplete]="registerMode || setupMode ? 'new-password' : 'current-password'">
                 <button type="button" class="icon-button" (click)="showPassword = !showPassword"
@@ -197,15 +222,9 @@
                   <lucide-icon [img]="showPassword ? icons.EyeOff : icons.Eye" [size]="18" />
                 </button>
               </span>
-            </label>
-
-            @if (!setupMode && !registerMode) {
-              @if (deployment.passwordRecoveryEnabled === true) {
-                <a class="recovery-link" routerLink="/recuperar-contrasena">¿Olvidaste tu contraseña?</a>
-              }
-            }
+            </div>
             @if (notice) { <div class="form-notice" role="status">{{ notice }}</div> }
-            @if (error) { <div class="form-error">{{ error }}</div> }
+            @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
 
             <button class="button primary wide" type="submit" [disabled]="loading">
               {{ loading ? 'Procesando…' : (setupMode ? 'Inicializar empresa' : (registerMode ? 'Crear mi cuenta' : 'Entrar a mi cuenta')) }}
@@ -213,12 +232,13 @@
             </button>
           </form>
           @if (!setupMode && !registerMode && passkeysSupported) {
-            <button type="button" class="button secondary wide" [disabled]="loading" (click)="loginWithPasskey()">Entrar con passkey</button>
+            <div class="auth-divider" aria-hidden="true"><span>o</span></div>
+            <button type="button" class="button secondary wide passkey-button" [disabled]="loading" (click)="loginWithPasskey()"><lucide-icon [img]="icons.KeyRound" [size]="19" />Entrar con passkey</button>
           }
 
           @if (!setupMode && deployment.publicRegistrationEnabled) {
           <p class="switch-mode">
-            {{ registerMode ? '¿Ya tienes una cuenta?' : '¿Aún no usas ' + appName() + '?' }}
+            {{ registerMode ? '¿Ya tienes una cuenta?' : '¿No tienes cuenta?' }}
             <button type="button" (click)="toggleMode()">
               {{ registerMode ? 'Inicia sesión' : 'Crea tu cuenta gratis' }}
             </button>

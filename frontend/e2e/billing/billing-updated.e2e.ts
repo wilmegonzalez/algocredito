@@ -1,12 +1,13 @@
 import {test,expect,type Page,type BrowserContext} from '@playwright/test';
 import {readFileSync,writeFileSync,renameSync} from 'node:fs';
 import {resolve} from 'node:path';
+import pg from 'pg';
 import {openSidebarLink} from '../navigation';
 const work=process.env['BILLING_E2E_WORK'];
 if(!work?.startsWith('/tmp/algocredito-billing-e2e.')||process.env['BILLING_E2E_UPDATED_CONTRACT']!=='1')throw new Error('Use isolated updated-contract harness');
-const ready: {uiOrigin:string;username:string;password:string}=JSON.parse(readFileSync(resolve(work,'ready.json'),'utf8'));
+const ready: {uiOrigin:string;username:string;password:string;tenantId:string}=JSON.parse(readFileSync(resolve(work,'ready.json'),'utf8'));
 type RecordEntry={method:string;path:string;bodyKeys:string[]};
-type State={cards: {id:number;marca:string;ultimos_4:string;predeterminado:boolean;verificado:boolean}[];subscription:{estado:string;plan:string;ciclo:string;proximo_cobro:string}|null;records:RecordEntry[];initialPaid?:boolean};
+type State={cards: {id:number;marca:string;ultimos_4:string;predeterminado:boolean;verificado:boolean}[];subscription:{estado:string;plan:string;ciclo:string;proximo_cobro:string}|null;records:RecordEntry[];initialPaid?:boolean;shortSession?:boolean;fault?:{path:string;status?:number;code?:string}};
 const read=():State=>JSON.parse(readFileSync(resolve(work!,'state.json'),'utf8'));
 const update=(patch:Partial<State>)=>{const path=resolve(work!,'state.json'),tmp=`${path}.updated.tmp`;writeFileSync(tmp,JSON.stringify({...read(),...patch}),{mode:0o600});renameSync(tmp,path);};
 const card={id:31,marca:'visa',ultimos_4:'0747',predeterminado:true,verificado:true};
@@ -23,6 +24,10 @@ async function billing(){
     const menu=page.getByRole('button',{name:'Abrir menú',exact:true});
     if(await menu.isVisible()&&!/mobile-open/.test(await page.locator('.sidebar').getAttribute('class')??''))await menu.click();
     await openSidebarLink(page,name);
+    if(name.source==='^Resumen$'){
+      await expect(page).toHaveURL(/\/inicio$/);
+      await expect(page.getByRole('heading',{name:'Suscripción',exact:true})).toHaveCount(0);
+    } else await expect(page).toHaveURL(/\/suscripcion$/);
   }
   await expect(page.locator('.plans-grid')).toBeVisible();
 }
@@ -52,6 +57,8 @@ test('updated: active linked card cannot obtain a deletion token, administration
     await expect(page.getByRole('group',{name:'Cuándo aplicar el cambio',exact:true})).toBeVisible();
     if(directory)await page.locator('.plan-controls').screenshot({path:resolve(directory,`controls-${width}.png`)});
     await openCards();
+    const heading=await page.getByRole('dialog').getByRole('heading',{name:'Métodos de pago',exact:true}).boundingBox();
+    expect(heading?.y).toBeGreaterThanOrEqual(0);
     await expect(page.getByRole('dialog').getByRole('button',{name:'Eliminar',exact:true})).toHaveCount(0);
     if(directory)await page.getByRole('dialog').screenshot({path:resolve(directory,`cards-${width}.png`)});
     await closeCards();
@@ -70,6 +77,25 @@ test('updated: active linked card cannot obtain a deletion token, administration
   }
   if(viewport)await page.setViewportSize(viewport);
   expect(read().records.filter(r=>r.path==='/api/w/sesiones-pago'&&r.bodyKeys.includes('suscripcion_id'))).toHaveLength(0);
+});
+test('updated: expiry recovers in place with read-only authorization and no charge or card replay',async()=>{
+  update({shortSession:true});await openCards();
+  await expect(page.getByText('La verificación ha expirado',{exact:true})).toBeVisible();
+  await expect(page.getByText('No se completó la verificación',{exact:true})).toHaveCount(0);
+  const mutations=()=>read().records.filter(r=>r.method!=='GET'&&r.path!=='/api/w/sesiones-pago');
+  const before=mutations();update({shortSession:false});
+  const retry=page.getByRole('button',{name:'Verificar nuevamente',exact:true});await retry.focus();await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog').getByText('Visa •••• 0747',{exact:true})).toBeVisible();
+  expect(mutations()).toEqual(before);
+  await expect(page.getByRole('dialog').getByRole('button',{name:'Agregar tarjeta',exact:true})).toBeEnabled();
+  await closeCards();
+});
+test('updated: provider rejection is not expiry and recovery reads the actual list',async()=>{
+  update({fault:{path:'/pago-externo/metodos-pago',status:401}});await openCards();
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(/AlgoBack rechazó la autorización temporal/);
+  await expect(page.getByText('La verificación ha expirado',{exact:true})).toHaveCount(0);
+  update({fault:undefined});await page.getByRole('button',{name:'Verificar nuevamente',exact:true}).click();
+  await expect(page.getByRole('dialog').getByText('Visa •••• 0747',{exact:true})).toBeVisible();await closeCards();
 });
 test('updated: definitive cancellation preserves cards and allows explicit recontract with same ID',async()=>{
   await page.getByRole('button',{name:'Cancelar suscripción',exact:true}).click();
@@ -94,4 +120,20 @@ test('updated: next-cycle change retains current plan, limits and blocks duplica
   await page.getByRole('alertdialog').getByRole('button',{name:'Confirmar cambio',exact:true}).click();
   await expect(plan('Avanzado').getByRole('button',{name:'Cambiar de plan',exact:true})).toBeDisabled();expect(read().subscription?.plan).toBe('profesional');
   expect(read().records.filter(r=>r.path==='/api/w/suscripciones')).toHaveLength(2);
+});
+
+test('updated: expired AlgoCrédito authentication cannot renew a temporary authorization',async()=>{
+  await billing();update({shortSession:true});await openCards();
+  await expect(page.getByText('La verificación ha expirado',{exact:true})).toBeVisible();
+  const dbUrl=JSON.parse(readFileSync(resolve(work!,'database.json'),'utf8')).url;
+  const pool=new pg.Pool({connectionString:dbUrl});const sql=await pool.connect();
+  try {
+    await sql.query('BEGIN');await sql.query("SELECT set_config('app.tenant_id',$1,true)",[ready.tenantId]);
+    await sql.query("UPDATE auth_sessions SET expires_at=now()-interval '1 second',refresh_expires_at=now()-interval '1 second' WHERE tenant_id=$1",[ready.tenantId]);
+    await sql.query('COMMIT');
+  } finally {sql.release();await pool.end();}
+  const issuedBefore=read().records.filter(r=>r.path==='/api/w/sesiones-pago').length;
+  update({shortSession:false});await page.getByRole('button',{name:'Verificar nuevamente',exact:true}).click();
+  await expect(page).toHaveURL(/\/acceso/);
+  expect(read().records.filter(r=>r.path==='/api/w/sesiones-pago')).toHaveLength(issuedBefore);
 });

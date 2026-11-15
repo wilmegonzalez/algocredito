@@ -164,3 +164,21 @@ describe('alta de empresa', () => {
     expect(sesionesGuardadas).toBe(0);
   });
 });
+
+describe('acceso a recuperación desde el login', () => {
+  for (const available of [true, false, undefined]) {
+    it(`mantiene visible el enlace con disponibilidad ${String(available)}`, () => {
+      crear();
+      const fixture = TestBed.createComponent(AuthPage);
+      fixture.componentInstance.deployment = {
+        ...fixture.componentInstance.deployment,
+        passwordRecoveryEnabled: available
+      };
+      fixture.detectChanges();
+      const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('.recovery-link');
+      expect(link).not.toBeNull();
+      expect(link?.textContent).toContain('¿Olvidaste tu contraseña?');
+      expect(link?.getAttribute('href')).toBe('/recuperar-contrasena');
+    });
+  }
+});

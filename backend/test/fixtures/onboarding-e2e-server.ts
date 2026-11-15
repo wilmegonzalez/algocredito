@@ -139,7 +139,7 @@ if (process.env.CAPACITY_REUSE_FIXTURES === '1') {
 if (capacityTenants) writeFileSync(resolve(work, 'capacity-fixtures.json'), JSON.stringify(accounts), { mode: 0o600 });
 const api = createApp(), web = express();
 web.use((req, res, next) => req.path.startsWith('/api/') || req.path.startsWith('/internal/') ? api(req, res, next) : next());
-const dist = resolve('../frontend/dist/algocredito-frontend');
+const dist = resolve(process.env.LOCAL_UI_FRONTEND_DIST ?? '../frontend/dist/algocredito-frontend');
 // Cabeceras del borde de producción (deployment/nginx/app.conf.j2), solo si el arnés las pide: sin
 // ellas un bloqueo de CSP del navegador no aparece en local, y con ellas sí.
 const edgeCsp = process.env['E2E_FRONTEND_CSP'];

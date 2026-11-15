@@ -811,6 +811,16 @@ describe('critical billing consent and frozen selection',()=>{
     expect(fixture.componentInstance.billingFacts.find(f=>f.label==='Pago inicial')!.value).toBe('Sin pago confirmado');
     expect(fixture.componentInstance.canSelectPaidPlan).toBeFalse();
   });
+  it('conserva un precio contractual especial sin sustituirlo por catálogo ni duplicar importes',()=>{
+    const fixture=montar(suscripcion(),{...FACTURACION,updatedContractEnabled:true,cycleAmount:3.75,amount:0.31,
+      cycle:'anual',state:'cancelada_pendiente'});
+    const facts=fixture.componentInstance.billingFacts;
+    expect(facts.filter(f=>f.label.startsWith('Precio')).length).toBe(1);
+    expect(facts.find(f=>f.label==='Precio del ciclo contratado')!.value).toContain('3.75');
+    expect(facts.find(f=>f.label==='Renovación')!.value).toBe('Cancelada al finalizar el período');
+    expect(PLANES.find(p=>p.code==='ENTERPRISE')!.priceMonthly).toBe(69);
+    expect(fixture.componentInstance.algoBackBilling!.amount).toBe(0.31);
+  });
   it('expired contracts are historical and a remote amount does not establish an annual price',async()=>{
     const fixture=montar(suscripcion({status:'EXPIRED',canWrite:false}),{
       ...FACTURACION,state:'expirada',cycle:'anual',amount:0.08});

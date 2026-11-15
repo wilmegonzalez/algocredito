@@ -1,5 +1,17 @@
 # Testing — validación proporcional
 
+## Titulares distintos entre sucursales194 —2026-11-14
+
+PG completo1651PASS/0FAIL/10SKIP;transferencias focal27/27 (incluye concurrencia,
+aprobación y RLS entre sucursales), Panel/reportes runtime22/22;backend1177PASS/
+249SKIP;frontend `npm run verify` y unitarias1837/1837. No `verify:full`, porque
+incluye build productivo no autorizado. Navegadores: `ACCOUNTS_UI_E2E=1
+ACCOUNTS_INTEGRATION_UI_E2E=1 BRANCH_TRANSFER_E2E=1 LOCAL_UI_FRONTEND_DIST=<build-desarrollo>
+LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.branch-transfer.config.ts VISUAL_BROWSER=<chromium|webkit>
+bash deployment/tests/onboarding-local-e2e.test.sh`;6/6 por navegador. Migración194,
+preflight, baseline, upgrade193→194/restore298 tablas intactas y54 rutasPASS.
+[Detalle de fixtures, RED/GREEN, capturas y omisiones](../deployment/reports/holder-branch-transfers-194-2026-11-14.md).
+
 ## Conciliación asistida de extractos190 —2026-11-11
 
 `SECURITY_TEST_FILES=test/postgres-customer-accounts-bank-deposits.test.ts bash deployment/tests/security-sweep-local.test.sh`:
@@ -4685,3 +4697,49 @@ con `npx ng build --configuration development`, pues el propietario prohibió bu
 productivos. No ejecutar el arnés original si sigue vigente esa prohibición.
 UI unitarias `account-autodebit-exceptions.spec.ts`; verify y pruebas sin la fase
 build de `verify:full`. [Evidencia y límites](../backend/docs/accounts/AUTODEBIT_MANUAL_RETRY_PROPOSAL.md).
+
+## Evidencias bancarias192 —2026-11-13
+
+`bank-documents.test.ts`, caso192 de `postgres-customer-accounts-bank-deposits.test.ts`,
+`bank-evidence.component.spec.ts` y `e2e/accounts-report/bank-statement.e2e.ts`.
+E2E: BANK_STATEMENT_E2E=1/ACCOUNTS_UI_E2E=1/ACCOUNTS_INTEGRATION_UI_E2E=1, configuración
+playwright.bank-statement.config.ts, VISUAL_BROWSER=webkit para WebKit. Se usó copia
+local del arnés con build de desarrollo por prohibición de build productivo. Upgrade:
+`deployment/tests/upgrade-191-192-bank-documents.test.sh`.
+[Resultados y omisiones](../backend/docs/accounts/BANK_OPERATION_DOCUMENTS.md).
+
+
+## Recuperación de verificación de tarjetas —2026-11-14
+
+Frontend completo1851/1851 y `npm run verify`PASS; backend focal122PASS/0SKIP.
+PG Billing101PASS/0SKIP con rol restringido; Chromium9,Firefox9 y WebKit móvil44PASS.
+Ejecución sin build productivo ni DB persistente:
+
+```bash
+BILLING_E2E_DEVELOPMENT=1 BILLING_E2E_UPDATED_CONTRACT=1 BILLING_E2E_BROWSER=chromium bash deployment/tests/billing-local-e2e.test.sh
+BILLING_E2E_DEVELOPMENT=1 BILLING_E2E_UPDATED_CONTRACT=1 BILLING_E2E_BROWSER=firefox bash deployment/tests/billing-local-e2e.test.sh
+BILLING_E2E_DEVELOPMENT=1 BILLING_E2E_BROWSER=webkit BILLING_E2E_MOBILE=1 bash deployment/tests/billing-local-e2e.test.sh
+```
+
+No sumar repeticiones del bloquePG como cobertura distinta. RED4 casos nuevos antes de
+corregir; pruebas intermedias fallidas documentadas en logs. No se acredita eliminación
+segura con contrato vigente usando simuladores; criterio A pendiente de garantía remota.
+[Resultados, archivos, restricciones y omisiones](../backend/docs/integrations/payment-method-recovery-2026-11-14.md).
+
+
+## Desvinculación programada: frontera contractual —2026-11-15
+
+Pruebas nuevas focales: PG14PASS/0FAIL/0SKIP (13casos + contenedor), backend contrato4/4,
+cliente directo ChromeHeadless10/10; tipos specs y sintaxis BashPASS. Sin build, producción,
+DB persistente ni repetición de recuperación/3DS. Se reutiliza el arnés con
+`BILLING_CARD_DELETION_GUARDS_ONLY=1 bash deployment/tests/billing-local-e2e.test.sh`.
+No certifica DELETE remoto concurrente ni éxito en cancelación programada, que sigue NO-GO.
+[Comandos, fixtures, resultados y omisiones](../backend/docs/integrations/payment-method-detachment-contract-2026-11-15.md).
+
+
+Seguimiento contractual de desvinculación (15-11):
+[OpenAPI propuesto](../backend/docs/integrations/algoback-card-detachment-v1.openapi.json) y
+[aceptación27escenarios/39variantes](../backend/docs/integrations/algoback-card-detachment-v1.acceptance.feature).
+**NOT RUN contra proveedor**: falta su código identificado y entorno desechable. Se validó
+únicamente estructura JSON/refs/esquemas/ejemplos e inventario de escenarios. No contar esa
+validación documental como PASS financiero ni sumar/repetir las suites aprobadas anteriores.

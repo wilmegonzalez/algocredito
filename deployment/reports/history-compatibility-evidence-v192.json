@@ -1,0 +1,16 @@
+{
+  "date": "2026-11-13",
+  "target": 192,
+  "executed": [
+    "upgrade-001-current.test.sh",
+    "migration-matrix.test.sh",
+    "fresh-install.test.sh",
+    "migrate-empty-database.test.sh",
+    "upgrade-191-192-bank-documents.test.sh"
+  ],
+  "history1": "PASS",
+  "history2": "PASS",
+  "restore": "PASS",
+  "oldTablesUnchanged": 297,
+  "logs": "artifacts/bank-documents192/"
+}

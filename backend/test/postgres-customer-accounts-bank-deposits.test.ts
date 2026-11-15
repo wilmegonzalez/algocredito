@@ -477,4 +477,58 @@ test('PostgreSQL 189: depósitos por transferencia bancaria y cheque', { skip: !
       { accountId: account.id }))) as any;
     assert.equal(again.status, 201);
   });
+  await t.test('192 documents: upload/replay/content/archive, target isolation, audit and financial integrity',async()=>{
+    const docs=await import('../src/modules/accounts/bank-document.service.js');
+    const statements=await import('../src/modules/accounts/bank-statement.service.js');
+    const account=await activeAccount();
+    const created=await call(f,()=>bank.registerBankDeposit(req(f,clerk,transferBody({bankReference:'DOC192',amount:'100.00'}),{accountId:account.id}))) as any;
+    const parent={targetType:'DEPOSIT',targetId:created.body.id};
+    const bytes=Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF');
+    const upload=(params:Record<string,string>,key:string,actor=clerk,permissions=['*'],file=bytes)=>{
+      const r=req(f,actor,file,params,{},permissions);const h:Record<string,string>={'x-document-title':'Evidencia bancaria sintética','x-document-type':'RECEIPT','x-original-file-name':'recibo.pdf','content-type':'application/pdf','idempotency-key':key};r.get=((name:string)=>h[name.toLowerCase()]) as Request['get'];return r;
+    };
+    const before=await counts(f),beforeBalance=await snapshot(f,account.id),key=randomUUID();
+    await rejects(call(f,()=>docs.uploadBankDocument(upload({...parent,targetId:randomUUID()},randomUUID()))),'BANK_DOCUMENT_TARGET_NOT_FOUND',404);
+    const results=await Promise.all([call(f,()=>docs.uploadBankDocument(upload(parent,key))),call(f,()=>docs.uploadBankDocument(upload(parent,key)))]);
+    assert.equal(results[0].id,results[1].id);assert.equal(results.filter(r=>!r.replayed).length,1);
+    const id=results[0].id;
+    const listed=await call(f,()=>docs.listBankDocuments(req(f,clerk,{},parent)));assert.equal(listed.items.length,1);assert.equal(listed.items[0].operationStatusAtUpload,'RECEIVED');assert.equal(listed.items[0].uploadedBy,clerk);
+    await rejects(call(f,()=>docs.uploadBankDocument(upload(parent,randomUUID(),clerk,['accounts.view']))),'BANK_DOCUMENT_FORBIDDEN',403);
+    await rejects(call(f,()=>docs.listBankDocuments(req(f,clerk,{},parent,{},[]))),'BANK_DOCUMENT_FORBIDDEN',403);
+    let sent:Buffer|undefined;let headers:Record<string,string>={};let error:unknown;
+    await call(f,()=>docs.bankDocumentContent(req(f,clerk,{}, {...parent,documentId:id}),{set(value:Record<string,string>){headers=value;return this;},send(value:Buffer){sent=value;}} as any,e=>{error=e;}));
+    assert.equal(error,undefined);assert.deepEqual(sent,bytes);
+    const scopedClient=await pool.connect();try{await scopedClient.query('BEGIN');await scopedClient.query("SELECT set_config('app.tenant_id',$1,true),set_config('app.branch_scope_enabled','true',true),set_config('app.branch_all','false',true),set_config('app.branch_ids',$2,true)",[f.tenantId,randomUUID()]);assert.equal((await scopedClient.query('SELECT count(*)::int n FROM bank_operation_documents')).rows[0].n,0,'branch RLS hides evidence');await scopedClient.query('COMMIT');}finally{await scopedClient.query('ROLLBACK');scopedClient.release();}
+    const fs=await import('node:fs/promises');const {config}=await import('../src/core/config/environment.js');
+    const stored=(await sql(f,'SELECT f.storage_key FROM stored_files f JOIN bank_operation_documents d ON d.file_id=f.id AND d.tenant_id=f.tenant_id WHERE d.id=$1',[id])).rows[0].storage_key;
+    const fullPath=join(config.FILE_STORAGE_ROOT,stored);await fs.writeFile(fullPath,Buffer.from('altered'));
+    let integrityError:any;await call(f,()=>docs.bankDocumentContent(req(f,clerk,{}, {...parent,documentId:id}),{} as any,e=>{integrityError=e;}));assert.equal(integrityError?.code,'BANK_DOCUMENT_INTEGRITY');await fs.writeFile(fullPath,bytes);
+    await pool.query("CREATE FUNCTION zz_fail_bank_doc192() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='BANK_DOCUMENT_ATTACHED' THEN RAISE EXCEPTION 'SYNTHETIC_DOCUMENT_AUDIT_FAILURE';END IF;RETURN NEW;END $$");
+    await pool.query('CREATE TRIGGER zz_fail_bank_doc192 BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE FUNCTION zz_fail_bank_doc192()');
+    const countFiles=(await sql(f,'SELECT count(*)::int n FROM stored_files WHERE tenant_id=$1',[f.tenantId])).rows[0].n;
+    try{await assert.rejects(call(f,()=>docs.uploadBankDocument(upload(parent,randomUUID(),clerk,['*'],Buffer.from('%PDF-1.4\nOther synthetic evidence\n%%EOF')))),/SYNTHETIC_DOCUMENT_AUDIT_FAILURE/);}finally{await pool.query('DROP TRIGGER zz_fail_bank_doc192 ON audit_logs');await pool.query('DROP FUNCTION zz_fail_bank_doc192()');}
+    assert.equal((await sql(f,'SELECT count(*)::int n FROM stored_files WHERE tenant_id=$1',[f.tenantId])).rows[0].n,countFiles);
+    assert.equal(headers['Cache-Control'],'no-store');assert.match(headers['Content-Security-Policy'],/sandbox/);
+    await rejects(call(f,()=>docs.archiveBankDocument(req(f,approver,{reason:'Evidencia ajena'},{...parent,documentId:id},{},['accounts.view','accounts.deposits.create']))),'BANK_DOCUMENT_FORBIDDEN',403);
+    await call(f,()=>docs.archiveBankDocument(req(f,approver,{reason:'Comprobante reemplazado; conservar original'},{...parent,documentId:id},{},['accounts.view','accounts.deposits.approve'])));
+
+    const archived=await call(f,()=>docs.listBankDocuments(req(f,clerk,{},parent)));assert.ok(archived.items[0].archivedAt);
+    assert.equal((await call(f,()=>docs.uploadBankDocument(upload(parent,randomUUID())))).id,id,'same bytes never create duplicate evidence even after archive');
+    await assert.rejects(sql(f,'UPDATE bank_operation_documents SET title=$2 WHERE id=$1',[id,'Cambio retroactivo']),/BANK_DOCUMENT_IMMUTABLE/);
+    await assert.rejects(sql(f,'DELETE FROM bank_operation_documents WHERE id=$1',[id]),/BANK_DOCUMENT_IMMUTABLE/);
+    const sibling=await call(f,()=>bank.registerBankDeposit(req(f,clerk,transferBody({bankReference:'DOC192-OTHER',amount:'1.00'}),{accountId:account.id}))) as any;
+    let idorError:any;await call(f,()=>docs.bankDocumentContent(req(f,clerk,{}, {targetType:'DEPOSIT',targetId:sibling.body.id,documentId:id}),{} as any,e=>{idorError=e;}));assert.equal(idorError?.status,404);
+    const other=await fixture('documentos-ajenos');await rejects(call(other,()=>docs.listBankDocuments(req(other,other.ownerId,{},parent))),'BANK_DOCUMENT_TARGET_NOT_FOUND',404);
+    assert.equal((await sql(other,'SELECT count(*)::int n FROM bank_operation_documents')).rows[0].n,0);
+    // Real existing statement and reconciliation contracts, without creating another reconciliation engine.
+    const csv=`transaction_id,date,currency,amount,reference\nDOC192,${today},DOP,100.00,DOC192`;
+    const imported=await call(f,()=>statements.importStatement(req(f,approver,{bankAccountId:mainBank.id,csv})));
+    const statement={targetType:'STATEMENT',targetId:imported.id};await call(f,()=>docs.uploadBankDocument(upload(statement,randomUUID(),approver)));
+    const recon=await call(f,()=>operations.createBankReconciliation(req(f,approver,{bankAccountId:mainBank.id,statementDate:'2026-01-01',statementBalance:'0.00'}))) as any;
+    await call(f,()=>docs.uploadBankDocument(upload({targetType:'RECONCILIATION',targetId:recon.id},randomUUID(),approver)));
+    assert.deepEqual(await counts(f),before);assert.deepEqual(await snapshot(f,account.id),beforeBalance);
+    const current=await call(f,()=>bank.bankDepositDetail(req(f,clerk,{}, {bankDepositId:created.body.id}))) as any;assert.equal(current.status,'RECEIVED');assert.equal(current.version,1);
+    assert.equal((await sql(f,"SELECT count(*)::int n FROM audit_logs WHERE tenant_id=$1 AND action='BANK_DOCUMENT_ATTACHED'",[f.tenantId])).rows[0].n,3);
+  });
+
 });

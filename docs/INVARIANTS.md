@@ -1,5 +1,9 @@
 # Invariantes — no romper
 
+## Transferencias194 —2026-11-14
+
+Dentro de una empresa/operadora única, titulares distintos pueden transferirse entre sucursales bajo las reglas canónicas existentes. Misma moneda, titulares válidos, RLS sobre ambas sucursales, reservas, límites y aprobación independiente permanecen obligatorios. El pasivo se debita en origen y acredita en destino; no es captación/retiro externo y no se añaden cuentas puente. Los cortes anteriores conservan su contexto histórico.
+
 ## Depósitos por transferencia y cheque (189) —2026-11-10
 
 Registrar una transferencia o un cheque nunca acredita ni reserva: lo pendiente no es saldo ni disponible. Solo la
@@ -1657,3 +1661,17 @@ Ventana e intervalo vigentes, ambos permisos, motivo y SoD canónica; revalidaci
 financiera inmediatamente antes del cobro. Solicitud, intento, auditoría y dinero
 atómicos; replay no ejecuta de nuevo. Fallos ambiguos, cuota pagada y mandato
 revocado no autorizan el adicional.191 y baseline inmutables desde pruebas locales.
+
+## Evidencia bancaria192
+
+Un adjunto es evidencia opcional, nunca confirmación/acreditación/conciliación.
+Archivo, vínculo, autor y fecha se conservan; archivo lógico no borra el original
+ni modifica el comprobante financiero histórico. Tenant/sucursal/operación y SHA
+se verifican al consultar/descargar.192 y baseline inmutables desde pruebas locales.
+
+## Transferencias entre sucursales (193)
+
+Entre sucursales solo se transfiere entre cuentas del mismo titular y moneda, con las reglas de 2E; el asiento lleva el débito en la sucursal de origen y
+el crédito en la de destino, sin cuentas puente, y el pasivo total no cambia. La base lo exige (`ACCOUNT_TRANSFER_BRANCH_HOLDER_MISMATCH` y la guarda de
+completitud). Quien opera debe ver ambas cuentas por la RLS de sucursal; no hay permiso ni excepción que lo relaje. Las transferencias internas nunca son
+captación ni retiro en reportes ni en el Panel.

@@ -1,5 +1,9 @@
 # Arquitectura — índice operativo
 
+## Transferencias internas194 —2026-11-14
+
+El endpoint y motor de transferencias existentes admiten distintos titulares también entre sucursales de la misma empresa/moneda. La búsqueda exacta muestra el beneficiario enmascarado y sucursal dentro del alcance existente; cambia la elegibilidad, no las rutas ni los permisos. Se conservan revalidación, aprobación/reserva, dos movimientos/un evento y contabilización193. Sin nuevo registro de beneficiarios.
+
 ## Membresías bidireccionales de roles —2026-11-08
 
 Roles y ficha de Usuarios comparten `RoleMembershipsComponent`, el catálogo y la relación
@@ -1193,3 +1197,9 @@ crear pago desde cuenta. Servicio limitado invoca el runner canónico, una sola
 transacción con request191, intento171, cobro170 y auditoría. GET detalle añade
 versión, capacidad y constancia manual; ninguna concesión desde el navegador.
 [Contrato y recuperación](../backend/docs/accounts/AUTODEBIT_MANUAL_RETRY_PROPOSAL.md#implementación-autorizada-2026-11-12-cierre2026-11-13).
+
+## Evidencias bancarias192 —2026-11-13
+
+`bank-document.service.ts` vincula stored_files a operación bancaria con metadatos192,
+sin DML financiero. Un BankEvidenceComponent en depósito, bandeja, extracto y conciliación;
+API aplica autenticación/alcance en cada acceso. [Contrato](../backend/docs/accounts/BANK_OPERATION_DOCUMENTS.md).

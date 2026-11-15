@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, Input, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize, type Subscription } from 'rxjs';
 import { BranchSelectionService } from '../../../core/branch-selection.service';
 import { OperationalContextService } from '../../../core/operational-context.service';
@@ -43,6 +43,7 @@ export class AccountMovementsReportComponent implements OnInit {
   private readonly branchSelection = inject(BranchSelectionService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroy = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
 
   @Input() products: AccountProduct[] = [];
   @Input() canExport = false;
@@ -68,7 +69,22 @@ export class AccountMovementsReportComponent implements OnInit {
   ngOnInit() {
     const today = this.context.operationalDate();
     this.filters = { ...this.filters, from: `${today.slice(0, 8)}01`, to: today };
+    this.applyLinkedFilters();
     this.load();
+  }
+
+  /**
+   * Enlaces del panel de cuentas: período, producto, sucursal, moneda y tipo llegan por la dirección. Solo se aceptan
+   * valores con la forma esperada; el servidor vuelve a validar y decide el alcance.
+   */
+  private applyLinkedFilters() {
+    const query = this.route.snapshot.queryParamMap;
+    const date = (key: string) => { const value = query.get(key); return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null; };
+    const guid = (key: string) => { const value = query.get(key); return value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : ''; };
+    const from = date('desde'), to = date('hasta'), currency = query.get('moneda'), type = query.get('tipo');
+    this.filters = { ...this.filters, ...(from ? { from } : {}), ...(to ? { to } : {}), productId: guid('producto') || this.filters.productId,
+      branchId: guid('sucursal') || this.filters.branchId, currency: currency && /^[A-Z]{3}$/.test(currency) ? currency : this.filters.currency };
+    if (type && this.typeOptions.some(([code]) => code === type)) this.detailFilters = { ...this.detailFilters, type };
   }
 
   get branchOptions() { return this.branchSelection.context()?.branches ?? []; }

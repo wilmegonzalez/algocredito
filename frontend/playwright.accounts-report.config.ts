@@ -7,7 +7,8 @@ import { defineConfig } from '@playwright/test';
  */
 const browserName = (process.env['VISUAL_BROWSER'] ?? 'chromium') as 'chromium' | 'webkit' | 'firefox';
 export default defineConfig({
-  testDir: './e2e/accounts-report', testMatch: '**/*.e2e.ts', workers: 1,
+  // bank-statement.e2e.ts necesita BANK_STATEMENT_E2E=1 (accounting.view para el revisor) y corre con playwright.bank-statement.config.ts.
+  testDir: './e2e/accounts-report', testMatch: '**/*.e2e.ts', testIgnore: '**/bank-statement.e2e.ts', workers: 1,
   fullyParallel: false, timeout: 180_000, expect: { timeout: 12_000 }, reporter: [['list']],
   use: { trace: 'off', screenshot: 'off', video: 'off' },
   projects: [

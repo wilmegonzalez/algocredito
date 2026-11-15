@@ -64,8 +64,10 @@ describe('Revisión de cumplimiento: bandeja y expediente', () => {
 
   it('presenta los filtros con las opciones del alcance; sin varias sucursales no muestra ese filtro ni su columna', () => {
     let f = list(); f.detectChanges();
-    const labels = [...f.nativeElement.querySelectorAll('.filters label')].map((l: HTMLElement) => l.textContent!.trim());
-    for (const name of ['Riesgo', 'Sucursal', 'Preparado por', 'Por página']) expect(labels.some(text => text.startsWith(name))).toBeTrue();
+    const labels = [...f.nativeElement.querySelectorAll('.review-refine label')].map((l: HTMLElement) => l.textContent!.trim());
+    const tabs = [...f.nativeElement.querySelectorAll('.filter-tabs button')].map((b: HTMLElement) => b.textContent!.trim());
+    expect(tabs).toEqual(['Todos', 'Bajo', 'Medio', 'Alto']);
+    for (const name of ['Sucursal', 'Preparado por', 'Ordenar por', 'Por página']) expect(labels.some(text => text.startsWith(name))).toBeTrue();
     expect([...f.nativeElement.querySelectorAll('thead th')].map((th: HTMLElement) => th.textContent!.trim())).toContain('SUCURSAL');
     api.complianceQueue.and.returnValue(of(queue([row(1)], 1, { preparers: [facets.preparers[0]!], branches: [facets.branches[0]!] })));
     f = list(); f.detectChanges();
@@ -150,5 +152,20 @@ describe('Revisión de cumplimiento: bandeja y expediente', () => {
     expect(f.nativeElement.querySelector('a.back-link').getAttribute('href')).toBe('/clientes/cumplimiento');
     expect(f.nativeElement.querySelector('a[href="/usuarios"]')).toBeNull();
     expect(api.compliance).toHaveBeenCalledWith(ID);
+  });
+
+  it('ofrece las tres vistas de Usuarios, recuerda la elegida y mantiene las acciones en cada una', () => {
+    localStorage.removeItem('algocredito.compliance-reviews.view');
+    const f = list(); const page = f.componentInstance; f.detectChanges();
+    expect(page.listView).toBe('TABLE');
+    expect(f.nativeElement.querySelector('table.review-table')).not.toBeNull();
+    page.setListView('CARDS'); f.detectChanges();
+    expect(f.nativeElement.querySelectorAll('.review-card').length).toBeGreaterThan(0);
+    expect(f.nativeElement.querySelector('.review-card a.button')).not.toBeNull();
+    page.setListView('COMPACT'); f.detectChanges();
+    expect(f.nativeElement.querySelectorAll('.review-row').length).toBeGreaterThan(0);
+    expect(localStorage.getItem('algocredito.compliance-reviews.view')).toBe('COMPACT');
+    expect(f.nativeElement.querySelector('.view-switch button[aria-pressed="true"]')!.textContent).toContain('Lista');
+    localStorage.removeItem('algocredito.compliance-reviews.view');
   });
 });

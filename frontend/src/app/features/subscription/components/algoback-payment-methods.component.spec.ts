@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { AlgoBackPaymentMethodsComponent } from './algoback-payment-methods.component';
@@ -253,6 +254,74 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(page.state).toBe('expired');expect(remote.addPaymentMethod).not.toHaveBeenCalled();page.close();
   }));
 
+  it('ofrece recuperación dentro del diálogo cuando vence la autorización temporal', fakeAsync(() => {
+    const fixture=mount();const page=fixture.componentInstance;
+    void page.open();flushMicrotasks();tick(600000);fixture.detectChanges();
+    expect(page.state).toBe('expired');
+    const retry=Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(button=>button.textContent?.includes('Verificar nuevamente'));
+    expect(retry).toBeDefined();
+    expect(fixture.nativeElement.textContent).not.toContain('No se completó la verificación');
+    expect(remote.addPaymentMethod).not.toHaveBeenCalled();page.close();
+  }));
+
+  it('ignora un fallo tardío al cerrar y abrir una verificación nueva', fakeAsync(() => {
+    const old=new Subject<typeof session>();api.paymentSession.and.returnValue(old);
+    const page=mount().componentInstance;void page.open();page.close();
+    api.paymentSession.and.returnValue(of(session));void page.open();flushMicrotasks();
+    old.error(new Error('old request failed'));flushMicrotasks();
+    expect(page.error).toBe('');expect(page.state).toBe('list');page.close();
+  }));
+
+  it('un fallo de la ventana anterior no desbloquea ni cancela la petición nueva pendiente', fakeAsync(() => {
+    const old=new Subject<typeof session>(),current=new Subject<typeof session>();
+    api.paymentSession.and.returnValue(old);const page=mount().componentInstance;
+    void page.open();page.close();api.paymentSession.and.returnValue(current);void page.open();
+    old.error(new Error('late failure'));flushMicrotasks();
+    expect(page.busy).toBeTrue();expect(page.error).toBe('');expect(remote.setSession).not.toHaveBeenCalled();
+    current.next(session);current.complete();flushMicrotasks();expect(page.busy).toBeFalse();page.close();
+  }));
+
+  it('descarta una comprobación #21 anterior al cerrar el diálogo', fakeAsync(() => {
+    const late=new Subject<AlgoBackBillingOverview>();api.billing.and.returnValue(late);
+    const page=mount({...billing,updatedContractEnabled:true,paymentMethodActions:{canList:true,canAdd:true,canDelete:false,canMakeDefault:true}}).componentInstance;
+    const states:string[]=[];page.paymentMethodAvailabilityChange.subscribe(value=>states.push(value));
+    void page.open();flushMicrotasks();page.close();
+    late.next({...billing,paymentMethodCheck:{chargeable:true,methodId:31}});late.complete();flushMicrotasks();
+    expect(states).not.toContain('AVAILABLE');
+  }));
+
+  it('recupera con lectura fresca, comparte doble clic y no repite operaciones monetarias', fakeAsync(() => {
+    const page=mount().componentInstance;void page.open();flushMicrotasks();tick(600000);
+    const pending=new Subject<typeof session>();api.paymentSession.and.returnValue(pending);
+    void page.recoverVerification();void page.recoverVerification();
+    expect(api.paymentSession).toHaveBeenCalledTimes(2);
+    pending.next({...session,expiresAt:new Date(Date.now()+600000).toISOString()});pending.complete();flushMicrotasks();
+    expect(page.state).toBe('list');expect(page.error).toBe('');expect(page.busy).toBeFalse();
+    expect(api.paymentSession.calls.mostRecent().args).toEqual(['elegir_tarjeta']);
+    expect(remote.addPaymentMethod).not.toHaveBeenCalled();expect(remote.makeDefault).not.toHaveBeenCalled();
+    expect(remote.deletePaymentMethod).not.toHaveBeenCalled();page.close();
+  }));
+
+  for (const status of [401,403]) it(`no renueva una autorización sensible tras HTTP ${status} de AlgoCrédito`, fakeAsync(() => {
+    api.paymentSession.and.returnValue(throwError(()=>new HttpErrorResponse({status})));
+    const page=mount().componentInstance;void page.open();flushMicrotasks();
+    expect(page.canRecoverVerification).toBeFalse();
+    expect(page.state).toBe(status===401?'auth-required':'error');
+    void page.recoverVerification();flushMicrotasks();expect(api.paymentSession).toHaveBeenCalledTimes(1);
+    expect(remote.listPaymentMethods).not.toHaveBeenCalled();page.close();
+  }));
+
+  it('un DELETE con respuesta perdida se recupera consultando y nunca se repite automáticamente', fakeAsync(() => {
+    remote.listPaymentMethods.and.resolveTo([{id:31,brand:'visa',last4:'0747',isDefault:true,isVerified:true}]);
+    remote.deletePaymentMethod.and.rejectWith(new AlgoBackPaymentApiError('REQUEST_TIMEOUT'));
+    const page=mount({...billing,subscriptionLinked:false}).componentInstance;
+    void page.open();flushMicrotasks();void page.deletePaymentMethod(page.methods[0]!);flushMicrotasks();
+    expect(page.success).toBe('');expect(page.canRecoverVerification).toBeTrue();
+    remote.listPaymentMethods.and.resolveTo([]);void page.recoverVerification();flushMicrotasks();
+    expect(page.methods).toEqual([]);expect(remote.deletePaymentMethod).toHaveBeenCalledTimes(1);page.close();
+  }));
+
   it('doble consulta pendiente comparte una sola recuperación y no repite alta', fakeAsync(() => {
     const page=startConfirmedThreeDs();tick(5000);flushMicrotasks();
     expect(page.state).toBe('pending-confirmation');
@@ -423,7 +492,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
     expect(buttons.some(button => button.textContent?.includes('Eliminar'))).toBeFalse();
     expect(buttons.some(button => button.textContent?.includes('Agregar tarjeta') && !button.disabled)).toBeTrue();
-    expect(fixture.nativeElement.textContent).toContain('La eliminación está protegida');
+    expect(fixture.nativeElement.textContent).toContain('La desvinculación no está habilitada');
     await fixture.componentInstance.deletePaymentMethod(method);
     expect(confirmation.ask).not.toHaveBeenCalled();
     expect(remote.deletePaymentMethod).not.toHaveBeenCalled();
@@ -445,7 +514,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
       title: 'Eliminar método de pago', confirmLabel: 'Eliminar tarjeta', tone: 'danger'
     }));
     expect(api.paymentSession.calls.allArgs()).toEqual([
-      ['elegir_tarjeta'], ['eliminar_tarjeta']
+      ['elegir_tarjeta'], ['eliminar_tarjeta'], ['elegir_tarjeta']
     ]);
     expect(remote.deletePaymentMethod).toHaveBeenCalledOnceWith(77);
     expect(remote.listPaymentMethods).toHaveBeenCalledTimes(2);

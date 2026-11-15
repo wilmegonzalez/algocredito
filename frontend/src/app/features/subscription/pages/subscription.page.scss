@@ -32,7 +32,7 @@
 .plan-price .amount { display: flex; align-items: baseline; }
 .plan-price strong { font: 700 26px var(--font-display); }
 .plan-price span { color: var(--inverse-text-soft); font-size: 12px; margin-left: 5px; }
-.plan-price small { color: var(--inverse-text-soft); white-space: nowrap; font-size: 11.5px; line-height: 1.4; text-align: right; }
+.plan-price small { max-width: 34ch; color: var(--inverse-text-soft); white-space: normal; font-size: 11.5px; line-height: 1.4; text-align: right; }
 .plan-price .price-origin { font-weight: 700; letter-spacing: .04em; }
 
 /*

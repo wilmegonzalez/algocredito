@@ -144,9 +144,9 @@ export async function assertTransferable(client: PoolClient, tenantId: string, o
   if (origin.currency !== destination.currency) {
     fail(422, 'ACCOUNT_TRANSFER_CURRENCY_MISMATCH', 'Las dos cuentas deben estar en la misma moneda.');
   }
-  if (origin.branch_id !== destination.branch_id) {
-    fail(422, 'ACCOUNT_TRANSFER_BRANCH_MISMATCH', 'En esta fase solo se transfiere entre cuentas de la misma sucursal.');
-  }
+  // 193: origen y destino pueden estar en sucursales distintas de la empresa. Quien opera debe ver ambas cuentas (la RLS de
+  // sucursal ya lo decide: una cuenta fuera de su alcance no existe para él). La sucursal de la transferencia es la de origen.
+  //194: titulares distintos reciben bajo las mismas reglas vigentes, también entre sucursales.
   if (!origin.transfers_enabled || !destination.transfers_enabled) {
     fail(409, 'ACCOUNT_TRANSFER_NOT_ENABLED', 'El producto de una de las cuentas no admite transferencias.');
   }
@@ -234,6 +234,7 @@ const transferColumns = `t.id, t.origin_account_id AS "originAccountId", oa.acco
   t.origin_client_id AS "originClientId", oc.first_name AS "originHolderFirstName", oc.last_name AS "originHolderLastName",
   t.destination_client_id AS "destinationClientId", dc.first_name AS "destinationHolderFirstName",
   dc.last_name AS "destinationHolderLastName", t.branch_id AS "branchId", b.name AS "branchName",
+  da.branch_id AS "destinationBranchId", db.name AS "destinationBranchName",
   t.status, CASE WHEN t.status IN ('PENDING','APPROVED') AND t.expires_at <= CURRENT_TIMESTAMP THEN 'EXPIRED'
     ELSE t.status END AS "effectiveStatus",
   t.requires_approval AS "requiresApproval", t.approval_threshold::text AS "approvalThreshold",
@@ -253,6 +254,7 @@ const transferJoins = `FROM customer_account_transfers t
   JOIN clients oc ON oc.tenant_id=t.tenant_id AND oc.id=t.origin_client_id
   JOIN clients dc ON dc.tenant_id=t.tenant_id AND dc.id=t.destination_client_id
   JOIN branches b ON b.tenant_id=t.tenant_id AND b.id=t.branch_id
+  JOIN branches db ON db.tenant_id=t.tenant_id AND db.id=da.branch_id
   LEFT JOIN accounting_journal_entries e ON e.tenant_id=t.tenant_id AND e.id=t.journal_entry_id
   LEFT JOIN customer_account_transfer_vouchers v ON v.tenant_id=t.tenant_id AND v.transfer_id=t.id AND v.document_type='ACCOUNT_TRANSFER'
   LEFT JOIN customer_account_transfer_reversals r ON r.tenant_id=t.tenant_id AND r.transfer_id=t.id
@@ -355,11 +357,11 @@ async function voucherSnapshot(client: PoolClient, input: {
     operator: { name: row.operator },
     origin: { accountNumber: input.origin.account_number, productName: input.origin.product_name,
       holderName: `${input.origin.holder_first_name ?? ''} ${input.origin.holder_last_name ?? ''}`.trim(),
-      ledgerBalanceAfter: row.origin_after },
+      branchName: input.origin.branch_name, ledgerBalanceAfter: row.origin_after },
     destination: { accountNumber: input.destination.account_number, productName: input.destination.product_name,
       // El beneficiario se identifica sin exponer su nombre completo.
       holderName: maskName(input.destination.holder_first_name, input.destination.holder_last_name),
-      ledgerBalanceAfter: row.destination_after },
+      branchName: input.destination.branch_name, ledgerBalanceAfter: row.destination_after },
     amount: input.amount,
     currency: input.origin.currency,
     concept: input.concept,
@@ -745,19 +747,19 @@ export async function transferDestination(req: Request) {
     const origin = await readAccount(client, auth.tenantId, originId);
     const found = await client.query<{ id: string }>('SELECT id FROM customer_accounts WHERE tenant_id=$1 AND upper(account_number)=upper($2)',
       [auth.tenantId, query.accountNumber]);
-    if (!found.rows[0]) fail(404, 'ACCOUNT_TRANSFER_DESTINATION_NOT_FOUND', 'No hay una cuenta con ese número.');
+    if (!found.rows[0]) fail(404, 'ACCOUNT_TRANSFER_DESTINATION_NOT_FOUND', 'No hay una cuenta con ese número en las sucursales que puedes consultar. Si está en otra sucursal, elige «Todas las sucursales» en la barra superior (necesitas acceso a ambas).');
     const destination = await readAccount(client, auth.tenantId, found.rows[0].id);
     const reasons: string[] = [];
     if (destination.id === origin.id) reasons.push('SAME_ACCOUNT');
     if (destination.status !== 'ACTIVE') reasons.push('NOT_ACTIVE');
     if (destination.restriction === 'NO_CREDITS' || destination.restriction === 'TOTAL') reasons.push('RESTRICTED');
     if (destination.currency !== origin.currency) reasons.push('CURRENCY');
-    if (destination.branch_id !== origin.branch_id) reasons.push('BRANCH');
     if (!destination.transfers_enabled) reasons.push('PRODUCT');
     if (!destination.holder_client_id || !await holderIdentified(client, auth.tenantId, destination.holder_client_id)) reasons.push('HOLDER');
     return {
       accountId: destination.id, accountNumber: destination.account_number, productName: destination.product_name,
-      currency: destination.currency, branchName: destination.branch_name, status: destination.status,
+      currency: destination.currency, branchId: destination.branch_id, branchName: destination.branch_name,
+      sameBranch: destination.branch_id === origin.branch_id, status: destination.status,
       holderName: maskName(destination.holder_first_name, destination.holder_last_name),
       sameHolder: destination.holder_client_id !== null && destination.holder_client_id === origin.holder_client_id,
       eligible: reasons.length === 0, reasons

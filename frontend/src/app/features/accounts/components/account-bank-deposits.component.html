@@ -147,6 +147,7 @@
                   <td>{{ item.voucherNumber || '—' }}@if (item.reversalVoucherNumber) { <small>{{ item.reversalVoucherNumber }}</small> }</td>
                   <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
                   <td class="actions">
+                    <app-bank-evidence targetType="DEPOSIT" [targetId]="item.id" />
                     @if (item.capabilities.canConfirm) {
                       <button type="button" class="button secondary small" [disabled]="busy" (click)="confirm(item)" data-testid="bank-deposit-confirm">Confirmar en el banco</button>
                     }

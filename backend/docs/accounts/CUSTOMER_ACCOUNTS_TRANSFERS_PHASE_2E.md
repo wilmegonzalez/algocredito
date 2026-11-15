@@ -178,3 +178,43 @@ referencia cuentas.
 
 Resultados y comandos en `docs/TESTING.md` (sección 169) y
 `deployment/reports/accounts-phase2e-transfers-2026-10-20.md`.
+
+## 12. Transferencias entre sucursales (2026-11-14, migración 193)
+
+Autorizado por el propietario como cambio puntual de las guardas protegidas de 169; el resto del contrato 2E no cambia.
+
+- **Reglas**: misma empresa y moneda; **entre sucursales, solo cuentas del mismo titular** (la misma sucursal conserva las reglas de 2E, que permiten otros titulares de la empresa); cuentas activas, restricciones, producto con transferencias, límites, umbral con reserva y aprobación de otra persona, idempotencia y reverso como siempre. Sin transferencias entre empresas, a terceros, conversión de moneda ni comisiones nuevas.
+- **Contabilidad** (sin cuentas puente, como los traspasos de bóveda, ACC-INV-023): `Dr` pasivo de depósitos en la sucursal de la cuenta de origen y `Cr` en la de destino; el balance de una sucursal sola muestra su posición entre sucursales y el de la empresa cuadra. El reverso es el asiento inverso canónico, con las mismas sucursales.
+- **Qué cambia en la base (193)**: `customer_account_transfer_guard_169` deja de exigir que el destino sea de la sucursal de la transferencia (que sigue siendo la de origen) y exige el mismo titular si las sucursales difieren (`ACCOUNT_TRANSFER_BRANCH_HOLDER_MISMATCH`); `customer_account_transfer_complete_169` exige el débito en la sucursal de origen y el crédito en la de la cuenta de destino. Sin tablas ni columnas nuevas: la sucursal de destino es la de su cuenta.
+- **Autorización entre sucursales**: sin permiso nuevo. Quien registra y quien decide deben ver ambas cuentas (RLS de sucursal); la búsqueda del destino por número no revela cuentas fuera de ese alcance (404 con indicación de elegir «Todas las sucursales») y muestra el titular enmascarado. Un aprobador sin acceso a la otra sucursal no ve la solicitud. Cartera asignada: el mismo titular implica la misma cartera.
+- **API**: la transferencia añade `destinationBranchId`/`destinationBranchName`; la búsqueda de destino, `branchId` y `sameBranch` (motivo `BRANCH_HOLDER` en lugar de `BRANCH`); los comprobantes nuevos incluyen `branchName` de origen y destino (los emitidos no cambian).
+- **Reportes y Panel**: TRANSFER_IN/OUT nunca son captación ni retiro; con todas las sucursales se compensan y filtrando una sucursal el puente muestra su posición de transferencias.
+- **Pruebas**: `postgres-customer-accounts-transfers.test.ts` (20, 20b–20d), `upgrade-192-193-branch-transfers.test.sh`, `e2e/accounts-report/branch-transfer.e2e.ts`.
+- **Límites**: el titular único es una restricción inicial; no hay cuentas interoficinas; los cierres por sucursal muestran la posición entre sucursales.
+
+
+## 13. Distintos titulares entre sucursales (2026-11-14, migración194)
+
+Extensión expresamente solicitada por el propietario: se completa la combinación
+que faltaba, sin reconstruir los dos escenarios anteriores. Las transferencias
+entre distintos titulares conservan las mismas reglas dentro y entre sucursales.
+
+-194 solo sustituye customer_account_transfer_guard_169 para retirar la condición
+  de titular único entre sucursales. Conserva el resto del cuerpo193. La función
+  de completitud/contabilización193 permanece idéntica; no hay tablas/columnas nuevas.
+- Servicio y búsqueda exacta dejan de rechazar esa misma combinación. Se mantienen
+  titular vigente/identificado de cada cuenta, misma empresa/moneda, productos,
+  estado, restricciones, saldo disponible, reservas, límites y aprobación independiente.
+- El número se busca dentro del alcance existente. Se muestra nombre enmascarado,
+  cuenta, moneda y sucursal, con «otro titular» y «Otra sucursal» cuando corresponde.
+  No hay listado ni registro de beneficiarios nuevo. Antes del efecto se revalidan
+  titulares/estados mediante el motor y guardas existentes, también al aprobar.
+- Se conserva RLS sobre ambas sucursales, cartera del origen y comprobantes desde
+  cada cuenta según permisos; no se amplía el alcance por buscar otro titular.
+- Se reutilizan bloqueo ordenado, idempotencia, reserva y reverso. Un solo evento,
+  dos movimientos: débito del pasivo en sucursal de origen/crédito en destino,
+  sin cuentas puente ni fondos externos. Panel/reportes no lo suman a captación/retiro.
+- Fuente/baseline194;193 y anteriores inmutables.194 no aplicada a bases persistentes.
+  Admin no se modifica: su certificación194 será necesaria para liberación conjunta.
+
+[Evidencia, pruebas y límites](../../../deployment/reports/holder-branch-transfers-194-2026-11-14.md).

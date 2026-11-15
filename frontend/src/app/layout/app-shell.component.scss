@@ -118,9 +118,17 @@
     .context-part { display: grid; gap: 3px; min-width: 0; overflow: hidden; flex: 0 1 auto; line-height: 1.1; }
     .context-part small { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-neutral-soft); font-size: 9px; font-weight: 800; letter-spacing: .08em; line-height: 1; text-transform: uppercase; white-space: nowrap; }
     .context-part strong { color: var(--text-neutral-strong); font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .branch-picker { display: grid; flex: 0 1 230px; gap: 4px; min-width: 170px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-neutral-surface); }
-    .branch-picker > span { color: var(--text-neutral-soft); font-size: 9px; font-weight: 800; letter-spacing: .12em; line-height: 1; }
-    .branch-picker select { width: 100%; min-width: 0; border: 0; outline: 0; background: var(--bg-neutral-surface); color: var(--text-neutral-strong); font: 700 12px var(--font-body); cursor: pointer; text-overflow: ellipsis; white-space: nowrap; }
+    /* Una sola píldora: sucursal (selector) | fecha operativa. El select nativo sigue siendo la fuente de verdad. */
+    .context-chip { transition: border-color .15s, background-color .15s; }
+    .context-chip:has(select:hover) { border-color: var(--border-accent-soft); }
+    .context-chip:focus-within { border-color: var(--text-accent-strong); box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-accent-strong) 28%, transparent); }
+    /* Con selector el chip conserva su ancho: la búsqueda cede espacio, no el selector de sucursal. */
+    .context-chip.with-picker { flex: 0 0 auto; }
+    .context-chip .chip-divider { flex: 0 0 1px; align-self: stretch; margin: 9px 2px; background: var(--border); }
+    .context-chip .branch-picker { flex: 1 1 auto; min-width: 150px; max-width: 230px; cursor: pointer; }
+    .context-chip .branch-picker .picker-field { position: relative; display: flex; align-items: center; min-width: 0; }
+    .context-chip .branch-picker select { appearance: none; -webkit-appearance: none; width: 100%; min-width: 0; min-height: 0; padding: 0 18px 0 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; outline: 0; background: transparent; color: var(--text-neutral-strong); font: 700 12px var(--font-body); line-height: 1.1; cursor: pointer; text-overflow: ellipsis; white-space: nowrap; }
+    .context-chip .branch-picker .picker-field lucide-icon { position: absolute; right: 0; color: var(--text-neutral-soft); pointer-events: none; }
     .read-only-banner { min-height: 54px; display: flex; align-items: center; gap: 11px; padding: 9px 32px; border-bottom: 1px solid var(--border-warning-soft); background: var(--bg-warning-subtle); color: var(--text-warning-strong); }
     .read-only-banner > span { width: 31px; height: 31px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 9px; background: var(--bg-warning-border); }
     .read-only-banner > div { display: grid; gap: 2px; min-width: 0; flex: 1; }
@@ -159,18 +167,20 @@
        * búsqueda y se cortaba por la derecha. El mismo contexto ya se muestra
        * en el menú lateral, que en este ancho se abre con el botón de menú.
        */
-      .context-chip { display: none; }
+      .context-chip:not(.with-picker) { display: none; }
+      .context-chip.with-picker > lucide-icon:last-of-type, .context-chip.with-picker .chip-divider, .context-chip.with-picker .context-part:not(.branch-picker) { display: none; }
       .side-context { display: flex; }
       .topbar app-global-search { flex-basis: min(52vw, 390px); min-width: 0; }
     }
     @media (max-width: 520px) {
       .topbar app-global-search { flex: 1 1 0; min-width: 0; }
-      .context-chip { display: none; }
+      .context-chip:not(.with-picker) { display: none; }
+      .context-chip.with-picker > lucide-icon:last-of-type, .context-chip.with-picker .chip-divider, .context-chip.with-picker .context-part:not(.branch-picker) { display: none; }
       .side-context { display: flex; }
       .topbar { gap: 8px; padding-inline: 12px; }
       .top-actions { gap: 6px; }
-      .branch-picker { min-width:0; max-width:145px; }
-      .branch-picker select { max-width:125px; }
+      .context-chip .branch-picker { min-width: 0; max-width: 130px; }
+      .context-chip { padding-inline: 10px; }
     }
 
 /* Conmutador de tema: mismo peso visual que la campana, sin pedir atención. */

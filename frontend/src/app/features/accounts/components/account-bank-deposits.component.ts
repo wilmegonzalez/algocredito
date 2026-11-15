@@ -1,3 +1,4 @@
+import {BankEvidenceComponent} from '../../documents/components/bank-evidence.component';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, inject, Input, OnChanges, Output
@@ -37,7 +38,7 @@ const AMOUNT = /^\d{1,16}(\.\d{1,2})?$/;
   selector: 'app-account-bank-deposits',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, IconComponent, StatusBadgeComponent],
+  imports: [CommonModule, FormsModule,BankEvidenceComponent, IconComponent, StatusBadgeComponent],
   templateUrl: './account-bank-deposits.component.html',
   styleUrl: './account-bank-deposits.component.scss'
 })

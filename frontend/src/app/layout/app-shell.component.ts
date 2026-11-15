@@ -79,7 +79,7 @@ export class AppShellComponent implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   readonly icons = {
     Landmark, Menu, X, Bell, ReceiptText,
-    ShieldCheck, Building2, UserRound, Clock3, MapPinned, Lock, Sun, Moon, ChevronDown, Star, CalendarDays
+    ShieldCheck, Building2, UserRound, Clock3, MapPinned, Lock, Sun, Moon, ChevronDown, Star, CalendarDays, Store
   };
   /*
    * La navegación agrupada por lo que hace la persona, no por dónde vive
@@ -527,6 +527,9 @@ export class AppShellComponent implements OnInit {
     const key = this.screenKey(match);
     this.recents.visit({ kind: 'SCREEN', id: key, label: match.label, route: key });
   }
+
+  /** Con varias sucursales, el selector vive dentro del mismo chip que la fecha operativa. */
+  get hasBranchPicker(): boolean { return !!this.branchContext && this.branchContext.branches.length > 1; }
 
   /** Línea compacta de contexto para la barra: sucursal · fecha · caja · cajero. */
   /** Texto completo del contexto: el chip recorta los valores cuando falta ancho (2H-08). */

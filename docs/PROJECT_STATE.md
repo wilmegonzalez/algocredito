@@ -1,5 +1,99 @@
 # Estado actual — AlgoCrédito
 
+## Desvinculación con cancelación programada —2026-11-15
+
+**NO-GO; funcionalidad pendiente.** Diseño e implementación local autorizados bajo
+acceso al código de AlgoBack y sin alterar contratos financieros. No se localizó ese
+servidor en los proyectos identificados; no se quitó la guarda de AlgoCrédito.
+Se entregó especificación OpenAPI de #12/#22 y aceptación27escenarios/39variantes para
+alcance empresa/usuario/sesión/tarjeta, obligaciones, concurrencia, revocación e idempotencia.
+Artefactos estructuralmente verificados; **pruebas del proveedor NOT RUN**, sin simulación
+de garantías existentes. Evidencia anterior PG14/backend4/cliente10 se conserva sin repetir.
+Recuperación/UI intactas, producto1.5.4/schema194 conservados. El bloqueo es acceso al
+servidor y verificación real, no volver a solicitar la autorización ya concedida.
+[Contrato, aceptación y límites](../backend/docs/integrations/payment-method-detachment-contract-2026-11-15.md).
+
+## Métodos de pago: recuperación de verificación —2026-11-14
+
+**GO técnico local de recuperación/presentación; NO-GO del objetivo completo.**
+TTL de AlgoBack conserva «Verificar nuevamente», lectura fresca sin replay y descarte de
+respuestas tardías; auth principal vencida vuelve al acceso existente. Precio contratado,
+catálogo, acceso pagado y Billing backend intactos. La desvinculación con cancelación
+programada permanece protegida: la autorización era condicional a garantías remotas que
+el contrato vigente no acredita exhaustivamente. Sin migraciones/versiones/build productivo.
+Frontend1851/1851+verify,backend122/122,PG Billing101/101;Chromium9,Firefox9,WebKit móvil44PASS.
+[Contrato, evidencia y límite pendiente](../backend/docs/integrations/payment-method-recovery-2026-11-14.md).
+
+## Upgrade de la base local a194 —2026-11-14
+
+**APLICADO con autorización expresa del propietario.** Base local `algocredito` en
+localhost:5432,186→194, ocho upgrades oficiales mediante `database/migrate-local.sh`
+con rol migrador. Preflight/verify de cada versión y SHA-256187–194 PASS; ledger
+previo hasta186 idéntico, sin huecos ni pendientes. SQL/baselines fuente intactos.
+API detenido durante el cambio, privilegios oficiales runtime actualizados y lectura
+de respaldo para tablas nuevas; reiniciado y `/api/health/readiness` HTTP200/ready.
+Sin producción, cambios de versión, commit/push/deploy ni migraciones de Admin.
+
+Respaldo privado previo: dump completo186 con rol backup/BYPASSRLS, SHA-256 y catálogo
+pg_restore verificados, esquema/ACL, roles sin contraseñas y ledger. No se realizó
+restore completo en este mantenimiento. Evidencia/recuperación (0700/0600):
+`~/Library/Application Support/AlgoCredito/local-upgrade-194/20261115T015132Z/`.
+Readiness usa `/api/health/readiness`; la sonda inicial a `/api/health/ready` era una
+ruta inexistente, no un fallo de arranque. Las advertencias previas de compatibilidad
+Admin194 siguen vigentes; esta tarea solo actualiza la base principal local.
+
+
+## Transferencias entre distintos titulares y sucursales —2026-11-14
+
+**GO técnico local del módulo; no productivo ni conjunto.** Se completa la combinación
+faltante mediante el motor existente: misma institución/moneda, titulares identificados,
+ambas sucursales accesibles, reservas, límites, aprobación independiente y reversos
+vigentes. Guarda nueva194 retira solo titular único entre sucursales; contabilización193
+idéntica. Fuente/baseline194, no aplicada a persistente;193 y anteriores intactas.
+PG completo1651PASS/0FAIL/10SKIP, focal transferencias27/27, reportes runtime22/22;
+backend1177PASS/249SKIP;frontend verify+1837/1837;Chromium/WebKit12/12;298 tablas
+intactas en upgrade/restore;54 rutas baseline e historia/fresh/emptyPASS. Versión1.5.4
+conservada. Admin no modificado y requiere certificación194 separada.
+[Evidencias y omisiones](../deployment/reports/holder-branch-transfers-194-2026-11-14.md).
+
+## Evidencias bancarias opcionales192 —2026-11-13
+
+**GO técnico local del módulo; no GO de liberación conjunta/productiva.** Evidencias
+para transferencias/cheques189, importaciones190 y conciliaciones, desde la operación
+y su revisión; reutiliza archivos privados/ClamAV, visor, auditoría, permisos y UI.
+Adjuntar/archivar no confirma ni cambia dinero/historia. Fuente/baseline192, sin aplicar
+a persistente;191 y anteriores intactos. PostgreSQL1644PASS/0FAIL/8SKIP, focal11PASS/
+1SKIP, backend1177PASS, frontend1821/1821+verify; Chromium/WebKit6/6. Upgrade191→192/
+restore con297 tablas anteriores intactas;52 rutas baseline, fresh/empty/historia/
+matrizPASS. Versión1.5.4 conservada; Admin requiere certificación192 separada.
+[Contrato, pruebas y límites](../backend/docs/accounts/BANK_OPERATION_DOCUMENTS.md).
+
+## Transferencias entre sucursales —2026-11-14
+
+**GO técnico local; NO-GO productivo.** Autorización expresa del propietario sobre las guardas de transferencias (Financial Core). Una
+transferencia puede ir entre cuentas de **distintas sucursales de la misma empresa**, inicialmente solo entre cuentas del **mismo titular**,
+misma moneda y con todas las reglas de 2E (fondos, restricciones, límites, umbral y aprobación independiente, reserva, idempotencia,
+reverso). Asiento sin cuentas puente (ACC-INV-023): débito del pasivo de depósitos en la sucursal de la cuenta de origen y crédito en la
+de destino. Quien opera (y quien aprueba) debe ver ambas cuentas: la RLS de sucursal decide; una cuenta fuera de su alcance no existe para
+él. Nueva migración **193** (`customer_account_branch_transfers`) que solo reemplaza dos guardas de 169 y añade la del mismo titular
+entre sucursales; sin tablas ni columnas nuevas; 169–192 intactas. Fuente/baseline/`EXPECTED_SCHEMA_VERSION` **193**; **193 no aplicada a
+bases persistentes; Admin no se modifica y su compatibilidad con 193 queda pendiente de certificación.** El Panel y los reportes no cuentan
+la transferencia como captación ni retiro. Cierre de integración: el fallo de `bank-statement.e2e.ts` no era del producto (sin
+`BANK_STATEMENT_E2E=1` el revisor carece de `accounting.view`; con su configuración pasa 3/3 y la configuración de reportes ya no lo recoge).
+[Contrato, reglas y límites](../backend/docs/accounts/CUSTOMER_ACCOUNTS_TRANSFERS_PHASE_2E.md#12-transferencias-entre-sucursales-2026-11-14). Sin commit/push/build/deploy.
+
+## Panel de Cuentas de ahorro —2026-11-13
+
+**GO técnico local de presentación y lectura; NO-GO productivo.** Pestaña «Panel» dentro de `/cuentas` (permiso
+`accounts.view`), independiente del inicio de la aplicación, que no cambia. `GET /accounts/dashboard` agrega todo en
+PostgreSQL sobre el subledger: saldo a la fecha de corte frente a movimientos del período, depósitos (efectivo,
+transferencia bancaria y cheque), retiros, captación neta, reversos aparte, transferencias internas fuera de la
+captación, intereses acreditados (con devengados pendientes aparte), comisiones cobradas, cuentas activas, inactivas y
+próximas, aperturas, distribución por producto y sucursal y puente exacto del saldo. Una moneda por bloque; alcance por
+RLS, sucursal y cartera. Solo consulta: sin migración, schema, Financial Core ni Admin. Los conteos de estado son el
+estado actual, no una reconstrucción histórica. PostgreSQL del panel 5/5 con rol runtime (incluye 40 000 movimientos),
+frontend de cuentas 243/243 y E2E real. [Contrato y límites](../backend/docs/accounts/CUSTOMER_ACCOUNTS_STATE_AND_BALANCE_REPORT_2026-11-09.md). Sin commit/push/build/deploy.
+
 ## Reintento manual de débitos fallidos191 —2026-11-13
 
 **GO técnico local del módulo; NO-GO de liberación conjunta/productiva.**
@@ -2679,7 +2773,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-11-13**
+**Última actualización: 2026-11-15**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -3517,7 +3611,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.4**.
+- Producto / objetivo estable: **1.5.5**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

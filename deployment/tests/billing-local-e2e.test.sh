@@ -5,6 +5,10 @@ set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=../scripts/lib/migration-policy.sh
 source "$ROOT/deployment/scripts/lib/migration-policy.sh"
+case "${BILLING_CARD_DELETION_GUARDS_ONLY:-0}" in
+  0|1) ;;
+  *) echo 'BILLING_CARD_DELETION_GUARDS_ONLY debe ser 0 o 1.'; exit 1 ;;
+esac
 WORK="$(mktemp -d /tmp/algocredito-billing-e2e.XXXXXX)"
 chmod 700 "$WORK"
 PORT="$((58000 + RANDOM % 1000))"
@@ -35,16 +39,30 @@ pg_restore --exit-on-error --dbname="$DB_URL" "$ROOT/database/$ARTIFACT"
 psql "$DB_URL" -X -v ON_ERROR_STOP=1 -q -c 'CREATE ROLE billing_e2e_runtime LOGIN NOSUPERUSER NOBYPASSRLS'
 psql "$DB_URL" -X -v ON_ERROR_STOP=1 -q -v app_role=billing_e2e_runtime \
   -f "$ROOT/deployment/scripts/lib/runtime-privileges.sql" >/dev/null
-openssl req -x509 -newkey rsa:2048 -nodes -keyout "$WORK/key.pem" -out "$WORK/cert.pem" \
-  -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' >/dev/null 2>&1
+BILLING_TESTS=(test/postgres-billing-matrix.test.ts test/postgres-billing-recovery.test.ts test/postgres-billing-updated-contract.test.ts test/postgres-billing-terminal-recovery.test.ts)
+if [[ "${BILLING_CARD_DELETION_GUARDS_ONLY:-0}" == 1 ]]; then
+  BILLING_TESTS=(test/postgres-billing-card-deletion-guard.test.ts)
+fi
 (
   cd "$ROOT/backend"
   DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test APP_TEST_DISPOSABLE_DATABASE=1 RUN_POSTGRES_TESTS=1 \
     DATABASE_URL="postgresql://billing_e2e_runtime@127.0.0.1:$PORT/billing_e2e_test" \
     JWT_SECRET='billing-e2e-ephemeral-signing-only-never-production-0001' \
-    node --import tsx --test --test-concurrency=1 test/postgres-billing-matrix.test.ts test/postgres-billing-recovery.test.ts test/postgres-billing-updated-contract.test.ts test/postgres-billing-terminal-recovery.test.ts
+    node --import tsx --test --test-concurrency=1 "${BILLING_TESTS[@]}"
 )
-(cd "$ROOT/frontend" && npm run build -- --configuration production > "$WORK/build.log" 2>&1) || { tail -n 30 "$WORK/build.log"; exit 1; }
+if [[ "${BILLING_CARD_DELETION_GUARDS_ONLY:-0}" == 1 ]]; then
+  echo 'Card deletion guards: PASS; solo PostgreSQL desechable, sin build ni baterías de recuperación.'
+  exit 0
+fi
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$WORK/key.pem" -out "$WORK/cert.pem" \
+  -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' >/dev/null 2>&1
+if [[ "${BILLING_E2E_DEVELOPMENT:-0}" == 1 ]]; then
+  # No release artefact or build-info mutation: serve a temporary development build.
+  export BILLING_E2E_FRONTEND_DIR="$WORK/frontend/browser"
+  (cd "$ROOT/frontend" && npx ng build --configuration development --output-path "$WORK/frontend" > "$WORK/build.log" 2>&1) || { tail -n 30 "$WORK/build.log"; exit 1; }
+else
+  (cd "$ROOT/frontend" && npm run build -- --configuration production > "$WORK/build.log" 2>&1) || { tail -n 30 "$WORK/build.log"; exit 1; }
+fi
 (
   cd "$ROOT/backend"
   exec env DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test APP_TEST_DISPOSABLE_DATABASE=1 \

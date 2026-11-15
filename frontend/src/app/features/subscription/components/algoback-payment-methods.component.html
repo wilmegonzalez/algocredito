@@ -26,7 +26,7 @@
 
 @if (modalOpen) {
   <div class="payment-backdrop" role="dialog" aria-modal="true" aria-labelledby="payment-title">
-    <section class="payment-modal" [class.is-progress]="state === 'method' || state === 'processing' || state === 'verified-syncing'" [class.is-outcome]="state === 'approved' || state === 'pending-confirmation' || state === 'rejected' || state === 'expired' || state === 'error'">
+    <section class="payment-modal" [class.is-progress]="state === 'method' || state === 'processing' || state === 'verified-syncing'" [class.is-outcome]="state === 'approved' || state === 'pending-confirmation' || state === 'rejected' || state === 'expired' || state === 'error' || state === 'auth-required'">
       <header>
         <div>
           <h2 id="payment-title">Métodos de pago</h2>
@@ -37,9 +37,9 @@
         </button>
       </header>
 
-      <div class="modal-body" [class.is-verifying]="state === 'challenge'" [class.is-outcome]="state === 'approved' || state === 'pending-confirmation' || state === 'rejected' || state === 'expired' || state === 'error'">
+      <div class="modal-body" [class.is-verifying]="state === 'challenge'" [class.is-outcome]="state === 'approved' || state === 'pending-confirmation' || state === 'rejected' || state === 'expired' || state === 'error' || state === 'auth-required'">
         @if (error) { <p class="payment-error" role="alert">{{ error }}</p> }
-        @if (!canDeleteCard && methods.length) { <p class="muted" role="status">La eliminación está protegida hasta confirmar las obligaciones de cada tarjeta.</p> }
+        @if (!canDeleteCard && methods.length && state === 'list') { <p class="muted" role="status">{{ deletionRestrictionMessage }}</p> }
         @if (success) { <p class="payment-success" role="status">{{ success }}</p> }
         @if (deleteBlockedByUse && state === 'list' && !busy) {
           <button class="button secondary" type="button" (click)="showAddForm()">Agregar otra tarjeta</button>
@@ -152,12 +152,22 @@
             <p>{{ canContinueToPlans && !billing.subscriptionLinked ? 'Continúa para elegir el plan que necesitas.' : 'Tu lista de métodos de pago ya está actualizada.' }}</p>
           </div>
         }
-        @if (state === 'rejected' || state === 'expired' || state === 'error') {
-          <div class="terminal"><strong>No se completó la verificación</strong></div>
+        @if (state === 'expired') {
+          <div class="terminal" role="status"><strong>La verificación ha expirado</strong>
+            <p>Verifica nuevamente para consultar tus tarjetas. No se repetirá ninguna operación anterior.</p></div>
+        }
+        @if (state === 'rejected') {
+          <div class="terminal"><strong>Verificación rechazada</strong></div>
+        }
+        @if (state === 'error') {
+          <p class="muted">Consulta nuevamente los métodos registrados antes de repetir una operación.</p>
         }
       </div>
 
       <footer>
+        @if (canRecoverVerification) {
+          <button type="button" class="button primary" [disabled]="busy" (click)="recoverVerification()">Verificar nuevamente</button>
+        }
         @if (state === 'approved') {
           @if (canContinueToPlans && !billing.subscriptionLinked) {
             <button type="button" class="button secondary" (click)="close()">Listo</button>

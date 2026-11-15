@@ -1,0 +1,18 @@
+{
+  "date": "2026-11-14",
+  "target": 194,
+  "executed": [
+    "upgrade-001-current.test.sh",
+    "fresh-install.test.sh",
+    "migrate-empty-database.test.sh",
+    "upgrade-193-194-holder-branch-transfers.test.sh"
+  ],
+  "history1": "PASS",
+  "history2": "PASS",
+  "freshInstall": "PASS",
+  "baselineMatrixRoutes": 54,
+  "upgrade193_194": "PASS",
+  "historicalTablesUnchanged": 298,
+  "restore": "PASS",
+  "productBuilds": "NOT EXECUTED"
+}

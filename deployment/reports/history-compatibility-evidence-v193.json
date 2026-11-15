@@ -1,0 +1,16 @@
+{
+  "date": "2026-11-14",
+  "target": 193,
+  "executed": [
+    "upgrade-001-current.test.sh",
+    "migration-matrix.test.sh",
+    "fresh-install.test.sh",
+    "migrate-empty-database.test.sh",
+    "upgrade-192-193-branch-transfers.test.sh"
+  ],
+  "history1": "PASS",
+  "history2": "PASS",
+  "restore": "PASS",
+  "oldTablesUnchanged": 298,
+  "logs": "artifacts/branch-transfers193/"
+}

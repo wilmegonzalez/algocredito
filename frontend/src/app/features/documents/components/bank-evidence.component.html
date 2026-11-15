@@ -1,0 +1,22 @@
+<button type="button" class="button secondary small" (click)="show($event)" data-testid="bank-evidence-open">Documentos</button>
+@if(open){
+ <div class="modal-backdrop"><section class="modal bank-evidence-dialog" role="dialog" aria-modal="true" aria-label="Evidencias bancarias" data-testid="bank-evidence-dialog">
+ <header class="modal-header"><div><h2>Evidencias bancarias</h2><p>Adjuntar documentos no confirma ni acredita fondos.</p></div><button class="close-button button secondary" type="button" [disabled]="busy" (click)="close()" aria-label="Cerrar documentos">Cerrar</button></header>
+ <div class="evidence-body">
+ @if(error){<p class="notice error" role="alert">{{error}}</p>}
+ @if(message){<p role="status">{{message}}</p>}
+ @if(loading){<p role="status">Consultando documentos…</p>}@else{
+ @if(canUpload){<form (ngSubmit)="upload()" class="evidence-form" aria-label="Adjuntar evidencia bancaria">
+ <label>Título<input name="evidenceTitle" [(ngModel)]="title" (ngModelChange)="changed()" maxlength="180" required [disabled]="busy" /></label>
+ <label>Tipo de evidencia<select name="evidencePurpose" [(ngModel)]="purpose" (ngModelChange)="changed()" [disabled]="busy">@for(p of purposes | keyvalue;track p.key){<option [value]="p.key">{{p.value}}</option>}</select></label>
+ <label>Documento (PDF, PNG o JPEG)<input name="evidenceFile" type="file" accept="application/pdf,image/png,image/jpeg" (change)="choose($event)" [disabled]="busy" /></label>
+ <button class="button primary" type="submit" [disabled]="busy||!file||title.trim().length<3">{{busy?'Procesando…':'Adjuntar documento'}}</button>
+ </form>}
+ @if(!error&&!items.length){<p>No hay evidencias adjuntas.</p>}
+ <ul class="evidence-list">@for(doc of items;track doc.id){<li><div><strong>{{doc.title}}</strong><p>{{purposes[doc.purpose]}} · {{doc.fileName}}</p><p>Adjuntó {{doc.uploaderName}} · {{doc.createdAt | date:'dd/MM/yyyy HH:mm'}}. Estado de la operación al adjuntar: {{doc.operationStatusAtUpload==='IMPORTED'?'Extracto importado':doc.operationStatusAtUpload==='CREDITED'?'Depósito acreditado':doc.operationStatusAtUpload==='RECEIVED'?'En tránsito':doc.operationStatusAtUpload==='RECONCILED'?'Conciliada':doc.operationStatusAtUpload==='OPEN'?'Abierta':doc.operationStatusAtUpload==='REJECTED'?'Rechazado':doc.operationStatusAtUpload==='RETURNED'?'Devuelto':'Registro anterior'}}.</p>
+ @if(doc.archivedAt){<p>Archivado {{doc.archivedAt | date:'dd/MM/yyyy HH:mm'}} · {{doc.archiveReason}}</p>}</div>
+ <div class="evidence-actions"><button class="button secondary small" type="button" [disabled]="busy" (click)="view(doc)">Visualizar</button><button class="button secondary small" type="button" [disabled]="busy" (click)="view(doc,true)">Descargar</button>
+ @if(doc.canArchive){<button class="button ghost small" type="button" [disabled]="busy" (click)="archive(doc)">Archivar</button>}</div></li>}</ul>
+ }
+ </div></section></div>
+}

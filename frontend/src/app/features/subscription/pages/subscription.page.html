@@ -62,8 +62,8 @@
           } @else if (subscription.status === 'TRIALING') {
             <div class="amount"><strong>Gratis</strong></div>
           } @else if (algoBackBilling?.subscriptionLinked) {
-            <div class="amount"><strong>{{ historicalSubscription ? 'Suscripción anterior' : 'Facturación del plan' }}</strong></div>
-            <small>Consulta el importe informado y las condiciones de tu contratación.</small>
+            <div class="amount"><strong>{{ historicalSubscription ? 'Suscripción anterior' : 'Condiciones contratadas' }}</strong></div>
+            <small>Importes de tu contrato; el catálogo se muestra en los planes disponibles.</small>
           } @else if (subscription.priceMonthly > 0) {
             <div class="amount"><strong>{{ money(subscription.priceMonthly) }}</strong><span>/ mes</span></div>
             @if (subscription.priceYearly) { <small>o {{ money(subscription.priceYearly) }} al año</small> }

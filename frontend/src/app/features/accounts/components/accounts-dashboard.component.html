@@ -1,0 +1,274 @@
+<section class="surface dash" aria-labelledby="dash-title">
+  <div class="surface-header">
+    <div>
+      <h2 id="dash-title">Panel de cuentas de ahorro</h2>
+      <p>Saldos a la fecha de corte y movimientos acumulados del período. Solo confirmados: lo pendiente se muestra aparte.</p>
+    </div>
+  </div>
+
+  <form class="dash-filters surface-body" (ngSubmit)="load()" aria-label="Filtros del panel">
+    <div class="presets segmented-control" role="group" aria-label="Períodos rápidos">
+      @for (preset of presets; track preset.value) {
+        <button type="button" [attr.aria-pressed]="activePreset === preset.value" [class.active]="activePreset === preset.value" (click)="applyPreset(preset.value)">{{ preset.label }}</button>
+      }
+    </div>
+    <label>Desde
+      <input type="date" name="from" [(ngModel)]="filters.from" required data-testid="dash-from" />
+    </label>
+    <label>Hasta (corte)
+      <input type="date" name="to" [(ngModel)]="filters.to" required data-testid="dash-to" />
+    </label>
+    <label class="wide">Producto
+      <select name="productId" [(ngModel)]="filters.productId" data-testid="dash-product">
+        <option value="">Todos</option>
+        @for (product of products; track product.id) { <option [value]="product.id">{{ product.name }} ({{ product.code }})</option> }
+      </select>
+    </label>
+    @if (branchOptions.length > 1) {
+      <label>Sucursal
+        <select name="branchId" [(ngModel)]="filters.branchId" data-testid="dash-branch">
+          <option value="">Todas</option>
+          @for (branch of branchOptions; track branch.id) { <option [value]="branch.id">{{ branch.name }}</option> }
+        </select>
+      </label>
+    }
+    @if (currencyOptions.length > 1) {
+      <label>Moneda
+        <select name="currency" [(ngModel)]="filters.currency" data-testid="dash-currency">
+          <option value="">Todas</option>
+          @for (currency of currencyOptions; track currency) { <option [value]="currency">{{ currency }}</option> }
+        </select>
+      </label>
+    }
+    <button class="button primary" type="submit" [disabled]="loading || periodInvalid" data-testid="dash-apply">{{ loading ? 'Consultando…' : 'Actualizar' }}</button>
+  </form>
+
+  @if (error) {
+    <div class="load-error" role="alert"><span>{{ error }}</span><button class="button secondary" type="button" (click)="load()" [disabled]="loading">Reintentar</button></div>
+  }
+
+  @if (loading && !data) {
+    <div class="dash-body" role="status" aria-label="Consultando el panel">
+      <div class="kpis">@for (_ of [1,2,3,4,5,6,7,8]; track _) { <div class="skeleton kpi-skeleton"></div> }</div>
+      <div class="skeleton" style="height: 240px"></div>
+    </div>
+  } @else if (data && empty) {
+    <div class="dash-empty" data-testid="dash-empty">
+      <strong>No hay cuentas de ahorro en este alcance</strong>
+      <p>Ajusta el producto, la sucursal o la moneda. Solo se muestran las cuentas que tu usuario puede consultar.</p>
+    </div>
+  } @else if (data && block && view; as v) {
+    <div class="dash-body" [class.is-refreshing]="loading">
+      @if (data.blocks.length > 1) {
+        <div class="segmented-control currency-switch" role="group" aria-label="Moneda del panel">
+          @for (item of data.blocks; track item.currency; let i = $index) {
+            <button type="button" [attr.aria-pressed]="i === currencyIndex" [class.active]="i === currencyIndex" (click)="selectCurrency(i)">{{ item.currency }}</button>
+          }
+        </div>
+      }
+      <p class="dash-meta">Corte al <strong>{{ date(data.to) }}</strong> · período {{ date(data.from) }} – {{ date(data.to) }} · moneda <strong>{{ block.currency }}</strong>. Saldos y movimientos son de ese período; el número de cuentas activas, inactivas y las operaciones pendientes son el <strong>estado actual</strong>, no una reconstrucción histórica.</p>
+
+      <!-- Indicadores -->
+      <div class="kpis" role="list">
+        <article class="kpi primary" role="listitem" data-testid="kpi-balance">
+          <span class="kpi-label"><lucide-icon [img]="icons.Wallet" [size]="15" /> Saldo total</span>
+          <strong>{{ money(block.balance.closing) }}</strong>
+          <small [class.up]="sign(block.balance.change) > 0" [class.down]="sign(block.balance.change) < 0">
+            {{ sign(block.balance.change) > 0 ? '▲' : sign(block.balance.change) < 0 ? '▼' : '●' }} {{ money(block.balance.change) }} desde el {{ date(data.from) }}
+          </small>
+        </article>
+        <article class="kpi" role="listitem" data-testid="kpi-deposits">
+          <span class="kpi-label"><lucide-icon [img]="icons.ArrowDownToLine" [size]="15" /> Depósitos y captaciones</span>
+          <strong>{{ money(block.period.deposits) }}</strong>
+          <small>Efectivo, transferencias bancarias y cheques@if (sign(block.period.depositReversals) > 0) { · reversos {{ money(block.period.depositReversals) }} }</small>
+        </article>
+        <article class="kpi" role="listitem" data-testid="kpi-withdrawals">
+          <span class="kpi-label"><lucide-icon [img]="icons.ArrowUpFromLine" [size]="15" /> Retiros</span>
+          <strong>{{ money(block.period.withdrawals) }}</strong>
+          <small>Retiros en efectivo@if (sign(block.period.withdrawalReversals) > 0) { · reversos {{ money(block.period.withdrawalReversals) }} }</small>
+        </article>
+        <article class="kpi" role="listitem" data-testid="kpi-net">
+          <span class="kpi-label"><lucide-icon [img]="sign(block.period.netCapture) < 0 ? icons.TrendingDown : icons.TrendingUp" [size]="15" /> Captación neta</span>
+          <strong [class.up]="sign(block.period.netCapture) > 0" [class.down]="sign(block.period.netCapture) < 0">{{ money(block.period.netCapture) }}</strong>
+          <small>Depósitos − retiros, con sus reversos. No incluye transferencias internas.</small>
+        </article>
+        <article class="kpi" role="listitem" data-testid="kpi-active">
+          <span class="kpi-label"><lucide-icon [img]="icons.UserRound" [size]="15" /> Cuentas activas</span>
+          <strong>{{ block.accounts.active }}</strong>
+          <small>Estado actual@if (block.accounts.suspended) { · {{ block.accounts.suspended }} suspendida{{ block.accounts.suspended === 1 ? '' : 's' }} }</small>
+          <a class="kpi-link" routerLink="/cuentas" [queryParams]="accountsLink({ estado: 'ACTIVE' })">Ver cuentas</a>
+        </article>
+        <article class="kpi" role="listitem" data-testid="kpi-dormant">
+          <span class="kpi-label"><lucide-icon [img]="icons.Clock3" [size]="15" /> Inactivas</span>
+          <strong>{{ block.accounts.dormant }}</strong>
+          <small>Estado actual · {{ block.accounts.approachingDormancy }} próxima{{ block.accounts.approachingDormancy === 1 ? '' : 's' }} a inactividad (30 días)</small>
+          <a class="kpi-link" routerLink="/cuentas" [queryParams]="accountsLink({ actividad: block.accounts.dormant ? 'DORMANT' : 'APPROACHING' })">Ver cuentas</a>
+        </article>
+        <article class="kpi" role="listitem" data-testid="kpi-opened">
+          <span class="kpi-label"><lucide-icon [img]="icons.UserPlus" [size]="15" /> Nuevas cuentas</span>
+          <strong>{{ block.accounts.opened }}</strong>
+          <small>Activadas en el período · {{ block.accounts.funded }} con saldo al corte</small>
+        </article>
+        <article class="kpi" role="listitem" data-testid="kpi-interest">
+          <span class="kpi-label"><lucide-icon [img]="icons.BadgePercent" [size]="15" /> Intereses acreditados</span>
+          <strong>{{ money(block.interest.netCredited) }}</strong>
+          <small>Ya abonados a las cuentas · devengados por acreditar: {{ money(block.interest.accruedPending) }}</small>
+          <a class="kpi-link" routerLink="/cuentas" [queryParams]="movementsLink('INTEREST_CREDIT')">Ver movimientos</a>
+        </article>
+        <article class="kpi" role="listitem" data-testid="kpi-fees">
+          <span class="kpi-label"><lucide-icon [img]="icons.Receipt" [size]="15" /> Comisiones cobradas</span>
+          <strong>{{ money(block.fees.netCharged) }}</strong>
+          <small>Cobradas {{ money(block.fees.charged) }} · devueltas {{ money(block.fees.refunded) }}</small>
+          <a class="kpi-link" routerLink="/cuentas" [queryParams]="movementsLink('FEE_DEBIT')">Ver movimientos</a>
+        </article>
+      </div>
+
+      <!-- Evolución del saldo y distribución por producto -->
+      <div class="grid two">
+        <section class="card wide-card" aria-labelledby="chart-balance">
+          <header><h3 id="chart-balance">Evolución del saldo</h3><p>Saldo al cierre de cada {{ data.bucket === 'day' ? 'día' : data.bucket === 'week' ? 'semana' : 'mes' }}</p></header>
+          <div class="chart" role="img" [attr.aria-label]="'Saldo de ' + money(block.balance.opening) + ' a ' + money(block.balance.closing) + ' entre ' + v.axisStart + ' y ' + v.axisEnd">
+            <span class="y-max">{{ v.compact(v.balance.max) }}</span><span class="y-min">{{ v.compact(v.balance.min) }}</span>
+            <svg [attr.viewBox]="'0 0 ' + width + ' ' + height" preserveAspectRatio="none" aria-hidden="true">
+              <path class="area" [attr.d]="v.balance.area" />
+              <path class="line" [attr.d]="v.balance.line" vector-effect="non-scaling-stroke" />
+            </svg>
+            <span class="x-start">{{ v.axisStart }}</span><span class="x-end">{{ v.axisEnd }}</span>
+          </div>
+        </section>
+        <section class="card" aria-labelledby="chart-products">
+          <header><h3 id="chart-products">Saldo por producto</h3><p>A la fecha de corte</p></header>
+          @if (v.products.length) {
+            <ul class="share-list">
+              @for (row of v.products; track row.id) {
+                <li>
+                  <div class="share-head"><span class="share-name" [title]="row.name">{{ row.name }}</span><strong>{{ money(row.balance) }}</strong></div>
+                  <div class="share-track" role="presentation"><span [style.width.%]="row.share"></span></div>
+                  <small>{{ row.share | number:'1.0-1' }}% del saldo · {{ row.accounts }} cuenta{{ row.accounts === 1 ? '' : 's' }}</small>
+                </li>
+              }
+            </ul>
+          } @else { <p class="muted">Sin cuentas con saldo en este período.</p> }
+        </section>
+      </div>
+
+      <!-- Depósitos frente a retiros y captación neta -->
+      <div class="grid two">
+        <section class="card" aria-labelledby="chart-flows">
+          <header><h3 id="chart-flows">Depósitos frente a retiros</h3><p><span class="dot dep"></span>Depósitos <span class="dot wit"></span>Retiros</p></header>
+          @if (v.hasFlows) {
+            <div class="chart short" role="img" [attr.aria-label]="'Depósitos ' + money(block.period.deposits) + ' frente a retiros ' + money(block.period.withdrawals)">
+              <span class="y-max">{{ v.compact(v.flows.max) }}</span>
+              <svg [attr.viewBox]="'0 0 ' + width + ' ' + height" preserveAspectRatio="none" aria-hidden="true">
+                @for (bar of v.flows.groups[0]; track trackIndex($index)) { <rect class="bar dep" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.width" [attr.height]="bar.height"><title>{{ bar.label }}</title></rect> }
+                @for (bar of v.flows.groups[1]; track trackIndex($index)) { <rect class="bar wit" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.width" [attr.height]="bar.height"><title>{{ bar.label }}</title></rect> }
+                <line class="base" x1="0" [attr.x2]="width" [attr.y1]="v.flows.baseline" [attr.y2]="v.flows.baseline" vector-effect="non-scaling-stroke" />
+              </svg>
+              <span class="x-start">{{ v.axisStart }}</span><span class="x-end">{{ v.axisEnd }}</span>
+            </div>
+          } @else { <p class="muted">No hubo depósitos ni retiros en el período.</p> }
+        </section>
+        <section class="card" aria-labelledby="chart-net">
+          <header><h3 id="chart-net">Captación neta</h3><p>Verde: entra más de lo que sale · rojo: sale más</p></header>
+          @if (v.hasFlows || sign(block.period.depositReversals) !== 0) {
+            <div class="chart short" role="img" [attr.aria-label]="'Captación neta del período ' + money(block.period.netCapture)">
+              <span class="y-max">{{ v.compact(v.net.max) }}</span><span class="y-min">{{ v.compact(v.net.min) }}</span>
+              <svg [attr.viewBox]="'0 0 ' + width + ' ' + height" preserveAspectRatio="none" aria-hidden="true">
+                @for (bar of v.net.groups[0]; track trackIndex($index); let i = $index) {
+                  <rect class="bar" [class.dep]="bar.y < v.net.baseline" [class.wit]="bar.y >= v.net.baseline" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.width" [attr.height]="bar.height"><title>{{ bar.label }}</title></rect>
+                }
+                <line class="base" x1="0" [attr.x2]="width" [attr.y1]="v.net.baseline" [attr.y2]="v.net.baseline" vector-effect="non-scaling-stroke" />
+              </svg>
+              <span class="x-start">{{ v.axisStart }}</span><span class="x-end">{{ v.axisEnd }}</span>
+            </div>
+          } @else { <p class="muted">Sin captación en el período.</p> }
+        </section>
+      </div>
+
+      <!-- Sucursales y aperturas -->
+      <div class="grid two">
+        @if (v.branches.length > 1) {
+          <section class="card" aria-labelledby="chart-branches">
+            <header><h3 id="chart-branches">Comparación entre sucursales</h3><p>Saldo al corte y captación neta del período</p></header>
+            <ul class="share-list">
+              @for (row of v.branches; track row.id) {
+                <li>
+                  <div class="share-head"><span class="share-name" [title]="row.name">{{ row.name }}</span><strong>{{ money(row.balance) }}</strong></div>
+                  <div class="share-track" role="presentation"><span [style.width.%]="ratio(row.balance, v.branchMax)"></span></div>
+                  <small>Captación neta <span [class.up]="sign(row.netCapture) > 0" [class.down]="sign(row.netCapture) < 0">{{ money(row.netCapture) }}</span> · {{ row.accounts }} cuenta{{ row.accounts === 1 ? '' : 's' }} · {{ row.newAccounts }} nueva{{ row.newAccounts === 1 ? '' : 's' }}</small>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+        <section class="card" aria-labelledby="chart-openings">
+          <header><h3 id="chart-openings">Evolución de aperturas</h3><p>Cuentas activadas por {{ data.bucket === 'day' ? 'día' : data.bucket === 'week' ? 'semana' : 'mes' }}</p></header>
+          @if (v.openedTotal > 0) {
+            <div class="chart short" role="img" [attr.aria-label]="v.openedTotal + ' cuentas nuevas en el período'">
+              <span class="y-max">{{ v.openings.max }}</span>
+              <svg [attr.viewBox]="'0 0 ' + width + ' ' + height" preserveAspectRatio="none" aria-hidden="true">
+                @for (bar of v.openings.groups[0]; track trackIndex($index)) { <rect class="bar open" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.width" [attr.height]="bar.height"><title>{{ bar.label }}</title></rect> }
+                <line class="base" x1="0" [attr.x2]="width" [attr.y1]="v.openings.baseline" [attr.y2]="v.openings.baseline" vector-effect="non-scaling-stroke" />
+              </svg>
+              <span class="x-start">{{ v.axisStart }}</span><span class="x-end">{{ v.axisEnd }}</span>
+            </div>
+          } @else { <p class="muted">No se activaron cuentas nuevas en el período.</p> }
+        </section>
+      </div>
+
+      <!-- Conciliación del saldo y análisis operativo -->
+      <div class="grid two">
+        <section class="card" aria-labelledby="bridge-title">
+          <header><h3 id="bridge-title">De dónde viene el cambio del saldo</h3><p>Saldo inicial + cada grupo de movimientos = saldo al corte</p></header>
+          <dl class="bridge" data-testid="dash-bridge">
+            <div><dt>Saldo inicial</dt><dd>{{ money(block.bridge.opening) }}</dd></div>
+            <div><dt>Captación neta</dt><dd [class.up]="sign(block.bridge.captureNet) > 0" [class.down]="sign(block.bridge.captureNet) < 0">{{ money(block.bridge.captureNet) }}</dd></div>
+            <div><dt>Transferencias entre cuentas</dt><dd [class.up]="sign(block.bridge.transfers) > 0" [class.down]="sign(block.bridge.transfers) < 0">{{ money(block.bridge.transfers) }}</dd></div>
+            <div><dt>Pagos de préstamos</dt><dd [class.down]="sign(block.bridge.loanPayments) < 0">{{ money(block.bridge.loanPayments) }}</dd></div>
+            <div><dt>Intereses acreditados</dt><dd [class.up]="sign(block.bridge.interest) > 0">{{ money(block.bridge.interest) }}</dd></div>
+            <div><dt>Comisiones</dt><dd [class.down]="sign(block.bridge.fees) < 0">{{ money(block.bridge.fees) }}</dd></div>
+            @if (sign(block.bridge.other) !== 0) { <div><dt>Otros movimientos</dt><dd>{{ money(block.bridge.other) }}</dd></div> }
+            <div class="total"><dt>Saldo al corte</dt><dd>{{ money(block.bridge.closing) }}</dd></div>
+          </dl>
+          <p class="note">Las transferencias entre cuentas no son captación: con todas las sucursales y productos se compensan entre sí.</p>
+        </section>
+        <section class="card" aria-labelledby="ops-title">
+          <header><h3 id="ops-title">Pendiente de confirmar</h3><p>Estado actual; no forma parte de los saldos ni de los movimientos</p></header>
+          <ul class="ops">
+            <li><span>Solicitudes de apertura</span><strong>{{ block.accounts.pendingApproval }}</strong><a routerLink="/cuentas" [queryParams]="{ pestana: 'requests' }">Ver solicitudes</a></li>
+            <li><span>Retiros por aprobar o entregar</span><strong>{{ block.pending.withdrawals.count }}</strong><small>{{ money(block.pending.withdrawals.amount) }}</small></li>
+            <li><span>Transferencias por aprobar</span><strong>{{ block.pending.transfers.count }}</strong><small>{{ money(block.pending.transfers.amount) }}</small></li>
+            <li><span>Depósitos bancarios en tránsito</span><strong>{{ block.pending.bankDepositsInTransit.count }}</strong><small>{{ money(block.pending.bankDepositsInTransit.amount) }}</small></li>
+          </ul>
+          <p class="note">Los depósitos por transferencia o cheque solo se acreditan cuando otra persona los confirma en el banco.</p>
+        </section>
+      </div>
+
+      <section class="card" aria-labelledby="reports-title">
+        <header><h3 id="reports-title">Reportes relacionados</h3><p>Se abren con los mismos filtros del panel</p></header>
+        <div class="report-links">
+          <a class="button secondary" routerLink="/cuentas" [queryParams]="movementsLink()" data-testid="dash-link-movements">Movimientos del período</a>
+          <a class="button secondary" routerLink="/cuentas" [queryParams]="movementsLink('CASH_DEPOSIT')">Depósitos en efectivo</a>
+          <a class="button secondary" routerLink="/cuentas" [queryParams]="movementsLink('CASH_WITHDRAWAL')">Retiros en efectivo</a>
+          <a class="button secondary" routerLink="/cuentas" [queryParams]="accountsLink({})">Listado de cuentas</a>
+        </div>
+      </section>
+
+      <details class="card data-table-card">
+        <summary>Ver los datos del gráfico en tabla</summary>
+        <div class="table-wrap">
+          <table class="data-table">
+            <caption class="visually-hidden">Saldo, depósitos, retiros, captación neta y aperturas por tramo</caption>
+            <thead><tr><th scope="col">Tramo</th><th scope="col" class="num">Saldo al cierre</th><th scope="col" class="num">Depósitos</th><th scope="col" class="num">Retiros</th><th scope="col" class="num">Captación neta</th><th scope="col" class="num">Cuentas nuevas</th></tr></thead>
+            <tbody>
+              @for (point of block.series; track point.start) {
+                <tr><td>{{ range(point, date) }}</td><td class="num">{{ money(point.balance) }}</td><td class="num">{{ money(point.deposits) }}</td><td class="num">{{ money(point.withdrawals) }}</td>
+                  <td class="num" [class.down]="sign(point.netCapture) < 0">{{ money(point.netCapture) }}</td><td class="num">{{ point.newAccounts }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  }
+</section>

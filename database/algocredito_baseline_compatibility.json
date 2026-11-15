@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
   "target": {
-    "baselineVersion": 191,
-    "schemaSha256": "a3c9c1157e47ee2c0f45cc11f52bd80ffbf6bd15501659724ccbe2787b11a56b",
-    "dataSha256": "e7d9f964176fe92ae1886f43f245b15ad67a8796d4b3a2ca2638786db22519c8"
+    "baselineVersion": 194,
+    "schemaSha256": "2b2dae988c6f24353947ab04c9415f2eb2f25ffa1b0ac8c55d4f9e79d2d58ff8",
+    "dataSha256": "22a199b60f75209be264af6f56f5d87a8e6cd950006148501064cdae5535316d"
   },
-  "assessedAt": "2026-11-13",
+  "assessedAt": "2026-11-14",
   "validationCandidates": [
     140,
     141,
@@ -57,7 +57,10 @@
     188,
     189,
     190,
-    191
+    191,
+    192,
+    193,
+    194
   ],
   "baselines": {
     "91": {
@@ -509,6 +512,21 @@
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
       "reason": "Canonical191 history build/restore; original baseline191 and 190->191 official migrator, runtime/RLS and idempotence PASS."
+    },
+    "192": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical192 history build and restore; official191->192 with297 old tables unchanged; runtime/RLS and idempotence PASS."
+    },
+    "193": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical193 history build and restore; official192->193 with298 old tables unchanged; guards replaced, runtime/RLS and idempotence PASS."
+    },
+    "194": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical original194 restored, runtime/RLS and idempotent official migration verified."
     }
   },
   "historyRoutes": {
@@ -549,11 +567,14 @@
     "188": "PASS",
     "189": "PASS",
     "190": "PASS",
-    "191": "PASS"
+    "191": "PASS",
+    "192": "PASS",
+    "193": "PASS",
+    "194": "PASS"
   },
   "freshInstall": "PASS",
-  "evidence": "deployment/reports/baseline-compatibility-evidence-v191.json",
-  "migrationInventorySha256": "4236d59cd9f575714103db0e9fd5e87f674c87b639610666d7d47a9dff3fc2e4",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v194.json",
+  "migrationInventorySha256": "503156d86e811c3ea7cb5512c7201e0c83fd9316a81a1eca985ba88943531785",
   "evidenceTests": [
     "deployment/tests/baseline-compatibility.test.sh",
     "deployment/tests/fresh-install.test.sh",
@@ -568,8 +589,10 @@
     "deployment/tests/upgrade-186-187-customer-account-closings.test.sh",
     "deployment/tests/upgrade-187-188-customer-account-fees.test.sh",
     "deployment/tests/upgrade-188-189-customer-account-bank-deposits.test.sh",
-    "deployment/tests/upgrade-190-191-autodebit-manual.test.sh"
+    "deployment/tests/upgrade-190-191-autodebit-manual.test.sh",
+    "deployment/tests/upgrade-191-192-bank-documents.test.sh",
+    "deployment/tests/upgrade-192-193-branch-transfers.test.sh"
   ],
-  "freshInstallEvidence": "Canonical191 build/restore, fresh/empty, migration matrix and190->191 old296 tables unchanged/restore PASS; artifacts/autodebit-manual191.",
-  "historyEvidence": "deployment/reports/history-compatibility-evidence-v191.json"
+  "freshInstallEvidence": "deployment/reports/history-compatibility-evidence-v194.json",
+  "historyEvidence": "deployment/reports/history-compatibility-evidence-v194.json"
 }

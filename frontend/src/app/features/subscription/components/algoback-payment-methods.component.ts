@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef, Component, EventEmitter, inject, Input, OnDestroy, OnInit, Output
@@ -28,7 +29,7 @@ type MaskedPaymentMethod = Pick<AlgoBackPaymentMethod,
   'id' | 'brand' | 'last4' | 'isDefault' | 'isActive'>;
 
 type ModalState = 'list' | 'add' | 'method' | 'challenge' | 'processing'
-  | 'verified-syncing' | 'pending-confirmation' | 'approved' | 'rejected' | 'expired' | 'error';
+  | 'verified-syncing' | 'pending-confirmation' | 'approved' | 'rejected' | 'expired' | 'error' | 'auth-required';
 
 const READ_RETRY_DELAY_MS = 2500;
 const MAX_CONFIRMATION_READS = 3;
@@ -69,6 +70,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   busy = false;
   error = '';
   success = '';
+  private recoveryAllowed = false;
   deleteBlockedByUse = false;
   blockedDeletionId: number | null = null;
   sid = '';
@@ -126,6 +128,12 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     return 'No pudimos confirmar la autorización para gestionar tus tarjetas. Puedes actualizar el estado de facturación.';
   }
 
+  get deletionRestrictionMessage(): string {
+    return this.billing.subscriptionLinked && !['cancelada','expirada'].includes(this.billing.state ?? '')
+      ? 'La desvinculación no está habilitada mientras el contrato siga vigente, incluso con cancelación programada. La fecha de acceso pagado no cambia.'
+      : 'No pudimos confirmar la ausencia de obligaciones o cobros pendientes. Actualiza el estado de facturación antes de desvincular una tarjeta.';
+  }
+
   async open(): Promise<void> {
     if (this.busy || !this.canManagePaymentMethods || (!this.canListCards && !this.canInspectSelectedCard)) return;
     this.availabilitySequence++;
@@ -147,6 +155,19 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     this.paymentMethodAvailabilityChange.emit('UNKNOWN');
     await this.startSession('elegir_tarjeta');
     if (!this.error && this.state === 'list') this.billingChanged.emit();
+  }
+
+  get canRecoverVerification(): boolean {
+    return this.canManagePaymentMethods && this.canListCards && this.recoveryAllowed
+      && !this.verificationConfirmed && ['expired', 'error'].includes(this.state);
+  }
+
+  async recoverVerification(): Promise<void> {
+    if (this.busy || !this.modalOpen || !this.canRecoverVerification) return;
+    // A fresh read authorization never replays card registration or mutations.
+    this.clearCardFields();
+    this.state = 'list';
+    await this.startSession('elegir_tarjeta');
   }
 
   close(): void {
@@ -178,7 +199,6 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     this.deleteBlockedByUse = false;
     this.safeDetectChanges();
     await this.startSession('agregar_tarjeta', false);
-    if (this.error) this.state = 'list';
     this.safeDetectChanges();
   }
 
@@ -193,15 +213,21 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   private async checkUpdatedPaymentMethod():Promise<PaymentMethodAvailability> {
+    const sequence = ++this.availabilitySequence;
     try {
       const billing=await firstValueFrom(this.api.billing(true));
+      if (this.destroyed || sequence !== this.availabilitySequence) return 'UNKNOWN';
       const check=billing.authority==='ALGOBACK'?billing.paymentMethodCheck:null;
       const result:PaymentMethodAvailability=check?.chargeable===true?'AVAILABLE':check?.chargeable===false?'NONE':'ERROR';
       this.paymentMethodAvailabilityChange.emit(result);return result;
-    } catch {this.paymentMethodAvailabilityChange.emit('ERROR');return 'ERROR';}
+    } catch {
+      if (this.destroyed || sequence !== this.availabilitySequence) return 'UNKNOWN';
+      this.paymentMethodAvailabilityChange.emit('ERROR');return 'ERROR';
+    }
   }
 
   private async checkActivePaymentMethod(): Promise<PaymentMethodAvailability> {
+    const generation = this.generation;
     this.availabilitySequence++;
     this.busy = true;
     this.checkingPaymentMethods = true;
@@ -211,14 +237,15 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     try {
       this.remote.clear();
       const session = await firstValueFrom(this.api.paymentSession('elegir_tarjeta'));
-      if (this.destroyed) return 'UNKNOWN';
+      if (this.destroyed || generation !== this.generation) return 'UNKNOWN';
       this.remote.setSession(session);
       const methods = await this.remote.listPaymentMethods();
-      if (this.destroyed) return 'UNKNOWN';
+      if (this.destroyed || generation !== this.generation) return 'UNKNOWN';
       this.methods = methods;
       this.rememberMethodsForDisplay(methods);
       return await this.emitPaymentMethodAvailability();
     } catch(error) {
+      if (this.destroyed || generation !== this.generation) return 'UNKNOWN';
       const code=(error as {error?:{code?:string}})?.error?.code;
       if(code==='ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED'){this.managementRestricted=true;this.paymentMethodAvailabilityChange.emit('RESTRICTED');return 'RESTRICTED';}
       if (!this.destroyed) {
@@ -227,11 +254,10 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       }
       return 'ERROR';
     } finally {
-      this.remote.clear();
-      this.methods = [];
-      this.busy = false;
-      this.checkingPaymentMethods = false;
-      this.safeDetectChanges();
+      if (generation === this.generation) {
+        this.remote.clear(); this.methods = []; this.busy = false;
+        this.checkingPaymentMethods = false; this.safeDetectChanges();
+      }
     }
   }
 
@@ -301,12 +327,13 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       this.clearCardFields();
       await this.handleAddResult(result);
     } catch (error) {
+      if (!this.isCurrentFlow(generation)) return;
       this.clearCardFields();
       // A lost/malformed POST response may already have registered a method.
       // Close this session; a new attempt must first consult the provider list.
       if (this.isCurrentFlow(generation)) this.fail(error, true);
     } finally {
-      this.busy = false;
+      if (this.isCurrentFlow(generation)) this.busy = false;
       this.safeDetectChanges();
     }
   }
@@ -317,57 +344,65 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       || !this.canManagePaymentMethods || !this.methods.some(item=>item.id===method.id)) return;
     this.busy = true;
     this.error = '';
+    const generation = this.generation;
     try {
       await this.remote.makeDefault(method.id);
+      if (!this.isCurrentFlow(generation)) return;
       await this.loadMethods();
-      if (this.billing.subscriptionLinked) {
-        await firstValueFrom(this.api.reconcileAlgoBackBilling());
-      }
-      this.billingChanged.emit();
-    } catch (error) { this.fail(error); }
-    finally { this.busy = false; this.safeDetectChanges(); }
+      if (!this.isCurrentFlow(generation)) return;
+      if (this.billing.subscriptionLinked) await firstValueFrom(this.api.reconcileAlgoBackBilling());
+      if (this.isCurrentFlow(generation)) this.billingChanged.emit();
+    } catch (error) { if (this.isCurrentFlow(generation)) this.fail(error, true); }
+    finally { if (this.isCurrentFlow(generation)) this.busy = false; this.safeDetectChanges(); }
   }
 
   async deletePaymentMethod(method: AlgoBackPaymentMethod): Promise<void> {
     if (this.busy || !this.modalOpen || this.destroyed || !this.canManagePaymentMethods
       || !this.canDeleteCard || this.blockedDeletionId===method.id || !this.methods.some(item=>item.id===method.id)) return;
+    const openedGeneration = this.generation;
     const confirmed = await this.confirmation.ask({
       title: 'Eliminar método de pago',
-      message: `Se eliminará la tarjeta ${this.brandLabel(method.brand)} terminada en ${method.last4}.`,
-      detail: 'La eliminación debe confirmarse antes de actualizar tus métodos de pago.',
+      message: `Se desvinculará la tarjeta ${this.brandLabel(method.brand)} terminada en ${method.last4}.`,
+      detail: 'Los pagos y comprobantes históricos se conservan. Esta acción no genera cargos ni reembolsos.',
       confirmLabel: 'Eliminar tarjeta', cancelLabel: 'Conservar tarjeta', tone: 'danger'
     });
-    if (!confirmed || this.destroyed || !this.modalOpen || this.busy) return;
+    if (!confirmed || !this.isCurrentFlow(openedGeneration) || this.busy || !this.canDeleteCard) return;
 
+    this.cleanupTransportOnly();
+    const generation = this.generation;
     this.busy = true;
     this.error = '';
     this.success = '';
     this.deleteBlockedByUse = false;
-    this.remote.clear();
     this.safeDetectChanges();
     try {
-      // The deletion permission is purpose-bound and is fetched only after the
-      // user confirms. The same ephemeral token lists and removes the real id.
       const session = await firstValueFrom(this.api.paymentSession('eliminar_tarjeta'));
-      if (this.destroyed || !this.modalOpen) return;
+      if (!this.isCurrentFlow(generation)) return;
       this.remote.setSession(session);
       this.armExpiry(session.expiresAt);
       const result = await this.remote.deletePaymentMethod(method.id);
+      if (!this.isCurrentFlow(generation)) return;
+      // Discard the mutation capability and return to a read session. Never
+      // repeat DELETE if its response is lost or a subsequent read fails.
+      this.remote.clear();
+      const readSession = await firstValueFrom(this.api.paymentSession('elegir_tarjeta'));
+      if (!this.isCurrentFlow(generation)) return;
+      this.remote.setSession(readSession);
+      this.armExpiry(readSession.expiresAt);
       await this.loadMethods();
+      if (!this.isCurrentFlow(generation)) return;
       this.success = result.message;
-      if (this.billing.subscriptionLinked) {
-        await firstValueFrom(this.api.reconcileAlgoBackBilling());
-      }
-      this.billingChanged.emit();
+      if (this.billing.subscriptionLinked) await firstValueFrom(this.api.reconcileAlgoBackBilling());
+      if (this.isCurrentFlow(generation)) this.billingChanged.emit();
     } catch (error) {
+      if (!this.isCurrentFlow(generation)) return;
       if(error instanceof AlgoBackPaymentApiError && ['TARJETA_EN_USO','COBRO_EN_CURSO'].includes(error.code)) {
         this.blockedDeletionId=method.id;
       }
-      this.fail(error);
+      this.fail(error, !(error instanceof AlgoBackPaymentApiError
+        && ['TARJETA_EN_USO','COBRO_EN_CURSO','RECURRENTE_DE_OTRAS_EMPRESAS'].includes(error.code)));
     } finally {
-      this.clearExpiryTimer();
-      this.remote.clear();
-      this.busy = false;
+      if (this.isCurrentFlow(generation)) this.busy = false;
       this.safeDetectChanges();
     }
   }
@@ -401,7 +436,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
         await this.applyThreeDs(status);
       }
     } catch (error) { if (this.isCurrentFlow(generation)) this.fail(error, true); }
-    finally { this.busy = false; this.safeDetectChanges(); }
+    finally { if (this.isCurrentFlow(generation)) this.busy = false; this.safeDetectChanges(); }
   }
 
   get validCardForm(): boolean {
@@ -421,6 +456,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     this.deleteBlockedByUse = false;
     this.safeDetectChanges();
     this.cleanupTransportOnly();
+    this.recoveryAllowed = false;
     const generation = this.generation;
     try {
       const session = await firstValueFrom(this.api.paymentSession(purpose));
@@ -431,8 +467,8 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       this.remote.setSession(session);
       this.armExpiry(session.expiresAt);
       if (refreshMethods) await this.loadMethods();
-    } catch (error) { this.fail(error); }
-    finally { this.busy = false; this.safeDetectChanges(); }
+    } catch (error) { if (this.isCurrentFlow(generation)) this.fail(error, true); }
+    finally { if (this.isCurrentFlow(generation)) this.busy = false; this.safeDetectChanges(); }
   }
 
   private async loadMethods(): Promise<void> {
@@ -532,7 +568,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
         if (this.isCurrentFlow(generation)) await this.applyThreeDs(result);
       }
       catch (error) { if (this.isCurrentFlow(generation)) this.fail(error, true); }
-      finally { this.busy = false; }
+      finally { if (this.isCurrentFlow(generation)) this.busy = false; }
       this.safeDetectChanges();
     }, READ_RETRY_DELAY_MS);
   }
@@ -603,7 +639,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       }
       if (this.isCurrentFlow(generation)) this.pendingConfirmation();
     } finally {
-      this.syncInFlight = false;
+      if (this.isCurrentFlow(generation)) this.syncInFlight = false;
       this.safeDetectChanges();
     }
   }
@@ -629,7 +665,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       }
       await this.approved();
     } catch { if (this.isCurrentFlow(generation)) this.pendingConfirmation(); }
-    finally { this.busy = false; this.safeDetectChanges(); }
+    finally { if (this.isCurrentFlow(generation)) this.busy = false; this.safeDetectChanges(); }
   }
 
   private pendingConfirmation(): void {
@@ -674,14 +710,28 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     if (this.expiryTimer !== null) window.clearTimeout(this.expiryTimer);
     this.expiryTimer = window.setTimeout(() => {
       this.generation++;
+      this.busy = false;
+      this.syncInFlight = false;
+      this.recoveryAllowed = true;
       if (this.verificationConfirmed) { this.pendingConfirmation(); this.safeDetectChanges(); return; }
       this.stopPolling(); this.clearFrame(); this.clearCardFields(); this.remote.clear();
-      this.state = 'expired'; this.error = 'La sesión expiró. Solicita una nueva para continuar.';
+      this.state = 'expired'; this.error = '';
+      this.clearExpiryTimer();
       this.safeDetectChanges();
     }, Math.max(0, Date.parse(expiresAt) - Date.now()));
   }
 
   private fail(error: unknown, terminalThreeDs = false): void {
+    if (error instanceof AlgoBackPaymentApiError && error.code === 'SESSION_SUPERSEDED') return;
+    if (error instanceof HttpErrorResponse && [401,403].includes(error.status)) {
+      this.cleanupTransportOnly(); this.clearCardFields(); this.busy = false;
+      this.recoveryAllowed = false;
+      this.state = error.status === 401 ? 'auth-required' : 'error';
+      this.error = error.status === 401
+        ? 'Tu sesión de AlgoCrédito terminó. Inicia sesión nuevamente para gestionar tus tarjetas.'
+        : 'No tienes autorización para gestionar los métodos de pago.';
+      return;
+    }
     if (this.verificationConfirmed) {
       if (this.state !== 'approved') this.pendingConfirmation();
       return;
@@ -696,18 +746,25 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     this.error = code==='TARJETA_EN_USO' ? 'Esta tarjeta está vinculada a tu suscripción y no puede eliminarse mientras siga en uso.'
       : code==='COBRO_EN_CURSO' ? 'Esta tarjeta tiene un cobro en proceso. Espera a que termine antes de eliminarla.'
       : code==='RECURRENTE_DE_OTRAS_EMPRESAS' ? 'Esta tarjeta sigue vinculada a otra suscripción y no puede eliminarse.'
+      : code === 'SESSION_REJECTED' ? paymentErrorMessage(code)
       : error instanceof AlgoBackPaymentApiError && error.providerMessage
       ? error.providerMessage : paymentErrorMessage(code);
     this.success = '';
     this.deleteBlockedByUse = code === 'TARJETA_EN_USO';
     this.paymentMethodAvailabilityChange.emit(code==='ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED'?'RESTRICTED':'ERROR');
-    if (terminalThreeDs || code === 'SESSION_EXPIRED') {
-      this.stopPolling(); this.clearExpiryTimer(); this.clearFrame(); this.remote.clear();
+    if (terminalThreeDs || ['SESSION_EXPIRED','SESSION_REJECTED'].includes(code)) {
+      this.cleanupTransportOnly(); this.clearCardFields(); this.busy = false;
+      this.recoveryAllowed = code !== 'PROPOSITO_INCORRECTO' && code !== 'ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED';
       this.state = code === 'SESSION_EXPIRED' ? 'expired' : 'error';
+      if (this.state === 'expired') this.error = '';
     }
   }
 
   private cleanupSensitiveState(): void {
+    this.busy = false;
+    this.syncInFlight = false;
+    this.recoveryAllowed = false;
+    this.availabilitySequence++;
     this.newMethodId = null;
     this.verificationConfirmed = false;
     this.defaultAttempted = false;
@@ -726,6 +783,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   private cleanupTransportOnly(): void {
     this.generation++;
+    this.syncInFlight = false;
     this.stopConfirmationWait();
     this.stopPolling();
     this.clearExpiryTimer();
@@ -767,7 +825,8 @@ function paymentErrorMessage(code: string): string {
   const messages: Record<string, string> = {
     ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED: 'No es posible agregar una tarjeta mientras se completa la actualización de tu suscripción.',
     ALGOBACK_CARD_DELETE_REVIEW_REQUIRED: 'No pudimos confirmar que esta tarjeta esté libre de obligaciones. Su eliminación permanece protegida.',
-    SESSION_EXPIRED: 'La sesión expiró. Solicita una nueva para continuar.',
+    SESSION_EXPIRED: 'La verificación ha expirado.',
+    SESSION_REJECTED: 'AlgoBack rechazó la autorización temporal. Puedes verificar nuevamente.',
     CARD_INVALID: 'Revisa los datos de la tarjeta.',
     METHOD_NOT_FOUND: 'Ese método de pago ya no existe o no pertenece a esta empresa.',
     RATE_LIMITED: 'Se hicieron demasiados intentos. Espera un momento y vuelve a probar.',

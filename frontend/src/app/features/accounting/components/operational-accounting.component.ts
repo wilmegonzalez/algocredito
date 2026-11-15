@@ -1,3 +1,4 @@
+import {BankEvidenceComponent} from '../../documents/components/bank-evidence.component';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -15,7 +16,7 @@ import type {
 @Component({
   selector: 'app-operational-accounting',
   standalone: true,
-  imports: [CommonModule,FormsModule],
+  imports: [CommonModule,FormsModule,BankEvidenceComponent,],
   templateUrl: './operational-accounting.component.html',
   styleUrls: ['../pages/accounting.page.scss','../pages/accounting-dialogs.scss']
 })

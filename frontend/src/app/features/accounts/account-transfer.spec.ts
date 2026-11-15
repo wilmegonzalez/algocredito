@@ -28,7 +28,7 @@ function context(overrides: Partial<TransferContext> = {}): TransferContext {
     accountingConfigured: true, commercialAvailable: true, authorized: true, canRequest: true, canExecute: true, ...overrides };
 }
 const destination: TransferDestination = { accountId: 'acc-2', accountNumber: 'AHO-2026-000002', productName: 'Ahorro', currency: 'DOP',
-  branchName: 'Principal', status: 'ACTIVE', holderName: 'B*** R****', sameHolder: false, eligible: true, reasons: [] };
+  branchId: 'b-1', branchName: 'Principal', sameBranch: true, status: 'ACTIVE', holderName: 'B*** R****', sameHolder: false, eligible: true, reasons: [] };
 const caps = { canApprove: false, canReject: false, canCancel: false, canRequestReversal: true, selfApprovalBlocked: false };
 const executed = { id: 't-1', status: 'EXECUTED', effectiveStatus: 'EXECUTED', voucherNumber: 'MOV-2026-000007', amount: '1500.00',
   currency: 'DOP', version: 2, originAccountId: 'acc-1', destinationAccountId: 'acc-2', originAccountNumber: 'AHO-2026-000001',
@@ -91,7 +91,7 @@ describe('Cuentas de Clientes — transferencias internas', () => {
     expect(c.ready).toBeFalse();
     c.form!.amount = '5000';
     expect(c.needsApproval).toBeTrue();
-    c.form!.destination = { ...destination, eligible: false, reasons: ['BRANCH'] };
+    c.form!.destination = { ...destination, eligible: false, reasons: ['BRANCH_HOLDER'] };
     expect(c.ready).toBeFalse();
   });
 
@@ -135,5 +135,33 @@ describe('Cuentas de Clientes — transferencias internas', () => {
     expect(c.reversalReady).toBeFalse();
     c.reversal!.reason = 'Error del operador'; c.reversal!.evidence = 'Solicitud firmada del titular';
     expect(c.reversalReady).toBeTrue();
+  });
+
+  it('193: una cuenta de otra sucursal se identifica como tal y la confirmación nombra ambas sucursales', () => {
+    const remote = { ...destination, branchId: 'b-2', branchName: 'Norte', sameBranch: false, sameHolder: true };
+    api.transferDestination.and.returnValue(of(remote));
+    const f = mount(); const c = f.componentInstance;
+    c.start(); refresh(f);
+    c.form!.destinationNumber = 'AHO-2026-000002'; c.form!.amount = '100'; c.form!.concept = 'Entre sucursales';
+    c.lookup(); refresh(f);
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="transfer-destination-branch"]')!.textContent).toContain('Norte');
+    expect(el.querySelector('[data-testid="transfer-destination-branch"]')!.textContent).toContain('Otra sucursal');
+    expect(c.ready).toBeTrue();
+    c.confirm(); refresh(f);
+    expect(el.querySelector('[data-testid="transfer-summary"]')!.textContent).toContain('Principal');
+    expect(el.querySelector('[data-testid="transfer-summary-destination-branch"]')!.textContent).toContain('Norte');
+  });
+
+  it('194: otro titular en otra sucursal permite confirmar beneficiario e importe', () => {
+    api.transferDestination.and.returnValue(of({ ...destination, branchId: 'b-2', branchName: 'Norte', sameBranch: false, eligible: true, reasons: [] }));
+    const f = mount(); const c = f.componentInstance;
+    c.start(); refresh(f);
+    c.form!.destinationNumber = 'AHO-2026-000002'; c.form!.amount = '100'; c.form!.concept = 'Otro titular'; c.lookup(); refresh(f);
+    expect((f.nativeElement as HTMLElement).textContent).not.toContain('solo a cuentas del mismo titular');
+    expect(c.ready).toBeTrue();
+    expect((f.nativeElement as HTMLElement).querySelector('[data-testid="transfer-destination-holder"]')!.textContent).toContain('otro titular');
+    c.confirm(); refresh(f);
+    expect((f.nativeElement as HTMLElement).querySelector('[data-testid="transfer-summary"]')!.textContent).toContain('Norte');
   });
 });

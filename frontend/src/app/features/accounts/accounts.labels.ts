@@ -197,7 +197,7 @@ export const TRANSFER_REVIEW_REASON_LABELS: Record<string, string> = {
 export const TRANSFER_DESTINATION_REASON_LABELS: Record<string, string> = {
   SAME_ACCOUNT: 'Es la misma cuenta de origen.', NOT_ACTIVE: 'La cuenta no está activa.',
   RESTRICTED: 'La cuenta tiene una restricción de créditos.', CURRENCY: 'La moneda es distinta.',
-  BRANCH: 'Es de otra sucursal (en esta fase solo dentro de la misma sucursal).',
+  BRANCH_HOLDER: 'Es de otra sucursal y de otro titular: entre sucursales solo se transfiere entre cuentas del mismo titular.',
   PRODUCT: 'Su producto no admite transferencias.', HOLDER: 'Su titular no está vigente o identificado.'
 };
 

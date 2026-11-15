@@ -1,3 +1,4 @@
+import {BankEvidenceComponent} from '../../documents/components/bank-evidence.component';
 import {BankStatementReviewComponent} from '../components/bank-statement-review.component';
 import { OpeningNavigationService } from '../../../shared/services/opening-navigation.service';
 import { accountOpeningNavigation } from '../../../shared/utils/account-opening-navigation';
@@ -34,6 +35,7 @@ import { IdentityConflictsComponent } from '../components/identity-conflicts.com
 import { ProductInterestTermsComponent } from '../components/product-interest-terms.component';
 import { ProductFeeTermsComponent } from '../components/product-fee-terms.component';
 import { AccountMovementsReportComponent } from '../components/account-movements-report.component';
+import { AccountsDashboardComponent } from '../components/accounts-dashboard.component';
 import {
   ACCOUNT_ACTIVITY_LABELS, ACCOUNT_RESTRICTION_LABELS, ACCOUNT_STATUS_LABELS, AUTHORIZATION_ACTION_LABELS, commercialNotice,
   DILIGENCE_LABELS, LOAN_PAYMENT_AUTHORIZATION_LABELS, LOAN_PAYMENT_TYPE_LABELS, TRANSFER_REVIEW_REASON_LABELS,
@@ -49,8 +51,8 @@ import type {
   FeeTerms, PendingFeeRefund, BankDeposit, PendingBankDepositReversal
 } from '../accounts.models';
 
-export type AccountsTab = 'accounts' | 'movements' | 'requests' | 'alerts' | 'products' | 'configuration' | 'names' | 'autodebit' | 'conflicts';
-const TABS: AccountsTab[] = ['accounts', 'movements', 'requests', 'alerts', 'products', 'configuration', 'names', 'autodebit', 'conflicts'];
+export type AccountsTab = 'dashboard' | 'accounts' | 'movements' | 'requests' | 'alerts' | 'products' | 'configuration' | 'names' | 'autodebit' | 'conflicts';
+const TABS: AccountsTab[] = ['dashboard', 'accounts', 'movements', 'requests', 'alerts', 'products', 'configuration', 'names', 'autodebit', 'conflicts'];
 
 interface ProductForm {
   /** Crear un producto o publicar una versión nueva de uno existente. */
@@ -85,7 +87,7 @@ interface ProductForm {
 @Component({
   selector: 'app-accounts-page',
   standalone: true,
-  imports: [BankStatementReviewComponent, AccountMovementsReportComponent, ClientAccountsPanelComponent, UnsavedChangesDirective, AccountEnablementComponent, AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, AutoDebitExceptionsComponent, ProductInterestTermsComponent, ProductFeeTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
+  imports: [BankEvidenceComponent,BankStatementReviewComponent, AccountMovementsReportComponent, AccountsDashboardComponent, ClientAccountsPanelComponent, UnsavedChangesDirective, AccountEnablementComponent, AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, AutoDebitExceptionsComponent, ProductInterestTermsComponent, ProductFeeTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
     EmptyStateComponent, AccessibleDialogDirective, IdentityConflictsComponent],
   templateUrl: './accounts.page.html',
   styleUrl: './accounts.page.scss'
@@ -368,6 +370,16 @@ export class AccountsPage implements OnInit {
         this.tab = tab && TABS.includes(tab) && (tab !== 'conflicts' || this.canManageConflicts)
           && (tab !== 'alerts' || this.canViewAutoDebit) ? tab : 'accounts';
       }
+      // Enlaces del panel de cuentas: estado e inactividad del listado se aplican desde la dirección, solo con valores conocidos.
+      if (!this.settingsMode && this.tab === 'accounts') {
+        const status = params.get('estado'), activity = params.get('actividad');
+        const nextStatus = (['PENDING_APPROVAL', 'ACTIVE', 'SUSPENDED', 'CLOSED', 'REJECTED'] as const).find(value => value === status) ?? '';
+        const nextActivity = (['ACTIVE', 'APPROACHING', 'DORMANT'] as const).find(value => value === activity) ?? '';
+        if ((status || activity) && (nextStatus !== this.filters.status || nextActivity !== this.filters.activity)) {
+          this.filters = { ...this.filters, status: nextStatus, activity: nextActivity, page: 1 };
+          if (this.availability) this.loadAccounts();
+        }
+      }
       this.cdr.markForCheck();
     });
     this.load();
@@ -380,7 +392,7 @@ export class AccountsPage implements OnInit {
         queryParams: {seccion: section.section, pestana: null}, queryParamsHandling: 'merge'});
       return;
     }
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { pestana: tab === 'accounts' ? null : tab },
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { pestana: tab === 'accounts' ? null : tab, estado: null, actividad: null },
       queryParamsHandling: 'merge' });
   }
 

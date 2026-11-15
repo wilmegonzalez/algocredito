@@ -65,6 +65,7 @@ const PROVIDER_ERROR_CODES = new Set([
 @Injectable({ providedIn: 'root' })
 export class AlgoBackPaymentApiService {
   private session: AlgoBackPaymentSession | null = null;
+  private generation = 0;
   private readonly inFlight = new Set<AbortController>();
 
   setSession(session: AlgoBackPaymentSession): void {
@@ -78,6 +79,7 @@ export class AlgoBackPaymentApiService {
   }
 
   clear(): void {
+    this.generation++;
     for (const controller of this.inFlight) controller.abort();
     this.inFlight.clear();
     this.session = null;
@@ -146,7 +148,7 @@ export class AlgoBackPaymentApiService {
       && isRecord(payload['data']) && payload['data']['verificado'] === true;
     try { return await this.threeDsStatus(sid); }
     catch (error) {
-      if (!verified || !(error instanceof AlgoBackPaymentApiError)) throw error;
+      if (!verified || !(error instanceof AlgoBackPaymentApiError) || error.code === 'SESSION_SUPERSEDED') throw error;
       // The POST confirmed verification, but a failed status read does not
       // identify the method or prove final registration. Keep it pending.
       return {state:'pendiente',verificationConfirmed:true};
@@ -221,6 +223,10 @@ export class AlgoBackPaymentApiService {
 
   private async request(path: string, method: 'GET' | 'POST' | 'DELETE', body?: unknown): Promise<unknown> {
     const session = this.requireSession();
+    const generation = this.generation;
+    const assertCurrent = () => {
+      if (generation !== this.generation) throw new AlgoBackPaymentApiError('SESSION_SUPERSEDED');
+    };
     const controller = new AbortController();
     this.inFlight.add(controller);
     const timeout = window.setTimeout(() => controller.abort(), 15_000);
@@ -238,6 +244,7 @@ export class AlgoBackPaymentApiService {
         },
         ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {})
       });
+      assertCurrent();
       const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
       if (contentType.includes('text/html')) {
         // A successful SPA fallback can return index.html with HTTP 200. Do
@@ -246,10 +253,11 @@ export class AlgoBackPaymentApiService {
       }
       let payload: unknown = null;
       try { payload = await response.json(); } catch { /* error is normalized below */ }
+      assertCurrent();
       if (!response.ok) {
         const remoteCode = isRecord(payload) && typeof payload['code'] === 'string'
           && PROVIDER_ERROR_CODES.has(payload['code']) ? payload['code'] : null;
-        const code = remoteCode ?? (response.status === 401 ? 'SESSION_EXPIRED'
+        const code = remoteCode ?? (response.status === 401 ? (Date.parse(session.expiresAt) <= Date.now() ? 'SESSION_EXPIRED' : 'SESSION_REJECTED')
           : response.status === 404 ? 'METHOD_NOT_FOUND'
           : response.status === 422 ? 'CARD_INVALID'
           : response.status === 429 ? 'RATE_LIMITED'
@@ -260,6 +268,7 @@ export class AlgoBackPaymentApiService {
       }
       return payload;
     } catch (error) {
+      assertCurrent();
       if (error instanceof AlgoBackPaymentApiError) throw error;
       throw new AlgoBackPaymentApiError(
         controller.signal.aborted ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR'

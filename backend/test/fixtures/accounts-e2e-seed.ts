@@ -254,10 +254,40 @@ export async function seedAccountsIntegrationUi(tenantId: string, ownerId: strin
   const { runAutoDebits } = await import('../../src/modules/accounts/account-autodebit-runner.service.js');
   const pass = await runAutoDebits({ tenantId });
   if (pass.failed < 1) throw new Error(`La semilla 2H-03 esperaba un débito fallido: ${JSON.stringify(pass)}`);
+  // 193: con BRANCH_TRANSFER_E2E=1, otra sucursal y una segunda cuenta de la misma titular en ella (transferencia entre sucursales).
+  let branchTransfer: { accountId: string; accountNumber: string; branchId: string; branchName: string } | undefined;
+  let branchTransferOther: typeof branchTransfer;
+  if (process.env.BRANCH_TRANSFER_E2E === '1') {
+    const north = await withTenant(tenantId, async sql => {
+      const id = randomUUID();
+      await sql.query(`INSERT INTO branches (id, tenant_id, code, name, status, is_main, timezone, created_by, currency)
+        VALUES ($1,$2,'NORTE','Sucursal Norte','ACTIVE',false,'America/Santo_Domingo',$3,'DOP')`, [id, tenantId, ownerId]);
+      return id;
+    });
+    const both = { ...branch, allowedBranchIds: [context.main.id, north],
+      branches: [...branch.branches, { id: north, code: 'NORTE', name: 'Sucursal Norte', isMain: false, isPrimary: false }] };
+    const runBoth = <T>(work: () => Promise<T>) => runWithBranchContext(both, work);
+    const set = (branchId: string | null) => withTenant(tenantId, sql => sql.query(
+      'UPDATE clients SET servicing_branch_id=COALESCE($3,origin_branch_id) WHERE tenant_id=$1 AND id=$2', [tenantId, seed.clientId, branchId]));
+    await set(north);
+    const requestedNorth = (await runBoth(() => accounts.requestAccount({ ...request(ownerId, { productId: product.id, clientId: seed.clientId,
+      idempotencyKey: randomUUID() }), branchContext: both } as never))) as unknown as { body: { id: string; version: number } };
+    await set(null);
+    const northAccount = await runBoth(() => accounts.approveAccount({ ...request(context.approverId, { version: requestedNorth.body.version,
+      reason: 'Aprobación sintética del harness' }, { accountId: requestedNorth.body.id }), branchContext: both } as never)) as unknown as { id: string; accountNumber: string };
+    branchTransfer = { accountId: northAccount.id, accountNumber: northAccount.accountNumber, branchId: north, branchName: 'Sucursal Norte' };
+    //194: otra titular identificada, sin duplicar cliente, conserva su cuenta anterior.
+    await withTenant(tenantId,sql=>sql.query('UPDATE clients SET servicing_branch_id=$3 WHERE tenant_id=$1 AND id=$2',[tenantId,alertClientId,north]));
+    const otherRequest=(await runBoth(()=>accounts.requestAccount({...request(ownerId,{productId:product.id,clientId:alertClientId,idempotencyKey:randomUUID()}),branchContext:both} as never))) as unknown as {body:{id:string;version:number}};
+    await withTenant(tenantId,sql=>sql.query('UPDATE clients SET servicing_branch_id=$3 WHERE tenant_id=$1 AND id=$2',[tenantId,alertClientId,context.main.id]));
+    const otherAccount=await runBoth(()=>accounts.approveAccount({...request(context.approverId,{version:otherRequest.body.version,reason:'Beneficiaria sintética de otra sucursal'},{accountId:otherRequest.body.id}),branchContext:both} as never)) as unknown as {id:string;accountNumber:string};
+    branchTransferOther={accountId:otherAccount.id,accountNumber:otherAccount.accountNumber,branchId:north,branchName:'Sucursal Norte'};
+  }
   const interest = await seedAccountsInterestUi(tenantId, ownerId, { branchId: context.main.id, approverId: context.approverId,
     request, run, note }, options.deferInterestWorker);
   return { accountId: active.id, accountNumber: active.accountNumber, plainClientName: 'Carla Sincuenta', plainLoan, mandateLoan,
-    viewer: context.viewer, alertLoan, alertAccount: { id: alertAccount.id, accountNumber: alertAccount.accountNumber }, interest };
+    viewer: context.viewer, alertLoan, alertAccount: { id: alertAccount.id, accountNumber: alertAccount.accountNumber }, interest,
+    ...(branchTransfer ? { branchTransfer, branchTransferOther } : {}) };
 }
 
 /**

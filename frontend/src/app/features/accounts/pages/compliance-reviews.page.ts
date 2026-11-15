@@ -3,7 +3,10 @@ import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angul
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { LucideRotateCcw as RotateCcw, LucideSearch as Search } from '@lucide/angular';
+import {
+  LucideArrowDown as ArrowDown, LucideArrowUp as ArrowUp, LucideLayoutGrid as LayoutGrid, LucideRotateCcw as RotateCcw,
+  LucideRows3 as Rows3, LucideSearch as Search, LucideTable2 as Table2
+} from '@lucide/angular';
 import { finalize } from 'rxjs';
 import { SessionService } from '../../../core/session.service';
 import { FORMAT_PIPES } from '../../../shared/format/format.pipes';
@@ -16,6 +19,9 @@ import { StatusBadgeComponent, type StatusTone } from '../../../shared/ui/status
 import { AccountsApi, type ComplianceQueue, type ComplianceQueueSort } from '../accounts-api.service';
 import { RISK_LABELS } from '../accounts.labels';
 
+
+type ReviewView = 'CARDS' | 'TABLE' | 'COMPACT';
+const VIEW_STORAGE_KEY = 'algocredito.compliance-reviews.view';
 
 /**
  * Bandeja de revisión de cumplimiento: tabla estándar con búsqueda y paginación en el servidor.
@@ -37,7 +43,26 @@ export class ComplianceReviewsPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly session = inject(SessionService);
-  readonly icons = { Search, RotateCcw };
+  readonly icons = { Search, RotateCcw, ArrowUp, ArrowDown };
+  /** Las mismas tres formas de ver que Usuarios y Roles; la elegida se recuerda en el navegador. */
+  readonly listViews: readonly { value: ReviewView; label: string; hint: string }[] = [
+    { value: 'CARDS', label: 'Fichas', hint: 'Ver los expedientes en fichas' },
+    { value: 'TABLE', label: 'Tabla', hint: 'Ver los expedientes en tabla comparable' },
+    { value: 'COMPACT', label: 'Lista', hint: 'Ver los expedientes en lista compacta' }
+  ];
+  readonly viewIcons: Record<ReviewView, typeof LayoutGrid | typeof Table2 | typeof Rows3> = { CARDS: LayoutGrid, TABLE: Table2, COMPACT: Rows3 };
+  readonly riskTabs: readonly { value: '' | 'LOW' | 'MEDIUM' | 'HIGH'; label: string }[] = [
+    { value: '', label: 'Todos' }, { value: 'LOW', label: 'Bajo' }, { value: 'MEDIUM', label: 'Medio' }, { value: 'HIGH', label: 'Alto' }
+  ];
+  private readonly allSortOptions: readonly { value: ComplianceQueueSort; label: string }[] = [
+    { value: 'preparedAt', label: 'Fecha de preparación' }, { value: 'client', label: 'Cliente' }, { value: 'risk', label: 'Riesgo' },
+    { value: 'preparedBy', label: 'Preparado por' }, { value: 'branch', label: 'Sucursal' }
+  ];
+  /** Con una sola sucursal, ordenar por sucursal no aporta. */
+  get sortOptions() { return this.showBranch ? this.allSortOptions : this.allSortOptions.filter(o => o.value !== 'branch'); }
+  listView: ReviewView = 'TABLE';
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
+  constructor() { this.destroy.onDestroy(() => { if (this.searchTimer) clearTimeout(this.searchTimer); }); }
   readonly riskLabels = RISK_LABELS;
   readonly pageSizes = [10, 20, 50];
   readonly riskOptions = Object.entries(RISK_LABELS);
@@ -73,6 +98,7 @@ export class ComplianceReviewsPage implements OnInit {
   private validId(id: string) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id); }
 
   ngOnInit() {
+    this.listView = this.readStoredView();
     const selected = this.route.snapshot.queryParamMap.get('cliente');
     if (selected) {
       if (this.validId(selected)) {
@@ -84,7 +110,17 @@ export class ComplianceReviewsPage implements OnInit {
     this.load();
   }
 
-  applySearch() { this.page = 1; this.load(); }
+  initials(name: string): string { return name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?'; }
+  setListView(view: ReviewView) { if (view === this.listView) return; this.listView = view; this.cdr.markForCheck(); try { localStorage.setItem(VIEW_STORAGE_KEY, view); } catch { /* preferencia de presentación */ } }
+  private readStoredView(): ReviewView {
+    try { const raw = localStorage.getItem(VIEW_STORAGE_KEY); return raw === 'CARDS' || raw === 'COMPACT' || raw === 'TABLE' ? raw : 'TABLE'; } catch { return 'TABLE'; }
+  }
+  setRisk(value: '' | 'LOW' | 'MEDIUM' | 'HIGH') { if (value === this.risk) return; this.risk = value; this.changeFilter(); }
+  /** Escribir busca en el servidor tras una breve pausa; Enter busca de inmediato. */
+  onSearchInput() { if (this.searchTimer) clearTimeout(this.searchTimer); this.searchTimer = setTimeout(() => this.applySearch(), 350); }
+  toggleOrder() { this.order = this.order === 'asc' ? 'desc' : 'asc'; this.page = 1; this.load(); }
+  changeSort() { this.page = 1; this.load(); }
+  applySearch() { if (this.searchTimer) { clearTimeout(this.searchTimer); this.searchTimer = null; } this.page = 1; this.load(); }
   resetSearch() { this.search = ''; this.risk = ''; this.branchId = ''; this.preparedBy = ''; this.sort = 'preparedAt'; this.order = 'asc'; this.page = 1; this.load(); }
   changeFilter() { this.page = 1; this.load(); }
   /** Un clic ordena de forma ascendente; otro clic sobre la misma columna invierte el orden. */

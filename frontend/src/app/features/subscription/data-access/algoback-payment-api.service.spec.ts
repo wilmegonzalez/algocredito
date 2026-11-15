@@ -62,6 +62,20 @@ describe('AlgoBackPaymentApiService', () => {
     expect(sessionStore).not.toHaveBeenCalled();
   });
 
+  it('descarta respuestas de una autorización reemplazada aunque el transporte ignore abort', async () => {
+    let finish!:(value:Response)=>void;
+    fetchSpy.and.returnValue(new Promise<Response>(resolve=>{finish=resolve;}));
+    service.setSession(session());const old=service.listPaymentMethods();
+    service.setSession({...session(),token:'sp_another_synthetic_session'});
+    const assertion=expectAsync(old).toBeRejectedWith(jasmine.objectContaining({code:'SESSION_SUPERSEDED'}));
+    finish(await response({success:true,data:[listedMethod()]}));await assertion;
+  });
+
+  it('no confunde un rechazo remoto de autorización vigente con su vencimiento', async () => {
+    service.setSession(session());fetchSpy.and.callFake(()=>response({success:false},401));
+    await expectAsync(service.listPaymentMethods()).toBeRejectedWith(jasmine.objectContaining({code:'SESSION_REJECTED'}));
+  });
+
   it('lee la lista desde data y acepta una colección vacía', async () => {
     fetchSpy.and.callFake(() => response({ success: true, data: [] }));
     service.setSession(session());

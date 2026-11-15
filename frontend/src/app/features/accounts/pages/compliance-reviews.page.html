@@ -11,107 +11,178 @@
 }
 @if (selectionError) { <p class="notice warning" role="alert">{{ selectionError }}</p> }
 
-<section class="surface filters" aria-label="Búsqueda">
-  <form (ngSubmit)="applySearch()" role="search" novalidate>
-    <label class="review-search" for="review-search">
-      <span class="visually-hidden">Buscar cliente</span>
-      <lucide-icon [img]="icons.Search" [size]="15" />
-      <input id="review-search" name="search" type="search" [(ngModel)]="search" maxlength="80" autocomplete="off" placeholder="Buscar cliente por nombre…">
-    </label>
-    <label>Riesgo
-      <select name="risk" [(ngModel)]="risk" (ngModelChange)="changeFilter()">
-        <option value="">Todos</option>
-        @for (option of riskOptions; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
-      </select>
-    </label>
-    @if (showBranch) {
-      <label>Sucursal
-        <select name="branchId" [(ngModel)]="branchId" (ngModelChange)="changeFilter()">
-          <option value="">Todas</option>
-          @for (branch of branches; track branch.id) { <option [value]="branch.id">{{ branch.name }}</option> }
-        </select>
-      </label>
+<!-- Buscar, filtrar y elegir vista en una fila propia: la misma disposición de Usuarios y Roles y permisos. -->
+<form class="page-toolbar review-toolbar" (ngSubmit)="applySearch()" role="search" novalidate>
+  <label class="search-box review-search" for="review-search">
+    <span class="visually-hidden">Buscar cliente</span>
+    <lucide-icon [img]="icons.Search" [size]="16" />
+    <input id="review-search" name="search" type="search" [(ngModel)]="search" (ngModelChange)="onSearchInput()" maxlength="80" autocomplete="off" placeholder="Buscar cliente por nombre…" aria-label="Buscar cliente por nombre">
+  </label>
+  <div class="filter-tabs segmented-control" role="group" aria-label="Filtrar por riesgo">
+    @for (tab of riskTabs; track tab.value) {
+      <button type="button" [attr.aria-pressed]="risk === tab.value" [class.active]="risk === tab.value" (click)="setRisk(tab.value)">{{ tab.label }}</button>
     }
-    @if (preparers.length > 1) {
-      <label>Preparado por
-        <select name="preparedBy" [(ngModel)]="preparedBy" (ngModelChange)="changeFilter()">
-          <option value="">Todos</option>
-          @for (person of preparers; track person.id) { <option [value]="person.id">{{ person.name }}</option> }
-        </select>
-      </label>
-    }
-    <label class="page-size">Por página
-      <select name="pageSize" [(ngModel)]="pageSize" (ngModelChange)="changePageSize()">
-        @for (size of pageSizes; track size) { <option [ngValue]="size">{{ size }}</option> }
-      </select>
-    </label>
-    <div class="filter-actions">
-      <button type="button" class="button secondary icon-only" (click)="resetSearch()" title="Restablecer búsqueda, filtros y orden" aria-label="Restablecer búsqueda">
-        <lucide-icon [img]="icons.RotateCcw" [size]="15" />
-      </button>
-      <button type="button" class="button secondary" (click)="load()" [disabled]="loading" aria-label="Actualizar bandeja">Actualizar</button>
-      <button class="button primary" type="submit" [disabled]="loading">Buscar</button>
-    </div>
-  </form>
-</section>
-
-<section class="surface review-surface" aria-label="Expedientes pendientes">
-  <div class="surface-header">
-    <div>
-      <h2>Expedientes pendientes</h2>
-      @if (data && !error) { <p>{{ data.total | quantity }} {{ data.total === 1 ? 'expediente' : 'expedientes' }}{{ hasFilters ? ' con estos filtros' : ' por revisar' }}</p> }
-    </div>
   </div>
+  <div class="view-switch segmented-control" role="group" aria-label="Forma de ver los expedientes">
+    @for (view of listViews; track view.value) {
+      <button type="button" class="view-button" [attr.aria-pressed]="listView === view.value" [attr.aria-label]="view.hint" [attr.title]="view.hint"
+        [class.active]="listView === view.value" (click)="setListView(view.value)">
+        <lucide-icon [img]="viewIcons[view.value]" [size]="15" />
+        <span>{{ view.label }}</span>
+      </button>
+    }
+  </div>
+</form>
 
-  @if (error) {
-    <div class="load-error" role="alert">
-      <span>{{ error }}</span>
-      <button class="button secondary" type="button" (click)="load()" [disabled]="loading">Reintentar</button>
-    </div>
+<div class="review-refine" aria-label="Más filtros y orden">
+  @if (showBranch) {
+    <label>Sucursal
+      <select name="branchId" [(ngModel)]="branchId" (ngModelChange)="changeFilter()">
+        <option value="">Todas</option>
+        @for (branch of branches; track branch.id) { <option [value]="branch.id">{{ branch.name }}</option> }
+      </select>
+    </label>
   }
+  @if (preparers.length > 1) {
+    <label>Preparado por
+      <select name="preparedBy" [(ngModel)]="preparedBy" (ngModelChange)="changeFilter()">
+        <option value="">Todos</option>
+        @for (person of preparers; track person.id) { <option [value]="person.id">{{ person.name }}</option> }
+      </select>
+    </label>
+  }
+  <label>Ordenar por
+    <select name="sort" [(ngModel)]="sort" (ngModelChange)="changeSort()">
+      @for (option of sortOptions; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+    </select>
+  </label>
+  <label class="page-size">Por página
+    <select name="pageSize" [(ngModel)]="pageSize" (ngModelChange)="changePageSize()">
+      @for (size of pageSizes; track size) { <option [ngValue]="size">{{ size }}</option> }
+    </select>
+  </label>
+  <div class="refine-actions">
+    <button type="button" class="button secondary icon-only" (click)="toggleOrder()" [attr.aria-label]="order === 'asc' ? 'Orden ascendente; cambiar a descendente' : 'Orden descendente; cambiar a ascendente'" [title]="order === 'asc' ? 'Ascendente' : 'Descendente'">
+      <lucide-icon [img]="order === 'asc' ? icons.ArrowUp : icons.ArrowDown" [size]="15" />
+    </button>
+    <button type="button" class="button secondary icon-only" (click)="resetSearch()" title="Restablecer búsqueda, filtros y orden" aria-label="Restablecer búsqueda">
+      <lucide-icon [img]="icons.RotateCcw" [size]="15" />
+    </button>
+    <button type="button" class="button secondary" (click)="load()" [disabled]="loading" aria-label="Actualizar bandeja">Actualizar</button>
+  </div>
+</div>
 
-  @if (loading && !data) {
-    <div class="surface-body" role="status" aria-label="Consultando expedientes"><div class="skeleton" style="height: 240px"></div></div>
-  } @else if (data?.items?.length) {
-    <div class="table-wrap" [class.is-refreshing]="loading">
-      <table class="data-table review-table">
-        <caption class="visually-hidden">Evaluaciones de cumplimiento pendientes de revisión</caption>
-        <thead>
-          <tr>
-            <th scope="col" [attr.aria-sort]="ariaSort('client')"><button type="button" class="sort" (click)="sortBy('client')">CLIENTE <span aria-hidden="true">{{ sort === 'client' ? (order === 'asc' ? '▲' : '▼') : '' }}</span></button></th>
-            <th scope="col" [attr.aria-sort]="ariaSort('risk')"><button type="button" class="sort" (click)="sortBy('risk')">RIESGO <span aria-hidden="true">{{ sort === 'risk' ? (order === 'asc' ? '▲' : '▼') : '' }}</span></button></th>
-            <th scope="col">ESTADO</th>
-            <th scope="col" [attr.aria-sort]="ariaSort('preparedAt')"><button type="button" class="sort" (click)="sortBy('preparedAt')">PREPARADA <span aria-hidden="true">{{ sort === 'preparedAt' ? (order === 'asc' ? '▲' : '▼') : '' }}</span></button></th>
-            <th scope="col" [attr.aria-sort]="ariaSort('preparedBy')"><button type="button" class="sort" (click)="sortBy('preparedBy')">PREPARADO POR <span aria-hidden="true">{{ sort === 'preparedBy' ? (order === 'asc' ? '▲' : '▼') : '' }}</span></button></th>
-            @if (showBranch) {
-              <th scope="col" [attr.aria-sort]="ariaSort('branch')"><button type="button" class="sort" (click)="sortBy('branch')">SUCURSAL <span aria-hidden="true">{{ sort === 'branch' ? (order === 'asc' ? '▲' : '▼') : '' }}</span></button></th>
-            }
-            <th scope="col"><span class="visually-hidden">Acciones</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of data!.items; track item.id) {
-            <tr>
-              <td><strong>{{ item.clientName }}</strong><small>Versión {{ item.version }}</small></td>
-              <td><app-status-badge [label]="riskLabels[item.riskRating]" [tone]="riskTone(item.riskRating)" /></td>
-              <td><app-status-badge label="Pendiente de revisión" tone="WARNING" /></td>
-              <td>{{ item.preparedAt | appDate:'mediumDateTime' }}</td>
-              <td>{{ item.preparedByName }} @if (item.preparedByMe) { <span class="muted">(tú)</span> }</td>
-              @if (showBranch) { <td>{{ item.branchName || "—" }}</td> }
-              <td class="actions">
-                <a class="button small" [class.primary]="canReview(item)" [class.secondary]="!canReview(item)"
-                  [routerLink]="['/clientes/cumplimiento', item.clientId]" [state]="openingNavigation.encode(openingReturn)"
-                  [attr.aria-label]="actionLabel(item) + ' expediente de ' + item.clientName">{{ actionLabel(item) }}</a>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-    <app-pagination-bar [page]="page" [totalPages]="totalPages" [total]="data!.total" [pageSize]="pageSize" noun="expedientes" (pageChange)="goToPage($event)" />
-  } @else if (!error) {
-    <app-empty-state compact
-      [title]="hasFilters ? 'Sin resultados para estos filtros' : 'No hay evaluaciones pendientes'"
-      [message]="hasFilters ? 'Prueba con otro nombre o quita algún filtro.' : 'No hay evaluaciones que esperen revisión en tus sucursales autorizadas.'" />
+@if (error) {
+  <div class="load-error" role="alert">
+    <span>{{ error }}</span>
+    <button class="button secondary" type="button" (click)="load()" [disabled]="loading">Reintentar</button>
+  </div>
+}
+
+@if (loading && !data) {
+  @if (listView === 'CARDS') {
+    <div class="review-grid" role="status" aria-label="Consultando expedientes">@for (_ of [1,2,3]; track _) { <div class="skeleton review-skeleton"></div> }</div>
+  } @else {
+    <div class="surface review-list" role="status" aria-label="Consultando expedientes">@for (_ of [1,2,3,4,5]; track _) { <div class="review-row skeleton"></div> }</div>
   }
-</section>
+} @else if (data?.items?.length) {
+  <p class="list-caption">{{ data!.total | quantity }} {{ data!.total === 1 ? 'expediente' : 'expedientes' }}{{ hasFilters ? ' con estos filtros' : ' por revisar' }}</p>
+
+  <ng-template #action let-item>
+    <a class="button small" [class.primary]="canReview(item)" [class.secondary]="!canReview(item)"
+      [routerLink]="['/clientes/cumplimiento', item.clientId]" [state]="openingNavigation.encode(openingReturn)"
+      [attr.aria-label]="actionLabel(item) + ' expediente de ' + item.clientName">{{ actionLabel(item) }}</a>
+  </ng-template>
+
+  @switch (listView) {
+    @case ('CARDS') {
+      <section class="review-grid" [class.is-refreshing]="loading">
+        @for (item of data!.items; track item.id) {
+          <article class="review-card">
+            <div class="review-card-header">
+              <span class="cell-avatar">{{ initials(item.clientName) }}</span>
+              <span class="review-title"><strong>{{ item.clientName }}</strong><small>Versión {{ item.version }}</small></span>
+              <app-status-badge [label]="riskLabels[item.riskRating]" [tone]="riskTone(item.riskRating)" />
+            </div>
+            <div class="review-facts">
+              <span><small>PREPARADA</small><strong>{{ item.preparedAt | appDate:'mediumDateTime' }}</strong></span>
+              <span><small>PREPARADO POR</small><strong>{{ item.preparedByName }} @if (item.preparedByMe) { <em>(tú)</em> }</strong></span>
+              @if (showBranch) { <span class="wide"><small>SUCURSAL</small><strong>{{ item.branchName || '—' }}</strong></span> }
+            </div>
+            <div class="review-card-foot">
+              <app-status-badge label="Pendiente de revisión" tone="WARNING" />
+              <ng-container *ngTemplateOutlet="action; context: { $implicit: item }" />
+            </div>
+          </article>
+        }
+      </section>
+    }
+
+    @case ('TABLE') {
+      <section class="surface review-surface" aria-label="Expedientes pendientes">
+        <div class="table-wrap" [class.is-refreshing]="loading">
+          <table class="data-table review-table">
+            <caption class="visually-hidden">Evaluaciones de cumplimiento pendientes de revisión</caption>
+            <thead>
+              <tr>
+                <th scope="col" [attr.aria-sort]="ariaSort('client')"><button type="button" class="sort" (click)="sortBy('client')">CLIENTE <span aria-hidden="true">{{ sort === 'client' ? (order === 'asc' ? '▲' : '▼') : '' }}</span></button></th>
+                <th scope="col" [attr.aria-sort]="ariaSort('risk')"><button type="button" class="sort" (click)="sortBy('risk')">RIESGO <span aria-hidden="true">{{ sort === 'risk' ? (order === 'asc' ? '▲' : '▼') : '' }}</span></button></th>
+                <th scope="col">ESTADO</th>
+                <th scope="col" [attr.aria-sort]="ariaSort('preparedAt')"><button type="button" class="sort" (click)="sortBy('preparedAt')">PREPARADA <span aria-hidden="true">{{ sort === 'preparedAt' ? (order === 'asc' ? '▲' : '▼') : '' }}</span></button></th>
+                <th scope="col" [attr.aria-sort]="ariaSort('preparedBy')"><button type="button" class="sort" (click)="sortBy('preparedBy')">PREPARADO POR <span aria-hidden="true">{{ sort === 'preparedBy' ? (order === 'asc' ? '▲' : '▼') : '' }}</span></button></th>
+                @if (showBranch) {
+                  <th scope="col" [attr.aria-sort]="ariaSort('branch')"><button type="button" class="sort" (click)="sortBy('branch')">SUCURSAL <span aria-hidden="true">{{ sort === 'branch' ? (order === 'asc' ? '▲' : '▼') : '' }}</span></button></th>
+                }
+                <th scope="col" class="sticky-actions"><span class="visually-hidden">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of data!.items; track item.id) {
+                <tr>
+                  <td>
+                    <span class="cell-main">
+                      <span class="cell-avatar">{{ initials(item.clientName) }}</span>
+                      <span class="cell-copy"><strong>{{ item.clientName }}</strong><small>Versión {{ item.version }}</small></span>
+                    </span>
+                  </td>
+                  <td><app-status-badge [label]="riskLabels[item.riskRating]" [tone]="riskTone(item.riskRating)" /></td>
+                  <td><app-status-badge label="Pendiente de revisión" tone="WARNING" /></td>
+                  <td>{{ item.preparedAt | appDate:'mediumDateTime' }}</td>
+                  <td>{{ item.preparedByName }} @if (item.preparedByMe) { <span class="muted">(tú)</span> }</td>
+                  @if (showBranch) { <td>@if (item.branchName) { <span class="branch-pill">{{ item.branchName }}</span> } @else { <span class="muted">—</span> }</td> }
+                  <td class="actions sticky-actions"><ng-container *ngTemplateOutlet="action; context: { $implicit: item }" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    @case ('COMPACT') {
+      <section class="surface review-list" [class.is-refreshing]="loading" [class.with-branch]="showBranch">
+        <div class="review-list-header" aria-hidden="true">
+          <span>Cliente</span><span>Riesgo</span><span>Preparada</span><span>Preparado por</span>@if (showBranch) { <span>Sucursal</span> }<span></span>
+        </div>
+        @for (item of data!.items; track item.id) {
+          <div class="review-row">
+            <div class="review-list-user">
+              <span class="cell-avatar">{{ initials(item.clientName) }}</span>
+              <span class="row-copy"><strong>{{ item.clientName }}</strong><small>Versión {{ item.version }} · Pendiente de revisión</small></span>
+            </div>
+            <div class="review-list-cell" data-label="Riesgo"><app-status-badge [label]="riskLabels[item.riskRating]" [tone]="riskTone(item.riskRating)" /></div>
+            <div class="review-list-cell" data-label="Preparada">{{ item.preparedAt | appDate:'mediumDateTime' }}</div>
+            <div class="review-list-cell" data-label="Preparado por">{{ item.preparedByName }} @if (item.preparedByMe) { <span class="muted">(tú)</span> }</div>
+            @if (showBranch) { <div class="review-list-cell" data-label="Sucursal">{{ item.branchName || '—' }}</div> }
+            <div class="review-list-action"><ng-container *ngTemplateOutlet="action; context: { $implicit: item }" /></div>
+          </div>
+        }
+      </section>
+    }
+  }
+  <app-pagination-bar [page]="page" [totalPages]="totalPages" [total]="data!.total" [pageSize]="pageSize" noun="expedientes" (pageChange)="goToPage($event)" />
+} @else if (!error) {
+  <app-empty-state compact
+    [title]="hasFilters ? 'Sin resultados para estos filtros' : 'No hay evaluaciones pendientes'"
+    [message]="hasFilters ? 'Prueba con otro nombre o quita algún filtro.' : 'No hay evaluaciones que esperen revisión en tus sucursales autorizadas.'" />
+}

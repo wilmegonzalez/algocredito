@@ -232,18 +232,18 @@ test('C/D/E: seleccionar entre varias tarjetas actualiza predeterminada en AlgoB
 });
 
 for (const fault of [
-  { id: '401/sp expirado', status: 401 }, { id: '403', status: 403 }, { id: '409', status: 409 },
+  { id: '401/autorización rechazada', status: 401 }, { id: '403', status: 403 }, { id: '409', status: 409 },
   { id: '402', status: 402 }, { id: '429', status: 429 }, { id: '500', status: 500 },
   { id: 'malformada', malformed: true }
 ]) test(`red #13 ${fault.id}: error visible, termina loading y permite sesión nueva`, async () => {
   update({ cards: [card], fault: { path: '/pago-externo/metodos-pago', status: fault.status, malformed: fault.malformed } });
   await billing(); await open();
   await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
-  if (fault.status === 401) {
-    await expect(page.getByRole('dialog').getByRole('button', { name: 'Cerrar', exact: true }).first()).toBeEnabled();
-  } else await expect(page.getByRole('button', { name: 'Agregar tarjeta', exact: true })).toBeEnabled();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Cerrar', exact: true }).first()).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Verificar nuevamente', exact: true })).toBeEnabled();
   await expect(page.getByText('No tienes métodos de pago registrados.')).toHaveCount(0);
-  await close(); update({ fault: undefined }); await open();
+  update({fault:undefined});
+  await page.getByRole('button',{name:'Verificar nuevamente',exact:true}).click();
   await expect(page.getByRole('dialog').getByText('Visa •••• 0747')).toBeVisible(); await close();
 });
 
@@ -251,7 +251,7 @@ test('timeout browser #13: aborta en 15s y se recupera sin asumir éxito', async
   update({ fault: { path: '/pago-externo/metodos-pago', delayMs: 16_000 } });
   await billing(); await open(false);
   await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(/tardó demasiado/, { timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Agregar tarjeta', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Verificar nuevamente', exact: true })).toBeEnabled();
   await close(); update({ fault: undefined });
 });
 
@@ -298,10 +298,16 @@ test('T/V: method→challenge pendiente; sesión expira, limpia iframe y deja re
   update({ cards: [], threeDs: 'pending', shortSession: true }); await billing(); await open(); await enterCard();
   await expect(page.locator('.three-ds-heading')).toBeVisible();
   await capturePaymentState('verification');
-  await expect(page.getByText('No se completó la verificación', { exact: true })).toBeVisible();
-  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(/sesión expiró/);
+  await expect(page.getByText('La verificación ha expirado', { exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveCount(0);
   await expect(page.locator('iframe')).toHaveCount(0);
-  expect(read().cards).toHaveLength(0); await close(); update({ shortSession: false });
+  expect(read().cards).toHaveLength(0);
+  const writes=read().records.filter(r=>r.method==='POST'&&r.path==='/pago-externo/metodos-pago').length;
+  update({shortSession:false});
+  await page.getByRole('button',{name:'Verificar nuevamente',exact:true}).click();
+  await expect(page.getByRole('dialog').getByRole('button',{name:'Agregar tarjeta',exact:true})).toBeEnabled();
+  expect(read().records.filter(r=>r.method==='POST'&&r.path==='/pago-externo/metodos-pago')).toHaveLength(writes);
+  await close();
 });
 
 test('3DS UX: Method ejecuta el recurso sin un recuadro bancario grande', async () => {
@@ -394,7 +400,8 @@ test('3DS UX: error de continuación termina progreso sin aprobación ficticia',
   update({ cards: [], threeDs: 'pending', methodOnlyResponse: true,
     fault: { path: '/pago-externo/3ds/sid_local_0001/continuar', status: 503 } });
   await billing(); await open(); await enterCard();
-  await expect(page.getByText('No se completó la verificación', { exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Verificar nuevamente',exact:true})).toBeEnabled();
   await expect(page.locator('iframe')).toHaveCount(0);
   await expect(page.getByText('Tarjeta registrada correctamente.', { exact: true })).toHaveCount(0);
   expect(read().cards).toHaveLength(0);

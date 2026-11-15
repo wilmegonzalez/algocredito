@@ -104,6 +104,29 @@ test('190 extracto persistente: sugerencia, confirmación independiente y crédi
   await expect(page.locator('main')).not.toContainText(/RECEIVED|BANK_TRANSFER_IN/);
   await shot(page, 'deposito-bancario-transito');
 
+
+  //192: optional evidence is persisted independently; it never confirms or credits the deposit.
+  const attachEvidence=async(target:Page,opener:ReturnType<Page['getByRole']>,title:string)=>{
+    await opener.click();const dialog=target.getByRole('dialog',{name:'Evidencias bancarias'});
+    await dialog.getByLabel('Título',{exact:true}).fill(title);
+    const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=','base64');
+    await dialog.getByLabel('Documento (PDF, PNG o JPEG)',{exact:true}).setInputFiles({name:'comprobante.png',mimeType:'image/png',buffer:png});
+    const saved=target.waitForResponse(r=>/\/api\/accounts\/bank-documents\/[^/]+\/[^/]+$/.test(new URL(r.url()).pathname)&&r.request().method()==='POST');
+    await dialog.getByRole('button',{name:'Adjuntar documento',exact:true}).click();expect((await saved).status()).toBe(201);
+    await expect(dialog).toContainText(title);await expect(dialog).toContainText('La operación financiera no ha cambiado');
+    const downloaded=target.waitForEvent('download');await dialog.getByRole('button',{name:'Descargar',exact:true}).first().click();expect((await downloaded).suggestedFilename()).toBe('comprobante.png');
+    const popupPromise=target.context().waitForEvent('page');await dialog.getByRole('button',{name:'Visualizar',exact:true}).first().click();const popup=await popupPromise;await popup.waitForLoadState();await expect(popup.locator('img')).toBeVisible();await popup.close();
+    for(const theme of ['light','dark'])for(const width of [375,768,1440]){
+      await target.setViewportSize({width,height:960});await target.evaluate(t=>document.documentElement.setAttribute('data-theme',t),theme);
+      expect(await dialog.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=document.documentElement.clientWidth+1&&el.scrollWidth<=el.clientWidth+1;})).toBe(true);
+      if(process.env['ACCOUNTS_REPORT_DIR']&&(width===375||width===1440))await dialog.screenshot({path:resolve(process.env['ACCOUNTS_REPORT_DIR'],`${test.info().project.name}-evidencia192-${theme}-${width}.png`)});
+    }
+    await target.setViewportSize(test.info().project.use.viewport!);
+    await dialog.getByRole('button',{name:'Archivar',exact:true}).first().click();const confirm=target.getByRole('alertdialog');await confirm.locator('textarea').fill('Copia conservada para prueba local');await confirm.getByRole('button',{name:'Archivar',exact:true}).click();await expect(dialog).toContainText('Copia conservada para prueba local');
+    await dialog.getByRole('button',{name:'Cerrar documentos',exact:true}).click();
+  };
+  await attachEvidence(page,row.getByTestId('bank-evidence-open'),'Comprobante sintético192');
+  await expect(row).toContainText('En tránsito: por confirmar');
   // La aprobadora lo confirma desde la bandeja con la evidencia del banco; se acredita y emite el comprobante.
   const { viewport, hasTouch } = test.info().project.use;
   const approverContext = await browser.newContext({ viewport, hasTouch });
@@ -118,6 +141,9 @@ test('190 extracto persistente: sugerencia, confirmación independiente y crédi
   const pending = approverPage.getByTestId('pending-bank-deposits-table');
   const pendingRow = pending.getByTestId('pending-bank-deposit-row').filter({ hasText: integration.accountNumber }).first();
   await expect(pendingRow).toContainText('350.00');
+  await pendingRow.getByTestId('bank-evidence-open').click();
+  const reviewDocs=approverPage.getByRole('dialog',{name:'Evidencias bancarias'});await expect(reviewDocs).toContainText('Comprobante sintético192');
+  await approverPage.keyboard.press('Escape');await expect(reviewDocs).toHaveCount(0);await expect(pendingRow.getByTestId('bank-evidence-open')).toBeFocused();
   const confirmed = approverPage.waitForResponse(r => /\/api\/accounts\/bank-deposits\/[^/]+\/confirm$/.test(new URL(r.url()).pathname))
     .then(async r => ({ status: r.status(), body: await r.json() as { status: string; voucherNumber: string } }));
   const review=approverPage.locator('app-bank-statement-review');
@@ -126,6 +152,7 @@ test('190 extracto persistente: sugerencia, confirmación independiente y crédi
   await review.getByRole('button',{name:'Importar y revisar',exact:true}).click();
   await expect(review).toContainText('Coincidencia exacta');
   await expect(review).toContainText('No se acreditó ningún depósito');
+  await attachEvidence(approverPage,review.getByTestId('bank-evidence-open'),'Respaldo del extracto192');
   await review.getByLabel('Evidencia de verificación bancaria').fill('Extracto del banco, línea 12');
   await shot(approverPage,'extracto190-coincidencia');
   await review.getByRole('button',{name:'Revisar y confirmar depósito',exact:true}).click();

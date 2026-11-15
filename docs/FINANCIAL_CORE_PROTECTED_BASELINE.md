@@ -1,5 +1,16 @@
 # Financial Core Protected Baseline
 
+## Extensión autorizada — distintos titulares entre sucursales194 —2026-11-14
+
+Autorización concreta del propietario: retirar la condición de titular único entre
+sucursales, conservando las demás reglas existentes entre titulares.194 reemplaza
+solo esa guarda; motor, completitud contable193, importes y reglas económicas
+permanecen iguales. PostgreSQL canónico1651PASS/0FAIL/10SKIP, con P0/Financial E2E;
+focal transferencias27/27 sin omisiones, Panel/reportes runtime22/22. Las omisiones
+se explican en la evidencia; no cuentan como PASS. Alcance local protegido tras
+estas regresiones; no certifica producción ni aplica194 a una base persistente.
+[Pruebas y límites](../deployment/reports/holder-branch-transfers-194-2026-11-14.md).
+
 **Estado: FINANCIAL CORE PROTECTED. Modo: SOFT PROTECTED BASELINE.**
 
 Corte documental: 2026-10-04. Producto 1.3.12, schema/baseline PostgreSQL 145.

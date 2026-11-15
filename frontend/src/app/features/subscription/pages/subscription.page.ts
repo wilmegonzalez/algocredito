@@ -606,6 +606,12 @@ export class SubscriptionPage implements OnInit, OnDestroy {
         hint: 'Fecha administrada por la aplicación durante la prueba.'
       });
     }
+    if (billing?.subscriptionLinked) {
+      facts.push({label:'Renovación',value:billing.stateConfirmationPending ? 'Pendiente de confirmación'
+        : billing.state === 'cancelada_pendiente' ? 'Cancelada al finalizar el período'
+        : ['cancelada','expirada'].includes(billing.state ?? '') ? 'Sin renovación'
+        : billing.state === 'activa' ? 'Automática' : 'Pendiente de confirmación'});
+    }
     if (billing?.nextBillingOn) {
       facts.push({
         label: this.historicalSubscription?'Fecha histórica de facturación'
@@ -613,8 +619,6 @@ export class SubscriptionPage implements OnInit, OnDestroy {
           :billing.state === 'cancelada_pendiente' ? 'Acceso hasta'
           : billing.billingDateStatus === 'OVERDUE' ? 'Fecha de cobro vencida' : 'Próximo cobro',
         value: this.formatDate(billing.nextBillingOn),
-        hint: billing.state === 'cancelada_pendiente'
-          ? 'Fecha de corte confirmada por AlgoBack.' : 'Fecha confirmada por AlgoBack.'
       });
     }
     if (billing?.initialPayment) {
@@ -623,8 +627,8 @@ export class SubscriptionPage implements OnInit, OnDestroy {
     } else if (billing?.subscriptionLinked && !billing.chargeStatus?.lastPaymentStatus) {
       facts.push({label: 'Pago inicial', value: 'No confirmado'});
     }
-    if(billing?.cycleAmount!=null)facts.push({label:'Precio del ciclo contratado',value:money(billing.cycleAmount,billing.currency??'USD'),hint:'Precio autorizado sin impuestos; no acredita un pago ni su liquidación.'});
-    if (billing?.amount != null) {
+    if(billing?.cycleAmount!=null)facts.push({label:'Precio del ciclo contratado',value:money(billing.cycleAmount,billing.currency??'USD'),hint:'Sin impuestos.'});
+    else if (billing?.amount != null) {
       facts.push({label: billing.updatedContractEnabled?'Precio mensual contratado':'Importe informado por facturación', value: money(billing.amount, billing.currency ?? 'USD'),
         hint: 'No acredita un cargo ni su liquidación. Tampoco confirma el total anual.'});
     }
@@ -635,7 +639,7 @@ export class SubscriptionPage implements OnInit, OnDestroy {
       });
     }
     if (billing?.chargeStatus?.lastPaymentStatus) {
-      facts.push({ label: 'Último cobro', value: paymentStatusLabel(billing.chargeStatus.lastPaymentStatus) });
+      facts.push({ label: billing.chargeStatus.lastPaymentStatus === 'completado' ? 'Último pago confirmado' : 'Último intento de cobro', value: paymentStatusLabel(billing.chargeStatus.lastPaymentStatus) });
     }
     return facts;
   }

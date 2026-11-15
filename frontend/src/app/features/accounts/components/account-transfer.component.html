@@ -2,7 +2,7 @@
   <div class="surface-header">
     <div>
       <h2 id="transfers-title">Transferencias internas</h2>
-      <p>Mueven fondos a otra cuenta de la misma sucursal y moneda sin efectivo: debitan esta cuenta y acreditan el destino en una sola operación. Solo dispone el titular; los importes que alcanzan el umbral del producto necesitan la aprobación de otra persona.</p>
+      <p>Transfiere sin efectivo a una cuenta propia o de otro titular de esta institución, también en otra sucursal y siempre en la misma moneda. El débito y el crédito se registran en una sola operación. Solo dispone el titular; los importes que alcanzan el umbral del producto necesitan la aprobación de otra persona.</p>
     </div>
     @if (account.capabilities?.canTransfer && !form) {
       <button type="button" class="button primary small" (click)="start()" data-testid="transfer-new">
@@ -49,8 +49,9 @@
         @if (form.destination; as destination) {
           <dl class="destination-card" [class.blocked]="!destination.eligible" data-testid="transfer-destination-card">
             <div><dt>Destino</dt><dd><strong>{{ destination.accountNumber }}</strong> · {{ destination.productName }}</dd></div>
-            <div><dt>Titular</dt><dd data-testid="transfer-destination-holder">{{ destination.holderName || '—' }}{{ destination.sameHolder ? ' (mismo titular)' : '' }}</dd></div>
-            <div><dt>Sucursal</dt><dd>{{ destination.branchName }} · {{ destination.currency }}</dd></div>
+            <div><dt>Titular</dt><dd data-testid="transfer-destination-holder">{{ destination.holderName || '—' }}{{ destination.sameHolder ? ' (mismo titular)' : ' (otro titular)' }}</dd></div>
+            <div><dt>Sucursal</dt><dd data-testid="transfer-destination-branch">{{ destination.branchName }} · {{ destination.currency }}
+              @if (!destination.sameBranch) { <span class="branch-tag">Otra sucursal</span> }</dd></div>
             @if (!destination.eligible) {
               <div class="wide"><dt>No puede recibir</dt><dd>@for (reason of destination.reasons; track reason) { <span>{{ reasonLabels[reason] }}</span> }</dd></div>
             }
@@ -71,8 +72,11 @@
         </div>
       } @else {
         <dl class="summary" data-testid="transfer-summary">
-          <div><dt>Origen</dt><dd>{{ context.accountNumber }}</dd></div>
+          <div><dt>Origen</dt><dd>{{ context.accountNumber }}@if (form.destination && !form.destination.sameBranch) { · {{ context.branchName }} }</dd></div>
           <div><dt>Destino</dt><dd>{{ form.destination?.accountNumber }} · {{ form.destination?.holderName }}</dd></div>
+          @if (form.destination && !form.destination.sameBranch) {
+            <div><dt>Sucursal de destino</dt><dd data-testid="transfer-summary-destination-branch">{{ form.destination.branchName }}</dd></div>
+          }
           <div><dt>Importe</dt><dd><strong>{{ money(form.amount) }} {{ context.currency }}</strong></dd></div>
           <div><dt>Concepto</dt><dd>{{ form.concept }}</dd></div>
           <div><dt>Trámite</dt><dd>{{ needsApproval ? 'Solicitud sujeta a aprobación (reserva de fondos)' : 'Ejecución inmediata' }}</dd></div>
@@ -93,6 +97,7 @@
         <article class="request" [attr.data-testid]="'transfer-request-' + item.id">
           <div class="request-head">
             <strong>{{ money(item.amount) }} {{ item.currency }} → {{ item.destinationAccountNumber }}</strong>
+            @if (item.destinationBranchName && item.destinationBranchName !== item.branchName) { <span class="branch-tag">{{ item.branchName }} → {{ item.destinationBranchName }}</span> }
             <app-status-badge [label]="statusLabels[item.effectiveStatus]" [tone]="tone(item.effectiveStatus)" />
           </div>
           <p>{{ item.concept }} · solicitó {{ item.requestedByName || '—' }} · {{ item.requestedAt | date:'dd/MM/yyyy HH:mm' }}
@@ -156,8 +161,8 @@
         <div><dt>Registrado</dt><dd>{{ voucher.snapshot.recordedAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
         <div><dt>Sucursal</dt><dd>{{ voucher.snapshot.branch.name }}</dd></div>
         <div><dt>Operador</dt><dd>{{ voucher.snapshot.operator.name }}</dd></div>
-        <div><dt>Cuenta de origen</dt><dd>{{ voucher.snapshot.origin.accountNumber }} · {{ voucher.snapshot.origin.holderName }}</dd></div>
-        <div><dt>Cuenta de destino</dt><dd>{{ voucher.snapshot.destination.accountNumber }} · {{ voucher.snapshot.destination.holderName }}</dd></div>
+        <div><dt>Cuenta de origen</dt><dd>{{ voucher.snapshot.origin.accountNumber }} · {{ voucher.snapshot.origin.holderName }}@if (voucher.snapshot.origin.branchName && voucher.snapshot.destination.branchName !== voucher.snapshot.origin.branchName) { · {{ voucher.snapshot.origin.branchName }} }</dd></div>
+        <div><dt>Cuenta de destino</dt><dd>{{ voucher.snapshot.destination.accountNumber }} · {{ voucher.snapshot.destination.holderName }}@if (voucher.snapshot.destination.branchName && voucher.snapshot.destination.branchName !== voucher.snapshot.origin.branchName) { · {{ voucher.snapshot.destination.branchName }} }</dd></div>
         <div><dt>Importe</dt><dd><strong data-testid="transfer-voucher-amount">{{ money(voucher.snapshot.amount) }} {{ voucher.snapshot.currency }}</strong></dd></div>
         <div><dt>Concepto</dt><dd>{{ voucher.snapshot.concept }}</dd></div>
         @if (voucher.snapshot.reason) { <div><dt>Motivo del reverso</dt><dd>{{ voucher.snapshot.reason }}</dd></div> }

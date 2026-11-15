@@ -37,6 +37,8 @@ test('PostgreSQL 169: transferencias internas entre cuentas de clientes', { skip
   const transfers = await import('../src/modules/accounts/account-transfer.service.js');
   const ledger = await import('../src/modules/accounts/account-ledger.service.js');
   const statements = await import('../src/modules/accounts/account-statement.service.js');
+  const dashboard = await import('../src/modules/accounts/account-dashboard.service.js');
+  const { runWithBranchContext } = await import('../src/core/database/branch-request-context.js');
   const identity = await import('../src/modules/identity/identity.service.js');
   const cashRepository = await import('../src/modules/cash/cash.repository.js');
   const denominations = await import('../src/modules/cash/cash-denomination.repository.js');
@@ -636,12 +638,162 @@ test('PostgreSQL 169: transferencias internas entre cuentas de clientes', { skip
     assert.equal(issued.status, 201);
   });
 
-  await t.test('20 otra sucursal: la fase inicial solo transfiere dentro de la misma sucursal', async () => {
-    const branch = randomUUID();
+  // ---- 193: transferencias entre sucursales de la misma empresa (mismo titular, misma moneda) ----
+  const branch2 = randomUUID();
+  async function branchTwo() {
     await sql(f, `INSERT INTO branches (id, tenant_id, code, name, status, is_main, timezone, created_by, currency)
-      VALUES ($1,$2,'SUC-TRF','Sucursal transferencias','ACTIVE',false,'America/Santo_Domingo',$3,'DOP')`, [branch, f.tenantId, f.ownerId]);
-    const remote = await activeAccount(f, plain.id, await customer(f, branch));
-    await rejects(transfer(ana.id, body(ana, remote.id, '10.00')), 'ACCOUNT_TRANSFER_BRANCH_MISMATCH', 422);
+      VALUES ($1,$2,'SUC-TRF','Sucursal transferencias','ACTIVE',false,'America/Santo_Domingo',$3,'DOP')`, [branch2, f.tenantId, f.ownerId]);
+  }
+  /** Una cuenta del mismo titular en la otra sucursal: la sucursal de una cuenta es la de servicio de su titular al solicitarla. */
+  async function accountAt(branchId: string, clientId: string) {
+    const original = (await sql(f, 'SELECT servicing_branch_id FROM clients WHERE tenant_id=$1 AND id=$2', [f.tenantId, clientId])).rows[0].servicing_branch_id;
+    await sql(f, 'UPDATE clients SET servicing_branch_id=$3 WHERE tenant_id=$1 AND id=$2', [f.tenantId, clientId, branchId]);
+    try { return await activeAccount(f, plain.id, clientId); }
+    finally { await sql(f, 'UPDATE clients SET servicing_branch_id=$3 WHERE tenant_id=$1 AND id=$2', [f.tenantId, clientId, original]); }
+  }
+  const lineBranches = async (entryId: string) => (await sql(f, `SELECT l.direction, l.branch_id, l.amount::text AS amount
+    FROM accounting_journal_lines l WHERE l.tenant_id=$1 AND l.entry_id=$2 ORDER BY l.direction`, [f.tenantId, entryId])).rows;
+
+  await t.test('20 entre sucursales: mismo titular, un hecho, dos movimientos y cada línea en la sucursal de su cuenta', async () => {
+    await branchTwo();
+    const origin = await activeAccount(); await fund(origin, '3000.00', [['1000.00', 3]]);
+    const remote = await accountAt(branch2, origin.clientId);
+    const before = await counts();
+    const liabilityBefore = await liabilityTotals();
+    const result = await transfer(origin.id, body(origin, remote.id, '900.00'));
+    assert.equal(result.status, 'EXECUTED');
+    assert.equal(result.branchId, f.branchId, 'la transferencia es de la sucursal de origen');
+    assert.equal(result.destinationBranchId, branch2);
+    assert.equal(result.destinationBranchName, 'Sucursal transferencias');
+    const after = await counts();
+    assert.deepEqual([after.executed - before.executed, after.movements - before.movements, after.events - before.events, after.entries - before.entries,
+      after.vouchers - before.vouchers, after.cash - before.cash], [1, 2, 1, 1, 1, 0]);
+    assert.equal((await balance(origin.id)).ledgerBalance, '2100.00');
+    assert.equal((await balance(remote.id)).ledgerBalance, '900.00');
+    // Contabilidad: débito en la sucursal de origen, crédito en la de destino; sin cuentas puente.
+    assert.deepEqual(await lineBranches(result.journalEntryId ?? (await sql(f, 'SELECT journal_entry_id FROM customer_account_transfers WHERE tenant_id=$1 AND id=$2', [f.tenantId, result.id])).rows[0].journal_entry_id),
+      [{ direction: 'CREDIT', branch_id: branch2, amount: '900.00' }, { direction: 'DEBIT', branch_id: f.branchId, amount: '900.00' }]);
+    assert.deepEqual(await liabilityTotals(), { gl: liabilityBefore.gl, sub: liabilityBefore.sub }, 'el pasivo total no cambia');
+    // Ambas cuentas ven el movimiento con su comprobante y la contraparte enmascarada.
+    const sent = await call(f, () => statements.accountStatement(req(f, f.ownerId, {}, { accountId: origin.id }))) as any;
+    const received = await call(f, () => statements.accountStatement(req(f, f.ownerId, {}, { accountId: remote.id }))) as any;
+    assert.ok(sent.items.some((m: any) => m.kind === 'TRANSFER_OUT' && m.voucher === result.voucherNumber));
+    assert.ok(received.items.some((m: any) => m.kind === 'TRANSFER_IN' && m.voucher === result.voucherNumber));
+    const voucher = await call(f, () => transfers.transferVoucher(req(f, f.ownerId, {}, { transferId: result.id }))) as any;
+    assert.deepEqual([voucher.snapshot.origin.branchName, voucher.snapshot.destination.branchName], [(await sql(f, 'SELECT name FROM branches WHERE id=$1', [f.branchId])).rows[0].name, 'Sucursal transferencias']);
+    // Reverso: restituye saldos y el asiento inverso conserva las sucursales.
+    const reversal = await requestReversal(result.id);
+    const executed = await approveReversal(reversal);
+    assert.equal(executed.status, 'EXECUTED');
+    assert.equal((await balance(origin.id)).ledgerBalance, '3000.00');
+    assert.equal((await balance(remote.id)).ledgerBalance, '0.00');
+    assert.deepEqual(await liabilityTotals(), liabilityBefore);
+    await reconcile();
+  });
+
+  await t.test('20b entre sucursales: fondos, restricciones y titular declarado inválido se rechazan sin dejar piezas', async () => {
+    const origin = await activeAccount(); await fund(origin, '1000.00', [['1000.00', 1]]);
+    const stranger = await customer(f, branch2);
+    const foreign = await activeAccount(f, plain.id, stranger);
+    const before = await counts();
+    const remote = await accountAt(branch2, origin.clientId);
+    await rejects(transfer(origin.id, body(origin, remote.id, '999999.00')), 'ACCOUNT_INSUFFICIENT_FUNDS', 422);
+    await call(f, () => accounts.restrictAccount(req(f, manager, { restriction: 'NO_CREDITS', reason: 'Embargo de prueba', version: 2 }, { accountId: remote.id })));
+    await rejects(transfer(origin.id, body(origin, remote.id, '10.00')), 'ACCOUNT_TRANSFER_DESTINATION_RESTRICTED', 409);
+    const after = await counts();
+    assert.deepEqual({ ...after, audits: 0 }, { ...before, audits: 0 }, 'ningún rechazo deja piezas');
+    // La guarda de la base lo exige también si alguien intenta saltarse el servicio.
+    await assert.rejects(sql(f, `INSERT INTO customer_account_transfers (tenant_id,origin_account_id,destination_account_id,origin_client_id,
+        destination_client_id,branch_id,currency,amount,concept,requires_approval,status,requested_by,idempotency_key,request_fingerprint)
+      VALUES ($1,$2,$3,$4,$5,$6,'DOP',10,'directo',false,'PROCESSING',$7,gen_random_uuid(),repeat('a',64))`,
+      [f.tenantId, origin.id, foreign.id, origin.clientId, origin.clientId, f.branchId, clerk]), /ACCOUNT_TRANSFER_HOLDER_INVALID/);
+  });
+
+  await t.test('20c entre sucursales: el destino solo se identifica dentro del alcance de sucursal de quien opera', async () => {
+    const origin = await activeAccount();
+    const remote = await accountAt(branch2, origin.clientId);
+    const lookup = (context: Fixture['branchContext']) => runWithBranchContext(context, async () => {
+      const value = req(f, clerk, {}, { accountId: origin.id }); value.query = { accountNumber: remote.number } as never;
+      return transfers.transferDestination(value) as Promise<any>;
+    });
+    const seen = await lookup(f.branchContext);
+    assert.deepEqual([seen.eligible, seen.sameBranch, seen.branchName, seen.reasons], [true, false, 'Sucursal transferencias', []]);
+    assert.equal(seen.holderName.includes('Transferente'), false, 'el titular sale enmascarado');
+    // Con acceso solo a la sucursal de origen la cuenta de destino no existe para esa sesión (RLS): no se filtra ni su número.
+    const limited = { ...f.branchContext, mode: 'BRANCH' as const, branchId: f.branchId, canViewAll: false, allowedBranchIds: [f.branchId] };
+    await assert.rejects(lookup(limited as never), (error: { code?: string }) => error.code === 'ACCOUNT_TRANSFER_DESTINATION_NOT_FOUND');
+    await assert.rejects(runWithBranchContext(limited as never, () => transfers.createTransfer(req(f, clerk, body(origin, remote.id, '10.00'), { accountId: origin.id }))), (error: { status?: number }) => error.status === 404);
+    //194: otro titular en otra sucursal se identifica bajo las mismas reglas.
+    const other = await activeAccount(f, plain.id, await customer(f, branch2));
+    const blocked = await runWithBranchContext(f.branchContext, async () => {
+      const value = req(f, clerk, {}, { accountId: origin.id }); value.query = { accountNumber: other.number } as never;
+      return transfers.transferDestination(value) as Promise<any>;
+    });
+    assert.deepEqual([blocked.eligible, blocked.reasons], [true, []]);
+  });
+
+  await t.test('20e distintos titulares entre sucursales: ejecución, idempotencia, contabilidad, reverso y conciliación', async () => {
+    const origin = await activeAccount(); await fund(origin, '2000.00', [['1000.00', 2]]);
+    const destination = await activeAccount(f, plain.id, await customer(f, branch2));
+    const before = await liabilityTotals(), request = body(origin, destination.id, '350.00');
+    const result = await transfer(origin.id, request);
+    assert.equal(result.status, 'EXECUTED');
+    assert.equal(result.destinationBranchId, branch2);
+    assert.equal((await balance(origin.id)).ledgerBalance, '1650.00');
+    assert.equal((await balance(destination.id)).ledgerBalance, '350.00');
+    const replay = await transfer(origin.id, request);assert.equal(replay.id, result.id);
+    const journal = (await sql(f, 'SELECT journal_entry_id FROM customer_account_transfers WHERE tenant_id=$1 AND id=$2',[f.tenantId,result.id])).rows[0].journal_entry_id;
+    assert.deepEqual(await lineBranches(journal), [{direction:'CREDIT',branch_id:branch2,amount:'350.00'},{direction:'DEBIT',branch_id:f.branchId,amount:'350.00'}]);
+    assert.deepEqual(await liabilityTotals(), before);
+    await approveReversal(await requestReversal(result.id));
+    assert.equal((await balance(origin.id)).ledgerBalance, '2000.00');
+    assert.equal((await balance(destination.id)).ledgerBalance, '0.00');
+    assert.deepEqual(await liabilityTotals(), before);
+    await reconcile();
+  });
+
+  await t.test('20d entre sucursales: umbral de aprobación, reserva y aprobación de otra persona; el panel no lo cuenta como captación', async () => {
+    const origin = await activeAccount(f, controlled.id); await fund(origin, '9000.00', [['1000.00', 9]]);
+    const remote = await accountAt(branch2, origin.clientId);
+    const pending = await transfer(origin.id, body(origin, remote.id, '6000.00'));
+    assert.equal(pending.status, 'PENDING'); assert.equal(pending.requiresApproval, true);
+    assert.equal((await balance(origin.id)).availableBalance, '3000.00', 'la reserva retiene los fondos');
+    const executed = await approve(pending);
+    assert.equal(executed.status, 'EXECUTED');
+    const rows = await lineBranches((await sql(f, 'SELECT journal_entry_id FROM customer_account_transfers WHERE tenant_id=$1 AND id=$2', [f.tenantId, pending.id])).rows[0].journal_entry_id);
+    assert.deepEqual(rows.map(r => r.branch_id).sort(), [branch2, f.branchId].sort());
+    // Panel de cuentas: las transferencias internas no son captación ni retiro (ni por sucursal ni en total).
+    const range = { from: day, to: day } as never;
+    const panel = async (extra: Record<string, string> = {}) => {
+      const value = req(f, f.ownerId); value.query = { ...(range as object), ...extra } as never;
+      return (await call(f, () => dashboard.accountDashboard(value)) as any).blocks[0];
+    };
+    const all = await panel();
+    assert.equal(all.bridge.transfers, '0.00', 'con todas las sucursales las transferencias se compensan');
+    const atOrigin = await panel({ branchId: f.branchId });
+    const atDestination = await panel({ branchId: branch2 });
+    assert.equal(atOrigin.period.withdrawals, all.period.withdrawals, 'la transferencia no cuenta como retiro en la sucursal de origen');
+    assert.equal(atDestination.period.deposits, '0.00', 'ni como depósito en la de destino');
+    assert.equal(atDestination.bridge.transfers, '6000.00'); assert.notEqual(atOrigin.bridge.transfers, '0.00');
+    await reconcile();
+  });
+
+  await t.test('20f distintos titulares entre sucursales: concurrencia, reserva, alcance del aprobador y segregación', async () => {
+    const origin=await activeAccount(f,controlled.id);await fund(origin,'9000.00',[['1000.00',9]]);
+    const destination=await activeAccount(f,plain.id,await customer(f,branch2));
+    const request=body(origin,destination.id,'6000.00');
+    const [first,second]=await Promise.all([transfer(origin.id,request),transfer(origin.id,request)]);
+    assert.equal(first.id,second.id);assert.equal(first.status,'PENDING');
+    assert.equal((await balance(origin.id)).availableBalance,'3000.00');
+    await rejects(approve(first,clerk),'ACCOUNT_TRANSFER_SELF_APPROVAL',403);
+    const limited={...f.branchContext,mode:'BRANCH' as const,branchId:f.branchId,canViewAll:false,allowedBranchIds:[f.branchId]};
+    await assert.rejects(runWithBranchContext(limited as never,()=>transfers.approveTransfer(req(f,approver,{version:first.version,reason:'Alcance limitado'},{transferId:first.id}))), (e:{status?:number})=>e.status===404);
+    assert.equal((await balance(origin.id)).availableBalance,'3000.00');
+    const executed=await approve(first);assert.equal(executed.status,'EXECUTED');
+    assert.equal((await balance(destination.id)).ledgerBalance,'6000.00');
+    assert.equal((await balance(origin.id)).ledgerBalance,'3000.00');
+    assert.equal((await balance(origin.id)).availableBalance,'3000.00');
+    await reconcile();
   });
 
   await t.test('21 aislamiento: sin contexto no hay filas; préstamos siguen sin cuentas', async () => {

@@ -1,0 +1,163 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import { config } from '../src/core/config/environment.js';
+import { pool, withTenant } from '../src/core/database/database.js';
+import { AlgoBackClient } from '../src/modules/subscriptions/algoback/algoback.client.js';
+import { AlgoBackProvisioningService } from '../src/modules/subscriptions/algoback/algoback-provisioning.service.js';
+import { getEffectiveEntitlements } from '../src/modules/subscriptions/effective-entitlements.service.js';
+import { approvedBillingPayment } from './helpers/approved-billing-payment.js';
+import { algoBackPlansCurrentResponseFixture } from './fixtures/algoback-plans-contract.fixture.js';
+
+// Focal characterization of current fail-closed guards. Successful detachment
+// during scheduled cancellation is NOT implemented or certified by these tests.
+test('card deletion boundary: scheduled cancellation and current remote contract',
+  { skip: process.env.RUN_POSTGRES_TESTS !== '1' }, async t => {
+    assert.equal(process.env.APP_TEST_DISPOSABLE_DATABASE, '1');
+    assert.equal(new URL(process.env.DATABASE_URL!).hostname, '127.0.0.1');
+    assert.equal(new URL(process.env.DATABASE_URL!).pathname, '/billing_e2e_test');
+    const role = await pool.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user');
+    assert.deepEqual(role.rows, [{ rolsuper: false, rolbypassrls: false }]);
+    config.SUBSCRIPTION_BILLING_AUTHORITY = 'ALGOBACK';
+    config.ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED = true;
+    config.ALGOBACK_BILLING_MODAL_BASE_URL = 'https://never-contact.invalid';
+    t.after(() => pool.end());
+    let id = 120000;
+
+    async function fixture() {
+      const tenant = randomUUID(), externalTenant = ++id, externalSubscription = ++id, payment = ++id;
+      let linkId = '';
+      await withTenant(tenant, async sql => {
+        await sql.query("INSERT INTO organizations(id,name,slug,contact_email) VALUES($1,'Deletion boundary test',$2,'billing@example.test')", [tenant, `detach-${tenant}`]);
+        const subscription = await sql.query("INSERT INTO subscriptions(tenant_id,plan_id,status,billing_authority,trial_ends_at) SELECT $1,id,'TRIALING','ALGOBACK',now()-interval '1 day' FROM plans WHERE code='TRIAL' RETURNING id", [tenant]);
+        const target = await sql.query("INSERT INTO algoback_tenant_links(tenant_id,algoback_tenant_id,external_reference,provisioning_status) VALUES($1,$2,$1,'READY') RETURNING id", [tenant, externalTenant]);
+        const link = await sql.query("INSERT INTO algoback_subscription_links(tenant_id,tenant_link_id,subscription_id,external_reference,algoback_subscription_id,requested_plan,requested_cycle,provisioning_status) VALUES($1,$2,$3,$3,$4,'empresarial','mensual','READY') RETURNING id", [tenant, target.rows[0].id, subscription.rows[0].id, externalSubscription]);
+        linkId = link.rows[0].id;
+      });
+      const remote = {
+        state: 'cancelada_pendiente', pending: false, offline: false,
+        beforeStateRead: null as null | (() => Promise<void>),
+        afterStateRead: null as null | (() => void)
+      };
+      const calls: { path: string; method: string; body: Record<string, unknown> }[] = [];
+      const client = new AlgoBackClient({ baseUrl: 'https://never-contact.invalid',
+        apiKey: 'synthetic_delete_boundary_key', secret: 'synthetic-delete-boundary-secret-never-real-0001',
+        timeoutMs: 10000, maxRetries: 0, backoffMs: 1 }, { log: () => {}, fetch: async (url, init) => {
+        const path = new URL(String(url)).pathname;
+        calls.push({ path, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : {} });
+        if (path === '/api/w/planes') return Response.json(algoBackPlansCurrentResponseFixture());
+        if (path === `/api/w/suscripciones/${externalSubscription}/pagos`) return Response.json({ success: true,
+          data: [{ pago_id: payment, fecha: '2026-11-15T12:00:00Z', monto: 7.25, moneda: 'USD', estado: 'completado' },
+            ...(remote.pending ? [{ pago_id: payment + 1, fecha: '2026-11-15T12:00:00Z', monto: 2.5, moneda: 'USD', estado: 'pendiente' }] : [])],
+          paginacion: { page: 1, limit: 25, total: remote.pending ? 2 : 1 } });
+        if (path === '/api/w/sesiones-pago') return Response.json({ success: true,
+          data: { token: 'synthetic_delete_capability_never_real', expira_en: new Date(Date.now() + 60000).toISOString() } });
+        assert.equal(path, `/api/w/suscripciones/${externalSubscription}`, 'Unexpected route; real network is never used');
+        if (remote.offline) return Response.json({ success: false }, { status: 503 });
+        await remote.beforeStateRead?.();
+        const state = remote.state;
+        remote.afterStateRead?.();
+        return Response.json({ success: true, data: { suscripcion_id: externalSubscription,
+          tenant_id: externalTenant, estado: state, plan: 'empresarial', ciclo: 'mensual', monto: 7.25,
+          monto_ciclo: 7.25, moneda: 'USD', alta_pagada: true, proximo_cobro: '2099-12-31', tarjeta_recurrente: 'VISA ****0747' } });
+      } });
+      const service = new AlgoBackProvisioningService(client);
+      await service.syncSubscription(tenant);
+      await approvedBillingPayment(tenant, linkId, payment, 7.25);
+      const snapshot = () => withTenant(tenant, async sql => ({
+        contract: (await sql.query('SELECT external_amount,external_currency,next_billing_on,requested_cycle FROM algoback_subscription_links WHERE tenant_id=$1', [tenant])).rows,
+        payments: (await sql.query('SELECT external_payment_id,amount,currency,external_status FROM saas_billing_payment_mirrors WHERE tenant_id=$1 ORDER BY external_payment_id', [tenant])).rows,
+        operations: (await sql.query('SELECT id,command,status,idempotency_key,result_payment_id,result_outcome FROM algoback_operations WHERE tenant_id=$1 ORDER BY id', [tenant])).rows
+      }));
+      calls.length = 0;
+      return { tenant, externalTenant, linkId, remote, calls, service, snapshot,
+        remove: () => service.createPaymentSession({ tenantId: tenant, purpose: 'eliminar_tarjeta' }) };
+    }
+    const denied = (error: unknown) => {
+      assert.equal((error as { code: string }).code, 'ALGOBACK_CARD_DELETE_REVIEW_REQUIRED'); return true;
+    };
+    const noMutation = (calls: { method: string }[]) => assert.ok(calls.every(call => call.method === 'GET'));
+
+    await t.test('paid scheduled cancellation remains blocked even with no pending payment; paid access/history/price survive', async () => {
+      const f = await fixture(), before = await f.snapshot();
+      assert.equal((await withTenant(f.tenant, sql => getEffectiveEntitlements(sql, f.tenant))).canWrite, true);
+      const billing = await f.service.billing(f.tenant, undefined, false);
+      assert.equal(billing.state, 'cancelada_pendiente'); assert.equal(billing.paymentMethodActions.canDelete, false);
+      await assert.rejects(f.remove(), denied); noMutation(f.calls);
+      assert.deepEqual(await f.snapshot(), before);
+      assert.equal((await withTenant(f.tenant, sql => getEffectiveEntitlements(sql, f.tenant))).canWrite, true);
+    });
+
+    await t.test('repeated scheduled-cancellation requests never issue a broad token or a charge', async () => {
+      const f = await fixture();
+      await assert.rejects(f.remove(), denied); await assert.rejects(f.remove(), denied);
+      noMutation(f.calls);
+    });
+
+    await t.test('a pending remote payment also prevents deletion after final cancellation', async () => {
+      const f = await fixture(); f.remote.state = 'cancelada'; f.remote.pending = true;
+      await assert.rejects(f.remove(), (error: unknown) => {
+        assert.equal((error as { code: string }).code, 'COBRO_EN_CURSO'); return true;
+      }); noMutation(f.calls);
+    });
+
+    for (const status of ['PENDING','IN_FLIGHT','FAILED_RETRYABLE','RECONCILIATION_REQUIRED']) {
+      await t.test(`local ${status} financial obligation cannot obtain a deletion token`, async () => {
+        const f = await fixture(); f.remote.state = 'cancelada';
+        await withTenant(f.tenant, sql => sql.query(`INSERT INTO algoback_operations(id,tenant_id,subscription_link_id,command,fingerprint,idempotency_key,status,attempts,correlation_id,finished_at)
+          VALUES($1,$2,$3,'CHARGE_SUBSCRIPTION',$4,$5,$6,0,$7,$8)`,
+        [randomUUID(),f.tenant,f.linkId,'d'.repeat(64),randomUUID(),status,randomUUID(),status==='RECONCILIATION_REQUIRED'?new Date():null]));
+        const before = await f.snapshot(); await assert.rejects(f.remove(), denied);
+        assert.deepEqual(await f.snapshot(), before); noMutation(f.calls);
+      });
+    }
+
+    for (const order of ['before-read','after-read']) {
+      await t.test(`simulated remote renewal ${order}: existing guard refuses issuance, not a certification of remote locks`, async () => {
+        const f = await fixture();
+        if (order === 'before-read') f.remote.state = 'activa';
+        else f.remote.afterStateRead = () => { f.remote.state = 'activa'; };
+        await assert.rejects(f.remove(), denied); noMutation(f.calls);
+      });
+    }
+
+    await t.test('real PostgreSQL command contention refuses the second concurrent request', async () => {
+      const f = await fixture();
+      let entered!: () => void, release!: () => void;
+      const started = new Promise<void>(resolve => { entered = resolve; });
+      const gate = new Promise<void>(resolve => { release = resolve; });
+      f.remote.beforeStateRead = async () => { entered(); await gate; };
+      const first = assert.rejects(f.remove(), denied);
+      await started;
+      try {
+        await assert.rejects(f.remove(), (error: unknown) => {
+          assert.equal((error as { code: string }).code, 'ALGOBACK_OPERATION_IN_PROGRESS'); return true;
+        });
+      } finally { release(); }
+      await first; noMutation(f.calls);
+    });
+
+    await t.test('provider unavailable never falls back to a deletion token or a local unlink', async () => {
+      const f = await fixture(), before = await f.snapshot(); f.remote.offline = true;
+      await assert.rejects(f.remove()); noMutation(f.calls); assert.deepEqual(await f.snapshot(), before);
+    });
+
+    await t.test('terminal control: #12 requests tenant/purpose only, not instrument-scoped authority', async () => {
+      const f = await fixture(); f.remote.state = 'cancelada';
+      await f.remove();
+      const issuance = f.calls.filter(call => call.path === '/api/w/sesiones-pago');
+      assert.equal(issuance.length, 1);
+      assert.deepEqual(issuance[0].body, { tenant_id: f.externalTenant, proposito: 'eliminar_tarjeta' });
+      assert.ok(f.calls.every(call => call.method === 'GET' || call.path === '/api/w/sesiones-pago'));
+    });
+
+    await t.test('restricted runtime RLS hides another tenant payment history, operations and links', async () => {
+      const a = await fixture(), b = await fixture();
+      await withTenant(b.tenant, async sql => {
+        for (const table of ['saas_billing_payment_mirrors','algoback_operations','algoback_subscription_links']) {
+          const rows = await sql.query(`SELECT tenant_id FROM ${table} WHERE tenant_id=$1`, [a.tenant]);
+          assert.equal(rows.rowCount, 0);
+        }
+      });
+    });
+  });

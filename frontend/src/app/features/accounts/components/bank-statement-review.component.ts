@@ -1,3 +1,4 @@
+import {BankEvidenceComponent} from '../../documents/components/bank-evidence.component';
 import { Component, inject, OnInit, ChangeDetectorRef, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -6,7 +7,7 @@ import { AccountsApi } from '../accounts-api.service';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import type { StatementCandidate, StatementReview } from '../accounts.models';
-@Component({ selector: 'app-bank-statement-review', standalone: true, imports: [CommonModule, FormsModule], styles: [`
+@Component({ selector: 'app-bank-statement-review', standalone: true, imports: [CommonModule, FormsModule,BankEvidenceComponent], styles: [`
 :host{display:block;min-width:0}.statement-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end;gap:1rem;margin-block:1rem}label{display:grid;gap:.5rem;min-width:0}select,input,textarea{box-sizing:border-box;max-width:100%;width:100%;font:inherit}select,input[type=file]{min-height:2.75rem}textarea{min-height:5rem;resize:vertical}.review-actions{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-block:1rem}code{overflow-wrap:anywhere}details{margin-block:.75rem}summary{cursor:pointer}caption{text-align:left;font-weight:600;padding-block:1rem}.table-wrap{max-width:100%;overflow:auto}.data-table td{vertical-align:top}.data-table button{white-space:normal;min-width:10rem}@media(max-width:800px){.statement-controls{grid-template-columns:minmax(0,1fr)}.statement-controls button{justify-self:start}}
 `], template: `
 <section class="surface" aria-labelledby="statement-review-title">
@@ -20,7 +21,7 @@ import type { StatementCandidate, StatementReview } from '../accounts.models';
  @if(error){<p class="form-error" role="alert">{{error}}</p>}
  @if(message){<p role="status">{{message}}</p>}
  @if(review){
- <div class="review-actions"><button class="button secondary" type="button" [disabled]="busy" (click)="refreshReview()">Actualizar revisión</button></div><p>{{review.credits.length}} movimientos. Puedes volver a importar el mismo archivo para recuperar su revisión sin duplicar filas.</p>
+ <app-bank-evidence targetType="STATEMENT" [targetId]="review.id" /><div class="review-actions"><button class="button secondary" type="button" [disabled]="busy" (click)="refreshReview()">Actualizar revisión</button></div><p>{{review.credits.length}} movimientos. Puedes volver a importar el mismo archivo para recuperar su revisión sin duplicar filas.</p>
  <label>Evidencia de verificación bancaria<textarea [(ngModel)]="evidence" [disabled]="busy" maxlength="1000" placeholder="Cómo verificaste el ingreso o la compensación del cheque"></textarea></label>
  <div class="table-wrap"><table class="data-table"><caption>Coincidencias del extracto</caption><thead><tr><th>Transacción</th><th>Fecha y referencia</th><th>Importe</th><th>Resultado</th><th>Acción</th></tr></thead><tbody>
  @for(row of review.credits;track row.id){<tr><td>{{row.transactionId}}</td><td>{{row.date}} · {{row.reference}}</td><td>{{row.currency}} {{row.amount}}</td><td>{{labels[row.classification]}}</td><td>

@@ -11,6 +11,8 @@
  * nunca se filtra el texto crudo de la base.
  */
 export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
+  ACCOUNT_BRANCH_TRANSFER_CONTRACT: 'No se pudo verificar la configuración de transferencias. Contacta al administrador.',
+  ACCOUNT_HOLDER_BRANCH_TRANSFER_CONTRACT: 'No se pudo verificar la configuración de transferencias entre titulares. Contacta al administrador.',
   MEMBER_REFERENCE_USED: 'Ese número de socio ya pertenece al historial. Utiliza la numeración automática o una referencia disponible.',
   ADMIN_SEPARATION_REQUIRES178: 'La transición administrativa requiere partir de la versión178 verificada.',
   SAVINGS_ELIGIBILITY_REQUIRES179: 'La elegibilidad de ahorro requiere partir de la versión179 verificada.',
@@ -331,6 +333,8 @@ export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
   ACCOUNT_FEE_ROLE_ACCOUNT_SHARED: 'La cuenta de ingreso por comisiones no puede ser la de depósitos ni la de intereses.',
   ACCOUNT_BANK_DEPOSIT_INVALID: 'El depósito bancario debe ser de una cuenta activa con su titular vigente, en la sucursal y moneda de la cuenta.',
   AUTODEBIT_MANUAL_FORBIDDEN: 'La autorización para reintentar este débito ya no está vigente.',
+  BANK_DOCUMENT_IMMUTABLE: 'Las evidencias registradas se conservan; puedes archivarlas sin borrar su historial.',
+  BANK_DOCUMENT_INVALID: 'La evidencia no corresponde a esta operación o no supera la comprobación de integridad.',
   AUTODEBIT_MANUAL_IMMUTABLE: 'La solicitud de reintento y su historial no pueden modificarse ni eliminarse.',
   AUTODEBIT_MANUAL_NOT_ELIGIBLE: 'El débito no reúne las condiciones para un reintento manual. Actualiza el detalle.',
   AUTODEBIT_MANUAL_INVALID: 'El débito cambió o ya utilizó su reintento manual.',
@@ -379,7 +383,8 @@ export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
   ACCOUNT_TRANSFER_SELF_APPROVAL: 'Quien solicita una transferencia o su reverso no puede decidirlo: corresponde a otra persona.',
   ACCOUNT_TRANSFER_DATE_INVALID: 'La transferencia se registra en la fecha operativa de hoy de la empresa.',
   ACCOUNT_TRANSFER_CURRENCY_MISMATCH: 'Las dos cuentas y la transferencia deben estar en la misma moneda.',
-  ACCOUNT_TRANSFER_BRANCH_MISMATCH: 'En esta fase solo se transfiere entre cuentas de la misma sucursal.',
+  ACCOUNT_TRANSFER_BRANCH_HOLDER_MISMATCH: 'Entre sucursales solo se transfiere entre cuentas del mismo titular.',
+  ACCOUNT_TRANSFER_BRANCH_MISMATCH: 'La transferencia debe registrarse con la sucursal de la cuenta de origen.',
   ACCOUNT_TRANSFER_HOLDER_INVALID: 'Las cuentas deben tener un titular vigente, aprobado e identificado.',
   ACCOUNT_TRANSFER_NOT_ENABLED: 'El producto de una de las cuentas no admite transferencias.',
   ACCOUNT_TRANSFER_LIMIT_EXCEEDED: 'El importe supera el máximo por transferencia del producto.',

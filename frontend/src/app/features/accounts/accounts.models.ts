@@ -394,7 +394,8 @@ export interface AccountTransfer {
   id: string; originAccountId: string; originAccountNumber: string; destinationAccountId: string; destinationAccountNumber: string;
   originClientId: string; originHolderFirstName: string; originHolderLastName: string;
   destinationClientId: string; destinationHolderFirstName: string; destinationHolderLastName: string;
-  branchId: string; branchName: string; status: TransferStatus; effectiveStatus: TransferStatus; requiresApproval: boolean;
+  branchId: string; branchName: string; destinationBranchId?: string; destinationBranchName?: string;
+  status: TransferStatus; effectiveStatus: TransferStatus; requiresApproval: boolean;
   approvalThreshold: string | null; currency: string; amount: string; concept: string; holdId: string | null; expiresAt: string | null;
   requestedBy: string; requestedByName: string | null; requestedAt: string;
   decidedBy: string | null; decidedByName: string | null; decidedAt: string | null; decisionReason: string | null;
@@ -417,9 +418,11 @@ export interface TransferContext {
   accountingConfigured: boolean; commercialAvailable: boolean; authorized: boolean; canRequest: boolean; canExecute: boolean;
 }
 export interface TransferDestination {
-  accountId: string; accountNumber: string; productName: string; currency: string; branchName: string; status: AccountStatus;
+  accountId: string; accountNumber: string; productName: string; currency: string; branchId: string; branchName: string;
+  /** 193: false cuando la cuenta de destino es de otra sucursal de la empresa. */
+  sameBranch: boolean; status: AccountStatus;
   holderName: string; sameHolder: boolean; eligible: boolean;
-  reasons: Array<'SAME_ACCOUNT' | 'NOT_ACTIVE' | 'RESTRICTED' | 'CURRENCY' | 'BRANCH' | 'PRODUCT' | 'HOLDER'>;
+  reasons: Array<'SAME_ACCOUNT' | 'NOT_ACTIVE' | 'RESTRICTED' | 'CURRENCY' | 'BRANCH_HOLDER' | 'PRODUCT' | 'HOLDER'>;
 }
 export interface TransferInput {
   holderClientId: string; destinationAccountId: string; amount: string; concept: string; idempotencyKey: string;
@@ -442,8 +445,8 @@ export interface TransferVoucher {
     reversalId: string | null; originalVoucherNumber: string | null; journalEntryNumber: string;
     company: { name: string | null; taxIdType: string | null; taxId: string | null }; branch: { name: string | null };
     operator: { name: string | null };
-    origin: { accountNumber: string; productName: string; holderName: string; ledgerBalanceAfter: string };
-    destination: { accountNumber: string; productName: string; holderName: string; ledgerBalanceAfter: string };
+    origin: { accountNumber: string; productName: string; holderName: string; branchName?: string; ledgerBalanceAfter: string };
+    destination: { accountNumber: string; productName: string; holderName: string; branchName?: string; ledgerBalanceAfter: string };
     amount: string; currency: string; concept: string; reason: string | null; status: 'EXECUTED';
     approval: { required: false } | { required: true; reference: string; requestedBy: string | null; requestedAt: string | null;
       approvedBy: string | null; approvedAt: string | null };
@@ -839,3 +842,30 @@ export interface BankDepositVoucherDocument {
 
 export interface StatementCandidate {id:string;version:number;amount:string;currency:string;date:string;canConfirm:boolean}
 export interface StatementReview {id:string;credits:{id:string;transactionId:string;date:string;amount:string;currency:string;reference:string;usedBy:string|null;classification:string;candidates:StatementCandidate[]}[]}
+
+/** Panel de Cuentas de ahorro (2026-11-13): indicadores y series agregados en PostgreSQL; solo consulta. */
+export interface AccountsDashboardFilters { from: string; to: string; productId?: string; branchId?: string; currency?: string }
+export interface AccountsDashboardSeriesPoint {
+  start: string; end: string; deposits: string; withdrawals: string; reversals: string; netCapture: string; balance: string; newAccounts: number;
+}
+export interface AccountsDashboardDimension {
+  id: string; name: string; accounts: number; fundedAccounts: number; newAccounts: number; balance: string;
+  deposits: string; withdrawals: string; netCapture: string;
+}
+export interface AccountsDashboardPending { count: number; amount: string }
+export interface AccountsDashboardBlock {
+  currency: string;
+  balance: { opening: string; closing: string; change: string };
+  accounts: { total: number; funded: number; active: number; suspended: number; pendingApproval: number; dormant: number; approachingDormancy: number; opened: number };
+  period: { deposits: string; depositReversals: string; withdrawals: string; withdrawalReversals: string; netCapture: string };
+  interest: { credited: string; reversed: string; netCredited: string; accruedPending: string };
+  fees: { charged: string; refunded: string; netCharged: string };
+  bridge: { opening: string; captureNet: string; transfers: string; loanPayments: string; interest: string; fees: string; other: string; closing: string };
+  pending: { withdrawals: AccountsDashboardPending; transfers: AccountsDashboardPending; bankDepositsInTransit: AccountsDashboardPending };
+  series: AccountsDashboardSeriesPoint[];
+  byProduct: AccountsDashboardDimension[];
+  byBranch: AccountsDashboardDimension[];
+}
+export interface AccountsDashboard {
+  from: string; to: string; asOf: string; bucket: 'day' | 'week' | 'month'; currencies: string[]; blocks: AccountsDashboardBlock[];
+}

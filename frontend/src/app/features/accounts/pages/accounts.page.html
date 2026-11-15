@@ -48,6 +48,9 @@
   </nav>
 } @else {
 <nav class="workspace-navigation accounts-tabs" role="tablist" aria-label="Secciones de cuentas">
+  <button type="button" role="tab" id="accounts-tab-dashboard" [attr.aria-selected]="tab === 'dashboard'" [class.active]="tab === 'dashboard'" (click)="select('dashboard')" data-testid="accounts-tab-dashboard">
+    <strong>Panel</strong><small>Saldos, captación y evolución</small>
+  </button>
   <button type="button" role="tab" id="accounts-tab-accounts" [attr.aria-selected]="tab === 'accounts'" [class.active]="tab === 'accounts'" (click)="select('accounts')">
     <strong>{{ term('account.plural') }}</strong><small>Número, titular y estado</small>
   </button>
@@ -73,6 +76,12 @@
 }
 
 @if (loading && !availability) { <div class="surface loading-state" role="status"><span class="skeleton"></span>Consultando cuentas…</div> }
+
+@if (tab === 'dashboard' && availability) {
+  <div role="tabpanel" aria-labelledby="accounts-tab-dashboard">
+    <app-accounts-dashboard [products]="products" />
+  </div>
+}
 
 @if (tab === 'movements' && availability) {
   <div role="tabpanel" aria-labelledby="accounts-tab-movements">
@@ -463,6 +472,7 @@
                   <td>{{ item.registeredByName || '—' }}<small>{{ item.registeredAt | date:'dd/MM/yyyy HH:mm' }}</small>
                     @if (item.capabilities.selfConfirmationBlocked) { <small class="self-blocked">Lo registraste: confirma otra persona</small> }</td>
                   <td class="actions">
+                    <app-bank-evidence targetType="DEPOSIT" [targetId]="item.id" />
                     @if (item.capabilities.canConfirm) {
                       <button type="button" class="button primary small" [disabled]="busy" (click)="confirmBankDeposit(item)" data-testid="bank-deposit-confirm-inbox">Confirmar</button>
                     }

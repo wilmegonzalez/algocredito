@@ -172,32 +172,37 @@
             -->
             <app-quick-access-menu />
             <!-- Fecha operativa y contexto de caja/cajero; la sucursal múltiple tiene selector propio. -->
-            @if (contextParts.length) {
-              <div class="context-chip" role="group" [attr.aria-label]="contextTitle" [title]="contextTitle">
+            @if (contextParts.length || hasBranchPicker) {
+              <div class="context-chip" [class.with-picker]="hasBranchPicker" role="group" [attr.aria-label]="contextTitle" [title]="contextTitle">
+                @if (hasBranchPicker && branchContext) {
+                  <lucide-icon [img]="icons.Store" [size]="14" />
+                  <label class="context-part branch-picker">
+                    <small>Sucursal</small>
+                    <span class="picker-field">
+                      <select [value]="branchStore.selected() ?? ''"
+                        (change)="changeBranch($event)"
+                        aria-label="Sucursal activa">
+                        @if (branchContext.canViewAll) {
+                          <option value="ALL">Todas las sucursales</option>
+                        }
+                        @for (branch of branchContext.branches; track branch.id) {
+                          <option [value]="branch.id">
+                            {{ branch.name }}{{ branch.isMain ? ' · Principal' : '' }}
+                          </option>
+                        }
+                      </select>
+                      <lucide-icon [img]="icons.ChevronDown" [size]="14" />
+                    </span>
+                  </label>
+                  <span class="chip-divider" aria-hidden="true"></span>
+                }
                 <lucide-icon [img]="icons.CalendarDays" [size]="14" />
                 @for (part of contextParts; track part.label) {
-                  @if (!(part.label === 'Sucursal' && branchContext && branchContext.branches.length > 1)) {
+                  @if (!(part.label === 'Sucursal' && hasBranchPicker)) {
                     <span class="context-part" [title]="part.label + ': ' + part.value"><small>{{ part.label }}</small><strong>{{ part.value }}</strong></span>
                   }
                 }
               </div>
-            }
-            @if (branchContext && branchContext.branches.length > 1) {
-              <label class="branch-picker">
-                <span>SUCURSAL</span>
-                <select [value]="branchStore.selected() ?? ''"
-                  (change)="changeBranch($event)"
-                  aria-label="Sucursal activa">
-                  @if (branchContext.canViewAll) {
-                    <option value="ALL">Todas las sucursales</option>
-                  }
-                  @for (branch of branchContext.branches; track branch.id) {
-                    <option [value]="branch.id">
-                      {{ branch.name }}{{ branch.isMain ? ' · Principal' : '' }}
-                    </option>
-                  }
-                </select>
-              </label>
             }
             <!--
               Un solo botón que alterna, no un desplegable de tres opciones.

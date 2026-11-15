@@ -108,7 +108,7 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   const routeSource = readFileSync(new URL('../src/modules/accounts/accounts.routes.ts', import.meta.url), 'utf8');
   const declared = [...routeSource.matchAll(/accountsRouter\.(get|post|put|patch|delete)\('([^']+)'/g)]
     .map(match => [match[1]!, match[2]!] as const);
-  assert.equal(declared.length, 181);
+  assert.equal(declared.length, 186); // +1: GET /accounts/dashboard (panel de cuentas, 2026-11-13)
   // 189: depósitos por transferencia bancaria y cheque: registrar, confirmar (otra persona), rechazar, devolver y reversar.
   const bankRoutes = declared.filter(([, path]) => /bank-deposit/.test(path));
   assert.deepEqual(bankRoutes.map(([method, path]) => `${method} ${path}`).sort(), [
@@ -157,6 +157,10 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   assert.match(routeSource, /post\('\/accounts\/loan-payments\/:loanPaymentId\/approve', allowPermission\('accounts\.loan-payments\.approve'\)/);
   // 171: débitos automáticos. Mandatos, configuración y consultas; ninguna ruta cobra:
   // el cobro lo ejecuta el worker con el motor de 170.
+  assert.deepEqual(declared.filter(([,path])=>path.includes('/bank-documents/')).map(([method,path])=>`${method} ${path}`).sort(),[
+    'get /accounts/bank-documents/:targetType/:targetId', 'post /accounts/bank-documents/:targetType/:targetId',
+    'get /accounts/bank-documents/:targetType/:targetId/:documentId/content', 'post /accounts/bank-documents/:targetType/:targetId/:documentId/archive',
+  ].sort());
   const autodebitRoutes = declared.filter(([, path]) => /autodebit/.test(path));
   assert.deepEqual(autodebitRoutes.map(([method, path]) => `${method} ${path}`).sort(), [
     'get /accounts/autodebit/alerts', 'get /accounts/autodebit/alerts/:alertId', 'post /accounts/autodebit/alerts/:alertId/acknowledge',
@@ -234,7 +238,7 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   // Contabilidad registran sus hechos con sus propios servicios.
   const writes = [...source.matchAll(/(?:INSERT\s+INTO|UPDATE)\s+(?!SET\b|OF\b|SKIP\b|NOWAIT\b)([a-z_]+)/gi)].map(match => match[1]!.toLowerCase());
   //177 permite únicamente la revisión de identidad legal; conserva la prohibición de DML monetario directo.
-  const allowed = new Set(['bank_statement_imports','bank_statement_credits','bank_statement_import_credits','bank_statement_deposit_matches', 'customer_account_autodebit_manual_retries','tenant_operator_versions','account_type_declarations', 'account_enablement_documents', 'stored_files', 'account_institution_links',
+  const allowed = new Set(['bank_operation_documents','bank_statement_imports','bank_statement_credits','bank_statement_import_credits','bank_statement_deposit_matches', 'customer_account_autodebit_manual_retries','tenant_operator_versions','account_type_declarations', 'account_enablement_documents', 'stored_files', 'account_institution_links',
     'account_products', 'account_product_versions', 'customer_accounts', 'customer_account_parties',
     'customer_account_status_events', 'tenant_terminology', 'party_affiliations', 'client_compliance_profiles',
     'client_compliance_reviews', 'customer_account_holds', 'customer_account_movements', 'customer_account_deposits',

@@ -1,0 +1,1116 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PROPUESTA AlgoBack: desvinculación autorizada por instrumento",
+    "version": "desvinculacion-v1",
+    "description": "DISEÑO AUTORIZADO. NO IMPLEMENTADO / NO CERTIFICADO. No cambia la versión comercial de AlgoCrédito. Complementa únicamente #12 y #22; #13 y #21 conservan su contrato y no acreditan elegibilidad de borrado."
+  },
+  "x-implementation-status": "NOT_IMPLEMENTED_PROVIDER_SOURCE_UNAVAILABLE",
+  "x-acceptance-execution": "NOT_RUN",
+  "servers": [
+    {
+      "url": "http://127.0.0.1:{port}",
+      "description": "Únicamente servidor local desechable del proveedor; no se define servidor productivo.",
+      "variables": {
+        "port": {
+          "default": "43199"
+        }
+      }
+    }
+  ],
+  "paths": {
+    "/api/w/sesiones-pago": {
+      "post": {
+        "operationId": "issueOrRevokeScopedDetachmentAuthorization",
+        "summary": "Extensión de #12; otros propósitos y llamadas legacy no cambian.",
+        "security": [
+          {
+            "ApiKey": [],
+            "Signature": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Formato y tolerancia de reloj del HMAC vigente; no ampliar la ventana."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateAuthorization"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RevokeAuthorization"
+                  }
+                ]
+              },
+              "examples": {
+                "create": {
+                  "value": {
+                    "contrato": "desvinculacion-v1",
+                    "accion": "crear",
+                    "proposito": "eliminar_tarjeta",
+                    "tenant_id": 71001,
+                    "metodo_pago_id": 31,
+                    "actor_id": "11111111-1111-4111-8111-111111111111",
+                    "sesion_actor_id": "22222222-2222-4222-8222-222222222222",
+                    "operacion_id": "33333333-3333-4333-8333-333333333333"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Crear rota la autorización anterior de la misma operación. Revocar responde después de confirmar la revocación o el resultado ya confirmado.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DATOS_INVALIDOS, CONTRATO_NO_SOPORTADO. Sin modificar contrato ni efectuar cargos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "DATOS_INVALIDOS",
+              "CONTRATO_NO_SOPORTADO"
+            ]
+          },
+          "401": {
+            "description": "AUTORIZACION_INVALIDA, AUTORIZACION_EXPIRADA, AUTORIZACION_REVOCADA. Sin modificar contrato ni efectuar cargos. AUTH_INVALID conserva la autenticación HMAC vigente de #12.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "AUTORIZACION_INVALIDA",
+              "AUTORIZACION_EXPIRADA",
+              "AUTORIZACION_REVOCADA",
+              "AUTH_INVALID"
+            ]
+          },
+          "403": {
+            "description": "PROPOSITO_INCORRECTO, ALCANCE_INCORRECTO. Sin modificar contrato ni efectuar cargos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "PROPOSITO_INCORRECTO",
+              "ALCANCE_INCORRECTO"
+            ]
+          },
+          "404": {
+            "description": "NOT_FOUND. Sin modificar contrato ni efectuar cargos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "OBLIGACIONES_PENDIENTES, COBRO_EN_CURSO, AUTORIZACION_BANCARIA_EN_CURSO, REINTENTO_PENDIENTE, RENOVACION_ACTIVA, RECURRENTE_DE_OTRAS_EMPRESAS, TARJETA_EN_USO, IDEMPOTENCY_CONFLICT, OPERACION_EN_CURSO. Sin modificar contrato ni efectuar cargos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "OBLIGACIONES_PENDIENTES",
+              "COBRO_EN_CURSO",
+              "AUTORIZACION_BANCARIA_EN_CURSO",
+              "REINTENTO_PENDIENTE",
+              "RENOVACION_ACTIVA",
+              "RECURRENTE_DE_OTRAS_EMPRESAS",
+              "TARJETA_EN_USO",
+              "IDEMPOTENCY_CONFLICT",
+              "OPERACION_EN_CURSO"
+            ]
+          },
+          "410": {
+            "description": "RESULTADO_NO_DISPONIBLE. Sin modificar contrato ni efectuar cargos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "RESULTADO_NO_DISPONIBLE"
+            ]
+          },
+          "429": {
+            "description": "RATE_LIMITED. Sin modificar contrato ni efectuar cargos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "503": {
+            "description": "VERIFICACION_NO_DISPONIBLE, PROVIDER_UNAVAILABLE. Sin modificar contrato ni efectuar cargos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "VERIFICACION_NO_DISPONIBLE",
+              "PROVIDER_UNAVAILABLE"
+            ]
+          }
+        }
+      }
+    },
+    "/pago-externo/metodos-pago": {
+      "get": {
+        "operationId": "listExistingPaymentMethods",
+        "summary": "#13 se conserva: lista autorizada, no prueba ausencia de obligaciones.",
+        "security": [
+          {
+            "PaymentBearer": []
+          }
+        ],
+        "description": "Utiliza elegir_tarjeta del contrato actual. Una autorización desvinculacion-v1 se limita a #22: rechazar su uso aquí con PROPOSITO_INCORRECTO. La forma vigente de la lista no se modifica.",
+        "responses": {
+          "200": {
+            "description": "Respuesta de lista vigente conservada, incluida colección vacía. Sin campos nuevos de autorización de borrado."
+          },
+          "403": {
+            "description": "PROPOSITO_INCORRECTO para un token de desvinculación restringido.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/w/clientes/{tenant_id}/metodo-pago": {
+      "get": {
+        "operationId": "readExistingChargeability",
+        "summary": "#21 se conserva: aptitud para cobrar no significa aptitud para desvincular.",
+        "security": [
+          {
+            "ApiKey": [],
+            "Signature": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Formato y tolerancia de reloj del HMAC vigente; no ampliar la ventana."
+          },
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta S2S vigente, sin cambios de forma ni semántica; no sustituye la decisión atómica de #22."
+          }
+        }
+      }
+    },
+    "/pago-externo/metodos-pago/{id}": {
+      "delete": {
+        "operationId": "detachInstrumentAtomically",
+        "summary": "Extensión de #22, idempotente y coordinada con el motor de cobros del proveedor.",
+        "security": [
+          {
+            "PaymentBearer": []
+          }
+        ],
+        "description": "Sin cuerpo. Validar tenant, actor, sesión, propósito, instrumento, operación, revocación y TTL en el proveedor. Idempotency-Key debe coincidir con operacion_id de la capacidad. Repetir la misma operación confirmada devuelve el mismo recibo; la cabecera Idempotency-Replayed distingue transporte sin alterar el recibo. No genera cargos, reembolsos ni renovaciones. CORS añade Idempotency-Key solo a los orígenes exactos ya autorizados; no habilita cookies ni comodines.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recibo confirmado en la misma transacción que desvinculación y auditoría. predeterminado_id es el resultado al confirmar, no una lectura posterior.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetachmentReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DATOS_INVALIDOS, CONTRATO_NO_SOPORTADO. Sin modificar contrato ni efectuar cargos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "DATOS_INVALIDOS",
+              "CONTRATO_NO_SOPORTADO"
+            ]
+          },
+          "401": {
+            "description": "AUTORIZACION_INVALIDA, AUTORIZACION_EXPIRADA, AUTORIZACION_REVOCADA. Sin modificar contrato ni efectuar cargos. AUTH_INVALID conserva la autenticación HMAC vigente de #12.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "AUTORIZACION_INVALIDA",
+              "AUTORIZACION_EXPIRADA",
+              "AUTORIZACION_REVOCADA",
+              "AUTH_INVALID"
+            ]
+          },
+          "403": {
+            "description": "PROPOSITO_INCORRECTO, ALCANCE_INCORRECTO. Sin modificar contrato ni efectuar cargos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "PROPOSITO_INCORRECTO",
+              "ALCANCE_INCORRECTO"
+            ]
+          },
+          "404": {
+            "description": "NOT_FOUND. Sin modificar contrato ni efectuar cargos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "description": "OBLIGACIONES_PENDIENTES, COBRO_EN_CURSO, AUTORIZACION_BANCARIA_EN_CURSO, REINTENTO_PENDIENTE, RENOVACION_ACTIVA, RECURRENTE_DE_OTRAS_EMPRESAS, TARJETA_EN_USO, IDEMPOTENCY_CONFLICT, OPERACION_EN_CURSO. Sin modificar contrato ni efectuar cargos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "OBLIGACIONES_PENDIENTES",
+              "COBRO_EN_CURSO",
+              "AUTORIZACION_BANCARIA_EN_CURSO",
+              "REINTENTO_PENDIENTE",
+              "RENOVACION_ACTIVA",
+              "RECURRENTE_DE_OTRAS_EMPRESAS",
+              "TARJETA_EN_USO",
+              "IDEMPOTENCY_CONFLICT",
+              "OPERACION_EN_CURSO"
+            ]
+          },
+          "410": {
+            "description": "RESULTADO_NO_DISPONIBLE. Sin modificar contrato ni efectuar cargos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "RESULTADO_NO_DISPONIBLE"
+            ]
+          },
+          "429": {
+            "description": "RATE_LIMITED. Sin modificar contrato ni efectuar cargos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "503": {
+            "description": "VERIFICACION_NO_DISPONIBLE, PROVIDER_UNAVAILABLE. Sin modificar contrato ni efectuar cargos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-allowed-codes": [
+              "VERIFICACION_NO_DISPONIBLE",
+              "PROVIDER_UNAVAILABLE"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Api-Key"
+      },
+      "Signature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Firma",
+        "description": "Firma canónica vigente sobre método, ruta, timestamp y cuerpo. El emisor/issuer se deriva de la integración autenticada."
+      },
+      "PaymentBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Opaque",
+        "description": "No almacenar en navegador ni logs. Contiene o referencia alcance firmado por #12; no se aceptan overrides de identidad en DELETE."
+      }
+    },
+    "schemas": {
+      "CreateAuthorization": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contrato": {
+            "type": "string",
+            "const": "desvinculacion-v1"
+          },
+          "tenant_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "metodo_pago_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "actor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sesion_actor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operacion_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "proposito": {
+            "type": "string",
+            "const": "eliminar_tarjeta"
+          },
+          "accion": {
+            "type": "string",
+            "const": "crear"
+          }
+        },
+        "required": [
+          "contrato",
+          "tenant_id",
+          "metodo_pago_id",
+          "actor_id",
+          "sesion_actor_id",
+          "operacion_id",
+          "proposito",
+          "accion"
+        ]
+      },
+      "RevokeAuthorization": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contrato": {
+            "type": "string",
+            "const": "desvinculacion-v1"
+          },
+          "accion": {
+            "type": "string",
+            "const": "revocar"
+          },
+          "proposito": {
+            "type": "string",
+            "const": "eliminar_tarjeta"
+          },
+          "tenant_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "actor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "autorizacion_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "motivo": {
+            "type": "string",
+            "enum": [
+              "CANCELACION_USUARIO",
+              "SESION_TERMINADA",
+              "PERMISO_RETIRADO",
+              "SEGURIDAD"
+            ]
+          }
+        },
+        "required": [
+          "contrato",
+          "accion",
+          "proposito",
+          "tenant_id",
+          "actor_id",
+          "autorizacion_id",
+          "motivo"
+        ]
+      },
+      "AuthorizationData": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contrato": {
+            "type": "string",
+            "const": "desvinculacion-v1"
+          },
+          "tenant_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "metodo_pago_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "actor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sesion_actor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operacion_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 16,
+            "description": "Capacidad opaca; solo memoria. No es prueba de posesión ni debe registrarse.",
+            "readOnly": true
+          },
+          "autorizacion_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "proposito": {
+            "type": "string",
+            "const": "eliminar_tarjeta"
+          },
+          "expira_en": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resultado_disponible_hasta": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "modo": {
+            "type": "string",
+            "enum": [
+              "ejecutar",
+              "consultar_resultado"
+            ]
+          }
+        },
+        "required": [
+          "contrato",
+          "tenant_id",
+          "metodo_pago_id",
+          "actor_id",
+          "sesion_actor_id",
+          "operacion_id",
+          "token",
+          "autorizacion_id",
+          "proposito",
+          "expira_en",
+          "resultado_disponible_hasta",
+          "modo"
+        ]
+      },
+      "RevocationData": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contrato": {
+            "type": "string",
+            "const": "desvinculacion-v1"
+          },
+          "autorizacion_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operacion_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "revocada",
+              "ya_revocada",
+              "operacion_confirmada"
+            ]
+          }
+        },
+        "required": [
+          "contrato",
+          "autorizacion_id",
+          "operacion_id",
+          "estado"
+        ]
+      },
+      "AuthorizationResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/AuthorizationData"
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "RevocationResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/RevocationData"
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "SessionActionResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AuthorizationResponse"
+          },
+          {
+            "$ref": "#/components/schemas/RevocationResponse"
+          }
+        ]
+      },
+      "DetachmentReceiptData": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contrato": {
+            "type": "string",
+            "const": "desvinculacion-v1"
+          },
+          "operacion_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "metodo_pago_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "resultado": {
+            "type": "string",
+            "const": "desvinculada"
+          },
+          "desvinculada_en": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resultado_disponible_hasta": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "predeterminado_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "contrato",
+          "operacion_id",
+          "metodo_pago_id",
+          "resultado",
+          "desvinculada_en",
+          "resultado_disponible_hasta",
+          "predeterminado_id"
+        ]
+      },
+      "DetachmentReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true
+          },
+          "message": {
+            "type": "string",
+            "const": "Método de pago desvinculado."
+          },
+          "data": {
+            "$ref": "#/components/schemas/DetachmentReceiptData"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "data"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": false
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "DATOS_INVALIDOS",
+              "CONTRATO_NO_SOPORTADO",
+              "AUTORIZACION_INVALIDA",
+              "AUTORIZACION_EXPIRADA",
+              "AUTORIZACION_REVOCADA",
+              "PROPOSITO_INCORRECTO",
+              "ALCANCE_INCORRECTO",
+              "NOT_FOUND",
+              "OBLIGACIONES_PENDIENTES",
+              "COBRO_EN_CURSO",
+              "AUTORIZACION_BANCARIA_EN_CURSO",
+              "REINTENTO_PENDIENTE",
+              "RENOVACION_ACTIVA",
+              "RECURRENTE_DE_OTRAS_EMPRESAS",
+              "TARJETA_EN_USO",
+              "IDEMPOTENCY_CONFLICT",
+              "OPERACION_EN_CURSO",
+              "RESULTADO_NO_DISPONIBLE",
+              "RATE_LIMITED",
+              "VERIFICACION_NO_DISPONIBLE",
+              "PROVIDER_UNAVAILABLE",
+              "AUTH_INVALID"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message"
+        ]
+      }
+    }
+  },
+  "x-invariants": [
+    "La huella inmutable de operación es issuer, tenant_id, actor_id, metodo_pago_id, proposito y contrato. El issuer procede de la credencial S2S, nunca del navegador.",
+    "sesion_actor_id pertenece a cada autorización, no a la identidad financiera de la operación: reautenticarse permite consultar el mismo recibo con una autorización nueva, nunca modificar el actor original.",
+    "Dentro de AlgoBack, preparar cualquier intención de cobro y desvincular deben compartir control de exclusión e identidad canónica del instrumento. No hay atomicidad presupuesta con AlgoCrédito o con una pasarela bancaria.",
+    "Una intención de pago en curso o incierta continúa bloqueando el instrumento aun cuando el proceso salga de la transacción para llamar a la pasarela.",
+    "Comprobar todos los vínculos y obligaciones dependientes de la tarjeta, incluso otras suscripciones. No basta comprobar la última tarjeta ni una página de pagos.",
+    "DELETE nunca cambia precio, período pagado, acceso, moneda, impuestos, facturas, pagos, saldos o condiciones. El vínculo histórico y la auditoría se conservan.",
+    "Una operación confirmada nunca vuelve a ejecutar: con autorización vigente solo reproduce su recibo. Después del límite de conservación devuelve RESULTADO_NO_DISPONIBLE y conserva la prohibición de reutilizar la clave.",
+    "resultado_disponible_hasta es explícito y posterior al vencimiento de la autorización; la retención real del proveedor se declara y prueba antes de habilitar la integración. No se amplía el TTL actual.",
+    "Revocar y ejecutar se ordenan en AlgoBack: revocación confirmada primero impide mutación; DELETE confirmado primero no se deshace y la revocación devuelve operacion_confirmada.",
+    "Rotar autorización invalida la anterior dentro de AlgoBack antes de responder. La caída o expiración de sesión en AlgoCrédito no se declara revocación remota hasta confirmación del proveedor; el límite residual es el TTL.",
+    "No hay acceso de red, artefactos productivos ni implementación de proveedor en este archivo.",
+    "La clave de búsqueda del resultado es issuer, tenant_id y operacion_id. Reutilizar una UUID en otra empresa no permite consultar la operación original ni descubrir su existencia.",
+    "El actor y su sesión son una aserción del emisor S2S autenticado, tras los permisos y reautenticación vigentes. El bearer no constituye prueba criptográfica de posesión ni una autenticación independiente del usuario en AlgoBack.",
+    "Desvincular C1 revoca otras autorizaciones v1 ejecutoras para C1; las autorizaciones del mismo resultado confirmado solo permiten reproducirlo hasta su TTL y nunca amplían alcance.",
+    "Los errores de verificación anteriores a COMMIT no desvinculan. Tras COMMIT, un fallo de transporte conserva la desvinculación y recibo atómicos: no se vuelve a ejecutar ni se compensa.",
+    "El marcador v1 no se activa para llamadas legacy: peticiones y respuestas anteriores permanecen idénticas. Una respuesta antigua a una solicitud v1 se descarta, sin fallback a una capacidad amplia."
+  ]
+}

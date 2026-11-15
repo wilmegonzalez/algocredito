@@ -280,7 +280,8 @@ if(process.env.BILLING_E2E_TERMINAL_RECOVERY==='1'){
 }
 const api = createApp(), web = express();
 web.use((req, res, next) => req.path.startsWith('/api/') || req.path.startsWith('/internal/') ? api(req, res, next) : next());
-const dist = resolve('../frontend/dist/algocredito-frontend');
+const dist = process.env.BILLING_E2E_FRONTEND_DIR ?? resolve('../frontend/dist/algocredito-frontend');
+if(process.env.BILLING_E2E_FRONTEND_DIR) assert.equal(resolve(dist),resolve(work,'frontend/browser'));
 web.use(express.static(dist));
 web.use((_req, res) => res.sendFile(resolve(dist, 'index.html')));
 ui.on('request', web);
