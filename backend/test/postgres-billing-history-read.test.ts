@@ -9,7 +9,7 @@ import {AlgoBackProvisioningService} from '../src/modules/subscriptions/algoback
 
 test('billing history read projection: bounded pages, filters, incomplete cache and RLS',{skip:process.env.RUN_POSTGRES_TESTS!=='1'},async t=>{
   assert.equal(process.env.APP_TEST_DISPOSABLE_DATABASE,'1');
-  assert.equal(new URL(process.env.DATABASE_URL!).pathname,'/billing_e2e_test');
+  assert.ok(['/billing_e2e_test','/algocredito_test'].includes(new URL(process.env.DATABASE_URL!).pathname));
   const role=await pool.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user');
   assert.deepEqual(role.rows,[{rolsuper:false,rolbypassrls:false}]);t.after(()=>pool.end());
   config.SUBSCRIPTION_BILLING_AUTHORITY='ALGOBACK';

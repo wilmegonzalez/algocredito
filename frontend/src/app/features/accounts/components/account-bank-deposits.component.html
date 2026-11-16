@@ -148,27 +148,27 @@
                   <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
                   <td class="actions">
                     <app-bank-evidence targetType="DEPOSIT" [targetId]="item.id" />
-                    @if (item.capabilities.canConfirm) {
+                    @if (newActivityAllowed && item.capabilities.canConfirm) {
                       <button type="button" class="button secondary small" [disabled]="busy" (click)="confirm(item)" data-testid="bank-deposit-confirm">Confirmar en el banco</button>
                     }
-                    @if (item.capabilities.canReturn) {
+                    @if (exitAllowed && item.capabilities.canReturn) {
                       <button type="button" class="button ghost small" [disabled]="busy" (click)="close(item, 'return')" data-testid="bank-deposit-return">Cheque devuelto</button>
                     }
-                    @if (item.capabilities.canReject) {
+                    @if (exitAllowed && item.capabilities.canReject) {
                       <button type="button" class="button ghost small" [disabled]="busy" (click)="close(item, 'reject')" data-testid="bank-deposit-reject">Rechazar</button>
                     }
                     @if (item.voucherNumber) {
                       <button type="button" class="button ghost small" (click)="openVoucher(item)" data-testid="bank-deposit-voucher-open">Comprobante</button>
                     }
-                    @if (item.capabilities.canRequestReversal) {
+                    @if (exitAllowed && item.capabilities.canRequestReversal) {
                       <button type="button" class="button ghost small" [disabled]="busy" (click)="requestReversal(item)" data-testid="bank-deposit-reverse">
                         <lucide-icon [img]="icons.Undo" [size]="14" aria-hidden="true" /> Revertir</button>
                     }
-                    @if (item.capabilities.canDecideReversal) {
+                    @if (exitAllowed && item.capabilities.canDecideReversal) {
                       <button type="button" class="button secondary small" [disabled]="busy" (click)="decideReversal(item, 'approve')" data-testid="bank-reversal-approve">Aprobar reverso</button>
                       <button type="button" class="button ghost small" [disabled]="busy" (click)="decideReversal(item, 'reject')">Rechazar reverso</button>
                     }
-                    @if (item.capabilities.canCancelReversal) {
+                    @if (exitAllowed && item.capabilities.canCancelReversal) {
                       <button type="button" class="button ghost small" [disabled]="busy" (click)="decideReversal(item, 'cancel')">Cancelar reverso</button>
                     }
                   </td>

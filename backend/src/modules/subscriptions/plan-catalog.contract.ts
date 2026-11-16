@@ -53,5 +53,5 @@ export const INCLUDED_FEATURES_BY_EXTERNAL_PLAN: Readonly<Record<ExternalCommerc
   profesional: ['Todo lo incluido en Esencial', 'Cobranza avanzada',
     'Gestión y análisis de cartera', 'Caja y conciliación'],
   avanzado: ['Todo lo incluido en Profesional', 'Contabilidad', 'Gestión de empleados', 'Nómina'],
-  empresarial: ['Todo lo incluido en Avanzado', 'Capacidad operativa ilimitada', 'Todos los módulos actuales']
+  empresarial: ['Todo lo incluido en Avanzado', 'Capacidad operativa ilimitada', 'Todos los módulos actuales', 'Cuentas de clientes: cuentas de ahorro ilimitadas']
 };

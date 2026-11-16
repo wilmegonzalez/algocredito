@@ -12,7 +12,7 @@
 @if (error) { <p class="notice error" role="alert"><span class="notice-copy">{{ error }}</span> <button type="button" class="button secondary small" (click)="load()">Reintentar</button></p> }
 @if (availability && !commercialAvailable) {
   <p class="notice warning" role="status" data-testid="accounts-commercial-unavailable">
-    {{ commercialNotice }}
+    {{ commercialNotice }} <a routerLink="/suscripcion">Revisar plan</a>
   </p>
 }
 @if (!settingsMode && unauthorizedTypes.length) {
@@ -321,7 +321,7 @@
                   <td>{{ item.requestedByName || '—' }}<small>{{ item.requestedAt | date:'dd/MM/yyyy HH:mm' }}</small>
                     @if (item.capabilities.selfApprovalBlocked) { <small class="self-blocked">Tu registro: decide otra persona</small> }</td>
                   <td class="actions">
-                    @if (item.capabilities.canApprove) { <button type="button" class="button primary small" [disabled]="busy" (click)="decideLoanPayment(item, 'approve')" data-testid="loan-payment-approve">Aprobar</button> }
+                    @if (commercialAvailable && item.capabilities.canApprove) { <button type="button" class="button primary small" [disabled]="busy" (click)="decideLoanPayment(item, 'approve')" data-testid="loan-payment-approve">Aprobar</button> }
                     @if (item.capabilities.canReject) { <button type="button" class="button secondary small" [disabled]="busy" (click)="decideLoanPayment(item, 'reject')">Rechazar</button> }
                   </td>
                 </tr>
@@ -455,7 +455,7 @@
     </section>
   }
   @if (canSeeBankDeposits) {
-    @if(canReviewBankStatement){<app-bank-statement-review (changed)="loadPendingBankDeposits(); loadAccounts()" />}
+    @if(canReviewBankStatement){<app-bank-statement-review [allowChanges]="commercialAvailable" (changed)="loadPendingBankDeposits(); loadAccounts()" />}
     <section class="surface" aria-labelledby="pending-bank-deposits-title" data-testid="pending-bank-deposits">
       <div class="surface-header"><div><h2 id="pending-bank-deposits-title">Transferencias y cheques por confirmar</h2>
         <p>Están en tránsito, fuera del saldo. Confirmar en el banco acredita la cuenta; lo hace otra persona distinta de quien registró.</p></div></div>
@@ -473,7 +473,7 @@
                     @if (item.capabilities.selfConfirmationBlocked) { <small class="self-blocked">Lo registraste: confirma otra persona</small> }</td>
                   <td class="actions">
                     <app-bank-evidence targetType="DEPOSIT" [targetId]="item.id" />
-                    @if (item.capabilities.canConfirm) {
+                    @if (commercialAvailable && item.capabilities.canConfirm) {
                       <button type="button" class="button primary small" [disabled]="busy" (click)="confirmBankDeposit(item)" data-testid="bank-deposit-confirm-inbox">Confirmar</button>
                     }
                     @if (item.capabilities.canReturn) {
@@ -525,7 +525,7 @@
       </div>
     </section>
   }
-  @if (canViewAutoDebit) { <app-autodebit-admin mode="inbox" /> }
+  @if (canViewAutoDebit) { <app-autodebit-admin [allowChanges]="commercialAvailable" mode="inbox" /> }
 }
 
 @if (tab === 'alerts' && availability && canViewAutoDebit) {
@@ -638,7 +638,7 @@
               @let key = group.key + '.' + variant;
               @if (termDefaults[key]) {
                 <label>{{ variant === 'singular' ? 'Singular (uno)' : 'Plural (varios)' }}
-                  <input [name]="key" [(ngModel)]="termDraft[key]" maxlength="40" [disabled]="!canManageTerms || busy" [placeholder]="termDefaults[key]" />
+                  <input [name]="key" [(ngModel)]="termDraft[key]" maxlength="40" [disabled]="!commercialAvailable || !canManageTerms || busy" [placeholder]="termDefaults[key]" />
                   <small>Por ejemplo: {{ termDefaults[key] }}</small>
                 </label>
               }
@@ -647,14 +647,14 @@
         </fieldset>
       }
       <p class="full field-help">Usa hasta 40 caracteres por nombre. Si dejas un campo vacío, se conservará el nombre predeterminado.</p>
-      @if (canManageTerms) {
+      @if (commercialAvailable && canManageTerms) {
         <div class="full action-row"><button type="submit" class="button primary" [disabled]="busy || !termsDirty">Guardar nombres</button></div>
       } @else { <p class="full field-help">Solo lectura. Para cambiar estos nombres se necesita el permiso de administración de la empresa.</p> }
     </form>
   </section>
 }
 @if (settingsMode && tab === 'autodebit' && canConfigureAutoDebit && availability) {
-  <section class="surface" role="tabpanel" id="accounts-panel-autodebit" aria-labelledby="accounts-tab-autodebit"><app-autodebit-admin mode="settings" /></section>
+  <section class="surface" role="tabpanel" id="accounts-panel-autodebit" aria-labelledby="accounts-tab-autodebit"><app-autodebit-admin [allowChanges]="commercialAvailable" mode="settings" /></section>
 }
 
 @if (opening.open && !creatingOpeningClient) {
@@ -944,8 +944,8 @@
 @if (!settingsMode) { <app-account-operations /> }
 
   @if (interestProductId) {
-    <app-product-interest-terms [productId]="interestProductId" (closed)="interestProductId = null" (changed)="loadPendingInterest()" />
+    <app-product-interest-terms [allowChanges]="commercialAvailable" [productId]="interestProductId" (closed)="interestProductId = null" (changed)="loadPendingInterest()" />
   }
   @if (feeProduct; as fp) {
-    <app-product-fee-terms [productId]="fp.id" [productName]="fp.name" (closed)="feeProduct = null" (changed)="loadPendingFees()" />
+    <app-product-fee-terms [allowChanges]="commercialAvailable" [productId]="fp.id" [productName]="fp.name" (closed)="feeProduct = null" (changed)="loadPendingFees()" />
   }

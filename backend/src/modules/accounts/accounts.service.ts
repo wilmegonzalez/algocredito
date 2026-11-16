@@ -1,3 +1,5 @@
+import { includesCustomerAccounts } from '../../shared/entitlements.contract.js';
+import { getEffectiveEntitlements } from '../subscriptions/effective-entitlements.service.js';
 import { createHash } from 'node:crypto';
 import { ACCOUNT_IN_PORTFOLIO_SQL } from './account-portfolio-scope.js';
 import { assertClientInScope } from '../customers/client-scope.js';
@@ -12,8 +14,8 @@ import { audit } from '../../shared/utils.js';
 import { withCommercialNumber } from '../numbering/numbering.engine.js';
 import { companyWideRead } from '../../core/database/company-wide-read.js';
 import {
-  assertCommercialAccess, assertTypeOpenable, classAuthorizationStatus, classAuthorized, fail, productType,
-  resolveCommercialAccess
+  assertNewAccountActivity, assertCommercialAccess, assertTypeOpenable, classAuthorizationStatus, classAuthorized, fail, productType,
+  commercialAccess, resolveCommercialAccess
 } from './account-gates.js';
 import {
   DEFAULT_TERMS, PRODUCT_TYPE_NUMBERING, TERM_KEYS, accountDecisionSchema,
@@ -84,6 +86,7 @@ export async function availability(req: Request) {
   const auth = authOf(req);
   return repository.withTenant(auth.tenantId, async client => {
     const commercial = await resolveCommercialAccess(client, auth.tenantId);
+    if (commercial.available && !includesCustomerAccounts(await getEffectiveEntitlements(client, auth.tenantId))) { commercial.available=false; commercial.reason='ENTERPRISE_REQUIRED'; }
     const catalog = await client.query<{ code: string; label: string; requiresAuthorization: boolean }>(
       `SELECT code, label, requires_authorization AS "requiresAuthorization" FROM account_regulatory_classes ORDER BY code`);
     const classes = [];
@@ -113,6 +116,7 @@ export async function availability(req: Request) {
       FROM account_product_types t ORDER BY t.is_available DESC, t.code`);
     return {
       commercial,
+      licenseMode: commercial.available ? 'FULL' : (await resolveCommercialAccess(client,auth.tenantId,'RETURN')).available ? 'EXIT' : 'READ_ONLY',
       capacity: await accountCapacity(client, auth.tenantId),
       classes,
       types: types.rows.map(type => {
@@ -196,7 +200,7 @@ export async function productDetail(req: Request) {
 export async function createProduct(req: Request) {
   const auth = authOf(req), data = productCreateSchema.parse(req.body);
   return repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertNewAccountActivity(client, auth.tenantId);
     const type = await assertTypeOpenable(client, auth.tenantId, data.productType);
     if (type.regulatoryClass === 'DEPOSIT_TAKING' && !data.version.requiresOpeningApproval) {
       fail(422, 'ACCOUNT_PRODUCT_APPROVAL_REQUIRED', 'Un producto de captación exige aprobación independiente de la apertura.');
@@ -226,7 +230,7 @@ export async function publishProductVersion(req: Request) {
   const { expectedVersion, ...body } = productVersionPublishSchema.parse(req.body ?? {});
   const data = productVersionSchema.parse(body);
   return repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertNewAccountActivity(client, auth.tenantId);
     const locked = await client.query<{ id: string; product_type: ProductType; current_version: number }>(
       'SELECT id, product_type, current_version FROM account_products WHERE tenant_id=$1 AND id=$2 FOR UPDATE',
       [auth.tenantId, String(req.params.productId)]);
@@ -251,7 +255,7 @@ export async function publishProductVersion(req: Request) {
 export async function changeProductStatus(req: Request) {
   const auth = authOf(req), data = productStatusSchema.parse(req.body);
   return repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertNewAccountActivity(client, auth.tenantId);
     const updated = await client.query<{ id: string; previous: string }>(
       `UPDATE account_products p SET status=$3, updated_at=now()
          FROM (SELECT id, status AS previous FROM account_products WHERE tenant_id=$1 AND id=$2 FOR UPDATE) old
@@ -291,7 +295,7 @@ const accountJoins = `FROM customer_accounts a
   LEFT JOIN clients c ON c.tenant_id=holder.tenant_id AND c.id=holder.client_id
   ${accountActivityJoinSql('a', 'v')}`;
 
-interface DecisionContext { conflicted: Set<string>; declarationCurrent: boolean }
+interface DecisionContext { conflicted: Set<string>; declarationCurrent: boolean; licenseMode: 'FULL' | 'EXIT' | 'READ_ONLY' }
 
 /**
  * Conflictos de interés (161): la base decide si el actor tiene relación con
@@ -304,7 +308,9 @@ async function decisionContext(client: PoolClient, tenantId: string, accountIds:
   const conflicted = accountIds.length ? await client.query<{ id: string }>(
     `SELECT id FROM unnest($2::uuid[]) AS account(id) WHERE account_actor_conflicted_161($1, account.id, $3)`,
     [tenantId, accountIds, actorId]) : { rows: [] };
-  return { conflicted: new Set(conflicted.rows.map(row => row.id)), declarationCurrent: declaration.rows[0]?.current === true };
+  const e=await getEffectiveEntitlements(client,tenantId);
+  const licenseMode = commercialAccess(e).available ? 'FULL' : commercialAccess(e,'RETURN').available ? 'EXIT' : 'READ_ONLY';
+  return { licenseMode, conflicted: new Set(conflicted.rows.map(row => row.id)), declarationCurrent: declaration.rows[0]?.current === true };
 }
 
 function presentAccount(row: Record<string, unknown>, auth?: ReturnType<typeof authOf>, context?: DecisionContext) {
@@ -319,35 +325,38 @@ function presentAccount(row: Record<string, unknown>, auth?: ReturnType<typeof a
     || hasPermission(auth, 'accounts.loan-payments.create') || hasPermission(auth, 'accounts.loan-payments.approve')
     || hasPermission(auth, 'accounts.autodebit.manage') || hasPermission(auth, 'accounts.autodebit.approve')) : false;
   const declarationRequired = sensitive && context ? !context.declarationCurrent : false;
-  const free = !conflictBlocked && !declarationRequired;
+  const free = !conflictBlocked && !declarationRequired && context?.licenseMode !== 'READ_ONLY';
+  const newActivity = free && (context?.licenseMode ?? 'FULL') === 'FULL';
   return {
     ...row,
     ...LEDGER_STATE,
+    licenseMode: context?.licenseMode,
     capabilities: auth ? {
-      canApprove: free && pending && hasPermission(auth, 'accounts.approve')
+      canApprove: newActivity && pending && hasPermission(auth, 'accounts.approve')
         && !(row.requiresOpeningApproval && row.requestedBy === auth.userId),
       canReject: free && pending && hasPermission(auth, 'accounts.approve')
         && !(row.requiresOpeningApproval && row.requestedBy === auth.userId),
       canSuspend: free && row.status === 'ACTIVE' && hasPermission(auth, 'accounts.manage'),
-      canReactivate: free && row.status === 'SUSPENDED' && hasPermission(auth, 'accounts.manage'),
+      canReactivate: newActivity && row.status === 'SUSPENDED' && hasPermission(auth, 'accounts.manage'),
       canRestrict: free && open && hasPermission(auth, 'accounts.manage'),
       canClose: free && open && hasPermission(auth, 'accounts.manage') && row.ledgerBalance === '0.00',
       // 187: cierre en un paso entregando el saldo en caja o a otra cuenta del titular.
       canCloseWithBalance: free && row.status === 'ACTIVE' && row.restriction !== 'NO_DEBITS' && row.restriction !== 'TOTAL'
         && hasPermission(auth, 'accounts.manage') && row.ledgerBalance !== '0.00'
         && (hasPermission(auth, 'accounts.withdrawals.request') || hasPermission(auth, 'accounts.transfers.create')),
-      canPlaceHold: free && open && hasPermission(auth, 'accounts.holds.manage'),
+      canReleaseHolds: free && open && hasPermission(auth, 'accounts.holds.manage'),
+      canPlaceHold: newActivity && open && hasPermission(auth, 'accounts.holds.manage'),
       // 163: depósito en efectivo; la base y Caja vuelven a validar todo al registrar.
-      canDeposit: free && row.status === 'ACTIVE' && row.restriction !== 'NO_CREDITS' && row.restriction !== 'TOTAL'
+      canDeposit: newActivity && row.status === 'ACTIVE' && row.restriction !== 'NO_CREDITS' && row.restriction !== 'TOTAL'
         && hasPermission(auth, 'accounts.deposits.create'),
       // 164: retiro en efectivo (directo o solicitud sujeta a aprobación).
       canWithdraw: free && row.status === 'ACTIVE' && row.restriction !== 'NO_DEBITS' && row.restriction !== 'TOTAL'
         && hasPermission(auth, 'accounts.withdrawals.request'),
       // 169: transferencia interna desde esta cuenta (origen); la base vuelve a validar ambas cuentas.
-      canTransfer: free && row.status === 'ACTIVE' && row.restriction !== 'NO_DEBITS' && row.restriction !== 'TOTAL'
+      canTransfer: newActivity && row.status === 'ACTIVE' && row.restriction !== 'NO_DEBITS' && row.restriction !== 'TOTAL'
         && hasPermission(auth, 'accounts.transfers.create'),
       // 168: estado de cuenta formal; es un documento, no una decisión sobre la cuenta.
-      canIssueStatement: Boolean(row.activatedAt) && hasPermission(auth, 'accounts.statements.issue'),
+      canIssueStatement: context?.licenseMode !== 'READ_ONLY' && Boolean(row.activatedAt) && hasPermission(auth, 'accounts.statements.issue'),
       selfApprovalBlocked: pending && Boolean(row.requiresOpeningApproval) && row.requestedBy === auth.userId,
       conflictBlocked,
       declarationRequired
@@ -630,7 +639,7 @@ export async function openingContext(req: Request) {
   const { clientId } = accountRequestSchema.pick({ clientId: true }).parse(req.query);
   return repository.withTenant(auth.tenantId, async client => {
     await assertClientInScope(client, req, clientId);
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertNewAccountActivity(client, auth.tenantId);
     const holder = await client.query<{ branchName: string; clientName: string }>(`SELECT b.name AS "branchName", concat_ws(' ',c.first_name,c.last_name) AS "clientName" FROM clients c
       JOIN branches b ON b.tenant_id=c.tenant_id AND b.id=c.servicing_branch_id
       WHERE c.tenant_id=$1 AND c.id=$2`, [auth.tenantId, clientId]);
@@ -680,7 +689,7 @@ export async function requestAccount(req: Request) {
   const fingerprint = requestFingerprint({ productId: data.productId, clientId: data.clientId, reason: data.reason, actorId: auth.userId });
   const outcome = await repository.withTenant(auth.tenantId, async client => {
     await assertClientInScope(client, req, data.clientId);
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertNewAccountActivity(client, auth.tenantId);
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 160))',
       [`customer-account-request:${auth.tenantId}:${data.idempotencyKey}`]);
     const previous = await client.query<{ id: string; request_fingerprint: string }>(
@@ -781,7 +790,8 @@ async function decide(req: Request, approve: boolean) {
   const accountId = String(req.params.accountId);
   await assertDecisionAllowed(req, accountId, approve ? 'APPROVE' : 'REJECT');
   await repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, approve ? 'NEW_ACTIVITY' : 'RELEASE');
+    if (approve) await assertNewAccountActivity(client, auth.tenantId);
     if (approve) await accountCapacity(client, auth.tenantId, 'APPROVE');
     const account = await lockAccount(client, auth.tenantId, accountId, data.version);
     if (account.status !== 'PENDING_APPROVAL') fail(409, 'ACCOUNT_NOT_PENDING', 'La solicitud ya fue decidida.');
@@ -829,7 +839,7 @@ async function transition(req: Request, kind: Transition) {
   const accountId = String(req.params.accountId);
   await assertDecisionAllowed(req, accountId, kind);
   await repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, kind === 'REACTIVATE' ? 'NEW_ACTIVITY' : 'CLOSURE');
     const account = await lockAccount(client, auth.tenantId, accountId, data.version);
     if (!spec.from.includes(account.status)) {
       fail(409, 'ACCOUNT_STATUS_TRANSITION_INVALID', 'La cuenta no admite ese cambio de estado.');
@@ -897,7 +907,7 @@ export async function restrictAccount(req: Request) {
   const accountId = String(req.params.accountId);
   await assertDecisionAllowed(req, accountId, 'RESTRICT');
   await repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'RELEASE');
     const account = await lockAccount(client, auth.tenantId, accountId, data.version);
     if (!['ACTIVE', 'SUSPENDED'].includes(account.status)) {
       fail(409, 'ACCOUNT_STATUS_TRANSITION_INVALID', 'Solo una cuenta activa o suspendida admite restricciones.');
@@ -937,7 +947,7 @@ export async function createAffiliation(req: Request) {
   const fingerprint = createHash('sha256').update(JSON.stringify([clientId, data.startedOn, data.memberReference, auth.userId])).digest('hex');
   return repository.withTenant(auth.tenantId, async client => {
     await assertClientInScope(client, req, clientId);
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'MEMBERSHIP');
     // One registration at a time per customer, including retries after a lost response.
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,185))', [`member:${auth.tenantId}:${clientId}`]);
     const owner = await client.query<{ id: string; is_anonymized: boolean; branchId: string; branchCode: string }>(
@@ -975,7 +985,7 @@ export async function endAffiliation(req: Request) {
   const auth = authOf(req), data = affiliationEndSchema.parse(req.body);
   return repository.withTenant(auth.tenantId, async client => {
     await assertClientInScope(client, req, String(req.params.clientId));
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'MEMBERSHIP');
     const updated = await client.query(`UPDATE party_affiliations SET status='ENDED', ended_on=$4, ended_reason=$5,
         ended_by=$6, ended_at=now()
       WHERE tenant_id=$1 AND client_id=$2 AND id=$3 AND status='ACTIVE' RETURNING ${affiliationColumns}`,

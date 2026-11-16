@@ -38,6 +38,7 @@
     <p class="notice warning" role="status" data-testid="declaration-required">Necesitas una declaración de conflictos de interés vigente para decidir. Regístrala en <a routerLink="/perfil">Mi perfil</a>.</p>
   }
 
+  @if (account.licenseMode === 'EXIT') { <p class="notice warning" role="status">Modo de salida: puedes consultar y finalizar obligaciones existentes. Las aperturas, depósitos, transferencias comerciales y nuevos débitos requieren Empresarial vigente. <a routerLink="/suscripcion">Revisar suscripción</a></p> }
   @if (account.status !== 'PENDING_APPROVAL' && account.status !== 'REJECTED') {
     <app-account-ledger [account]="account" (changed)="load()" />
     <app-account-deposit [account]="account" (deposited)="load()" />
@@ -45,7 +46,7 @@
     <app-account-withdrawal [account]="account" (changed)="load()" />
     <app-account-transfer [account]="account" (changed)="load()" />
     <app-account-loan-payments [account]="account" (changed)="load()" />
-    <app-autodebit-mandates [accountId]="account.id" (changed)="load()" />
+    <app-autodebit-mandates [accountId]="account.id" [licenseMode]="account.licenseMode" (changed)="load()" />
     <app-account-interest [account]="account" (changed)="load()" />
     <app-account-fees [account]="account" (changed)="load()" />
     <app-account-closing [account]="account" (changed)="load()" />

@@ -135,7 +135,7 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
       if (path.endsWith('/pagos')) return Response.json({success:true,data:[...(charged?[{pago_id:73002,fecha:'2026-10-13T12:00:00Z',monto:12,moneda:'USD',estado:'completado'}]:[]),{
         pago_id:73001,fecha:'2026-09-08T12:00:00Z',monto:720,moneda:'DOP',
         monto_origen:12,moneda_origen:'USD',tasa:60,metodo:'tarjeta',estado:'completado',encf:'E310000000001'
-      }],paginacion:{page:1,limit:25,total:1}});
+      }],paginacion:{page:1,limit:25,total:charged?2:1}});
       return Response.json({success:true,data:{suscripcion_id:72001,tenant_id:wrongSubscriptionTenant?99999:71001,cliente:'Tenant P2 0',
         estado:externalState,plan:externalPlan,ciclo:externalCycle,monto:12,moneda:'USD',
         proximo_cobro:nextChargeOn,tarjeta_recurrente:recurringCard,
@@ -412,8 +412,10 @@ test('AlgoBack P2: onboarding, lifecycle, mirror y RLS reales',{skip:!enabled},a
     await service.syncSubscription(tenants[0]!);
   });
   await t.test('#8 se proyecta separado de payments y queda aislado por RLS',async()=>{
-    const result=await service.payments(tenants[0]!,{page:1}); assert.equal(result.total,2);
-    assert.deepEqual(result.items.map(item=>item.paymentId).sort(),[73001,73002]);
+    const result=await service.payments(tenants[0]!,{page:1}); assert.equal(result.total,1,'total de la página remota actual, no del espejo parcial');
+    assert.deepEqual(result.items.map(item=>item.paymentId),[73001]);
+    const historical=await query(tenants[0]!,sql=>sql.query('SELECT external_payment_id::int AS id FROM saas_billing_payment_mirrors WHERE tenant_id=$1 ORDER BY external_payment_id',[tenants[0]]));
+    assert.deepEqual(historical.rows.map(row=>row.id),[73001,73002],'el pago anterior sigue íntegro aunque no pertenezca a esta página remota');
     const invisible=await query(tenants[1]!,sql=>sql.query(
       'SELECT id FROM saas_billing_payment_mirrors WHERE tenant_id=$1',[tenants[0]]));
     assert.equal(invisible.rowCount,0);

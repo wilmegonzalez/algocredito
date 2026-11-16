@@ -76,7 +76,7 @@ test('PostgreSQL 187: cierre de cuentas con saldo en un paso', { skip: !enabled 
       await client.query(`INSERT INTO subscriptions (tenant_id,plan_id,status,trial_ends_at)
         SELECT $1,id,'TRIALING',now()+interval '14 days' FROM plans WHERE code='ESSENTIAL'`, [f.tenantId]);
     } finally { client.release(); }
-    await withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ESSENTIAL', cycle: 'MONTHLY',
+    await withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ENTERPRISE', cycle: 'MONTHLY',
       status: 'ACTIVE', usage: { users: 0, clients: 0, loans: 0, branches: 0, loanProducts: 0 } }));
     const installationId = (await pool.query<{ id: string }>('SELECT platform_installation_id_161() AS id')).rows[0]!.id;
     const document = authorizationDocument({ tenantId: f.tenantId, installationId, signer, legalId: { type: 'RNC', number: TEST_RNC } });
@@ -381,4 +381,40 @@ test('PostgreSQL 187: cierre de cuentas con saldo en un paso', { skip: !enabled 
       [f.tenantId, account.id])).rows[0].n;
     assert.equal(executed, 1, 'una sola entrega de efectivo');
   });
+  await t.test('12 licencia: downgrade y expiración total conservan devolución, reservas, cierre e historia sin actividad nueva', async () => {
+    const {devSimulation,clearSimulation}=await import('../src/modules/subscriptions/dev-subscription.service.js');
+    const {getEffectiveEntitlements}=await import('../src/modules/subscriptions/effective-entitlements.service.js');
+    const {accountExitRequestAllowed}=await import('../src/modules/accounts/account-license.js');
+    const {requireWritableSubscription}=await import('../src/modules/subscriptions/subscription.middleware.js');
+    const account=await activeAccount(minimum.id);
+    await fund(account,'1000.00',[['1000.00',1]]);
+    const hold=await call(f,()=>ledger.placeHold(req(f,manager,{amount:'10.00',reason:'Reserva anterior a expiración',idempotencyKey:randomUUID()},{accountId:account.id}))) as any;
+    const sim=devSimulation(f.tenantId)!;sim.plan='ESSENTIAL';
+    const view=await call(f,()=>accounts.accountDetail(req(f,manager,{}, {accountId:account.id}))) as any;
+    assert.equal(view.licenseMode,'EXIT');assert.equal(view.capabilities.canDeposit,false);assert.equal(view.capabilities.canWithdraw,true);
+    await rejects(fund(account,'1000.00',[['1000.00',1]]),'ACCOUNTS_MODULE_UNAVAILABLE',403);
+    clearSimulation(f.tenantId);
+    await sql(f,"UPDATE subscriptions SET plan_id=(SELECT id FROM plans WHERE code='ENTERPRISE'),status='ACTIVE',trial_ends_at=NULL,current_period_ends_at=now()-interval '1 day' WHERE tenant_id=$1",[f.tenantId]);
+    const e=await call(f,()=>withTenant(f.tenantId,c=>getEffectiveEntitlements(c,f.tenantId)));
+    assert.equal(e.canWrite,false,'el período ya venció realmente, sin simular vigencia');
+    const check=async(path:string)=>{
+      const request=Object.assign(req(f,manager),{method:'POST',path});let passed=false,code=0;
+      const res={locals:{},status:(value:number)=>{code=value;return res;},json:()=>res};
+      await call(f,()=>requireWritableSubscription(request,res as any,error=>{if(error)throw error;passed=true;}));return {passed,code};
+    };
+    assert.equal((await check(`/accounts/${account.id}/closings`)).passed,true);
+    for(const path of ['/accounts',`/accounts/${account.id}/deposits`,`/accounts/${account.id}/transfers`])assert.deepEqual(await check(path),{passed:false,code:402});
+    assert.equal(await call(f,()=>withTenant(f.tenantId,c=>accountExitRequestAllowed(c,f.tenantId,{method:'POST',path:`/accounts/${randomUUID()}/closings`,body:{}} as Request))),false,'ni recurso inexistente ni IDOR habilitan excepción');
+    await rejects(activeAccount(minimum.id),'ACCOUNTS_MODULE_UNAVAILABLE',403);
+    await rejects(fund(account,'1000.00',[['1000.00',1]]),'ACCOUNTS_MODULE_UNAVAILABLE',403);
+    await call(f,()=>ledger.releaseHold(req(f,approver,{version:hold.version,reason:'Liberar reserva para devolver fondos'},{accountId:account.id,holdId:hold.id})));
+    const before=(await balance(account.id)).ledgerBalance;assert.equal(before,'1000.00');
+    const result=await closing(account,{expectedAmount:'1000.00',deliveredLines:lines(f,[['1000.00',1]])});
+    assert.equal(result.status,'COMPLETED');assert.equal(await status(account.id),'CLOSED');assert.equal((await balance(account.id)).ledgerBalance,'0.00');
+    const movements=(await sql(f,'SELECT count(*)::int AS n FROM customer_account_movements WHERE tenant_id=$1 AND account_id=$2',[f.tenantId,account.id])).rows[0].n;
+    assert.equal(movements,2,'depósito previo y devolución final, sin cobros nuevos');
+    const other=await fixture('sin acceso a fondos ajenos');
+    assert.equal(await call(other,()=>withTenant(other.tenantId,c=>accountExitRequestAllowed(c,other.tenantId,{method:'POST',path:`/accounts/${account.id}/closings`,body:{tenantId:f.tenantId}} as Request))),false);
+  });
+
 });

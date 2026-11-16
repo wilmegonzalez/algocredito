@@ -1,5 +1,5 @@
 import {BankEvidenceComponent} from '../../documents/components/bank-evidence.component';
-import { Component, inject, OnInit, ChangeDetectorRef, Output, EventEmitter } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectorRef, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -17,7 +17,7 @@ import type { StatementCandidate, StatementReview } from '../accounts.models';
  <p>Un cheque requiere además verificar su compensación definitiva. Una coincidencia de datos no prueba que el banco haya cobrado el cheque.</p>
  <div class="statement-controls"><label>Banco receptor<select [(ngModel)]="bankId" [disabled]="busy" (ngModelChange)="bankChanged()"><option value="">Selecciona el banco</option>@for(b of banks;track b.id){<option [value]="b.id">{{b.name}} · {{b.currency}}</option>}</select></label>
  <label>Extracto CSV<input type="file" accept=".csv,text/csv" [disabled]="busy" (change)="fileChanged($event)"></label>
- <button class="button primary" type="button" [disabled]="busy||!bankId||!csv" (click)="importFile()">{{busy?'Procesando…':'Importar y revisar'}}</button></div>
+ <button class="button primary" type="button" [disabled]="!allowChanges||busy||!bankId||!csv" (click)="importFile()">{{busy?'Procesando…':'Importar y revisar'}}</button></div>
  @if(error){<p class="form-error" role="alert">{{error}}</p>}
  @if(message){<p role="status">{{message}}</p>}
  @if(review){
@@ -25,7 +25,7 @@ import type { StatementCandidate, StatementReview } from '../accounts.models';
  <label>Evidencia de verificación bancaria<textarea [(ngModel)]="evidence" [disabled]="busy" maxlength="1000" placeholder="Cómo verificaste el ingreso o la compensación del cheque"></textarea></label>
  <div class="table-wrap"><table class="data-table"><caption>Coincidencias del extracto</caption><thead><tr><th>Transacción</th><th>Fecha y referencia</th><th>Importe</th><th>Resultado</th><th>Acción</th></tr></thead><tbody>
  @for(row of review.credits;track row.id){<tr><td>{{row.transactionId}}</td><td>{{row.date}} · {{row.reference}}</td><td>{{row.currency}} {{row.amount}}</td><td>{{labels[row.classification]}}</td><td>
- @if(row.classification==='EXACT'&&row.candidates[0]?.canConfirm){<button type="button" class="button secondary" [disabled]="busy||evidence.trim().length<5" (click)="confirm(row.id,row.candidates[0])">Revisar y confirmar depósito</button>}
+ @if(allowChanges&&row.classification==='EXACT'&&row.candidates[0]?.canConfirm){<button type="button" class="button secondary" [disabled]="busy||evidence.trim().length<5" (click)="confirm(row.id,row.candidates[0])">Revisar y confirmar depósito</button>}
  @else if(row.classification==='EXACT'){<span>Debe actuar otra persona autorizada.</span>}
  @else if(row.classification==='AMBIGUOUS'){<span>{{row.candidates.length}} candidatos. Revisa los datos; no se confirmará automáticamente.</span>@for(candidate of row.candidates;track candidate.id){<p>Depósito pendiente: {{candidate.currency}} {{candidate.amount}} · Fecha informada {{candidate.date}}</p>}}
  @else if(row.classification==='DUPLICATE'){<span>La fila ya se utilizó o corresponde a un movimiento conciliado; no puede volver a acreditarse.</span>}
@@ -34,6 +34,7 @@ import type { StatementCandidate, StatementReview } from '../accounts.models';
  </tbody></table></div>}
  </div></section>` })
 export class BankStatementReviewComponent implements OnInit {
+    @Input() allowChanges = true;
     @Output()
     readonly changed = new EventEmitter<void>();
     private readonly cdr = inject(ChangeDetectorRef);

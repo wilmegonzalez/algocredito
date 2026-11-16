@@ -75,6 +75,7 @@ export const RISK_LABELS: Record<string, string> = { LOW: 'Bajo', MEDIUM: 'Medio
 
 /** El derecho procede del estado canónico del plan; los avisos regulatorios son independientes. */
 export const COMMERCIAL_REASON_LABELS: Record<string, string> = {
+  ENTERPRISE_REQUIRED: 'Cuentas de clientes requiere el plan Empresarial: cuentas de ahorro ilimitadas, independientes del límite de clientes o socios. Se conservan la consulta y las operaciones de salida autorizadas.',
   SUBSCRIPTION_INACTIVE: 'La suscripción está en modo de solo consulta. Revisa tu plan para registrar cambios.',
   PROVIDER_CONTRACT_PENDING: 'No pudimos confirmar el acceso de la suscripción a Cuentas de Clientes. Solicita al administrador de la plataforma revisar su sincronización. Puedes consultar la información existente.',
   ENTITLEMENT_UNAVAILABLE: 'No pudimos confirmar el estado de la suscripción. Las aperturas y operaciones de Cuentas de Clientes están bloqueadas hasta confirmarlo.'

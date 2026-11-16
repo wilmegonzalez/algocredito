@@ -75,7 +75,7 @@ test('PostgreSQL 161: identidad, conflictos de interés y autorizaciones firmada
       await client.query(`UPDATE organizations SET tax_id_type='RNC', tax_id=$2 WHERE id=$1`, [f.tenantId, TEST_RNC]);
       await client.query(`INSERT INTO subscriptions (tenant_id,plan_id,status,trial_ends_at)
         SELECT $1,id,'TRIALING',now()+interval '14 days' FROM plans WHERE code='ESSENTIAL'`, [f.tenantId]);
-      await withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ESSENTIAL', cycle: 'MONTHLY',
+      await withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ENTERPRISE', cycle: 'MONTHLY',
         status: 'ACTIVE', usage: { users: 0, clients: 0, loans: 0, branches: 0, loanProducts: 0 } }));
       return f;
     } finally { client.release(); }

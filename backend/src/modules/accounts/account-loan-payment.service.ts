@@ -628,7 +628,7 @@ async function closeRequest(req: Request, action: 'reject' | 'cancel') {
   await assertDecisionAllowed(req, await requestAccountId(auth.tenantId, id),
     action === 'reject' ? 'LOAN_PAYMENT_REJECTION' : 'LOAN_PAYMENT_CANCELLATION');
   await repository.withTenant(auth.tenantId, async client => {
-    if (action === 'reject') await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'RELEASE');
     const row = await lockedRequest(client, auth.tenantId, id);
     assertPending(row);
     assertVersion(row, data.version);

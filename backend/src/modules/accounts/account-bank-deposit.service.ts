@@ -325,6 +325,7 @@ export async function closeBankDeposit(req: Request, kind: 'REJECTED' | 'RETURNE
     fail(403, 'ACCOUNT_BANK_DEPOSIT_CLOSE_FORBIDDEN', 'Solo quien lo registró o quien confirma depósitos puede rechazarlo.');
   }
   return repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId, 'RETURN');
     const row = await lockedDeposit(client, auth.tenantId, id);
     if (row.status !== 'RECEIVED' || row.version !== data.version) {
       fail(409, 'ACCOUNT_BANK_DEPOSIT_CHANGED', 'El depósito cambió o ya se decidió: vuelve a cargarlo.');
@@ -345,7 +346,7 @@ export async function requestBankDepositReversal(req: Request) {
   const head = await peek(req, 'customer_account_bank_deposits', id);
   await assertDecisionAllowed(req, head.account_id, 'BANK_DEPOSIT_REVERSAL');
   return repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'REVERSAL');
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 189))', [`${auth.tenantId}:bank-reversal:${data.idempotencyKey}`]);
     const existing = (await client.query<{ id: string; deposit_id: string; status: string }>(
       'SELECT id, deposit_id, status FROM customer_account_bank_deposit_reversals WHERE tenant_id=$1 AND idempotency_key=$2',
@@ -410,7 +411,7 @@ export async function decideBankDepositReversal(req: Request, decision: 'APPROVE
   }
   await assertDecisionAllowed(req, head.account_id, 'BANK_DEPOSIT_REVERSAL');
   return repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'REVERSAL');
     const today = await localToday(client, auth.tenantId);
     if (decision === 'APPROVE') await openPeriod(client, auth.tenantId, today);
     const voucherNumber = decision === 'APPROVE' ? await allocateCommercialNumber(client, auth.tenantId, 'ACCOUNT_VOUCHER', today) : null;
@@ -473,6 +474,7 @@ export async function decideBankDepositReversal(req: Request, decision: 'APPROVE
 export async function cancelBankDepositReversal(req: Request) {
   const auth = authOf(req), id = String(req.params.bankReversalId), data = bankDepositCloseSchema.parse(req.body);
   return repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId, 'REVERSAL');
     const head = (await client.query<{ account_id: string }>('SELECT account_id FROM customer_account_bank_deposit_reversals WHERE tenant_id=$1 AND id=$2',
       [auth.tenantId, id])).rows[0];
     if (!head) fail(404, 'ACCOUNT_BANK_DEPOSIT_REVERSAL_NOT_FOUND', 'Reverso no encontrado.');

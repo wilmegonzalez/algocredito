@@ -53,3 +53,11 @@ export function limitAllowsAdditional(limit: number | null | undefined, current:
 export function optionalFeatureForApiPath(path: string): OptionalFeatureKey | null {
   return OPTIONAL_FEATURE_KEYS.find(key => new RegExp(OPTIONAL_FEATURE_CATALOG[key].api).test(path)) ?? null;
 }
+
+/** Account licensing is independent of the customer/member resource quota.
+ * Non-commercial deployments retain their existing full-access contract. */
+export function includesCustomerAccounts(e: Pick<EffectiveEntitlements, 'source' | 'planCode'>): boolean {
+  return e.source !== 'UNAVAILABLE' && (e.planCode === 'ENTERPRISE'
+    || e.source === 'ON_PREMISES'
+    || (e.source === 'ALGOBACK_SUBSCRIPTION' && e.planCode === 'INTERNAL_FULL'));
+}

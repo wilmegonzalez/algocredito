@@ -14,7 +14,7 @@ test('card deletion boundary: scheduled cancellation and current remote contract
   { skip: process.env.RUN_POSTGRES_TESTS !== '1' }, async t => {
     assert.equal(process.env.APP_TEST_DISPOSABLE_DATABASE, '1');
     assert.equal(new URL(process.env.DATABASE_URL!).hostname, '127.0.0.1');
-    assert.equal(new URL(process.env.DATABASE_URL!).pathname, '/billing_e2e_test');
+    assert.ok(['/billing_e2e_test','/algocredito_test'].includes(new URL(process.env.DATABASE_URL!).pathname));
     const role = await pool.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user');
     assert.deepEqual(role.rows, [{ rolsuper: false, rolbypassrls: false }]);
     config.SUBSCRIPTION_BILLING_AUTHORITY = 'ALGOBACK';

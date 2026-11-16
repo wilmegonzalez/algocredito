@@ -4764,3 +4764,15 @@ PG Billing101PASS; Chromium actualizado11+legacy44 y WebKit escritorio11PASS. We
 móvil nativoFAIL en navegación lateral previa al módulo, no cuenta como PASS. E2E con
 `BILLING_E2E_DEVELOPMENT=1`, sin producción ni base persistente. No prueba búsqueda global
 externa: q/status/method solo espejo. [Evidencia y omisiones](../frontend/docs/SUBSCRIPTION_TABS_HISTORY_2026-11-16.md).
+
+## Cuentas Enterprise y salida tras vencimiento — 2026-11-16
+
+PG completo: 1672 PASS/0 FAIL/10 SKIP (P0/Financial E2E).
+`POSTGRES_ACCOUNTS_EXTENDED=1 bash deployment/tests/postgres-complete.test.sh`: 36/36,
+0 SKIP, incluyendo los diez escenarios condicionales del runner general. Runtime sin
+privilegios nuevos; administrador solo en el cluster efímero para preparar historia/fechas.
+Backend 1184 PASS/251 SKIP condicionados a PG; frontend verify y 1867/1867 PASS.
+Nuevo E2E de licencia en Chromium/WebKit/Firefox: 3/3 con API y PostgreSQL reales.
+El harness `onboarding-local-e2e.test.sh` acepta `LOCAL_UI_DEVELOPMENT=1` para compilar
+en temporal sin construir release; comprueba index.html antes de iniciar el navegador.
+[Comandos, regresiones resueltas y limitaciones](../backend/docs/accounts/ENTERPRISE_LICENSING_2026-11-16.md).

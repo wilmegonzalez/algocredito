@@ -86,7 +86,7 @@ test('PostgreSQL 165: integridad, aprobación y compensaciones de cuentas', { sk
     if (authorize) await authorizeTenant(f);
     return f;
   }
-  const simulate = (f: Fixture) => withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ESSENTIAL', cycle: 'MONTHLY',
+  const simulate = (f: Fixture) => withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ENTERPRISE', cycle: 'MONTHLY',
     status: 'ACTIVE', usage: { users: 0, clients: 0, loans: 0, branches: 0, loanProducts: 0 } }));
   const chain = new Map<string, { sequence: number; last: string | null }>();
   async function authorizeTenant(f: Fixture, action = 'GRANTED') {
@@ -437,4 +437,23 @@ test('PostgreSQL 165: integridad, aprobación y compensaciones de cuentas', { sk
     assert.equal((await sql(target,'SELECT status FROM accounting_periods WHERE tenant_id=$1 AND id=$2',[target.tenantId,period.id])).rows[0].status,'CLOSED');
     assert.equal((await call(target,()=>ledger.ledgerReconciliation(req(target,target.ownerId))) as any).status,'RECONCILED');
   });
+  await t.test('vencimiento: reverso legítimo conserva SoD, reserva, idempotencia y libro conciliado',async()=>{
+    const {devSimulation}=await import('../src/modules/subscriptions/dev-subscription.service.js');
+    const {accountExitRequestAllowed}=await import('../src/modules/accounts/account-license.js');
+    const a=await activeAccount();const d=await fund(a,'1000.00',[['1000.00',1]]);
+    const sim=devSimulation(f.tenantId)!;const previous=sim.status;sim.status='CANCELLED';
+    try{
+      await rejects(requestOp(a,'DEPOSIT_APPROVAL','1000.00'),'ACCOUNTS_MODULE_UNAVAILABLE',403);
+      const op=await requestOp(a,'DEPOSIT_REVERSAL','1000.00',d.id);
+      assert.equal(await call(f,()=>withTenant(f.tenantId,c=>accountExitRequestAllowed(c,f.tenantId,{method:'POST',path:`/accounts/operations/${op.id}/execute`,body:{kind:'DEPOSIT_APPROVAL'}} as Request))),true,'manda el tipo persistido del reverso, no la declaración del navegador');
+      await rejects(approveOp(op,teller),'ACCOUNT_OPERATION_SELF_APPROVAL',403);
+      const approved=await approveOp(op);const key=randomUUID();
+      const result=await executeOp(approved,[['1000.00',1]],teller,key);
+      assert.equal(result.status,'EXECUTED');assert.equal(await ledgerAmount(a.id),'0.00');
+      assert.equal((await executeOp(approved,[['1000.00',1]],teller,key)).replayed,true);
+      assert.equal((await sql(f,'SELECT count(*)::int AS n FROM customer_account_movements WHERE tenant_id=$1 AND account_id=$2',[f.tenantId,a.id])).rows[0].n,2);
+      await invariant();
+    }finally{sim.status=previous;}
+  });
+
 });

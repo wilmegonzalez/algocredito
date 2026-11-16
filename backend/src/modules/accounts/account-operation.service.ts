@@ -55,9 +55,9 @@ function requirePermission(req: Request, kind: Operation['kind'], action: 'reque
     if (!hasPermission(authOf(req), permission))
         fail(403, 'ACCOUNT_OPERATION_FORBIDDEN', 'No tienes permiso para realizar esta acción.');
 }
-async function checkActor(client: PoolClient, req: Request, op: Pick<Operation, 'account_id' | 'client_id' | 'kind'>) {
+async function checkActor(client: PoolClient, req: Request, op: Pick<Operation, 'account_id' | 'client_id' | 'kind'>, release = false) {
     const auth = authOf(req);
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, release ? 'RELEASE' : op.kind === 'DEPOSIT_APPROVAL' ? 'NEW_ACTIVITY' : 'REVERSAL');
     const account = await readDepositAccount(client, auth.tenantId, op.account_id);
     if (!await classAuthorized(client, auth.tenantId, account.regulatory_class))
         fail(409, 'ACCOUNT_AUTHORIZATION_REQUIRED', 'La autorización regulatoria no está vigente.');
@@ -162,7 +162,7 @@ export async function decideOperation(req: Request, action: 'approve' | 'reject'
         const o = await row(c, a.tenantId, id, true);
         requirePermission(req, o.kind, action === 'cancel' ? 'request' : 'approve');
         current(o, data.version, action === 'cancel' ? ['PENDING', 'APPROVED', 'REVIEW_REQUIRED'] : ['PENDING']);
-        await checkActor(c, req, o);
+        await checkActor(c, req, o, action !== 'approve');
         if (action !== 'cancel' && o.requested_by === a.userId)
             fail(403, 'ACCOUNT_OPERATION_SELF_APPROVAL', 'Debe decidir otra persona.');
         if (action === 'cancel' && o.requested_by !== a.userId)

@@ -1,3 +1,4 @@
+import { accountNewActivityAllowed, accountExitAllowed } from '../account-license.presentation';
 import {BankEvidenceComponent} from '../../documents/components/bank-evidence.component';
 import { CommonModule } from '@angular/common';
 import {
@@ -50,6 +51,8 @@ export class AccountBankDepositsComponent implements OnChanges {
   private readonly toast = inject(ToastService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroy = inject(DestroyRef);
+  get newActivityAllowed() { return accountNewActivityAllowed(this.account); }
+  get exitAllowed() { return accountExitAllowed(this.account); }
   @Input({ required: true }) account!: CustomerAccountDetail;
   @Output() readonly changed = new EventEmitter<void>();
   readonly icons = { Landmark, Printer, Receipt, Undo };
@@ -67,7 +70,7 @@ export class AccountBankDepositsComponent implements OnChanges {
   form = this.emptyForm('TRANSFER');
   private formKey = newIdempotencyKey();
 
-  get canRegister() { return this.session.hasPermission('accounts.deposits.create') && this.account?.status === 'ACTIVE'; }
+  get canRegister() { return accountNewActivityAllowed(this.account) && this.session.hasPermission('accounts.deposits.create') && this.account?.status === 'ACTIVE'; }
   get lastPage() { return this.view ? Math.max(1, Math.ceil(this.view.total / this.view.pageSize)) : 1; }
   get today() { return this.operational.operationalDate(); }
 

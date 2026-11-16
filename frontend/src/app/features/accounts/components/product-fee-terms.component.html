@@ -4,7 +4,7 @@
       Comisión de mantenimiento@if (productName) { · {{ productName }} }</h2>
       <p>Se cobra al cerrar cada mes. Rige desde el primer día de un mes, nunca hacia atrás, y la aprueba otra persona.</p></div>
     <div class="header-actions">
-      @if (view && view.capabilities.canRequest && !editing && !view.pending.length) {
+      @if (allowChanges && view && view.capabilities.canRequest && !editing && !view.pending.length) {
         <button type="button" class="button secondary small" (click)="edit()" data-testid="fee-terms-new">Nueva comisión</button>
       }
       <button type="button" class="button ghost small icon-only" (click)="closed.emit()" aria-label="Cerrar comisión del producto">
@@ -50,7 +50,7 @@
         }
         <div class="action-row">
           @if (t.capabilities.canDecide) {
-            <button type="button" class="button primary small" [disabled]="busy" (click)="decide(t, 'approve')" data-testid="fee-terms-approve">Aprobar</button>
+            @if(allowChanges){<button type="button" class="button primary small" [disabled]="busy" (click)="decide(t, 'approve')" data-testid="fee-terms-approve">Aprobar</button>}
             <button type="button" class="button ghost small" [disabled]="busy" (click)="decide(t, 'reject')">Rechazar</button>
           }
           @if (t.capabilities.canCancel) {

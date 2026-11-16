@@ -86,7 +86,7 @@ test('PostgreSQL 164: retiros en efectivo de cuentas de clientes', { skip: !enab
     if (authorize) await authorizeTenant(f);
     return f;
   }
-  const simulate = (f: Fixture) => withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ESSENTIAL', cycle: 'MONTHLY',
+  const simulate = (f: Fixture) => withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ENTERPRISE', cycle: 'MONTHLY',
     status: 'ACTIVE', usage: { users: 0, clients: 0, loans: 0, branches: 0, loanProducts: 0 } }));
   const chain = new Map<string, { sequence: number; last: string | null }>();
   async function authorizeTenant(f: Fixture, action = 'GRANTED') {
@@ -513,11 +513,16 @@ test('PostgreSQL 164: retiros en efectivo de cuentas de clientes', { skip: !enab
     assert.deepEqual(await counts(), before);
   });
 
-  await t.test('18 sin licencia comercial no hay retiro', async () => {
+  await t.test('18 vencimiento: se permite devolver fondos existentes sin admitir depósitos nuevos', async () => {
+    const exitAccount=await activeAccount(f,direct.id);
+    await fund(exitAccount,'1000.00',[['1000.00',1]]);
     const restoreSubscription=await expiredAccountSubscription((text,values)=>sql(f,text,values),f.tenantId);
     clearSimulation(f.tenantId);
     try {
-      await rejects(withdraw(main.id, wbody(main.clientId, '100.00', [['100.00', 1]])), 'ACCOUNTS_MODULE_UNAVAILABLE', 403);
+      const result=await withdraw(exitAccount.id,wbody(exitAccount.clientId,'100.00',[['100.00',1]]));
+      assert.equal((result as any).status,'EXECUTED');
+      assert.equal((await balances(exitAccount.id)).ledgerBalance,'900.00');
+      await rejects(fund(exitAccount,'100.00',[['100.00',1]]),'ACCOUNTS_MODULE_UNAVAILABLE',403);
     } finally { await restoreSubscription(); await simulate(f); }
   });
 

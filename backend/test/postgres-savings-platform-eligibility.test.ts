@@ -46,7 +46,7 @@ test('PostgreSQL180: elegibilidad de ahorro exclusiva de AlgoCrédito Admin',{sk
  async function fixture(label:string){
   const f=await seedCashTenant(admin,{label});fixtures.push(f);
   await admin.query('UPDATE organizations SET legal_name=$2 WHERE id=$1',[f.tenantId,label]);
-  await admin.query(`INSERT INTO subscriptions(tenant_id,plan_id,status,billing_authority) SELECT $1,id,'ACTIVE','LOCAL_LEGACY' FROM plans WHERE code='ADVANCED'`,[f.tenantId]);
+  await admin.query(`INSERT INTO subscriptions(tenant_id,plan_id,status,billing_authority) SELECT $1,id,'ACTIVE','LOCAL_LEGACY' FROM plans WHERE code='ENTERPRISE'`,[f.tenantId]);
   await admin.query('UPDATE tenant_policy_versions SET is_current=false WHERE tenant_id=$1',[f.tenantId]);
   const seed=await withTenant(f.tenantId,c=>seedAccountsUi(c as never,f.tenantId,f.ownerId));
   await admin.query('UPDATE organizations SET current_policy_version_id=(SELECT id FROM tenant_policy_versions WHERE tenant_id=$1 AND is_current) WHERE id=$1',[f.tenantId]);

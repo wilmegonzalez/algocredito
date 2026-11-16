@@ -1,3 +1,4 @@
+import { getEffectiveEntitlements } from '../subscriptions/effective-entitlements.service.js';
 import type { PoolClient } from 'pg';
 import { accountsRepository as repository } from './accounts.repository.js';
 import { runWithBranchContext } from '../../core/database/branch-request-context.js';
@@ -103,7 +104,7 @@ async function runTenant(tenantId: string, batchSize: number, maxAccounts: numbe
     const terms = await client.query(`SELECT 1 FROM account_product_fee_terms WHERE tenant_id=$1 AND status='APPROVED'
       AND monthly_fee > 0 LIMIT 1`, [tenantId]);
     if (!terms.rowCount) return false;
-    if (!(await resolveCommercialAccess(client, tenantId)).available) return false;
+    if (!(await getEffectiveEntitlements(client, tenantId)).canWrite || !(await resolveCommercialAccess(client, tenantId, 'RETURN')).available) return false;
     await ensureFeeExecutorMembership(client, tenantId);
     return true;
   });

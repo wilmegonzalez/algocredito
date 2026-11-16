@@ -6,7 +6,7 @@
       <p>Con la autorización firmada del titular, cada cuota se paga al vencer desde su cuenta, sin intervención del personal.
         El importe lo decide el sistema en ese momento; nunca se debita más de lo autorizado ni se deja la cuenta en negativo.</p>
     </div>
-    @if (loanId && canManage && context && !form) {
+    @if (newActivityAllowed && loanId && canManage && context && !form) {
       <button type="button" class="button primary small" [disabled]="!context.canRegister" (click)="openForm()"
         data-testid="autodebit-register">Registrar autorización</button>
     }
@@ -128,16 +128,16 @@
               <td>{{ item.status === 'ACTIVE' ? (item.nextDueDate || '—') : '—' }}</td>
               <td class="actions">
                 <button type="button" class="button ghost small" (click)="open(item)" [attr.aria-label]="'Detalle del débito automático ' + item.consentReference" data-testid="autodebit-open">Detalle</button>
-                @if (item.capabilities.canApprove) {
+                @if (newActivityAllowed && item.capabilities.canApprove) {
                   <button type="button" class="button ghost small" (click)="ask(item, 'approve')" [attr.aria-label]="'Aprobar débito automático ' + item.consentReference" data-testid="autodebit-approve">Aprobar</button>
                 }
                 @if (item.capabilities.canReject) { <button type="button" class="button ghost small" (click)="ask(item, 'reject')" [attr.aria-label]="'Rechazar débito automático ' + item.consentReference">Rechazar</button> }
                 @if (item.capabilities.canSuspend) { <button type="button" class="button ghost small" (click)="ask(item, 'suspend')" [attr.aria-label]="'Suspender débito automático ' + item.consentReference">Suspender</button> }
-                @if (item.capabilities.canReactivate) { <button type="button" class="button ghost small" (click)="ask(item, 'reactivate')" [attr.aria-label]="'Reactivar débito automático ' + item.consentReference">Reactivar</button> }
+                @if (newActivityAllowed && item.capabilities.canReactivate) { <button type="button" class="button ghost small" (click)="ask(item, 'reactivate')" [attr.aria-label]="'Reactivar débito automático ' + item.consentReference">Reactivar</button> }
                 @if (item.capabilities.canRevoke) {
                   <button type="button" class="button ghost small" (click)="ask(item, 'revoke')" [attr.aria-label]="'Revocar débito automático ' + item.consentReference" data-testid="autodebit-revoke">Revocar</button>
                 }
-                @if (loanId && canManage && context && item.status === 'ACTIVE') {
+                @if (newActivityAllowed && loanId && canManage && context && item.status === 'ACTIVE') {
                   <button type="button" class="button ghost small" (click)="openForm(item)" title="Un cambio de cuenta, límite o vigencia exige una autorización nueva">Cambiar</button>
                 }
               </td>

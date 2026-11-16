@@ -290,6 +290,11 @@ export class AppShellComponent implements OnInit {
    * operación en solo consulta —que hay que reactivar—. Con el plan al día la
    * tarjeta no aportaba nada y competía con la navegación.
    */
+  get showingAccountExitPolicy(): boolean {
+    const path=(this.rutaActual()??'').split('?')[0]??'';
+    return ['/cuentas','/configuracion/cuentas'].some(prefix=>path===prefix||path.startsWith(prefix+'/'));
+  }
+
   get showPlanCard(): boolean {
     if (!this.canSeeSubscription) return false;
     return this.session.session()?.subscription?.status === 'TRIALING'

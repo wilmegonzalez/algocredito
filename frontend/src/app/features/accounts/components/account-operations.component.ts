@@ -1,3 +1,4 @@
+import { accountNewActivityAllowed, accountExitAllowed } from '../account-license.presentation';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, EventEmitter, Input, Output, OnInit, OnChanges, SimpleChanges, inject, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -56,10 +57,13 @@ export class AccountOperationsComponent implements OnInit, OnChanges {
     ngOnChanges(changes: SimpleChanges) { if (changes['account'] && !changes['account'].firstChange)
         this.load(); }
     load() { this.api.operations(this.account?.id,this.page).pipe(takeUntilDestroyed(this.destroy), finalize(() => this.cdr.markForCheck())).subscribe({ next: p => {this.items=p.items;this.total=p.total??p.items.length;}, error: e => this.error = apiErrorMessage(e, 'No pudimos consultar las solicitudes.') }); }
-    canRequest(kind: AccountOperationKind) { return this.session.hasPermission(kind === 'DEPOSIT_APPROVAL' ? 'accounts.deposits.create' : 'accounts.reversals.request'); }
-    canDecide(o: AccountOperation) { return o.status === 'PENDING' && o.requested_by !== this.session.session()?.user.id && this.session.hasPermission(o.kind === 'DEPOSIT_APPROVAL' ? 'accounts.deposits.approve' : 'accounts.reversals.approve'); }
-    canExecute(o: AccountOperation) { return o.status === 'APPROVED' && o.decided_by !== this.session.session()?.user.id && this.session.hasPermission(o.kind === 'DEPOSIT_APPROVAL' ? 'accounts.deposits.execute' : 'accounts.reversals.execute'); }
-    canCancel(o: AccountOperation) { return !o.expired && ['PENDING', 'APPROVED', 'REVIEW_REQUIRED'].includes(o.status) && o.requested_by === this.session.session()?.user.id && this.canRequest(o.kind); }
+    activityAllowed(kind: AccountOperationKind) { return kind === 'DEPOSIT_APPROVAL' ? accountNewActivityAllowed(this.account) : accountExitAllowed(this.account); }
+    contextAllowed(kind: AccountOperationKind) { return this.activityAllowed(kind) && (kind === 'DEPOSIT_APPROVAL' ? this.context?.commercialAvailable : this.context?.exitAvailable ?? this.context?.commercialAvailable); }
+    canRequest(kind: AccountOperationKind) { return this.activityAllowed(kind) && this.session.hasPermission(kind === 'DEPOSIT_APPROVAL' ? 'accounts.deposits.create' : 'accounts.reversals.request'); }
+    canApprove(o: AccountOperation) { return this.activityAllowed(o.kind) && this.canDecide(o); }
+    canDecide(o: AccountOperation) { return accountExitAllowed(this.account) && o.status === 'PENDING' && o.requested_by !== this.session.session()?.user.id && this.session.hasPermission(o.kind === 'DEPOSIT_APPROVAL' ? 'accounts.deposits.approve' : 'accounts.reversals.approve'); }
+    canExecute(o: AccountOperation) { return this.activityAllowed(o.kind) && o.status === 'APPROVED' && o.decided_by !== this.session.session()?.user.id && this.session.hasPermission(o.kind === 'DEPOSIT_APPROVAL' ? 'accounts.deposits.execute' : 'accounts.reversals.execute'); }
+    canCancel(o: AccountOperation) { return !o.expired && ['PENDING', 'APPROVED', 'REVIEW_REQUIRED'].includes(o.status) && o.requested_by === this.session.session()?.user.id && accountExitAllowed(this.account) && this.session.hasPermission(o.kind === 'DEPOSIT_APPROVAL' ? 'accounts.deposits.create' : 'accounts.reversals.request'); }
     start() {
         if (!this.account)
             return;
@@ -81,7 +85,7 @@ export class AccountOperationsComponent implements OnInit, OnChanges {
     } }
     request() {
         const d = this.draft, c = this.context;
-        if (!d || !this.account || !c?.depositor || !c.commercialAvailable)
+        if (!d || !this.account || !c?.depositor || !this.contextAllowed(d.kind))
             return;
         const amount = moneyCents(d.amount);
         if (!amount || amount <= 0n || d.reason.trim().length < 3 || d.evidence.trim().length < 10) {
@@ -120,7 +124,7 @@ export class AccountOperationsComponent implements OnInit, OnChanges {
     }
     get executionTotal() { return (this.context?.denominations ?? []).reduce((sum, d) => sum + (moneyCents(d.faceValue) ?? 0n) * BigInt(Number.isInteger(this.quantities[d.id]) && Number(this.quantities[d.id]) > 0 ? this.quantities[d.id]! : 0), 0n); }
     get executionTotalText() { return centsText(this.executionTotal); }
-    get executionReady() { const o = this.execution; return Boolean(o && this.context?.commercialAvailable && this.context.accountingConfigured && this.sessionId && this.confirmed && Object.values(this.quantities).every(q => q === null || (Number.isInteger(q) && q >= 0 && q <= 100000)) && this.executionEvidence.trim().length >= 10 && this.executionTotal === moneyCents(o.amount)); }
+    get executionReady() { const o = this.execution; return Boolean(o && this.contextAllowed(o.kind) && this.context?.accountingConfigured && this.sessionId && this.confirmed && Object.values(this.quantities).every(q => q === null || (Number.isInteger(q) && q >= 0 && q <= 100000)) && this.executionEvidence.trim().length >= 10 && this.executionTotal === moneyCents(o.amount)); }
     execute() {
         const o = this.execution;
         if (!o || !this.executionReady)

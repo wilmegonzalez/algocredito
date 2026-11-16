@@ -145,8 +145,8 @@
                 : 'Tu operación está habilitada.' }}
             </p>
           } @else {
-            <strong>Modo de solo consulta</strong>
-            <p>La prueba o suscripción finalizó. Tus datos siguen disponibles sin cambios.</p>
+            <strong>{{ showingAccountExitPolicy ? 'Operación limitada de cuentas' : 'Modo de solo consulta' }}</strong>
+            <p>{{ showingAccountExitPolicy ? 'Se bloquean operaciones nuevas. Se conservan la consulta y las salidas de fondos autorizadas.' : 'La prueba o suscripción finalizó. Tus datos siguen disponibles sin cambios.' }}</p>
           }
           <a routerLink="/suscripcion">{{ session.canWrite() ? 'Ver mi plan' : 'Reactivar operación' }}</a>
         </div>
@@ -230,8 +230,8 @@
           <div class="read-only-banner" role="status">
             <span><lucide-icon [img]="icons.ShieldCheck" [size]="17" /></span>
             <div>
-              <strong>Modo de solo consulta</strong>
-              <small>El período de prueba terminó. No se permiten cambios desde la web ni desde la API hasta activar un plan.</small>
+              <strong>{{ showingAccountExitPolicy ? 'Operación limitada de cuentas' : 'Modo de solo consulta' }}</strong>
+              <small>{{ showingAccountExitPolicy ? 'La suscripción no permite nuevas operaciones. La consulta y las salidas de fondos conservan sus autorizaciones y controles.' : 'El período de prueba terminó. No se permiten cambios desde la web ni desde la API hasta activar un plan.' }}</small>
             </div>
             <!--
               El enlace solo a quien puede abrirlo. Ofrecer «Ver planes» a

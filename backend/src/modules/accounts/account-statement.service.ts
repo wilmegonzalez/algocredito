@@ -251,7 +251,7 @@ async function issue(client: PoolClient, input: { tenantId: string; actorId: str
     }
     return { id: previous.rows[0].id, replayed: true };
   }
-  await assertCommercialAccess(client, input.tenantId);
+  await assertCommercialAccess(client, input.tenantId, 'DOCUMENT');
   // FOR SHARE: ningún movimiento de la cuenta se confirma mientras se arma el documento.
   const head = await accountHead(client, input.tenantId, input.accountId, true);
   assertPeriod(head, data.to);

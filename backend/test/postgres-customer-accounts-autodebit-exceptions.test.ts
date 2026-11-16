@@ -194,7 +194,7 @@ test('PostgreSQL: bandeja de excepciones de débitos automáticos', { skip: !ena
       await client.query(`INSERT INTO subscriptions (tenant_id,plan_id,status,trial_ends_at)
         SELECT $1,id,'TRIALING',now()+interval '14 days' FROM plans WHERE code='ESSENTIAL'`, [f.tenantId]);
     } finally { client.release(); }
-    await withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ESSENTIAL', cycle: 'MONTHLY', status: 'ACTIVE',
+    await withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ENTERPRISE', cycle: 'MONTHLY', status: 'ACTIVE',
       usage: { users: 0, clients: 0, loans: 0, branches: 0, loanProducts: 0 } }));
     await authorizeTenant(f);
     await liabilityRole(f);

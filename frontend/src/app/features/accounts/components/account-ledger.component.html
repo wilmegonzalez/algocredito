@@ -111,7 +111,7 @@
               @if (hold.closedByName) { · {{ holdStatusLabels[hold.status] }} por {{ hold.closedByName }} }</small></span>
           <app-status-badge [label]="hold.status === 'ACTIVE' && !hold.effective ? 'Vencida' : holdStatusLabels[hold.status]"
             [tone]="hold.status === 'ACTIVE' && hold.effective ? 'WARNING' : 'NEUTRAL'" />
-          @if (hold.canRelease && account.capabilities?.canPlaceHold) {
+          @if (hold.canRelease && (account.capabilities?.canReleaseHolds ?? account.capabilities?.canPlaceHold)) {
             <button type="button" class="button ghost small" [disabled]="busy" (click)="release(hold)" data-testid="hold-release">Liberar</button>
           }
         </li>

@@ -54,7 +54,7 @@
                 <td>{{ item.registeredByName || '—' }}<small>{{ item.registeredAt | date:'dd/MM/yyyy HH:mm' }}</small>
                   @if (item.capabilities.selfApprovalBlocked) { <small class="self-blocked">Tu registro: decide otra persona</small> }</td>
                 <td class="actions">
-                  @if (item.capabilities.canApprove) { <button type="button" class="button primary small" [disabled]="busy" (click)="decide(item, 'approve')" data-testid="autodebit-inbox-approve">Aprobar</button> }
+                  @if (allowChanges && item.capabilities.canApprove) { <button type="button" class="button primary small" [disabled]="busy" (click)="decide(item, 'approve')" data-testid="autodebit-inbox-approve">Aprobar</button> }
                   @if (item.capabilities.canReject) { <button type="button" class="button secondary small" [disabled]="busy" (click)="decide(item, 'reject')">Rechazar</button> }
                 </td>
               </tr>

@@ -2,6 +2,7 @@
 # Entire canonical PostgreSQL runner in a new loopback-only, disposable cluster.
 # Never reads .env or an existing DATABASE_URL; no production database access.
 set -Eeuo pipefail
+case "${POSTGRES_ACCOUNTS_EXTENDED:-0}" in 0|1) ;; *) echo "POSTGRES_ACCOUNTS_EXTENDED debe ser 0 o 1";exit 1;; esac
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=../scripts/lib/migration-policy.sh
 source "$ROOT/deployment/scripts/lib/migration-policy.sh"
@@ -41,4 +42,13 @@ export DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test APP_TEST_DISPOSABLE_DATABASE=1
 export DATABASE_URL=postgresql://build@127.0.0.1:1/build APP_TEST_DATABASE_URL="$URL"
 export JWT_SECRET=operational-isolated-tests-never-production-0001
 export ALGOBACK_BILLING_MODAL_BASE_URL=https://never-contact.invalid
-node scripts/run-postgres-tests.mjs
+if [[ "${POSTGRES_ACCOUNTS_EXTENDED:-0}" == 1 ]];then
+  # Clock/history fixtures only: the app still uses the restricted owner role above.
+  export SECURITY_SWEEP_ADMIN_URL="postgresql://$(id -un)@127.0.0.1:$PORT/algocredito_test"
+  DATABASE_URL="$URL" RUN_POSTGRES_TESTS=1 node --import tsx --test --test-concurrency=1 \
+    test/postgres-customer-accounts-bank-deposits.test.ts test/postgres-customer-accounts-dashboard.test.ts \
+    test/postgres-customer-accounts-dormancy.test.ts test/postgres-customer-accounts-fees.test.ts \
+    test/postgres-customer-accounts-movements-report.test.ts
+else
+  node scripts/run-postgres-tests.mjs
+fi

@@ -4,7 +4,7 @@
       Intereses · {{ view?.product?.name }}</h2>
       <p>Las condiciones rigen desde una fecha, nunca hacia atrás, y las aprueba otra persona.</p></div>
     <div class="header-actions">
-      @if (view && view.capabilities.canRequest && !editing && !view.pending.length) {
+      @if (allowChanges && view && view.capabilities.canRequest && !editing && !view.pending.length) {
         <button type="button" class="button secondary small" (click)="edit()" data-testid="interest-terms-new">Nuevas condiciones</button>
       }
       <button type="button" class="button ghost small icon-only" (click)="closed.emit()" aria-label="Cerrar intereses del producto">
@@ -56,7 +56,7 @@
           }
           <div class="action-row">
             @if (t.capabilities.canDecide) {
-              <button type="button" class="button primary small" [disabled]="busy" (click)="decide(t, 'approve')" data-testid="interest-terms-approve">Aprobar</button>
+              @if(allowChanges){<button type="button" class="button primary small" [disabled]="busy" (click)="decide(t, 'approve')" data-testid="interest-terms-approve">Aprobar</button>}
               <button type="button" class="button ghost small" [disabled]="busy" (click)="decide(t, 'reject')">Rechazar</button>
             }
             @if (t.capabilities.canCancel) {

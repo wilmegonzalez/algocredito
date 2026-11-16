@@ -124,7 +124,7 @@ test('PostgreSQL 186: correos al cliente desde operaciones reales de ahorro', { 
   }
   const minor = (value: string | number) => moneyToMinor(typeof value === 'number' ? value.toFixed(2) : value);
   const text = (value: bigint) => minorToMoneyText(value);
-  const simulate = (f: Fixture) => withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ESSENTIAL', cycle: 'MONTHLY',
+  const simulate = (f: Fixture) => withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ENTERPRISE', cycle: 'MONTHLY',
     status: 'ACTIVE', usage: { users: 0, clients: 0, loans: 0, branches: 0, loanProducts: 0 } }));
   async function authorizeTenant(f: Fixture) {
     const installationId = (await pool.query<{ id: string }>('SELECT platform_installation_id_161() AS id')).rows[0]!.id;
@@ -402,11 +402,11 @@ test('PostgreSQL 186: correos al cliente desde operaciones reales de ahorro', { 
       [f.tenantId, accountA.id])).rows.map((r: any) => r.action);
     assert.ok(audits.includes('ACCOUNT_REQUESTED') || audits.some((a: string) => /REQUEST/.test(a)), JSON.stringify(audits));
     assert.ok(audits.some((a: string) => /APPROV|ACTIVAT/.test(a)), JSON.stringify(audits));
-    // Commercial capacity is exhausted; the existing financial path must remain fully operable.
+    // The customer quota does not cap Enterprise savings accounts.
     const { devSimulation } = await import('../src/modules/subscriptions/dev-subscription.service.js');
     devSimulation(f.tenantId)!.limits.clients = 2;
     const availability = await call(f, () => accounts.availability(req(f, admin))) as any;
-    assert.deepEqual(availability.capacity, {used:2,limit:2,remaining:0,canRequest:false});
+    assert.deepEqual(availability.capacity, {used:2,limit:null,remaining:null,canRequest:true});
     await reconcileAll('A');
   });
 

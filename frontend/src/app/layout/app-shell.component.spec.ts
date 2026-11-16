@@ -736,4 +736,14 @@ describe('AppShellComponent', () => {
     sessionValue={...shellSession,permissions:['organization.manage']};expect(visible()).toBeFalse();
   });
 
+  it('explica la excepción de salida en Cuentas sin prometer cambios en otros módulos',async()=>{
+    canWriteValue=false;sessionValue={...shellSession,deployment:{subscriptionsEnabled:true}} as Session;
+    const fixture=TestBed.createComponent(AppShellComponent);fixture.detectChanges();
+    const router=TestBed.inject(Router);router.resetConfig([...router.config,{path:'cuentas/:id',children:[]}]);
+    await router.navigateByUrl('/cuentas/cuenta-sintetica');fixture.detectChanges();
+    expect(fixture.componentInstance.showingAccountExitPolicy).toBeTrue();
+    await router.navigateByUrl('/prestamos');fixture.detectChanges();
+    expect(fixture.componentInstance.showingAccountExitPolicy).toBeFalse();
+  });
+
 });

@@ -146,7 +146,7 @@ test('PostgreSQL 173: intereses de ahorro (cálculo, devengo, acreditación y re
       return true;
     });
   }
-  const simulate = (f: Fixture) => withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ESSENTIAL', cycle: 'MONTHLY',
+  const simulate = (f: Fixture) => withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ENTERPRISE', cycle: 'MONTHLY',
     status: 'ACTIVE', usage: { users: 0, clients: 0, loans: 0, branches: 0, loanProducts: 0 } }));
   const chain = new Map<string, { sequence: number; last: string | null }>();
   async function authorizeTenant(f: Fixture, action = 'GRANTED') {

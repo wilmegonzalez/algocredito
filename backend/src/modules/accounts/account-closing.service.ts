@@ -266,7 +266,7 @@ export async function createClosing(req: Request) {
   await assertDecisionAllowed(req, accountId, data.method === 'CASH' ? 'WITHDRAWAL' : 'TRANSFER');
   if (data.destinationAccountId) await assertDecisionAllowed(req, data.destinationAccountId, 'TRANSFER');
   await repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'CLOSURE');
     await releaseStaleClosing(client, auth, accountId);
   });
   const interestPostingId = await settleInterestFirst(auth, accountId, data);
@@ -274,7 +274,7 @@ export async function createClosing(req: Request) {
   const closingId = await repository.withTenant(auth.tenantId, async client => {
     const existing = await lockedKey(client, auth.tenantId, data.idempotencyKey);
     if (existing) { assertSame(existing, print, accountId); return existing.id; }
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'CLOSURE');
     const current = await client.query<{ version: number; status: string }>(
       'SELECT version, status FROM customer_accounts WHERE tenant_id=$1 AND id=$2', [auth.tenantId, accountId]);
     if (!current.rows[0]) fail(404, 'ACCOUNT_NOT_FOUND', 'Cuenta no encontrada.');
@@ -365,7 +365,7 @@ export async function completeClosing(req: Request) {
   await assertDecisionAllowed(req, String(peek.accountId), 'CLOSE');
   if (peek.withdrawalStatus === 'APPROVED') await assertDecisionAllowed(req, String(peek.accountId), 'WITHDRAWAL_EXECUTION');
   await repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'CLOSURE');
     const row = await lockedClosing(client, auth.tenantId, closingId);
     if (row.status !== 'PENDING') fail(409, 'ACCOUNT_CLOSING_TRANSITION_INVALID', 'El cierre ya no está pendiente.');
     if (row.version !== data.version) fail(409, 'ACCOUNT_CLOSING_VERSION_CONFLICT', 'El cierre cambió mientras lo revisabas.');
@@ -422,6 +422,7 @@ export async function cancelClosing(req: Request) {
   const peek = await repository.withTenant(auth.tenantId, client => closingById(client, auth, closingId));
   await assertDecisionAllowed(req, String(peek.accountId), 'CLOSE');
   await repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId, 'CLOSURE');
     const row = await lockedClosing(client, auth.tenantId, closingId);
     if (row.status !== 'PENDING') fail(409, 'ACCOUNT_CLOSING_TRANSITION_INVALID', 'El cierre ya no está pendiente.');
     if (row.version !== data.version) fail(409, 'ACCOUNT_CLOSING_VERSION_CONFLICT', 'El cierre cambió mientras lo revisabas.');

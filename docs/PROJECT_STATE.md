@@ -1,5 +1,18 @@
 # Estado actual — AlgoCrédito
 
+## Licenciamiento Enterprise de cuentas — 2026-11-16
+
+**GO técnico local del alcance autorizado; no productivo.** Modo de salida completado
+para downgrade y vencimiento real: excepciones por finalidad/recurso/empresa en API y
+servicios, con guardas financieras originales. Actividad nueva requiere Enterprise;
+cuentas sin cupo comercial separadas de clientes. UI refleja FULL/EXIT/READ_ONLY y no
+presenta salida como permiso para operar normalmente. Conserva afiliación independiente.
+28 fallos anteriores resueltos. PG completo 1672 PASS/0 FAIL/10 SKIP; ampliado 36/36
+cubre esos diez casos condicionales, integridad adicional 20/20; backend 1184 PASS/251
+SKIP condicionados a PG; frontend verify y 1867/1867; E2E Chromium/WebKit/Firefox 3/3.
+Versión 1.5.7/schema194 intactos, sin precios, migraciones, baselines o bases persistentes.
+[Contratos, evidencias y límites](../backend/docs/accounts/ENTERPRISE_LICENSING_2026-11-16.md).
+
 ## Suscripción en pestañas e historial paginado —2026-11-16
 
 Implementado localmente, versión1.5.6/schema194 conservados. `/suscripcion` mantiene
@@ -3621,7 +3634,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.7**.
+- Producto / objetivo estable: **1.5.8**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

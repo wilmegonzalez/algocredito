@@ -207,7 +207,7 @@ export async function releaseHold(req: Request) {
   const accountId = String(req.params.accountId), holdId = String(req.params.holdId);
   await assertDecisionAllowed(req, accountId, 'HOLD_RELEASE');
   await repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'RELEASE');
     const hold = await client.query<{ id: string; kind: string; status: string; version: number; created_by: string; amount: string }>(
       `SELECT id, kind, status, version, created_by, amount::text AS amount FROM customer_account_holds
         WHERE tenant_id=$1 AND account_id=$2 AND id=$3 FOR UPDATE`, [auth.tenantId, accountId, holdId]);

@@ -625,7 +625,7 @@ export async function rejectTransfer(req: Request) {
   const accounts = await transferAccounts(auth.tenantId, transferId);
   await assertBothAllowed(req, accounts.origin, accounts.destination, 'TRANSFER_REJECTION');
   await repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'RELEASE');
     const row = await lockedTransfer(client, auth.tenantId, transferId);
     assertPending(row, ['PENDING']);
     assertVersion(row, data.version);
@@ -649,6 +649,7 @@ export async function cancelTransfer(req: Request) {
   const accounts = await transferAccounts(auth.tenantId, transferId);
   await assertBothAllowed(req, accounts.origin, accounts.destination, 'TRANSFER_CANCELLATION');
   await repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId, 'RELEASE');
     const row = await lockedTransfer(client, auth.tenantId, transferId);
     assertPending(row, ['PENDING']);
     assertVersion(row, data.version);
@@ -900,7 +901,7 @@ export async function requestTransferReversal(req: Request) {
   const outcome = await repository.withTenant(auth.tenantId, async client => {
     const existing = await lockedKey(client);
     if (existing) return { id: existing, replayed: true };
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'REVERSAL');
     const transfer = await lockedTransfer(client, auth.tenantId, transferId);
     if (transfer.status !== 'EXECUTED') fail(409, 'ACCOUNT_TRANSFER_REVERSAL_ORIGINAL_INVALID', 'Solo se revierte una transferencia ejecutada.');
     const live = await client.query(`SELECT 1 FROM customer_account_transfer_reversals WHERE tenant_id=$1 AND transfer_id=$2
@@ -955,7 +956,7 @@ export async function approveTransferReversal(req: Request) {
   const accounts = await reversalAccounts(auth.tenantId, reversalId);
   await assertBothAllowed(req, accounts.origin, accounts.destination, 'TRANSFER_REVERSAL_APPROVAL');
   await repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'REVERSAL');
     const row = await lockedReversal(client, auth.tenantId, reversalId);
     assertPending(row, ['PENDING']);
     assertVersion(row, data.version);

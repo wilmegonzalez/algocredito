@@ -1,3 +1,4 @@
+import { accountNewActivityAllowed, accountExitAllowed } from '../account-license.presentation';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, inject, Input, OnChanges, Output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -47,6 +48,8 @@ export class AccountTransferComponent implements OnChanges {
   private readonly toast = inject(ToastService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroy = inject(DestroyRef);
+  get newActivityAllowed() { return accountNewActivityAllowed(this.account); }
+  get exitAllowed() { return accountExitAllowed(this.account); }
   @Input({ required: true }) account!: CustomerAccountDetail;
   @Output() readonly changed = new EventEmitter<void>();
   readonly icons = { ArrowLeftRight, Check, Info, Printer, Receipt, Search, Undo };

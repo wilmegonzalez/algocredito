@@ -37,6 +37,7 @@ export class ProductFeeTermsComponent implements OnChanges {
   private readonly toast = inject(ToastService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroy = inject(DestroyRef);
+  @Input() allowChanges = true;
   @Input({ required: true }) productId!: string;
   @Input() productName = '';
   @Output() readonly closed = new EventEmitter<void>();

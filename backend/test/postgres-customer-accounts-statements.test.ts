@@ -81,7 +81,7 @@ test('PostgreSQL 168: estados de cuenta de cuentas de clientes', { skip: !enable
     if (authorize) await authorizeTenant(f);
     return f;
   }
-  const simulate = (f: Fixture) => withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ESSENTIAL', cycle: 'MONTHLY',
+  const simulate = (f: Fixture) => withTenant(f.tenantId, c => selectSimulation(c, f.tenantId, { plan: 'ENTERPRISE', cycle: 'MONTHLY',
     status: 'ACTIVE', usage: { users: 0, clients: 0, loans: 0, branches: 0, loanProducts: 0 } }));
   const chain = new Map<string, { sequence: number; last: string | null }>();
   async function authorizeTenant(f: Fixture, action = 'GRANTED') {
@@ -326,7 +326,8 @@ test('PostgreSQL 168: estados de cuenta de cuentas de clientes', { skip: !enable
     const restoreSubscription=await expiredAccountSubscription((text,values)=>sql(f,text,values),f.tenantId);
     clearSimulation(f.tenantId);
     try {
-      await rejects(issue(real.id, day, day), 'ACCOUNTS_MODULE_UNAVAILABLE', 403);
+      const expired=await issue(real.id,day,day);
+      assert.equal(expired.status,201,'la emisión histórica autorizada se conserva tras expirar');
       assert.equal((await view(real.id, day, day)).summary.movementCount, 6, 'la consulta histórica no depende de la licencia');
     } finally { await restoreSubscription(); await simulate(f); }
     const key = randomUUID();

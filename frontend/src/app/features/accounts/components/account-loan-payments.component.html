@@ -85,7 +85,7 @@
                 @if (item.reversalVoucherNumber) {
                   <button type="button" class="button ghost small" (click)="openVoucher(item, true)">Anulación</button>
                 }
-                @if (item.capabilities.canCancel) {
+                @if (exitAllowed && item.capabilities.canCancel) {
                   <button type="button" class="button ghost small" (click)="askCancel(item)">Cancelar</button>
                 }
               </td>

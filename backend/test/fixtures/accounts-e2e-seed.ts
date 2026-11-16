@@ -36,9 +36,9 @@ export const ACCOUNTS_E2E_RNC = '130862346';
 const CONFLICT_CEDULA = '00112345673';
 
 export async function seedAccountsUi(sql: PoolClient, tenantId: string, ownerId: string, options:{prepareCash?:boolean}={}) {
-  await sql.query(`UPDATE subscriptions SET plan_id=(SELECT id FROM plans WHERE code='ADVANCED'),
+  await sql.query(`UPDATE subscriptions SET plan_id=(SELECT id FROM plans WHERE code='ENTERPRISE'),
     status='ACTIVE', trial_ends_at=NULL, current_period_ends_at=now()+interval '1 month' WHERE tenant_id=$1`, [tenantId]);
-  await selectSimulation(sql, tenantId, { plan: 'ADVANCED', cycle: 'MONTHLY', status: 'ACTIVE',
+  await selectSimulation(sql, tenantId, { plan: 'ENTERPRISE', cycle: 'MONTHLY', status: 'ACTIVE',
     usage: { users: 0, clients: 0, loans: 0, branches: 0, loanProducts: 0 } });
   await sql.query(`UPDATE organizations SET tax_id_type='RNC', tax_id=$2 WHERE id=$1`, [tenantId, ACCOUNTS_E2E_RNC]);
   const policyId = randomUUID();

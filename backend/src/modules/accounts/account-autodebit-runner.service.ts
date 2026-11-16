@@ -1,3 +1,5 @@
+import { includesCustomerAccounts } from '../../shared/entitlements.contract.js';
+import { getEffectiveEntitlements } from '../subscriptions/effective-entitlements.service.js';
 import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import type { PoolClient } from 'pg';
@@ -239,7 +241,7 @@ async function processNext(client: PoolClient, tenantId: string, asOf: Date | nu
      FROM customer_account_autodebit_mandates m WHERE m.tenant_id=$1 AND m.id=$2 FOR SHARE`, [tenantId, execution.mandate_id])).rows[0]!;
   if (mandate.status !== 'ACTIVE') return record('MANDATE_INACTIVE', { detail: `Mandato ${mandate.status}` });
   if (mandate.start_date > mandate.today || (mandate.end_date && mandate.end_date < mandate.today)) return record('MANDATE_EXPIRED');
-  if (!(await resolveCommercialAccess(client, tenantId)).available) return record('LICENSE_UNAVAILABLE');
+  if (!includesCustomerAccounts(await getEffectiveEntitlements(client, tenantId)) || !(await resolveCommercialAccess(client, tenantId)).available) return record('LICENSE_UNAVAILABLE');
 
   // Keep the execution claim outside this subtransaction. SQL lock failures
   // abort it: restore a writable transaction before persisting the bounded retry.

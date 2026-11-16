@@ -36,10 +36,10 @@ test('cuentas: permisos nuevos existen y ningún rol del sistema los recibe por 
   }
 });
 
-test('cuentas: todos los planes válidos incluyen cuentas, sin licencia adicional', () => {
+test('cuentas existentes: la vigencia de suscripción no sustituye la licencia Enterprise de nuevas operaciones', () => {
   for (const source of ['ON_PREMISES','DEVELOPMENT_SIMULATION','ALGOBACK_SUBSCRIPTION','REGISTRATION_TRIAL','LOCAL_LEGACY','LEGACY_BACKEND_PROJECTION'] as const) {
     for (const planCode of ['ESSENTIAL','PROFESSIONAL','ADVANCED','ENTERPRISE']) for (const clients of [0,100,500,1000,null]) {
-      assert.deepEqual(commercialAccess({ source, planCode, canWrite:true, limits:{clients} } as EffectiveEntitlements),{available:true,reason:null});
+      assert.deepEqual(commercialAccess({ source, planCode, canWrite:true, limits:{clients} } as EffectiveEntitlements, 'RETURN'),{available:true,reason:null});
     }
   }
   assert.deepEqual(commercialAccess({source:'UNAVAILABLE'} as EffectiveEntitlements),{available:false,reason:'ENTITLEMENT_UNAVAILABLE'});

@@ -1211,3 +1211,13 @@ GET /subscription/billing/payments admite filtros opcionales q/status/method ade
 page/desde/hasta, con25filas y validación estricta. Paginación externa usa IDs y total de
 #8; búsqueda adicional consulta el espejo por SQL/RLS y declara scope=CONFIRMED_MIRROR.
 No hay filtros externos inventados ni cambios de cobro. [Alcance y contrato](../frontend/docs/SUBSCRIPTION_TABS_HISTORY_2026-11-16.md).
+
+### Licencia de cuentas Enterprise (2026-11-16)
+
+`includesCustomerAccounts` centraliza la selección por identificador canónico del plan.
+`account-license.ts` restringe escrituras HTTP después de RBAC/alcance con una lista
+explícita de salida. Capacidad valida de nuevo solicitudes y aprobaciones en su transacción;
+no utiliza el cupo de clientes. `requireWritableSubscription` utiliza la misma clasificación
+para excepciones de salida, verificando recurso y empresa; el servicio selecciona la finalidad
+y revalida en la transacción. Las guardas financieras existentes continúan aplicándose.
+[Limitaciones de transición y pruebas](../backend/docs/accounts/ENTERPRISE_LICENSING_2026-11-16.md).

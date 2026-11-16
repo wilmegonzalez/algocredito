@@ -338,6 +338,7 @@ export async function requestFeeRefund(req: Request) {
   if (!charge.rows[0]) fail(404, 'ACCOUNT_FEE_CHARGE_NOT_FOUND', 'Comisión no encontrada.');
   await assertDecisionAllowed(req, charge.rows[0].account_id, 'FEE_REFUND');
   return repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId, 'REVERSAL');
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 188))', [`${auth.tenantId}:fee-refund:${data.idempotencyKey}`]);
     const existing = await client.query<{ id: string; charge_id: string; status: string }>(
       'SELECT id, charge_id, status FROM customer_account_fee_refunds WHERE tenant_id=$1 AND idempotency_key=$2', [auth.tenantId, data.idempotencyKey]);
@@ -393,7 +394,7 @@ export async function decideFeeRefund(req: Request, decision: 'APPROVE' | 'REJEC
   }
   await assertDecisionAllowed(req, peek.account_id, 'FEE_REFUND');
   return repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'REVERSAL');
     const today = await localToday(client, auth.tenantId);
     if (decision === 'APPROVE' && !await lockOpenPeriod(client, auth.tenantId, today)) {
       fail(409, 'ACCOUNTING_PERIOD_CLOSED', 'El período contable de hoy no admite operaciones.');
@@ -465,6 +466,7 @@ export async function decideFeeRefund(req: Request, decision: 'APPROVE' | 'REJEC
 export async function cancelFeeRefund(req: Request) {
   const auth = authOf(req), refundId = String(req.params.refundId), data = feeCancelSchema.parse(req.body);
   return repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId, 'REVERSAL');
     const row = (await client.query<{ account_id: string; charge_id: string; status: string; version: number; requested_by: string }>(
       `SELECT account_id, charge_id, status, version, requested_by FROM customer_account_fee_refunds WHERE tenant_id=$1 AND id=$2 FOR UPDATE`,
       [auth.tenantId, refundId])).rows[0];

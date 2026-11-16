@@ -1,3 +1,4 @@
+import { getEffectiveEntitlements } from '../subscriptions/effective-entitlements.service.js';
 import { hostname } from 'node:os';
 import type { PoolClient } from 'pg';
 import { accountsRepository as repository } from './accounts.repository.js';
@@ -242,7 +243,7 @@ async function processAccount(tenantId: string, accountId: string, counters: Run
         const plan = await nextStep(client, tenantId, peek, today);
         step = plan.step;
         if (!step) return { kind: 'DONE' as const, creditBlocked: plan.creditBlocked };
-        if (!(await resolveCommercialAccess(client, tenantId)).available) {
+        if (!(await getEffectiveEntitlements(client, tenantId)).canWrite || !(await resolveCommercialAccess(client, tenantId, 'RETURN')).available) {
           return { kind: 'BLOCKED' as const, reason: 'COMMERCIAL_UNAVAILABLE' as const };
         }
         if (!(await classAuthorized(client, tenantId, peek.regulatory_class))) {

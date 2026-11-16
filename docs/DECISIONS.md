@@ -2347,3 +2347,12 @@ obligaciones pendientes, autoridad final del proveedor y errores. No modifica pr
 acceso ni historia. La capacidad de borrado auditada bloquea reactivar la renovación
 hasta su expiración, como ya bloquea nuevas altas. No se implementa el protocolo v1
 propuesto ni se presume atomicidad del proveedor. [Evidencia y alcance](../backend/docs/integrations/payment-method-detachment-contract-2026-11-15.md).
+
+## Cuentas de clientes exclusivo Enterprise — 2026-11-16
+
+Por decisión del propietario, los planes comerciales inferiores no incluyen Cuentas de
+clientes; Enterprise no tiene cupo comercial numérico de cuentas de ahorro. El límite de
+clientes/socios y los controles operativos por producto siguen siendo independientes.
+Se autoriza conservar consulta, documentos y salida de fondos al perder Enterprise, sin
+eliminar historia ni fondos. La salida tras vencimiento total se limita a recursos
+existentes y finalidades cerradas, sin habilitar actividad nueva ni omitir controles: [estado verificable](../backend/docs/accounts/ENTERPRISE_LICENSING_2026-11-16.md).

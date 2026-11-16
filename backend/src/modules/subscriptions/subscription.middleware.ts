@@ -1,3 +1,5 @@
+import { accountExitRequestAllowed } from '../accounts/account-license.js';
+import { commercialAccess } from '../accounts/account-gates.js';
 import type { NextFunction, Request, Response } from 'express';
 import { withTenant } from '../../core/database/database.js';
 import type { AuthenticatedRequest } from '../../shared/types.js';
@@ -67,7 +69,8 @@ export async function requireWritableSubscription(
       getEffectiveEntitlements(client, auth.tenantId)
     );
     res.locals.effectiveEntitlements = writable;
-    if (writable.canWrite) {
+    if (writable.canWrite || (commercialAccess(writable, 'RETURN').available
+      && await withTenant(auth.tenantId, c => accountExitRequestAllowed(c, auth.tenantId, req)))) {
       next();
       return;
     }

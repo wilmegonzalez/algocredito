@@ -38,6 +38,7 @@ export class AutoDebitAdminComponent implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroy = inject(DestroyRef);
   @ViewChild(UnsavedChangesDirective) private formChanges?: UnsavedChangesDirective;
+  @Input() allowChanges = true;
   @Input() mode: 'inbox' | 'settings' = 'inbox';
   readonly money = formatMoneyText;
   readonly executionLabels = AUTODEBIT_EXECUTION_STATUS_LABELS;
@@ -51,8 +52,8 @@ export class AutoDebitAdminComponent implements OnInit {
   view: 'FAILED' | 'OPEN' = 'FAILED';
   busy = false; error = '';
 
-  get canConfigure() { return this.session.hasPermission('accounts.autodebit.configure'); }
-  get canApprove() { return this.session.hasPermission('accounts.autodebit.approve'); }
+  get canConfigure() { return this.allowChanges && this.session.hasPermission('accounts.autodebit.configure'); }
+  get canApprove() { return this.allowChanges && this.session.hasPermission('accounts.autodebit.approve'); }
 
   ngOnInit() {
     if (this.mode === 'settings') this.loadSettings();

@@ -394,7 +394,7 @@ export async function createWithdrawal(req: Request) {
   const id = await repository.withTenant(auth.tenantId, async client => {
     const existing = await lockedRequestKey(client, auth.tenantId, data.idempotencyKey);
     if (existing) { assertSameRequest(existing, print, accountId); return existing.id; }
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'RETURN');
     const account = await readAccount(client, auth.tenantId, accountId);
     await assertWithdrawable(client, auth.tenantId, account, data.holderClientId, data.amount);
     const withdrawalId = randomUUID();
@@ -495,7 +495,7 @@ export async function approveWithdrawal(req: Request) {
   const accountId = await withdrawalAccountId(auth.tenantId, withdrawalId);
   await assertDecisionAllowed(req, accountId, 'WITHDRAWAL_APPROVAL');
   await repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'RETURN');
     const row = await lockedWithdrawal(client, auth.tenantId, withdrawalId);
     assertPending(row, ['PENDING_APPROVAL']);
     assertVersion(row, data.version);
@@ -519,7 +519,7 @@ export async function rejectWithdrawal(req: Request) {
   const accountId = await withdrawalAccountId(auth.tenantId, withdrawalId);
   await assertDecisionAllowed(req, accountId, 'WITHDRAWAL_REJECTION');
   await repository.withTenant(auth.tenantId, async client => {
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'RETURN');
     const row = await lockedWithdrawal(client, auth.tenantId, withdrawalId);
     assertPending(row, ['PENDING_APPROVAL']);
     assertVersion(row, data.version);
@@ -543,6 +543,7 @@ export async function cancelWithdrawal(req: Request) {
   const accountId = await withdrawalAccountId(auth.tenantId, withdrawalId);
   await assertDecisionAllowed(req, accountId, 'WITHDRAWAL_CANCELLATION');
   await repository.withTenant(auth.tenantId, async client => {
+    await assertCommercialAccess(client, auth.tenantId, 'RELEASE');
     const row = await lockedWithdrawal(client, auth.tenantId, withdrawalId);
     assertPending(row, ['PENDING_APPROVAL', 'APPROVED']);
     assertVersion(row, data.version);
@@ -585,7 +586,7 @@ export async function executeWithdrawal(req: Request) {
   await assertDecisionAllowed(req, accountId, 'WITHDRAWAL_EXECUTION');
   const replayed = await repository.withTenant(auth.tenantId, async client => {
     if (await executionKeyOwner(client)) return true;
-    await assertCommercialAccess(client, auth.tenantId);
+    await assertCommercialAccess(client, auth.tenantId, 'RETURN');
     const row = await lockedWithdrawal(client, auth.tenantId, withdrawalId);
     assertPending(row, ['APPROVED']);
     assertVersion(row, data.version);
@@ -719,7 +720,7 @@ export async function withdrawalContext(req: Request) {
     }
     const liability = await accountingRepository.resolveRole(client,
       { tenantId: auth.tenantId, branchId: account.branch_id, role: 'CUSTOMER_DEPOSITS_LIABILITY', currency: account.currency });
-    const commercial = await resolveCommercialAccess(client, auth.tenantId);
+    const commercial = await resolveCommercialAccess(client, auth.tenantId, 'RETURN');
     const executed = minor(usage.executed), committed = minor(usage.committed);
     return {
       accountId, accountNumber: account.account_number, currency: account.currency, status: account.status,

@@ -31,7 +31,13 @@ URL="postgresql://onboarding_runtime@127.0.0.1:$PORT/onboarding_e2e_test"
 ADMIN_SEED_URL='';[[ "${ACCOUNTS_INTEGRATION_UI_E2E:-0}" == 1 ]]&&ADMIN_SEED_URL="$ADMIN"
 (cd "$ROOT/backend"; DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test APP_TEST_DISPOSABLE_DATABASE=1 RUN_POSTGRES_TESTS=1 DATABASE_URL="$URL" JWT_SECRET=onboarding-local-tests-only-never-production-0001 node --import tsx --test test/postgres-onboarding.test.ts)
 if [[ "${ONBOARDING_TEST_PG_ONLY:-0}" == 1 ]];then exit 0;fi
-(cd "$ROOT/frontend";npm run build -- --configuration production > "$WORK/build.log" 2>&1)||{ tail -25 "$WORK/build.log";exit 1; }
+if [[ "${LOCAL_UI_DEVELOPMENT:-0}" == 1 ]];then
+  export LOCAL_UI_FRONTEND_DIST="$WORK/frontend/browser"
+  (cd "$ROOT/frontend";npx ng build --configuration development --output-path "$WORK/frontend" > "$WORK/build.log" 2>&1)||{ tail -25 "$WORK/build.log";exit 1; }
+  [[ -f "$LOCAL_UI_FRONTEND_DIST/index.html" ]]||{ echo "FAIL: frontend de desarrollo incompleto";exit 1; }
+else
+  (cd "$ROOT/frontend";npm run build -- --configuration production > "$WORK/build.log" 2>&1)||{ tail -25 "$WORK/build.log";exit 1; }
+fi
 # E2E_EDGE_HEADERS=1: la página recibe la CSP que pone Nginx en producción, generada desde su plantilla.
 EDGE_CSP=''
 if [[ "${E2E_EDGE_HEADERS:-0}" == 1 ]];then

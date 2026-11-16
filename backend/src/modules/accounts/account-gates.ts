@@ -1,32 +1,42 @@
+import { COMMERCIAL_PLAN_CODES } from '../subscriptions/plan-catalog.contract.js';
 import type { PoolClient } from 'pg';
+import { includesCustomerAccounts } from '../../shared/entitlements.contract.js';
 import type { EffectiveEntitlements } from '../../shared/entitlements.contract.js';
 import { getEffectiveEntitlements } from '../subscriptions/effective-entitlements.service.js';
 import type { ProductType, RegulatoryClass } from './accounts.rules.js';
 import { storedAuthorizationTrusted, type StoredAuthorizationRow } from './regulatory-authorization.js';
 
 /** Cuentas está incluido en los derechos vigentes del plan; la autorización legal es independiente. */
-export type CommercialReason = 'PROVIDER_CONTRACT_PENDING' | 'ENTITLEMENT_UNAVAILABLE' | 'SUBSCRIPTION_INACTIVE' | null;
+export type CommercialReason = 'PROVIDER_CONTRACT_PENDING' | 'ENTITLEMENT_UNAVAILABLE' | 'SUBSCRIPTION_INACTIVE' | 'ENTERPRISE_REQUIRED' | null;
 
-export function commercialAccess(entitlements: EffectiveEntitlements): { available: boolean; reason: CommercialReason } {
-  if (entitlements.source === 'UNAVAILABLE') return { available: false, reason: 'ENTITLEMENT_UNAVAILABLE' };
-  if (!entitlements.canWrite) return { available: false, reason: 'SUBSCRIPTION_INACTIVE' };
-  const limit = entitlements.limits?.clients;
-  if (limit !== null && (!Number.isSafeInteger(limit) || Number(limit) < 0)) {
+export type AccountAccessPurpose = 'NEW_ACTIVITY' | 'MEMBERSHIP' | 'RETURN' | 'REVERSAL' | 'CLOSURE' | 'DOCUMENT' | 'RELEASE';
+
+/** A confirmed subscription remains evidence for returning existing funds after expiry.
+ * Unknown/unavailable entitlements never authorize financial actions. */
+export function commercialAccess(entitlements: EffectiveEntitlements, purpose: AccountAccessPurpose = 'NEW_ACTIVITY'): { available: boolean; reason: CommercialReason } {
+  if ((entitlements.source !== 'ON_PREMISES' && !COMMERCIAL_PLAN_CODES.some(code=>code===entitlements.planCode)
+    && entitlements.planCode!=='TRIAL' && !(entitlements.source==='ALGOBACK_SUBSCRIPTION' && entitlements.planCode==='INTERNAL_FULL'))
+    || entitlements.source === 'UNAVAILABLE' || entitlements.readOnlyReason === 'ENTITLEMENT_UNAVAILABLE')
     return { available: false, reason: 'ENTITLEMENT_UNAVAILABLE' };
-  }
+  const limit = entitlements.limits?.clients;
+  if (limit !== null && (!Number.isSafeInteger(limit) || Number(limit) < 0))
+    return { available: false, reason: 'ENTITLEMENT_UNAVAILABLE' };
+  if (purpose !== 'NEW_ACTIVITY' && purpose !== 'MEMBERSHIP') return { available: true, reason: null };
+  if (!entitlements.canWrite) return { available: false, reason: 'SUBSCRIPTION_INACTIVE' };
+  if (purpose !== 'MEMBERSHIP' && !includesCustomerAccounts(entitlements)) return { available: false, reason: 'ENTERPRISE_REQUIRED' };
   return { available: true, reason: null };
 }
 
-export async function resolveCommercialAccess(client: PoolClient, tenantId: string) {
-  return commercialAccess(await getEffectiveEntitlements(client, tenantId));
+export async function resolveCommercialAccess(client: PoolClient, tenantId: string, purpose: AccountAccessPurpose = 'NEW_ACTIVITY') {
+  return commercialAccess(await getEffectiveEntitlements(client, tenantId), purpose);
 }
 
 export function fail(status: number, code: string, message: string): never {
   throw Object.assign(new Error(message), { status, code });
 }
 
-export async function assertCommercialAccess(client: PoolClient, tenantId: string) {
-  const access = await resolveCommercialAccess(client, tenantId);
+export async function assertCommercialAccess(client: PoolClient, tenantId: string, purpose: AccountAccessPurpose = 'NEW_ACTIVITY') {
+  const access = await resolveCommercialAccess(client, tenantId, purpose);
   if (!access.available) {
     fail(403, 'ACCOUNTS_MODULE_UNAVAILABLE',
       'Cuentas de Clientes no está habilitado comercialmente para esta empresa.');
@@ -155,4 +165,10 @@ export async function accountReturnAllowed(client:PoolClient,tenantId:string,acc
  const history=(await client.query<StoredAuthorizationRow>(`SELECT s.authorization_id AS "authorizationId",s.tenant_id AS "tenantId",s.regulatory_class AS "regulatoryClass",s.action,s.sequence,s.key_id AS "keyId",s.canonical_document AS "canonicalDocument",s.document_sha256 AS "documentSha256",s.signature
  FROM account_signed_authorizations s JOIN customer_accounts a ON a.tenant_id=s.tenant_id JOIN organizations o ON o.id=a.tenant_id WHERE a.tenant_id=$1 AND a.id=$2 AND s.regulatory_class=$3 AND s.action IN ('GRANTED','REINSTATED') AND s.imported_at<=a.activated_at AND s.valid_from<=(a.activated_at AT TIME ZONE o.timezone)::date AND least(s.valid_until,coalesce(s.legal_valid_until,s.valid_until))>=(a.activated_at AT TIME ZONE o.timezone)::date`,[tenantId,accountId,regulatoryClass])).rows;
  return history.some(row=>storedAuthorizationTrusted(row));
+}
+
+export async function assertNewAccountActivity(client:PoolClient,tenantId:string) {
+  await assertCommercialAccess(client,tenantId);
+  if(!includesCustomerAccounts(await getEffectiveEntitlements(client,tenantId)))
+    fail(403,'ACCOUNTS_MODULE_UNAVAILABLE','Cuentas de clientes requiere el plan Empresarial.');
 }

@@ -10,7 +10,7 @@ import {audit} from '../../shared/utils.js';
 import {validateSecureUpload,storeSecureFile,removeStoredFile,readStoredFile} from '../../shared/secure-file-storage.js';
 import {ACCOUNT_IN_PORTFOLIO_SQL} from './account-portfolio-scope.js';
 import {statementAuthority} from './bank-statement.service.js';
-import {fail} from './account-gates.js';
+import {assertCommercialAccess,fail} from './account-gates.js';
 
 const targetTypes=z.enum(['DEPOSIT','STATEMENT','RECONCILIATION']);
 const meta=z.object({title:z.string().trim().min(3).max(180),purpose:z.enum(['RECEIPT','CHECK_IMAGE','CONFIRMATION','REJECTION','STATEMENT','RECONCILIATION','OTHER']),key:z.string().uuid()}).strict();
@@ -57,6 +57,7 @@ export async function uploadBankDocument(req:Request){
  const stored=await storeSecureFile(authOf(req).tenantId,file);let retained=false;
  try{return await repository.withTenant(authOf(req).tenantId,async c=>{
   const t=await target(c,req,true);
+  await assertCommercialAccess(c,t.auth.tenantId,'DOCUMENT');
   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,192))',[`${t.auth.tenantId}:${data.key}`]);
   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,192))',[`${t.auth.tenantId}:${t.type}:${t.id}:${file.sha256}`]);
   const old=(await c.query(`SELECT * FROM bank_operation_documents WHERE tenant_id=$1 AND (idempotency_key=$2 OR (${t.column}=$3 AND sha256=$4))`,[t.auth.tenantId,data.key,t.id,file.sha256])).rows[0];
@@ -71,7 +72,9 @@ export async function uploadBankDocument(req:Request){
 export async function archiveBankDocument(req:Request){
  const data=z.object({reason:z.string().trim().min(3).max(1000)}).strict().parse(req.body),id=z.string().uuid().parse(req.params.documentId);
  return repository.withTenant(authOf(req).tenantId,async c=>{
-  const t=await target(c,req,true),d=(await c.query(`SELECT * FROM bank_operation_documents WHERE tenant_id=$1 AND ${t.column}=$2 AND id=$3 FOR UPDATE`,[t.auth.tenantId,t.id,id])).rows[0];
+  const t=await target(c,req,true);
+  await assertCommercialAccess(c,t.auth.tenantId,'DOCUMENT');
+  const d=(await c.query(`SELECT * FROM bank_operation_documents WHERE tenant_id=$1 AND ${t.column}=$2 AND id=$3 FOR UPDATE`,[t.auth.tenantId,t.id,id])).rows[0];
   if(!d)fail(404,'BANK_DOCUMENT_NOT_FOUND','Evidencia no encontrada.');
   if(d.uploaded_by!==t.auth.userId&&!hasPermission(t.auth,t.type==='RECONCILIATION'?'accounting.journal.post':'accounts.deposits.approve'))fail(403,'BANK_DOCUMENT_FORBIDDEN','Para archivar una evidencia ajena necesitas permiso de revisión de la operación; el archivo y su historial se conservan.');
   if(d.archived_at)return {id,replayed:true};

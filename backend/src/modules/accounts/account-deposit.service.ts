@@ -362,7 +362,8 @@ export async function depositContext(req: Request) {
       depositor: account.holder_client_id ? { clientId: account.holder_client_id, firstName: holder?.firstName ?? null,
         lastName: holder?.lastName ?? null, relationship: 'PRIMARY_HOLDER' } : null,
       sessions: sessions.rows, denominations: denominations.rows,
-      accountingConfigured: Boolean(liability), commercialAvailable: commercial.available
+      accountingConfigured: Boolean(liability), commercialAvailable: commercial.available,
+      exitAvailable: (await resolveCommercialAccess(client,auth.tenantId,'REVERSAL')).available
     };
   });
 }

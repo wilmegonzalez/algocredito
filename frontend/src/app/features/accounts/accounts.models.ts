@@ -17,7 +17,7 @@ export type MonetaryOperations = 'NOT_IMPLEMENTED' | 'CASH_DEPOSITS_ONLY' | 'CAS
 
 export interface AccountsAvailability {
   capacity?: { used: number; limit: number | null; remaining: number | null; canRequest: boolean };
-  commercial: { available: boolean; reason: 'PROVIDER_CONTRACT_PENDING' | 'ENTITLEMENT_UNAVAILABLE' | 'SUBSCRIPTION_INACTIVE' | null };
+  commercial: { available: boolean; reason: 'PROVIDER_CONTRACT_PENDING' | 'ENTITLEMENT_UNAVAILABLE' | 'SUBSCRIPTION_INACTIVE' | 'ENTERPRISE_REQUIRED' | null };
   classes: Array<{
     code: string; label: string; requiresAuthorization: boolean; authorized: boolean;
     lastAction: string | null; authority: string | null; licenseReference: string | null;
@@ -81,6 +81,7 @@ export interface AccountCapabilities {
   declarationRequired?: boolean;
   /** 162: puede colocar una retención administrativa. */
   canPlaceHold?: boolean;
+  canReleaseHolds?: boolean;
   /** 163: puede recibir un depósito en efectivo (Caja y la base vuelven a validar). */
   canDeposit?: boolean;
   /** 164: puede solicitar o entregar un retiro en efectivo. */
@@ -92,6 +93,7 @@ export interface AccountCapabilities {
 }
 
 export interface CustomerAccount {
+  licenseMode?: 'FULL' | 'EXIT' | 'READ_ONLY';
   id: string; accountNumber: string | null; status: AccountStatus; restriction: AccountRestriction; currency: string;
   productId: string; productType: AccountProductType; productCode: string; productName: string; productVersion: number;
   requiresOpeningApproval: boolean; family: string; branchName: string; requestedByName?: string | null; requestedBy: string; requestedAt: string;
@@ -248,7 +250,7 @@ export interface DepositContext {
   accountId: string; accountNumber: string; currency: string; status: string; restriction: string;
   depositor: { clientId: string; firstName: string | null; lastName: string | null; relationship: 'PRIMARY_HOLDER' } | null;
   sessions: DepositSession[]; denominations: DepositDenomination[];
-  accountingConfigured: boolean; commercialAvailable: boolean;
+  accountingConfigured: boolean; commercialAvailable: boolean; exitAvailable?: boolean;
 }
 export interface DepositInput {
   depositorClientId: string; amount: string; cashSessionId: string | null;
@@ -288,7 +290,7 @@ export interface WithdrawalContext {
   policy: { approvalThreshold: string | null; maxPerOperation: string | null; maxPerDay: string | null;
     withdrawnToday: string; committedPending: string; remainingToday: string | null };
   sessions: WithdrawalSession[];
-  accountingConfigured: boolean; commercialAvailable: boolean; authorized: boolean; canExecute: boolean;
+  accountingConfigured: boolean; commercialAvailable: boolean; exitAvailable?: boolean; authorized: boolean; canExecute: boolean;
 }
 export interface WithdrawalInput {
   holderClientId: string; amount: string; cashSessionId: string | null; deliveredLines: DenominationLine[];
@@ -415,7 +417,7 @@ export interface TransferContext {
   balance: { ledgerBalance: string; heldBalance: string | null; minimumBalance: string | null; availableBalance: string | null };
   policy: { transfersEnabled: boolean; approvalThreshold: string | null; maxPerOperation: string | null; maxPerDay: string | null;
     transferredToday: string; committedPending: string; remainingToday: string | null };
-  accountingConfigured: boolean; commercialAvailable: boolean; authorized: boolean; canRequest: boolean; canExecute: boolean;
+  accountingConfigured: boolean; commercialAvailable: boolean; exitAvailable?: boolean; authorized: boolean; canRequest: boolean; canExecute: boolean;
 }
 export interface TransferDestination {
   accountId: string; accountNumber: string; productName: string; currency: string; branchId: string; branchName: string;

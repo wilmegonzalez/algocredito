@@ -69,6 +69,8 @@ export class AutoDebitMandatesComponent implements OnChanges {
   pending: { mandate: AutoDebitMandate; action: Action; reason: string; error: string } | null = null;
   busy = false; error = '';
 
+  @Input() licenseMode?: 'FULL' | 'EXIT' | 'READ_ONLY';
+  get newActivityAllowed() { return this.licenseMode === undefined ? (this.context?.commercialAvailable ?? true) : this.licenseMode === 'FULL'; }
   get canManage() { return this.session.hasPermission('accounts.autodebit.manage'); }
   /**
    * En el préstamo la sección es opcional: sin mandatos solo aparece si la
