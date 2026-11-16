@@ -1,6 +1,49 @@
 # Desvinculación con cancelación programada: contrato y decisión —2026-11-15
 
-**NO-GO para habilitar la desvinculación. Funcionalidad pendiente.**
+**Actualización16-11: flujo estándar habilitado localmente para cancelación programada.**
+La petición concreta más reciente del propietario autoriza ofrecer el botón y utilizar
+#12/#22 existentes aun con período pagado vigente. Esto sustituye el bloqueo local de
+estado descrito abajo; no implementa ni certifica el protocolo v1 propuesto. Los hallazgos
+previos se conservan como historia y límites remotos, no como impedimento actual del botón.
+
+## Implementación autorizada16-11
+
+- Se añade `cancelada_pendiente` a la elegibilidad de la acción y a emisión de sesión de
+  eliminación, exclusivamente bajo el contrato actualizado existente. No se espera a la
+  fecha de corte. `activa` permanece bloqueada. Backend y frontend coinciden.
+- Se conservan lecturas oficiales, permisos, tenant, mutex, control de altas/comandos/cobros
+  pendientes e historial #8 completo sin pagos pendientes. AlgoBack toma la decisión final
+  en #22: un rechazo no se convierte en borrado local ni en acceso concedido.
+- La ventana de borrado ya auditada se aplica también a `activar`: mientras un token de
+  eliminación siga vivo no se puede reactivar la renovación desde AlgoCrédito. Cerrar
+  la ventana no revoca ese token; puede ser necesario esperar su TTL. No se agrega otro
+  mecanismo de tokens ni se presupone exclusión de jobs remotos.
+- Se reutilizan confirmación, ID real, DELETE directo, lectura posterior, errores y
+  recuperación aprobados. No hay cargos, reembolsos ni sustitución de tarjetas por el cambio.
+  Precio contratado (incluido US$1 real), catálogo, fecha pagada e historia no se modifican.
+- El texto aportado16-11 es una conversación histórica con respuesta de01-10 sobre el
+  portal, anterior al #22 actualizado del proyecto. Se utiliza la ruta vigente ya integrada;
+  no se incorporan instrucciones ajenas, contactos, credenciales ni precios antiguos del adjunto.
+
+RED: nuevas expectativas de sesión autorizada con cancelación programada fallaron frente
+al bloqueo previo. GREEN: PostgreSQL focal15/15; módulo frontend192/192; PG de regresión
+Billing101/101 y Chromium10/10, incluido cancelar renovación → eliminar última tarjeta →
+lista vacía sin otro cobro/alta y mismo corte pagado. Estos resultados usan simuladores y
+roles restringidos en bases desechables; no acreditan comportamiento real del proveedor.
+Las expectativas previas de bloqueo por solo estado programado se cambian por esta petición
+expresa; se conservan y amplían los casos de obligaciones, errores, aislamiento y concurrencia.
+La prueba de cambio remoto posterior a la lectura deja explícito que emitir una sesión no
+es aprobación financiera: #22 sigue siendo autoridad final, sin promesa de atomicidad remota.
+Tipos backend sin emisión y frontend `verify` PASS. Versión vigente1.5.5 de ambos
+manifiestos conservada; los cortes1.5.4 siguientes son históricos.
+Logs: `/tmp/algocredito-delete-cancelled-2026-11-16/`.
+
+Alcance: `algoback-provisioning.service.ts`, control de disponibilidad y explicación de
+`algoback-payment-methods.component.ts`, specs y fixture/E2E de cancelación programada.
+Sin migraciones, baselines, cambios de versión ni operaciones reales/persistentes.
+**GO técnico local del flujo solicitado. No GO productivo ni certificación de las garantías
+remotas del diseño v1.** Las secciones siguientes son la investigación/diseño anteriores.
+
 Se continúa únicamente el bloqueo A. La recuperación de sesiones y la presentación
 aprobadas14-11 no se modifican ni se recertifican. No se alteró código de producto,
 Billing Core, precios, permisos, schema194, baselines ni versión1.5.4.

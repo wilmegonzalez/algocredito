@@ -4743,3 +4743,14 @@ Seguimiento contractual de desvinculación (15-11):
 **NOT RUN contra proveedor**: falta su código identificado y entorno desechable. Se validó
 únicamente estructura JSON/refs/esquemas/ejemplos e inventario de escenarios. No contar esa
 validación documental como PASS financiero ni sumar/repetir las suites aprobadas anteriores.
+
+
+## Borrado tras cancelación programada —2026-11-16
+
+Expectativas autorizadas actualizadas: emisión #12 y botón en `cancelada_pendiente` antes
+del corte; guardas pendientes y errores #22 intactos. RED contra bloqueo anterior; GREEN
+PG focal15/15, frontend módulo192/192, PG Billing101/101, Chromium10/10. Caso E2E nuevo
+cancela renovación y elimina última tarjeta por el simulador, conservando corte y sin
+cobros/altas. Reactivar durante la capacidad auditada está bloqueado. Sin build productivo
+(`BILLING_E2E_DEVELOPMENT=1`), producción o base persistente. Logs:
+`/tmp/algocredito-delete-cancelled-2026-11-16/`. No certifica locks o comportamiento remoto.

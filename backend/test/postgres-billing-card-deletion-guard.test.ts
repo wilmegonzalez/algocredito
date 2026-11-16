@@ -9,8 +9,7 @@ import { getEffectiveEntitlements } from '../src/modules/subscriptions/effective
 import { approvedBillingPayment } from './helpers/approved-billing-payment.js';
 import { algoBackPlansCurrentResponseFixture } from './fixtures/algoback-plans-contract.fixture.js';
 
-// Focal characterization of current fail-closed guards. Successful detachment
-// during scheduled cancellation is NOT implemented or certified by these tests.
+// Focal adapter tests. Issuing a token is not remote deletion or proof of remote atomicity.
 test('card deletion boundary: scheduled cancellation and current remote contract',
   { skip: process.env.RUN_POSTGRES_TESTS !== '1' }, async t => {
     assert.equal(process.env.APP_TEST_DISPOSABLE_DATABASE, '1');
@@ -78,20 +77,22 @@ test('card deletion boundary: scheduled cancellation and current remote contract
     };
     const noMutation = (calls: { method: string }[]) => assert.ok(calls.every(call => call.method === 'GET'));
 
-    await t.test('paid scheduled cancellation remains blocked even with no pending payment; paid access/history/price survive', async () => {
+    await t.test('paid scheduled cancellation allows requesting deletion before cutoff; paid access/history/price survive', async () => {
       const f = await fixture(), before = await f.snapshot();
       assert.equal((await withTenant(f.tenant, sql => getEffectiveEntitlements(sql, f.tenant))).canWrite, true);
       const billing = await f.service.billing(f.tenant, undefined, false);
-      assert.equal(billing.state, 'cancelada_pendiente'); assert.equal(billing.paymentMethodActions.canDelete, false);
-      await assert.rejects(f.remove(), denied); noMutation(f.calls);
+      assert.equal(billing.state, 'cancelada_pendiente'); assert.equal(billing.paymentMethodActions.canDelete, true);
+      await f.remove();
+      assert.equal(f.calls.filter(c=>c.path==='/api/w/sesiones-pago').length,1);
       assert.deepEqual(await f.snapshot(), before);
       assert.equal((await withTenant(f.tenant, sql => getEffectiveEntitlements(sql, f.tenant))).canWrite, true);
     });
 
-    await t.test('repeated scheduled-cancellation requests never issue a broad token or a charge', async () => {
+    await t.test('explicit repeated token requests never create a charge', async () => {
       const f = await fixture();
-      await assert.rejects(f.remove(), denied); await assert.rejects(f.remove(), denied);
-      noMutation(f.calls);
+      await f.remove(); await f.remove();
+      assert.equal(f.calls.filter(c=>c.path==='/api/w/sesiones-pago').length,2);
+      assert.ok(f.calls.every(c=>c.method==='GET'||c.path==='/api/w/sesiones-pago'));
     });
 
     await t.test('a pending remote payment also prevents deletion after final cancellation', async () => {
@@ -113,11 +114,12 @@ test('card deletion boundary: scheduled cancellation and current remote contract
     }
 
     for (const order of ['before-read','after-read']) {
-      await t.test(`simulated remote renewal ${order}: existing guard refuses issuance, not a certification of remote locks`, async () => {
+      await t.test(`simulated remote renewal ${order}: remote remains final authority; no certification of remote locks`, async () => {
         const f = await fixture();
         if (order === 'before-read') f.remote.state = 'activa';
         else f.remote.afterStateRead = () => { f.remote.state = 'activa'; };
-        await assert.rejects(f.remove(), denied); noMutation(f.calls);
+        if(order==='before-read') {await assert.rejects(f.remove(), denied);noMutation(f.calls);}
+        else {await f.remove();assert.equal(f.calls.filter(c=>c.path==='/api/w/sesiones-pago').length,1);}
       });
     }
 
@@ -127,14 +129,22 @@ test('card deletion boundary: scheduled cancellation and current remote contract
       const started = new Promise<void>(resolve => { entered = resolve; });
       const gate = new Promise<void>(resolve => { release = resolve; });
       f.remote.beforeStateRead = async () => { entered(); await gate; };
-      const first = assert.rejects(f.remove(), denied);
+      const first = f.remove();
       await started;
       try {
         await assert.rejects(f.remove(), (error: unknown) => {
           assert.equal((error as { code: string }).code, 'ALGOBACK_OPERATION_IN_PROGRESS'); return true;
         });
       } finally { release(); }
-      await first; noMutation(f.calls);
+      await first; assert.equal(f.calls.filter(c=>c.path==='/api/w/sesiones-pago').length,1);
+    });
+
+    await t.test('reactivation waits for the existing audited deletion capability to expire', async()=>{
+      const f=await fixture();await f.remove();
+      await assert.rejects(f.service.changeState({tenantId:f.tenant,action:'activar'}),(e:unknown)=>{
+        assert.equal((e as {code:string}).code,'ALGOBACK_CARD_MANAGEMENT_IN_PROGRESS');return true;
+      });
+      assert.ok(f.calls.every(c=>c.method==='GET'||c.path==='/api/w/sesiones-pago'));
     });
 
     await t.test('provider unavailable never falls back to a deletion token or a local unlink', async () => {

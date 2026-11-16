@@ -2337,3 +2337,13 @@ transferencia entre sucursales es `Dr` pasivo @origen / `Cr` pasivo @destino y c
 interoficinas (cambia el catálogo contable y su certificación). El acceso lo decide la RLS de sucursal existente (ambas cuentas visibles), sin permiso
 nuevo. Inicialmente solo el mismo titular entre sucursales, aunque la misma sucursal admite otros titulares. Cambio mínimo: migración 193 reemplaza solo
 dos guardas de 169. [Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_TRANSFERS_PHASE_2E.md#12-transferencias-entre-sucursales-2026-11-14).
+
+
+## Eliminación de tarjeta con renovación cancelada —2026-11-16
+
+Petición explícita del propietario: bajo el contrato AlgoBack actualizado, permitir la
+acción y #12/#22 en `cancelada_pendiente` sin esperar al corte pagado, manteniendo las
+obligaciones pendientes, autoridad final del proveedor y errores. No modifica precio,
+acceso ni historia. La capacidad de borrado auditada bloquea reactivar la renovación
+hasta su expiración, como ya bloquea nuevas altas. No se implementa el protocolo v1
+propuesto ni se presume atomicidad del proveedor. [Evidencia y alcance](../backend/docs/integrations/payment-method-detachment-contract-2026-11-15.md).

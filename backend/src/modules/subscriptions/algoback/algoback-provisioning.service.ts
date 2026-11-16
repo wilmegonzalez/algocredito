@@ -689,6 +689,12 @@ export class AlgoBackProvisioningService {
           throw new AlgoBackIntegrationError(403,'ALGOBACK_PLAN_ADMIN_ONLY',
             'Esta suscripción solo puede ser administrada en AlgoBack.');
         }
+        if(input.action==='activar') {
+          const window=await sql.query(`SELECT 1 FROM audit_logs WHERE tenant_id=$1
+            AND action='ALGOBACK_CARD_DELETION_WINDOW' AND (metadata->>'expiresAt')::timestamptz>clock_timestamp() LIMIT 1`,[input.tenantId]);
+          if(window.rowCount)throw new AlgoBackIntegrationError(409,'ALGOBACK_CARD_MANAGEMENT_IN_PROGRESS',
+            'Espera a que venza la autorización de eliminación de tarjetas antes de reactivar la renovación.');
+        }
         if(input.action==='cancelar' && link.externalStatus==='cancelada') return {alreadyCancelled:true as const,link,operation:null,body:null};
         const unresolved=await persistence.unresolvedSubscriptionCommand(sql,{
           tenantId:input.tenantId,subscriptionLinkId:link.id});
@@ -950,7 +956,7 @@ export class AlgoBackProvisioningService {
       AND status IN ('PENDING','IN_FLIGHT','FAILED_RETRYABLE','RECONCILIATION_REQUIRED') LIMIT 1`,[tenantId,link!.id])):null;
     const updatedCards=config.ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED&&Boolean(target?.externalTenantId)&&subscriptionBillingMode(link?.requestedPlan??null)!=='INTERNAL';
     const paymentMethodActions={canList:updatedCards||listAllowed,canAdd:updatedCards||listAllowed,
-      canDelete:updatedCards?Boolean(!stateConfirmationPending&&!recoverable&&!pendingMoney?.rowCount&&(!link?.externalSubscriptionId||['cancelada','expirada'].includes(link.externalStatus??''))):listAllowed&&!link?.externalSubscriptionId,
+      canDelete:updatedCards?Boolean(!stateConfirmationPending&&!recoverable&&!pendingMoney?.rowCount&&(!link?.externalSubscriptionId||['cancelada_pendiente','cancelada','expirada'].includes(link.externalStatus??''))):listAllowed&&!link?.externalSubscriptionId,
       canMakeDefault:updatedCards||listAllowed,...(config.ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED?{canReplaceLinked:false}:{})};
     let canContract=false;
     let contractBlockedReason:'CARD_MANAGEMENT_IN_PROGRESS'|'RECONCILIATION_REQUIRED'|'EXISTING_SUBSCRIPTION'|null=null;
@@ -1262,7 +1268,7 @@ export class AlgoBackProvisioningService {
         const money=await persistence.provisioningRepository.withTenant(input.tenantId,sql=>sql.query(`SELECT 1 FROM algoback_operations
           WHERE tenant_id=$1 AND subscription_link_id=$2 AND command='CHARGE_SUBSCRIPTION'
           AND status IN ('PENDING','IN_FLIGHT','FAILED_RETRYABLE','RECONCILIATION_REQUIRED') LIMIT 1`,[input.tenantId,link.id]));
-        if(money.rowCount||creation||pending||!['cancelada','expirada'].includes(link.externalStatus??''))
+        if(money.rowCount||creation||pending||!['cancelada_pendiente','cancelada','expirada'].includes(link.externalStatus??''))
           throw new AlgoBackIntegrationError(409,'ALGOBACK_CARD_DELETE_REVIEW_REQUIRED','La tarjeta puede estar vinculada a obligaciones vigentes.');
         const ledger=await this.client.request({operation:'GET_PAYMENTS',tenantId:input.tenantId,correlationId,externalId:Number(link.externalSubscriptionId)});
         if(ledger.paginacion.total>ledger.data.length||ledger.data.some(payment=>payment.estado==='pendiente'))

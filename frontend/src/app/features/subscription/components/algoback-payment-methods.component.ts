@@ -116,8 +116,8 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
   get canAddCard():boolean {return !this.managementRestricted && (this.billing.paymentMethodActions?.canAdd??this.canListCards);}
   get canDeleteCard():boolean {
-    const contractEnded = !this.billing.subscriptionLinked || ['cancelada', 'expirada'].includes(this.billing.state ?? '');
-    return !this.managementRestricted && !this.billing.stateConfirmationPending && contractEnded
+    const renewalCancelled = !this.billing.subscriptionLinked || ['cancelada_pendiente', 'cancelada', 'expirada'].includes(this.billing.state ?? '');
+    return !this.managementRestricted && !this.billing.stateConfirmationPending && renewalCancelled
       && (this.billing.paymentMethodActions?.canDelete ?? !this.billing.subscriptionLinked);
   }
   get canSetDefault():boolean {return !this.managementRestricted && (this.billing.paymentMethodActions?.canMakeDefault??this.canListCards);}
@@ -129,8 +129,8 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   get deletionRestrictionMessage(): string {
-    return this.billing.subscriptionLinked && !['cancelada','expirada'].includes(this.billing.state ?? '')
-      ? 'La desvinculación no está habilitada mientras el contrato siga vigente, incluso con cancelación programada. La fecha de acceso pagado no cambia.'
+    return this.billing.subscriptionLinked && !['cancelada_pendiente','cancelada','expirada'].includes(this.billing.state ?? '')
+      ? 'La eliminación estará disponible cuando canceles la renovación. La fecha de acceso pagado no cambia.'
       : 'No pudimos confirmar la ausencia de obligaciones o cobros pendientes. Actualiza el estado de facturación antes de desvincular una tarjeta.';
   }
 

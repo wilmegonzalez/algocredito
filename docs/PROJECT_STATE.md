@@ -1,17 +1,16 @@
 # Estado actual — AlgoCrédito
 
-## Desvinculación con cancelación programada —2026-11-15
+## Eliminar tarjeta después de cancelar renovación —2026-11-16
 
-**NO-GO; funcionalidad pendiente.** Diseño e implementación local autorizados bajo
-acceso al código de AlgoBack y sin alterar contratos financieros. No se localizó ese
-servidor en los proyectos identificados; no se quitó la guarda de AlgoCrédito.
-Se entregó especificación OpenAPI de #12/#22 y aceptación27escenarios/39variantes para
-alcance empresa/usuario/sesión/tarjeta, obligaciones, concurrencia, revocación e idempotencia.
-Artefactos estructuralmente verificados; **pruebas del proveedor NOT RUN**, sin simulación
-de garantías existentes. Evidencia anterior PG14/backend4/cliente10 se conserva sin repetir.
-Recuperación/UI intactas, producto1.5.4/schema194 conservados. El bloqueo es acceso al
-servidor y verificación real, no volver a solicitar la autorización ya concedida.
-[Contrato, aceptación y límites](../backend/docs/integrations/payment-method-detachment-contract-2026-11-15.md).
+**GO técnico local del flujo solicitado; no productivo ni certificación remota.**
+Por petición concreta del propietario, `cancelada_pendiente` permite ofrecer «Eliminar» y
+emitir sesión #12 para DELETE #22 sin esperar a vencer el período pagado. Se conservan
+permisos, operaciones/pagos pendientes, historia, precio y fecha de acceso. Activa sigue
+bloqueada; reactivar espera a que venza la capacidad de borrado auditada. No se implementa
+el protocolo v1 diseñado ni se presume que el proveedor ofrezca sus garantías adicionales.
+PG focal15PASS, módulo frontend192PASS, PG Billing101PASS y Chromium10PASS sintéticos.
+Producto1.5.5/schema194 intactos; sin DB persistente ni operación real de AlgoBack.
+[Implementación, evidencia y límites](../backend/docs/integrations/payment-method-detachment-contract-2026-11-15.md).
 
 ## Métodos de pago: recuperación de verificación —2026-11-14
 
@@ -2773,7 +2772,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-11-15**
+**Última actualización: 2026-11-16**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -3611,7 +3610,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.5**.
+- Producto / objetivo estable: **1.5.6**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

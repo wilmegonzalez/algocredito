@@ -26,6 +26,7 @@ type State = {
   records: { method: string; path: string; bodyKeys: string[]; hmacValid?: boolean }[];
   fault?: { path: string; status?: number; malformed?: boolean; delayMs?: number; code?: string };
   expiredCard?: boolean; deleteBlocked?: string; threeDs?: 'approve' | 'reject' | 'pending';
+  scheduledCancellation?: boolean;
   shortSession?: boolean; failedCharge?: boolean; revokeAfterCheck?: boolean;
   initialPaid?: boolean;
   methodOnlyResponse?: boolean;
@@ -145,7 +146,7 @@ stub.post('/api/w/suscripciones/:id/plan', (req, res) => {
 });
 stub.post('/api/w/suscripciones/:id/estado', (req, res) => {
   const state = read(); assert.ok(state.subscription);
-  state.subscription.estado = req.body.accion === 'cancelar' ? (updatedContract?'cancelada':'cancelada_pendiente') : 'activa'; save(state);
+  state.subscription.estado = req.body.accion === 'cancelar' ? (updatedContract&&!state.scheduledCancellation?'cancelada':'cancelada_pendiente') : 'activa'; save(state);
   res.json({ success: true, data: { suscripcion_id: 72001, estado: state.subscription.estado } });
 });
 stub.get('/api/w/suscripciones/:id/pagos', (_req, res) => {

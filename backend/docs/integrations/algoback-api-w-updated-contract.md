@@ -347,3 +347,14 @@ en d88b608. No se añadieron dependencias ni archivos database.
 
 No hubo modificaciones en archivos de database, versiones ni precios; HEAD
 permanece d88b608. Financial Core PROTECTED. Sin commit/push/tag/deploy.
+
+
+## Actualización autorizada16-11 — eliminación con renovación cancelada
+
+La petición concreta del propietario habilita en el adaptador `cancelada_pendiente`,
+con los mismos controles de operaciones/historial pendientes y decisión final #22 que
+la eliminación terminal. Se retira el bloqueo local por solo fecha futura; no se cambia
+el acceso pagado, precio o contrato. Se bloquea reactivación mientras viva una capacidad
+de borrado emitida. Las observaciones previas sobre atomicidad/binding remotos siguen
+sin certificarse; no son garantías que esta habilitación implemente en AlgoBack.
+[Pruebas locales y alcance](payment-method-detachment-contract-2026-11-15.md).

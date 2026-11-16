@@ -461,7 +461,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
 
   it('conserva el borrado autorizado para contratos terminados', () => {
     const fixture = mount();
-    for (const state of ['cancelada', 'expirada'] as const) {
+    for (const state of ['cancelada', 'cancelada_pendiente', 'expirada'] as const) {
       fixture.componentRef.setInput('billing', { ...billing, state,
         paymentMethodActions: { canList: true, canAdd: true, canDelete: true, canMakeDefault: true } });
       fixture.detectChanges();
@@ -492,7 +492,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
     expect(buttons.some(button => button.textContent?.includes('Eliminar'))).toBeFalse();
     expect(buttons.some(button => button.textContent?.includes('Agregar tarjeta') && !button.disabled)).toBeTrue();
-    expect(fixture.nativeElement.textContent).toContain('La desvinculación no está habilitada');
+    expect(fixture.nativeElement.textContent).toContain('La eliminación estará disponible');
     await fixture.componentInstance.deletePaymentMethod(method);
     expect(confirmation.ask).not.toHaveBeenCalled();
     expect(remote.deletePaymentMethod).not.toHaveBeenCalled();
