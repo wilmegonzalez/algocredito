@@ -17,7 +17,7 @@ test('operadora: separación real, estados representados, permisos, navegación 
  await page.goto(`${ready.uiOrigin}/acceso`);
  await page.getByLabel(/Correo electrónico o usuario/i).fill(actor.username);
  await page.locator('[name="password"][autocomplete="current-password"]').fill(actor.password);
- await page.getByRole('button',{name:/Entrar a mi cuenta/i}).click();await expect(page).not.toHaveURL(/\/acceso(?:\?|$)/);
+ await page.getByRole('button',{name:/Iniciar sesión/i}).click();await expect(page).not.toHaveURL(/\/acceso(?:\?|$)/);
  page.on('request',r=>{const p=new URL(r.url()).pathname;if(r.method()!=='GET'&&(/^\/api\/accounts\//.test(p)||p==='/api/organization-settings'))businessWrites.push(`${r.method()} ${p}`);});
  await page.goto(`${ready.uiOrigin}/configuracion/empresa`);
  const real=page.getByTestId('financial-operator-summary');await expect(real).toBeVisible();

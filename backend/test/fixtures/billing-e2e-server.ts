@@ -27,6 +27,7 @@ type State = {
   fault?: { path: string; status?: number; malformed?: boolean; delayMs?: number; code?: string };
   expiredCard?: boolean; deleteBlocked?: string; threeDs?: 'approve' | 'reject' | 'pending';
   scheduledCancellation?: boolean;
+  historyRows?: number;
   shortSession?: boolean; failedCharge?: boolean; revokeAfterCheck?: boolean;
   initialPaid?: boolean;
   methodOnlyResponse?: boolean;
@@ -150,6 +151,12 @@ stub.post('/api/w/suscripciones/:id/estado', (req, res) => {
   res.json({ success: true, data: { suscripcion_id: 72001, estado: state.subscription.estado } });
 });
 stub.get('/api/w/suscripciones/:id/pagos', (_req, res) => {
+  const n=read().historyRows;
+  if(n) {
+    const page=Number(_req.query.page??1),offset=(page-1)*25;
+    const data=Array.from({length:Math.max(0,Math.min(25,n-offset))},(_,i)=>({pago_id:8800000+offset+i,fecha:new Date(Date.UTC(2030,0,1)-(offset+i)*60000).toISOString(),monto:12,moneda:'USD',estado:'completado',metodo:'tarjeta'}));
+    res.json({success:true,data,paginacion:{page,limit:25,total:n}});return;
+  }
   const state=read();const data=state.initialPaid?[{pago_id:73001,fecha:'2026-10-13T12:00:00Z',monto:detail(state).monto,moneda:'USD',estado:'completado'}]:[];
   res.json({success:true,data,paginacion:{page:1,limit:25,total:data.length}});
 });

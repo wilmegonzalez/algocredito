@@ -15,7 +15,7 @@ test('espaciado del sistema: todas las rutas disponibles en el menú del propiet
  const actor=ready.accounts[info.project.name];await page.goto(`${ready.uiOrigin}/acceso`);
  await page.getByLabel(/Correo electrónico o usuario/i).fill(actor.username);
  await page.locator('[name=password][autocomplete=current-password]').fill(actor.password);
- await page.getByRole('button',{name:/Entrar a mi cuenta/i}).click();await page.waitForURL(/\/inicio/);
+ await page.getByRole('button',{name:/Iniciar sesión/i}).click();await page.waitForURL(/\/inicio/);
  const paths=await page.locator('.sidebar a[href^="/"]').evaluateAll(nodes=>[...new Set(nodes.map(n=>n.getAttribute('href')!))]);
  for(const [index,path] of paths.entries()){
   writeFileSync(`${output}/progress.json`,JSON.stringify({index,path,results},null,2));

@@ -60,7 +60,7 @@ test.beforeAll(async ({ browser }) => {
   // Select the existing password input independently of the nested reveal
   // button's label text, which Firefox resolves differently.
   await page.locator('input[name="password"][autocomplete="current-password"]').fill(ready.password);
-  await page.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+  await page.getByRole('button', { name: /Iniciar sesión/i }).click();
   await page.waitForURL(/\/inicio/);
 });
 test.afterAll(async () => { await context?.close(); });
@@ -95,15 +95,8 @@ function paymentMethodsAction() {
   return page.getByRole('button', {name:'Administrar tarjetas',exact:true});
 }
 async function open(waitForList=true) {
-  const disclosure=page.locator('.payment-disclosure');
-  // Wait for the automatic check before scrolling to the native summary;
-  // otherwise its position can change as the pending notice finishes.
-  await expect(page.getByRole('button',{name:'Administrar tarjetas',exact:true,includeHidden:true})).toBeEnabled({timeout:20_000});
-  if(await disclosure.getAttribute('open')===null) {
-    if(process.env['BILLING_E2E_MOBILE']==='1') await disclosure.locator('summary').tap();
-    else await disclosure.locator('summary').click();
-  }
-  await expect(disclosure).toHaveAttribute('open','');
+  await page.getByRole('tab',{name:'Métodos de pago',exact:true}).click();
+  await expect(paymentMethodsAction()).toBeEnabled({timeout:20_000});
   await paymentMethodsAction().click();
   await expect(page.getByRole('dialog', { name: 'Métodos de pago' })).toBeVisible();
   if(waitForList) await expect(page.getByText('Cargando métodos de pago…')).toHaveCount(0);
@@ -113,6 +106,7 @@ async function close() {
   await dialog.getByRole('button', { name: 'Cerrar', exact: true }).first().click();
   // Navigation must wait for the observable close, not merely dispatch a click.
   await expect(dialog).toHaveCount(0);
+  await page.getByRole('tab',{name:'Plan y consumo',exact:true}).click();
 }
 async function enterCard() {
   await page.getByRole('dialog').getByRole('button', { name: 'Agregar tarjeta', exact: true }).click();
@@ -138,12 +132,11 @@ async function captureSubscriptionPage(name: string, withPayments = false) {
   const directory=process.env['BILLING_E2E_VISUAL_DIR'];
   if(!directory) return;
   if(!directory.startsWith('/tmp/algocredito-card-ux/')) throw new Error('Visual evidence requires a temporary test directory.');
-  const disclosure=page.locator('.payment-disclosure');
-  const opened=withPayments && await disclosure.count()>0 && await disclosure.getAttribute('open')===null;
-  if(opened) await disclosure.locator(':scope > summary').click();
+  const selected=await page.getByRole('tab',{selected:true}).getAttribute('aria-label');
+  await page.getByRole('tab',{name:withPayments?'Métodos de pago':'Plan y consumo',exact:true}).click();
   await expect(page.locator('main input[autocomplete^="cc-"]')).toHaveCount(0);
   await page.locator('main').screenshot({path:resolve(directory,`page-${name}.png`),animations:'disabled'});
-  if(opened) await disclosure.locator(':scope > summary').click();
+  if(selected)await page.getByRole('tab',{name:selected,exact:true}).click();
 }
 async function selectPlan(name = 'Esencial') {
   const offer = page.locator('.plan-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
@@ -196,7 +189,7 @@ test('automático: planes mensual/anual se habilitan sin abrir tarjetas y la esp
   await expect(choose).toBeDisabled();
   await expect(choose).toBeEnabled();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(await page.locator('.payment-disclosure').getAttribute('open')).toBeNull();
+  await expect(page.locator('#subscription-panel-methods')).toBeHidden();
   await page.getByRole('button',{name:'Anual',exact:true}).click();await expect(choose).toBeEnabled();
   await page.getByRole('button',{name:'Mensual',exact:true}).click();await expect(choose).toBeEnabled();
   update({fault:undefined});
@@ -602,8 +595,7 @@ for (const estado of ['cancelada', 'suspendida', 'vencida', 'expirada'])
     }
     if(estado==='cancelada'||estado==='expirada') {
       const readsBefore=read().records.filter(item=>item.method==='POST').length;
-      const disclosure=page.locator('.payment-disclosure');
-      if(await disclosure.getAttribute('open')===null) await disclosure.locator(':scope > summary').click();
+      await page.getByRole('tab',{name:'Métodos de pago',exact:true}).click();
       await page.getByRole('button',{name:'Consultar tarjeta',exact:true}).click();
       const dialog=page.getByRole('dialog');
       await expect(dialog.getByText(/Verificación no informada/)).toBeVisible();
@@ -651,5 +643,5 @@ test('sesión AlgoCrédito vencida: vuelve a acceso sin dejar loading permanente
   } finally { sql.release(); await pool.end(); }
   await page.goto(`${ready.uiOrigin}/suscripcion`);
   await expect(page).toHaveURL(/\/acceso/);
-  await expect(page.getByRole('button', { name: /Entrar a mi cuenta/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Iniciar sesión/ })).toBeVisible();
 });

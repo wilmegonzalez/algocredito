@@ -11,7 +11,7 @@ test('reproducciones enfocadas con datos y estado estable',async({page},info)=>{
  const go=async(p:string)=>{await page.evaluate(p=>{history.pushState(null,'',p);dispatchEvent(new PopStateEvent('popstate'));},p);await page.waitForTimeout(350);await expect(page.locator('main .skeleton').first()).not.toBeVisible();};
  const settle=async()=>page.evaluate(()=>new Promise<void>(d=>requestAnimationFrame(()=>requestAnimationFrame(()=>d()))));
  try{
- await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/).fill(tenant.username);await page.locator('input[name=password]').fill(tenant.password);await page.getByRole('button',{name:/Entrar a mi cuenta/}).click();await page.waitForURL(/\/inicio/);
+ await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/).fill(tenant.username);await page.locator('input[name=password]').fill(tenant.password);await page.getByRole('button',{name:/Iniciar sesión/}).click();await page.waitForURL(/\/inicio/);
  await page.setViewportSize({width:1440,height:900});await settle();
  records.push({kind:'context-labels',parts:await page.locator('.context-part small').evaluateAll(es=>es.map(e=>{const range=document.createRange();range.selectNodeContents(e);const r=range.getBoundingClientRect();return {text:e.textContent,left:r.left,right:r.right};}))});
  for(const width of [960,1024,1200,1280,1440]){await page.setViewportSize({width,height:900});await settle();records.push({kind:'context-width',width,parts:await page.locator('.context-part small').evaluateAll(es=>es.map(e=>{const range=document.createRange();range.selectNodeContents(e);const r=range.getBoundingClientRect();return {text:e.textContent,left:r.left,right:r.right};}))});}

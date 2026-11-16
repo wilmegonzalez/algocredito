@@ -94,10 +94,10 @@ describe('AlgoBackPaymentHistoryComponent', () => {
     api.algoBackPayments.and.returnValue(throwError(() => new Error('offline')));
     const fixture = mount();
     expect(fixture.nativeElement.textContent).toContain('No pudimos consultar tus pagos');
-    expect(fixture.nativeElement.textContent).not.toContain('Todavía no hay pagos');
+    expect(fixture.nativeElement.textContent).not.toContain('No hay pagos para los criterios');
     api.algoBackPayments.and.returnValue(of({items: [], page: 1, limit: 25, total: 0, stale: false}));
     (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click(); fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Todavía no hay pagos');
+    expect(fixture.nativeElement.textContent).toContain('No hay pagos para los criterios');
   });
   it('cancela la lectura anterior y no consulta sin suscripción', () => {
     const pending = new Subject<never>(); api.algoBackPayments.and.returnValue(pending);
@@ -105,4 +105,20 @@ describe('AlgoBackPaymentHistoryComponent', () => {
     fixture.componentRef.setInput('billing', {...billing, subscriptionLinked: false}); fixture.detectChanges();
     expect(pending.observed).toBeFalse(); expect(api.algoBackPayments).toHaveBeenCalledTimes(1);
   });
+  it('pagina y filtra mediante API sin cargar las 5000 filas en el navegador',()=>{
+    api.algoBackPayments.and.returnValue(of({items:[],page:1,limit:25,total:5000,stale:false}));
+    const f=mount();const page=f.componentInstance;
+    page.changePage(2);expect(api.algoBackPayments.calls.mostRecent().args[0]?.page).toBe(2);
+    page.filters.q='E5000';page.filters.status='completado';page.applyFilters();
+    expect(api.algoBackPayments.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({page:1,q:'E5000',status:'completado'}));
+    page.filters.desde='2026-12-31';page.filters.hasta='2026-01-01';const count=api.algoBackPayments.calls.count();page.applyFilters();
+    expect(api.algoBackPayments.calls.count()).toBe(count);expect(page.filterError).not.toBe('');
+  });
+  it('no consulta en segundo plano al cambiar pestañas sin cambios de datos',()=>{
+    const f=TestBed.createComponent(AlgoBackPaymentHistoryComponent);f.componentRef.setInput('billing',billing);f.componentRef.setInput('active',false);f.detectChanges();
+    expect(api.algoBackPayments).not.toHaveBeenCalled();f.componentRef.setInput('active',true);f.detectChanges();
+    expect(api.algoBackPayments).toHaveBeenCalledTimes(1);f.componentRef.setInput('active',false);f.detectChanges();f.componentRef.setInput('active',true);f.detectChanges();
+    expect(api.algoBackPayments).toHaveBeenCalledTimes(1);
+  });
+
 });

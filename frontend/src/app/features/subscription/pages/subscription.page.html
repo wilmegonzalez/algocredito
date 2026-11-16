@@ -1,7 +1,7 @@
     <app-page-header
       eyebrow="FACTURACIÓN"
       title="Suscripción"
-      description="Revisa tu plan, consumo y opciones para acompañar tu crecimiento." />
+      description="Administra tu plan, métodos de pago e historial." />
 
     @if (error) {
       <div class="load-error" role="alert"><span>{{ error }}</span>@if (uiState === 'REMOTE_ERROR') { <button class="button secondary" (click)="load(true)">Reintentar</button> }</div>
@@ -35,6 +35,17 @@
     @if (loading) {
       <div class="skeleton" style="height: 340px"></div>
     } @else if (subscription) {
+      @if (algoBackBilling && !internalAccess) {
+        <nav class="workspace-navigation subscription-tabs" role="tablist" aria-label="Secciones de suscripción">
+          @for (item of subscriptionTabs; track item.id; let i=$index) {
+            <button type="button" role="tab" [id]="'subscription-tab-'+item.id"
+              [attr.aria-label]="item.label" [attr.aria-controls]="'subscription-panel-'+item.id" [attr.aria-selected]="tab===item.id"
+              [attr.tabindex]="tab===item.id?0:-1" [class.active]="tab===item.id"
+              (click)="selectTab(item.id)" (keydown)="tabKeydown($event,i)"><strong>{{ item.label }}</strong><small>{{ item.description }}</small></button>
+          }
+        </nav>
+      }
+
       @if (!subscription.canWrite && uiState !== 'LOCAL_DISABLED') {
         <section class="expired-notice">
           <span><lucide-icon [img]="icons.ShieldCheck" [size]="20" /></span>
@@ -47,6 +58,7 @@
           </div>
         </section>
       }
+      <div [attr.role]="internalAccess||!algoBackBilling?null:'tabpanel'" id="subscription-panel-plan" [attr.aria-labelledby]="internalAccess||!algoBackBilling?null:'subscription-tab-plan'" [hidden]="tab!=='plan'">
       <section class="current-plan">
         <div class="plan-copy">
           <span class="eyebrow light">{{ subscriptionHeading }}</span>
@@ -323,10 +335,10 @@
         }
       </section>
       }
+      </div>
       @if (algoBackBilling; as billing) {
         @if (!internalAccess) {
-          <details #paymentDisclosure class="payment-disclosure">
-            <summary><span class="summary-title"><lucide-icon [img]="icons.CreditCard" [size]="16" /> Tarjetas</span> <small>Métodos de pago</small></summary>
+          <section role="tabpanel" id="subscription-panel-methods" aria-labelledby="subscription-tab-methods" [hidden]="tab!=='methods'" class="payment-disclosure">
             <app-algoback-payment-methods [billing]="billing"
               [autoCheckPaymentMethods]="canManageSubscription && !billing.subscriptionLinked && !billing.updatedContractEnabled"
               [canManagePaymentMethods]="canManageSubscription"
@@ -334,8 +346,12 @@
               (plansRequested)="scrollToPlans()"
               (billingChanged)="refreshBillingOverview()"
               (paymentMethodAvailabilityChange)="paymentMethodAvailabilityChanged($event)" />
-          </details>
-          <app-algoback-payment-history [billing]="billing" />
+          </section>
+          @if(historyVisited) {
+            <section role="tabpanel" id="subscription-panel-history" aria-labelledby="subscription-tab-history" [hidden]="tab!=='history'">
+              <app-algoback-payment-history [billing]="billing" [active]="tab==='history'" />
+            </section>
+          }
         }
       }
     }

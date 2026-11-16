@@ -10,7 +10,7 @@ test('auditoría observacional de rutas, temas, controles y diálogos',async({pa
  const records:unknown[]=[],dialogs:unknown[]=[],errors:string[]=[],http:unknown[]=[];let remaining=300,reset=30;
  page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(!r.url().includes('/api/'))return;const h=r.headers();if(h['ratelimit-remaining']){remaining=Number(h['ratelimit-remaining']);reset=Number(h['ratelimit-reset']||30);}if(r.status()>=400)http.push({path:new URL(r.url()).pathname,status:r.status()});});
  await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
- await page.emulateMedia({reducedMotion:'reduce'});await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/i).fill(ready.accounts.desktop.username);await page.locator('input[name=password]').fill(ready.accounts.desktop.password);await page.getByRole('button',{name:/Entrar a mi cuenta/}).click();await page.waitForURL(/\/inicio/);
+ await page.emulateMedia({reducedMotion:'reduce'});await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/i).fill(ready.accounts.desktop.username);await page.locator('input[name=password]').fill(ready.accounts.desktop.password);await page.getByRole('button',{name:/Iniciar sesión/}).click();await page.waitForURL(/\/inicio/);
  const capture=async(name:string)=>page.screenshot({path:resolve(out,`${info.project.name}-${name}.png`),fullPage:true,animations:'disabled'});
  const measure=async()=>page.locator('main').first().evaluate(root=>{
   const visible=(e:Element)=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&!e.closest('[aria-hidden=true],[inert]');};

@@ -48,7 +48,7 @@ test.beforeAll(async ({ browser }) => {
   await page.goto('/acceso');
   await page.getByLabel(/Correo electrónico o usuario/i).fill(tenant.username);
   await page.getByLabel(/^Contraseña/i).fill(tenant.password);
-  await page.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+  await page.getByRole('button', { name: /Iniciar sesión/i }).click();
   await page.waitForURL(/\/inicio/, { timeout: 30_000 });
 });
 

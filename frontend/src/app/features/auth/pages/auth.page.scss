@@ -111,12 +111,12 @@
   .credential-field input { padding-left: 50px; }
   .password-field input { padding-left: 50px; padding-right: 52px; }
   .button { min-height: 54px; border-radius: 14px; font-size: 15px; font-weight: 700; transition: background .18s, border-color .18s, box-shadow .18s, transform .18s; }
-  .button.primary.wide { position: relative; margin-top: 4px; padding-inline: 48px; border: 1px solid color-mix(in srgb, var(--bg-accent-strong) 85%, black); background: linear-gradient(135deg, color-mix(in srgb, var(--bg-accent-strong) 88%, white), var(--bg-accent-strong) 65%, color-mix(in srgb, var(--bg-accent-strong) 88%, black)); color: var(--inverse-text); box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 6px 16px -6px color-mix(in srgb, var(--bg-accent-strong) 60%, transparent); }
-  .button.primary.wide > lucide-icon { position: absolute; right: 12px; display: grid; place-items: center; padding: 6px; border-radius: 8px; background: rgb(255 255 255 / 12%); }
-  .button.primary.wide:hover:not(:disabled) { background: linear-gradient(135deg, var(--bg-accent-strong), color-mix(in srgb, var(--bg-accent-strong) 82%, black)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 8px 20px -6px color-mix(in srgb, var(--bg-accent-strong) 65%, transparent); transform: translateY(-1px); }
+  .button.primary.wide { position: relative; margin-top: 4px; padding-inline: 48px; border: 1px solid var(--bg-accent-strong); background: var(--bg-accent-strong); color: var(--inverse-text); box-shadow: none; }
+  .button.primary.wide > lucide-icon { position: absolute; right: 18px; display: grid; place-items: center; }
+  .button.primary.wide:hover:not(:disabled) { background: color-mix(in srgb, var(--bg-accent-strong) 88%, black); border-color: color-mix(in srgb, var(--bg-accent-strong) 88%, black); box-shadow: none; transform: none; }
   .button:active:not(:disabled) { transform: translateY(1px); }
-  .button.secondary.wide { margin-top: 0; color: var(--text-accent-strong); border: 1px solid color-mix(in srgb, var(--text-accent-strong) 28%, var(--border-neutral-border)); background: var(--bg-accent-subtle); box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%); }
-  .button.secondary.wide:hover:not(:disabled) { border-color: var(--text-accent-strong); background: color-mix(in srgb, var(--bg-accent-subtle) 90%, var(--text-accent-strong)); box-shadow: 0 3px 10px rgb(0 0 0 / 5%); }
+  .button.secondary.wide { margin-top: 0; color: var(--text-accent-strong); border: 1px solid color-mix(in srgb, var(--text-accent-strong) 28%, var(--border-neutral-border)); background: var(--bg-accent-subtle); box-shadow: none; }
+  .button.secondary.wide:hover:not(:disabled) { border-color: var(--text-accent-strong); background: color-mix(in srgb, var(--bg-accent-subtle) 90%, var(--text-accent-strong)); box-shadow: none; }
   .passkey-button { gap: 10px; }
   .auth-divider { display: flex; align-items: center; gap: 14px; margin: 18px 0; color: var(--text-neutral-muted); font-size: 12px; }
   .auth-divider::before, .auth-divider::after { content: ''; height: 1px; background: var(--border-neutral-border); flex: 1; }
@@ -141,3 +141,47 @@
 @media (prefers-reduced-motion: reduce) {
   .login-layout { input, .button, .field-icon { transition: none; } .button:hover:not(:disabled), .button:active:not(:disabled) { transform: none; } }
 }
+
+/* Acceso: ambiente, vidrio y entrada escalonada. Solo presentación. */
+.login-layout { position: relative; overflow: hidden; isolation: isolate; }
+.login-layout .ambient { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.login-layout .glow { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; animation: glow-drift 18s ease-in-out infinite alternate; }
+.login-layout .glow-a { width: 520px; height: 520px; left: -140px; top: -120px; background: color-mix(in srgb, var(--text-accent-strong) 38%, transparent); }
+.login-layout .glow-b { width: 460px; height: 460px; right: -120px; bottom: -140px; background: color-mix(in srgb, var(--accent) 30%, transparent); animation-delay: -9s; }
+.login-layout .grid-lines { position: absolute; inset: 0; background-image: linear-gradient(var(--border-neutral-border) 1px, transparent 1px), linear-gradient(90deg, var(--border-neutral-border) 1px, transparent 1px); background-size: 56px 56px; opacity: .35; mask-image: radial-gradient(ellipse at 50% 45%, #000 0, transparent 70%); -webkit-mask-image: radial-gradient(ellipse at 50% 45%, #000 0, transparent 70%); }
+.login-layout .float-card { position: absolute; display: none; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 99px; border: 1px solid var(--border-neutral-border); background: color-mix(in srgb, var(--bg-neutral-surface) 70%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--text); font-size: 13px; font-weight: 650; box-shadow: 0 18px 40px -22px rgb(0 0 0 / 35%); animation: float-y 7s ease-in-out infinite alternate; }
+.login-layout .fc-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--text-accent-deep); }
+.login-layout .fc-left { left: calc(50% - 470px); top: 34%; }
+.login-layout .fc-right { right: calc(50% - 470px); top: 58%; animation-delay: -3.5s; }
+@media (min-width: 1160px) { .login-layout .float-card { display: inline-flex; } }
+
+.login-layout .auth-card { background: color-mix(in srgb, var(--bg-neutral-surface) 82%, transparent); backdrop-filter: blur(20px) saturate(1.3); -webkit-backdrop-filter: blur(20px) saturate(1.3); border-color: transparent; }
+.login-layout .auth-card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: linear-gradient(160deg, color-mix(in srgb, var(--text-accent-strong) 55%, transparent), var(--border-neutral-border) 35%, var(--border-neutral-border) 70%, color-mix(in srgb, var(--accent) 40%, transparent)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.login-layout .auth-heading h1 { background: linear-gradient(180deg, var(--text), color-mix(in srgb, var(--text) 62%, var(--text-accent-strong))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.login-layout .secure-note { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 18px 0 0; font-size: 12px; color: var(--text-neutral-muted); }
+.login-layout .secure-note lucide-icon { color: var(--text-accent-strong); display: grid; }
+
+.login-layout .login-brand, .login-layout .auth-card { animation: rise .7s cubic-bezier(.2,.7,.2,1) both; }
+.login-layout .auth-card { animation-delay: .08s; }
+.login-layout .auth-card form > *, .login-layout .auth-divider, .login-layout .passkey-button { animation: rise .6s cubic-bezier(.2,.7,.2,1) both; }
+.login-layout .auth-card form > *:nth-child(1) { animation-delay: .18s; }
+.login-layout .auth-card form > *:nth-child(2) { animation-delay: .24s; }
+.login-layout .auth-card form > *:nth-child(3) { animation-delay: .3s; }
+.login-layout .auth-card form > *:nth-child(4) { animation-delay: .36s; }
+.login-layout .auth-divider { animation-delay: .42s; }
+.login-layout .passkey-button { animation-delay: .46s; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes float-y { from { transform: translateY(-8px); } to { transform: translateY(8px); } }
+@keyframes glow-drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(40px, 30px) scale(1.12); } }
+@media (prefers-reduced-motion: reduce) {
+  .login-layout .glow, .login-layout .float-card, .login-layout .login-brand, .login-layout .auth-card, .login-layout .auth-card form > *, .login-layout .auth-divider, .login-layout .passkey-button { animation: none; }
+}
+
+/* Verde equilibrado: punto medio entre el verde de acción y el menta de marca. */
+.login-layout { --login-green: color-mix(in srgb, var(--accent) 42%, var(--bg-accent-strong)); --login-green-deep: color-mix(in srgb, var(--accent) 22%, var(--bg-accent-strong)); }
+.login-layout .button.primary.wide { background: var(--login-green-deep); border-color: var(--login-green-deep); color: var(--inverse-text); font-weight: 750; }
+.login-layout .button.primary.wide:hover:not(:disabled) { background: color-mix(in srgb, var(--login-green-deep) 88%, white); border-color: color-mix(in srgb, var(--login-green-deep) 88%, white); box-shadow: 0 0 0 4px color-mix(in srgb, var(--login-green) 22%, transparent); }
+.login-layout .button.primary.wide:focus-visible { outline-color: var(--login-green); }
+.login-layout .brand-mark, .login-layout .fc-icon { background: var(--login-green); color: var(--inverse-text); }
+.login-layout .fc-left-low { left: calc(50% - 430px); top: 68%; animation-delay: -5s; }
+.login-layout .fc-right-top { right: calc(50% - 450px); top: 27%; animation-delay: -1.5s; }

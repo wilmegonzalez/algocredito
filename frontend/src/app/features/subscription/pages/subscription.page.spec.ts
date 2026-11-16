@@ -153,11 +153,11 @@ describe('estados locales de Suscripción', () => {
     const fixture=montar(suscripcion({status:'TRIALING',planCode:'TRIAL'}), {
       authority:'ALGOBACK',provisioningStatus:'TENANT_CREATED',subscriptionLinked:false,freshness:'ABSENT'});
     const disclosure=fixture.nativeElement.querySelector('.payment-disclosure') as HTMLDetailsElement;
-    expect(disclosure.open).toBeFalse();
+    expect(disclosure.hidden).toBeTrue();
     await fixture.whenStable();
     await fixture.componentInstance.openPaymentMethods();
     await fixture.whenStable();fixture.detectChanges();
-    expect(disclosure.open).toBeTrue();
+    expect(disclosure.hidden).toBeFalse();
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).not.toBeNull();
     fixture.destroy();
   });
@@ -292,7 +292,7 @@ describe('SubscriptionPage', () => {
     expect(fixture.componentInstance.canSelectPaidPlan).toBeFalse();
     await fixture.whenStable();fixture.detectChanges();
     expect(fixture.componentInstance.canSelectPaidPlan).toBeTrue();
-    expect((fixture.nativeElement.querySelector('.payment-disclosure') as HTMLDetailsElement).open).toBeFalse();
+    expect((fixture.nativeElement.querySelector('#subscription-panel-methods') as HTMLElement).hidden).toBeTrue();
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Revisar método de pago');
     expect(fixture.nativeElement.textContent).not.toContain('Consulta con AlgoBack');
@@ -930,9 +930,15 @@ describe('Updated API W subscription selection',()=>{
   it('presenta el historial fuera del desplegable de tarjetas', async () => {
     const fixture = montar(suscripcion(), FACTURACION);
     await fixture.whenStable(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-algoback-payment-history')).toBeNull();
+    fixture.componentInstance.selectTab('history');fixture.detectChanges();await fixture.whenStable();fixture.detectChanges();
     const history = fixture.nativeElement.querySelector('app-algoback-payment-history') as HTMLElement;
     expect(history).not.toBeNull();
     expect(history.closest('.payment-disclosure')).toBeNull();
+    expect(fixture.componentInstance.tab).toBe('history');
+    const tab=fixture.nativeElement.querySelector('#subscription-tab-history') as HTMLButtonElement;
+    tab.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}));fixture.detectChanges();
+    expect(fixture.componentInstance.tab).toBe('plan');
     expect(history.textContent).toContain('Historial de pagos');
     expect(fixture.nativeElement.querySelector('.payment-disclosure .payment-history')).toBeNull();
   });

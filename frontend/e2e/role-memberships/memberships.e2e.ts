@@ -19,7 +19,7 @@ test.beforeAll(async()=>{tenant=await seedTenant();const pool=new pg.Pool({conne
 test.afterAll(async()=>{await purgeTenant(tenant.tenantId);});
 test('Roles → Usuarios → Roles: alta/baja real y detalle protegido',async({page},info)=>{
  await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
- await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/).fill(tenant.username);await page.locator('input[name=password]').fill(tenant.password);await page.getByRole('button',{name:/Entrar a mi cuenta/}).click();await page.waitForURL(/\/inicio/);
+ await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/).fill(tenant.username);await page.locator('input[name=password]').fill(tenant.password);await page.getByRole('button',{name:/Iniciar sesión/}).click();await page.waitForURL(/\/inicio/);
  await page.goto(ready.uiOrigin+'/roles');
  const card=page.locator('.role-card').filter({has:page.getByText('Consulta adicional',{exact:true})});
  await card.getByRole('button',{name:'Ver 0 usuarios de Consulta adicional'}).click();

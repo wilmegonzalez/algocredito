@@ -32,11 +32,17 @@ const lifecycleSchema = z.object({
   reason: z.string().trim().min(3).max(500).optional()
 }).strict();
 
+const paymentHistoryDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{
+  const time=Date.parse(value+'T00:00:00Z');return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===value;
+},'Fecha inválida');
 const paymentsQuerySchema = z.object({
+  q:z.string().trim().max(100).optional(),
+  status:z.enum(['completado','anulado','fallido','pendiente']).optional(),
+  method:z.string().trim().max(40).optional(),
   page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(10_000).default(1),
-  desde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  hasta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()
-}).strict();
+  desde: paymentHistoryDate.optional(),
+  hasta: paymentHistoryDate.optional()
+}).strict().refine(value=>!value.desde||!value.hasta||value.desde<=value.hasta,'Rango de fechas inválido');
 
 const paymentSessionSchema = z.object({
   purpose: z.enum(['agregar_tarjeta', 'elegir_tarjeta', 'eliminar_tarjeta'])

@@ -505,19 +505,32 @@ export async function upsertPaymentMirrors(client:PoolClient,input:{
   );
 }
 
-export async function readPaymentMirrors(client:PoolClient,input:{tenantId:string;page:number;limit:number}) {
+export async function readPaymentMirrors(client:PoolClient,input:{tenantId:string;page:number;limit:number;q?:string;status?:string;method?:string;desde?:string;hasta?:string;paymentIds?:number[]}) {
   const offset=(input.page-1)*input.limit;
+  const values:unknown[]=[input.tenantId];
+  const where=['tenant_id=$1'];
+  const add=(sql:string,value:unknown)=>{values.push(value);where.push(sql.replace('?',`$${values.length}`));};
+  const methodLabel="CASE WHEN lower(payment_method) IN ('tarjeta','card','credit_card','debit_card','azul') THEN 'Tarjeta' ELSE COALESCE(payment_method,'') END";
+  if(input.q)add("(external_payment_id::text || ' ' || COALESCE(encf,'') || ' ' || COALESCE(payment_method,'') || ' ' || "+methodLabel+") ILIKE ?",'%'+input.q.replace(/[\\%_]/g,'\\$&')+'%');
+  if(input.status)add('external_status=?',input.status);
+  if(input.method)add("(COALESCE(payment_method,'') || ' ' || "+methodLabel+") ILIKE ?", '%'+input.method.replace(/[\\%_]/g,'\\$&')+'%');
+  if(input.desde)add("(paid_at AT TIME ZONE 'America/Santo_Domingo') >= ?::date",input.desde);
+  if(input.hasta)add("(paid_at AT TIME ZONE 'America/Santo_Domingo') < ?::date + interval '1 day'",input.hasta);
+  if(input.paymentIds)add('external_payment_id=ANY(?::bigint[])',input.paymentIds);
+  const predicate=where.join(' AND ');
+  const limitParameter=values.length+1;
+
   const [items,total]=await Promise.all([
     client.query(
       `SELECT external_payment_id::float AS "paymentId",paid_at AS date,amount::float,
               currency,source_amount::float AS "sourceAmount",source_currency AS "sourceCurrency",
               exchange_rate::float AS "exchangeRate",payment_method AS method,
               external_status AS status,encf
-         FROM saas_billing_payment_mirrors WHERE tenant_id=$1
-        ORDER BY paid_at DESC,external_payment_id DESC LIMIT $2 OFFSET $3`,
-      [input.tenantId,input.limit,offset]
+         FROM saas_billing_payment_mirrors WHERE ${predicate}
+        ORDER BY paid_at DESC,external_payment_id DESC LIMIT $${limitParameter} OFFSET $${limitParameter+1}`,
+      [...values,input.limit,offset]
     ),
-    client.query<{count:number}>('SELECT COUNT(*)::int AS count FROM saas_billing_payment_mirrors WHERE tenant_id=$1',[input.tenantId])
+    client.query<{count:number}>(`SELECT COUNT(*)::int AS count FROM saas_billing_payment_mirrors WHERE ${predicate}`,values)
   ]);
   return {items:items.rows,page:input.page,limit:input.limit,total:total.rows[0]?.count ?? 0};
 }

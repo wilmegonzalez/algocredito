@@ -1,4 +1,13 @@
     <main class="auth-shell" [class.login-layout]="!registerMode && !setupMode">
+      @if (!registerMode && !setupMode) {
+      <div class="ambient" aria-hidden="true">
+        <span class="glow glow-a"></span><span class="glow glow-b"></span><span class="grid-lines"></span>
+        <div class="float-card fc-left"><span class="fc-icon"><lucide-icon [img]="icons.Check" [size]="16" /></span><span>Cuotas al día</span></div>
+        <div class="float-card fc-right"><span class="fc-icon"><lucide-icon [img]="icons.Fingerprint" [size]="16" /></span><span>Acceso seguro</span></div>
+        <div class="float-card fc-left-low"><span class="fc-icon"><lucide-icon [img]="icons.Banknote" [size]="16" /></span><span>Cobros en segundos</span></div>
+        <div class="float-card fc-right-top"><span class="fc-icon"><lucide-icon [img]="icons.Users" [size]="16" /></span><span>Clientes organizados</span></div>
+      </div>
+      }
       @if (registerMode || setupMode) {
       <section class="auth-story">
         <a class="brand brand-light" href="/" [attr.aria-label]="appName()">
@@ -227,13 +236,17 @@
             @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
 
             <button class="button primary wide" type="submit" [disabled]="loading">
-              {{ loading ? 'Procesando…' : (setupMode ? 'Inicializar empresa' : (registerMode ? 'Crear mi cuenta' : 'Entrar a mi cuenta')) }}
+              {{ loading ? 'Procesando…' : (setupMode ? 'Inicializar empresa' : (registerMode ? 'Crear mi cuenta' : 'Iniciar sesión')) }}
               @if (!loading) { <lucide-icon [img]="icons.ArrowRight" [size]="18" /> }
             </button>
           </form>
           @if (!setupMode && !registerMode && passkeysSupported) {
             <div class="auth-divider" aria-hidden="true"><span>o</span></div>
-            <button type="button" class="button secondary wide passkey-button" [disabled]="loading" (click)="loginWithPasskey()"><lucide-icon [img]="icons.KeyRound" [size]="19" />Entrar con passkey</button>
+            <button type="button" class="button secondary wide passkey-button" [disabled]="loading" (click)="loginWithPasskey()"><lucide-icon [img]="icons.Fingerprint" [size]="20" />Entrar con passkey</button>
+          }
+
+          @if (!setupMode && !registerMode) {
+            <p class="secure-note"><lucide-icon [img]="icons.ShieldCheck" [size]="14" />Conexión cifrada y acceso protegido</p>
           }
 
           @if (!setupMode && deployment.publicRegistrationEnabled) {

@@ -1203,3 +1203,11 @@ versión, capacidad y constancia manual; ninguna concesión desde el navegador.
 `bank-document.service.ts` vincula stored_files a operación bancaria con metadatos192,
 sin DML financiero. Un BankEvidenceComponent en depósito, bandeja, extracto y conciliación;
 API aplica autenticación/alcance en cada acceso. [Contrato](../backend/docs/accounts/BANK_OPERATION_DOCUMENTS.md).
+
+
+### Historial de Suscripción en pestañas —2026-11-16
+
+GET /subscription/billing/payments admite filtros opcionales q/status/method además de
+page/desde/hasta, con25filas y validación estricta. Paginación externa usa IDs y total de
+#8; búsqueda adicional consulta el espejo por SQL/RLS y declara scope=CONFIRMED_MIRROR.
+No hay filtros externos inventados ni cambios de cobro. [Alcance y contrato](../frontend/docs/SUBSCRIPTION_TABS_HISTORY_2026-11-16.md).

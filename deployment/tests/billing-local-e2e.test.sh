@@ -9,6 +9,7 @@ case "${BILLING_CARD_DELETION_GUARDS_ONLY:-0}" in
   0|1) ;;
   *) echo 'BILLING_CARD_DELETION_GUARDS_ONLY debe ser 0 o 1.'; exit 1 ;;
 esac
+case "${BILLING_HISTORY_ONLY:-0}" in 0|1) ;; *) echo 'BILLING_HISTORY_ONLY debe ser 0 o 1.'; exit 1 ;; esac
 WORK="$(mktemp -d /tmp/algocredito-billing-e2e.XXXXXX)"
 chmod 700 "$WORK"
 PORT="$((58000 + RANDOM % 1000))"
@@ -43,6 +44,7 @@ BILLING_TESTS=(test/postgres-billing-matrix.test.ts test/postgres-billing-recove
 if [[ "${BILLING_CARD_DELETION_GUARDS_ONLY:-0}" == 1 ]]; then
   BILLING_TESTS=(test/postgres-billing-card-deletion-guard.test.ts)
 fi
+if [[ "${BILLING_HISTORY_ONLY:-0}" == 1 ]]; then BILLING_TESTS=(test/postgres-billing-history-read.test.ts); fi
 (
   cd "$ROOT/backend"
   DOTENV_CONFIG_PATH=/dev/null NODE_ENV=test APP_TEST_DISPOSABLE_DATABASE=1 RUN_POSTGRES_TESTS=1 \
@@ -50,8 +52,12 @@ fi
     JWT_SECRET='billing-e2e-ephemeral-signing-only-never-production-0001' \
     node --import tsx --test --test-concurrency=1 "${BILLING_TESTS[@]}"
 )
-if [[ "${BILLING_CARD_DELETION_GUARDS_ONLY:-0}" == 1 ]]; then
-  echo 'Card deletion guards: PASS; solo PostgreSQL desechable, sin build ni baterías de recuperación.'
+if [[ "${BILLING_CARD_DELETION_GUARDS_ONLY:-0}" == 1 || "${BILLING_HISTORY_ONLY:-0}" == 1 ]]; then
+  if [[ "${BILLING_HISTORY_ONLY:-0}" == 1 ]]; then
+    echo 'Billing history: PASS; PostgreSQL desechable, sin build.'
+  else
+    echo 'Card deletion guards: PASS; solo PostgreSQL desechable, sin build ni baterías de recuperación.'
+  fi
   exit 0
 fi
 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$WORK/key.pem" -out "$WORK/cert.pem" \

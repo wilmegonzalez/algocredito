@@ -1014,16 +1014,20 @@ export class AlgoBackProvisioningService {
     };
   }
 
-  async payments(tenantId:string,input:{page:number;desde?:string;hasta?:string},correlationId:string=randomUUID()) {
+  async payments(tenantId:string,input:{page:number;desde?:string;hasta?:string;q?:string;status?:string;method?:string},correlationId:string=randomUUID()) {
     requireAlgoBack(); const limit=25;
     const link=await persistence.provisioningRepository.withTenant(tenantId,
       sql=>persistence.readSubscriptionLink(sql,tenantId));
     if (!link?.externalSubscriptionId) throw new AlgoBackIntegrationError(409,
       'ALGOBACK_SUBSCRIPTION_NOT_LINKED','La suscripción todavía no está creada en AlgoBack.');
     let stale=false;
+    let remotePage:{ids:number[];total:number}|undefined;
+    const filtered=Boolean(input.q||input.status||input.method);
+    if(!filtered) {
     try {
       const response=await this.client.request({operation:'GET_PAYMENTS',tenantId,correlationId,
-        externalId:Number(link.externalSubscriptionId),query:{...input}});
+        externalId:Number(link.externalSubscriptionId),query:{page:input.page,...(input.desde?{desde:input.desde}:{}),...(input.hasta?{hasta:input.hasta}:{})}});
+      remotePage={ids:response.data.map(payment=>payment.pago_id),total:response.paginacion.total};
       await persistence.provisioningRepository.withTenant(tenantId,
         sql=>persistence.upsertPaymentMirrors(sql,{tenantId,subscriptionLinkId:link.id,
           payments:response.data}));
@@ -1039,11 +1043,15 @@ export class AlgoBackProvisioningService {
       }
       stale=true;
     }
+    }
     const result=await persistence.provisioningRepository.withTenant(tenantId,
-      sql=>persistence.readPaymentMirrors(sql,{tenantId,page:input.page,limit}));
+      sql=>persistence.readPaymentMirrors(sql,{tenantId,...input,page:!filtered&&remotePage?1:input.page,limit,
+        ...(!filtered&&remotePage?{paymentIds:remotePage.ids,desde:undefined,hasta:undefined}:{})}));
     if (stale && result.total===0) throw new AlgoBackIntegrationError(503,
       'ALGOBACK_PAYMENTS_UNAVAILABLE','No fue posible consultar el estado de cuenta.');
-    return {...result,stale};
+    return {...result,page:input.page,total:!filtered&&remotePage?remotePage.total:result.total,stale,
+      scope:filtered||!remotePage?'CONFIRMED_MIRROR':'REMOTE_PAGE',
+      ...(remotePage?{remoteTotal:remotePage.total}:{})};
   }
 
   private stateMatchesAction(action:StateAction,state:string):boolean {

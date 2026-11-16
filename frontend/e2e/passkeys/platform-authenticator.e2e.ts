@@ -10,7 +10,7 @@ test('internal platform authenticator remains supported with required UV and dis
   await page.goto('/acceso');
   await page.locator('input[name=identifier]').fill(fixture.username);
   await page.locator('input[name=password]').fill(fixture.password);
-  await page.getByRole('button',{name:'Entrar a mi cuenta'}).click();
+  await page.getByRole('button',{name:'Iniciar sesión'}).click();
   const loginCode=(await (await request.get('/__passkey-test/totp')).json()).code;
   await page.locator('input[autocomplete=one-time-code]').fill(loginCode);
   await page.getByRole('button',{name:/Verificar|Confirmar/}).click();

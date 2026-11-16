@@ -14,7 +14,7 @@ test('expired unpaid legacy contract with old date: recover, confirm purchase on
   try {
     await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/i).fill(ready.username);
     await page.locator('input[name="password"]').fill(ready.password);
-    await page.getByRole('button',{name:/Entrar a mi cuenta/i}).click();await page.waitForURL(/\/inicio/);
+    await page.getByRole('button',{name:/Iniciar sesión/i}).click();await page.waitForURL(/\/inicio/);
     const menu=page.getByRole('button',{name:'Abrir menú',exact:true});if(await menu.isVisible())await menu.click();
     await openSidebarLink(page,/^Suscripción$/);
     const plan=page.locator('.plan-card').filter({has:page.getByRole('heading',{name:'Esencial',exact:true})});

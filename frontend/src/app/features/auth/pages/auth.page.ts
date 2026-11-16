@@ -7,7 +7,7 @@ import { Router, RouterLink } from '@angular/router';
 import { finalize, type Observable } from 'rxjs';
 import {
   LucideArrowRight as ArrowRight, LucideCheck as Check, LucideEye as Eye,
-  LucideEyeOff as EyeOff, LucideLandmark as Landmark, LucideKeyRound as KeyRound, LucideMail as Mail, LucideLockKeyhole as LockKeyhole
+  LucideEyeOff as EyeOff, LucideLandmark as Landmark, LucideKeyRound as KeyRound, LucideFingerprint as Fingerprint, LucideBanknote as Banknote, LucideUsers as Users, LucideShieldCheck as ShieldCheck, LucideMail as Mail, LucideLockKeyhole as LockKeyhole
 } from '@lucide/angular';
 import { BrowserFileService } from '../../../shared/services/browser-file.service';
 import { ConfirmationOutletComponent } from '../../../shared/ui/confirmation-outlet.component';
@@ -53,7 +53,7 @@ export class AuthPage {
 
   /** Nombre de la aplicación, para la marca de esta pantalla. */
   readonly appName = this.brand.appName;
-  readonly icons = { ArrowRight, Check, Eye, EyeOff, Landmark, KeyRound, Mail, LockKeyhole };
+  readonly icons = { ArrowRight, Check, Eye, EyeOff, Landmark, KeyRound, Fingerprint, Banknote, Users, ShieldCheck, Mail, LockKeyhole };
 
   registerMode = false;
   setupMode = false;

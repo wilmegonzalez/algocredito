@@ -28,7 +28,7 @@ test('recursos: acceso real, navegación, reposo visible y oculto', async ({ pag
   const loginReadyMs = performance.now() - start;
   await page.getByLabel(/Correo electrónico o usuario/i).fill(ready.accounts['desktop']!.username);
   await page.locator('input[name="password"][autocomplete="current-password"]').fill(ready.accounts['desktop']!.password);
-  await page.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+  await page.getByRole('button', { name: /Iniciar sesión/i }).click();
   await page.waitForURL(/\/inicio/);
   await expect(page.locator('main h1').first()).toBeVisible();
   const authenticatedMs = performance.now() - start;

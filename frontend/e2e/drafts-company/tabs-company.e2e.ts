@@ -17,7 +17,7 @@ test('cambiar de empresa invalida el formulario abierto en otra pestaña; al rec
     await page.getByLabel(/Correo electrónico o usuario/i).fill(ready.accounts.mobile.username);
     await page.locator('input[name=password]').fill(ready.accounts.mobile.password);
     const response = page.waitForResponse(r => r.url().endsWith('/api/auth/login') && r.request().method() === 'POST');
-    await page.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+    await page.getByRole('button', { name: /Iniciar sesión/i }).click();
     const session = await (await response).json() as { user: { id: string } };
     await page.waitForURL(/\/inicio/);
     const sql = new pg.Client({ connectionString: db.toString() });

@@ -1,5 +1,16 @@
 # Estado actual — AlgoCrédito
 
+## Suscripción en pestañas e historial paginado —2026-11-16
+
+Implementado localmente, versión1.5.6/schema194 conservados. `/suscripcion` mantiene
+plan/consumo, métodos e historial en pestañas estándar accesibles; lectura diferida y
+criterios conservados. Páginas de25 y total remoto correcto aunque el espejo sea parcial;
+búsqueda/estado/método en PostgreSQL sobre pagos sincronizados, con límite explícito.
+Sin cambios financieros, permisos, migraciones o AlgoBack. Frontend1863/1863+verify,
+focal194/194, PG lectura4/4, PG Billing101, Chromium11+legacy44 y WebKit escritorio11PASS.
+Emulación WebKit móvil falló en navegación lateral antes del módulo; no certificada.
+[Contrato, pruebas y límites reales](../frontend/docs/SUBSCRIPTION_TABS_HISTORY_2026-11-16.md).
+
 ## Eliminar tarjeta después de cancelar renovación —2026-11-16
 
 **GO técnico local del flujo solicitado; no productivo ni certificación remota.**
@@ -3610,7 +3621,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.6**.
+- Producto / objetivo estable: **1.5.7**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

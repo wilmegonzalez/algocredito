@@ -80,7 +80,7 @@ test('2H y 3A: interfaz del cajero de extremo a extremo con errores de red, reca
     await target.getByLabel(/Correo electrónico o usuario/i).fill(credentials.username);
     await target.locator('input[name="password"][autocomplete="current-password"]').fill(credentials.password);
     const response = target.waitForResponse(r => r.url().endsWith('/api/auth/login'));
-    await target.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+    await target.getByRole('button', { name: /Iniciar sesión/i }).click();
     expect((await response).status()).toBe(200);
     await expect(target).not.toHaveURL(/\/acceso(?:\?|$)/);
   }

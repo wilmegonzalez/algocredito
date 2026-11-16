@@ -23,7 +23,7 @@ test('158: código desde Caja y Usuarios, validaciones, permisos y navegación a
     await target.getByLabel(/Correo electrónico o usuario/i).fill(credentials.username);
     await target.locator('input[name="password"][autocomplete="current-password"]').fill(credentials.password);
     const loginResponse = target.waitForResponse(response => response.url().endsWith('/api/auth/login'));
-    await target.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+    await target.getByRole('button', { name: /Iniciar sesión/i }).click();
     const response = await loginResponse;
     if (response.status() !== 200) {
       const failure = await response.json() as { code?: string; message?: string };

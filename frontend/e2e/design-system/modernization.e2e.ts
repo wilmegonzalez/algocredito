@@ -39,7 +39,7 @@ test('inventario de rutas reales, controles, temas y resoluciones',async({page,b
  const records:unknown[]=[];const problems:string[]=[];const errors:string[]=[];const rateErrors:string[]=[];let remaining=300,reset=60;page.on('response',r=>{const h=r.headers();if(h['ratelimit-remaining']!==undefined){remaining=Number(h['ratelimit-remaining']);reset=Number(h['ratelimit-reset']??60);}if(r.status()===429)rateErrors.push(new URL(r.url()).pathname);});page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
  await page.emulateMedia({reducedMotion:'reduce'});
- await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/i).fill(ready.accounts.desktop.username);await page.locator('input[name="password"]').fill(ready.accounts.desktop.password);await page.getByRole('button',{name:/Entrar a mi cuenta/i}).click();await page.waitForURL(/\/inicio/);
+ await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/i).fill(ready.accounts.desktop.username);await page.locator('input[name="password"]').fill(ready.accounts.desktop.password);await page.getByRole('button',{name:/Iniciar sesión/i}).click();await page.waitForURL(/\/inicio/);
  const seed=ready.accounts.desktop.accounts160;const detailRoutes=seed?[`/clientes/${seed.clientId}`,...(seed.loan?[`/prestamos/${seed.loan.loanId}`,`/prestamos/${seed.loan.loanId}/operaciones`]:[]),...(seed.integration?[`/cuentas/${seed.integration.accountId}`]:[])]:[];
  for(const path of [...routes,...detailRoutes].filter(p=>!process.env['VISUAL_PATH_FILTER']||p===process.env['VISUAL_PATH_FILTER'])){
   await page.setViewportSize({width:1440,height:1000});

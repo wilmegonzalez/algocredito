@@ -9,7 +9,7 @@ const branch='Sucursal de Servicios Cooperativos de Santo Domingo y la Región M
 const out=resolve('../artifacts/ux-p2');mkdirSync(out,{recursive:true});let tenant:E2ETenant;
 test.beforeAll(async()=>{tenant=await seedTenant();const pool=new pg.Pool({connectionString:db});try{await pool.query('UPDATE branches SET name=$1 WHERE id=$2 AND tenant_id=$3',[branch,tenant.branchId,tenant.tenantId]);await pool.query('UPDATE organizations SET name=$1 WHERE id=$2',[company,tenant.tenantId]);}finally{await pool.end();}});
 test.afterAll(async()=>{await purgeTenant(tenant.tenantId);});
-test.beforeEach(async({page})=>{await page.emulateMedia({reducedMotion:'reduce'});await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/).fill(tenant.username);await page.locator('input[name=password]').fill(tenant.password);await page.getByRole('button',{name:/Entrar a mi cuenta/}).click();await page.waitForURL(/\/inicio/);});
+test.beforeEach(async({page})=>{await page.emulateMedia({reducedMotion:'reduce'});await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/).fill(tenant.username);await page.locator('input[name=password]').fill(tenant.password);await page.getByRole('button',{name:/Iniciar sesión/}).click();await page.waitForURL(/\/inicio/);});
 test('cabecera: etiquetas, valores largos, temas, ocho anchos y zoom CSS 200%',async({page},info)=>{
  const records:unknown[]=[];
  for(const zoom of [1,2])for(const width of [960,320,375,768,1024,1200,1280,1440])for(const theme of ['light','dark']){

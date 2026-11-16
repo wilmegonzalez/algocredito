@@ -20,7 +20,7 @@ test('191: reintento real, motivo, envío único, historial y cupo consumido',as
   await sql.query('ALTER TABLE customer_account_autodebit_attempts ENABLE TRIGGER customer_account_autodebit_attempts_immutable_171');await sql.query('COMMIT');
  }finally{await sql.end();}
  await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
- await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/i).fill(seed.username);await page.locator('input[name=password]').fill(seed.password);await page.getByRole('button',{name:/Entrar a mi cuenta/}).click();await page.waitForURL(/\/inicio/);
+ await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/i).fill(seed.username);await page.locator('input[name=password]').fill(seed.password);await page.getByRole('button',{name:/Iniciar sesión/}).click();await page.waitForURL(/\/inicio/);
  await page.goto(ready.uiOrigin+'/cuentas');await page.getByTestId('accounts-tab-alerts').click();
  const row=page.getByTestId('alert-row').filter({hasText:data.alertLoan.loanNumber});await row.getByTestId('alert-open').click();await page.getByTestId('alert-follow-up').click();
  const detail=page.getByTestId('exception-detail');await expect(detail.getByTestId('exception-retry')).toBeVisible();

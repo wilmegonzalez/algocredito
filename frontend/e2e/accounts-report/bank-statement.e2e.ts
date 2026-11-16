@@ -58,7 +58,7 @@ test('190 extracto persistente: sugerencia, confirmación independiente y crédi
     await target.goto(`${ready.uiOrigin}/acceso`);
     await target.getByLabel(/Correo electrónico o usuario/i).fill(credentials.username);
     await target.locator('input[name="password"][autocomplete="current-password"]').fill(credentials.password);
-    await target.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+    await target.getByRole('button', { name: /Iniciar sesión/i }).click();
     await expect(target).not.toHaveURL(/\/acceso(?:\?|$)/);
   };
   // Navegación dentro de la aplicación: cada carga completa renueva la sesión y el límite de autenticación es por dirección.

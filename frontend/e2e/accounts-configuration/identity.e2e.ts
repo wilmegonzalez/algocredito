@@ -57,7 +57,7 @@ test('identidad institucional: aviso compacto, navegación interna con regreso, 
   await page.goto(`${ready.uiOrigin}/acceso`);
   await page.getByLabel(/Correo electrónico o usuario/i).fill(actor.username);
   await page.locator('[name="password"][autocomplete="current-password"]').fill(actor.password);
-  await page.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+  await page.getByRole('button', { name: /Iniciar sesión/i }).click();
   await expect(page).not.toHaveURL(/\/acceso(?:\?|$)/);
   const menu = page.getByRole('button', { name: 'Abrir menú', exact: true });
   if (await menu.isVisible() && !/mobile-open/.test(await page.locator('.sidebar').getAttribute('class') ?? '')) await menu.click();

@@ -43,7 +43,7 @@ test('auditoría visual: rutas, acciones, temas, formularios y teclado', async (
   await page.goto(`${ready.uiOrigin}/acceso`);
   await page.getByLabel(/Correo electrónico o usuario/i).fill(actor.username);
   await page.locator('[name=password][autocomplete=current-password]').fill(actor.password);
-  await page.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+  await page.getByRole('button', { name: /Iniciar sesión/i }).click();
   await page.waitForURL(/\/inicio/);
   for (const [name] of routes) {
     await navigate(name);

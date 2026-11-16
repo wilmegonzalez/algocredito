@@ -36,7 +36,7 @@ test('reporte de saldos: totales, exportación CSV y aviso de cierre con saldo',
   await page.goto(`${ready.uiOrigin}/acceso`);
   await page.getByLabel(/Correo electrónico o usuario/i).fill(account.username);
   await page.locator('input[name="password"][autocomplete="current-password"]').fill(account.password);
-  await page.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+  await page.getByRole('button', { name: /Iniciar sesión/i }).click();
   await expect(page).not.toHaveURL(/\/acceso(?:\?|$)/);
 
   const menu = page.getByRole('button', { name: 'Abrir menú', exact: true });
@@ -302,7 +302,7 @@ test('depósitos bancarios: la transferencia queda en tránsito y la acredita ot
     await target.goto(`${ready.uiOrigin}/acceso`);
     await target.getByLabel(/Correo electrónico o usuario/i).fill(credentials.username);
     await target.locator('input[name="password"][autocomplete="current-password"]').fill(credentials.password);
-    await target.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+    await target.getByRole('button', { name: /Iniciar sesión/i }).click();
     await expect(target).not.toHaveURL(/\/acceso(?:\?|$)/);
   };
   // Navegación dentro de la aplicación: cada carga completa renueva la sesión y el límite de autenticación es por dirección.

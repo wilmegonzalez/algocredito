@@ -22,7 +22,7 @@ async function login(page: Page, actor = 'desktop') {
     await page.getByLabel(/Correo electrónico o usuario/i).fill(ready.accounts[actor].username);
     await page.locator('input[name=password]').fill(ready.accounts[actor].password);
     const response = page.waitForResponse(r => r.url().endsWith('/api/auth/login') && r.request().method() === 'POST');
-    await page.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+    await page.getByRole('button', { name: /Iniciar sesión/i }).click();
     const session = await (await response).json() as {
         currentSessionId: string;
         user: {

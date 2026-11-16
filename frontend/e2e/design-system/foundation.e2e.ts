@@ -25,7 +25,7 @@ test('componentes globales en rutas reales, temas y teclado', async ({ page, bro
   const account = ready.accounts[info.project.name];
   await page.getByLabel(/Correo electrónico o usuario/i).fill(account.username);
   await page.locator('input[name="password"][autocomplete="current-password"]').fill(account.password);
-  await page.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+  await page.getByRole('button', { name: /Iniciar sesión/i }).click();
   await page.waitForURL(/\/inicio/);
   const output = '/tmp/algocredito-ui-foundation'; mkdirSync(output, { recursive: true });
   const sidebar = page.locator('.sidebar');

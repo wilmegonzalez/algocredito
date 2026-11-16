@@ -71,7 +71,7 @@ for (const viewport of [{ label: 'móvil', width: 375, height: 812 }, { label: '
       await page.goto('/acceso');
       await page.getByLabel(/Correo electrónico o usuario/i).fill(tenant.username);
       await page.getByLabel(/^Contraseña/i).fill(tenant.password);
-      await page.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+      await page.getByRole('button', { name: /Iniciar sesión/i }).click();
       await page.waitForURL(/\/inicio/, { timeout: 30_000 });
     });
 

@@ -29,7 +29,7 @@ test('3B: identificación, requisitos y registro sin navegación ni efectos mone
   await page.goto(`${ready.uiOrigin}/acceso`);
   await page.getByLabel(/Correo electrónico o usuario/i).fill(credentials.username);
   await page.locator('input[name="password"][autocomplete="current-password"]').fill(credentials.password);
-  await page.getByRole('button',{name:/Entrar a mi cuenta/i}).click();
+  await page.getByRole('button',{name:/Iniciar sesión/i}).click();
   await expect(page).not.toHaveURL(/\/acceso(?:\?|$)/);
   await navigate(page);
   await page.getByRole('main').getByRole('link',{name:'Configuración de cuentas',exact:true}).click();
@@ -97,7 +97,7 @@ test('cliente existente: requisitos anticipados → socio → documento → reto
  const fixture=fixtures.accounts[info.project.name];const seed=fixture.accounts160;
  const accountWrites:string[]=[];page.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname==='/api/accounts')accountWrites.push(r.url());});
  async function login(target:Page,who:{username:string;password:string}){
-  await target.goto(`${ready.uiOrigin}/acceso`);await target.getByLabel(/Correo electrónico o usuario/i).fill(who.username);await target.locator('input[name="password"][autocomplete="current-password"]').fill(who.password);await target.getByRole('button',{name:/Entrar a mi cuenta/i}).click();await expect(target.locator('.sidebar')).toBeAttached();
+  await target.goto(`${ready.uiOrigin}/acceso`);await target.getByLabel(/Correo electrónico o usuario/i).fill(who.username);await target.locator('input[name="password"][autocomplete="current-password"]').fill(who.password);await target.getByRole('button',{name:/Iniciar sesión/i}).click();await expect(target.locator('.sidebar')).toBeAttached();
  }
  async function capture(label:string,target=page){
   const bounds=await target.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,outside:[...document.querySelectorAll('main *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1;}).slice(0,5).map(e=>e.tagName+'.'+e.className)}));
@@ -170,7 +170,7 @@ test('bandeja con cientos de expedientes: paginación y búsqueda en el servidor
   await page.goto(`${ready.uiOrigin}/acceso`);
   await page.getByLabel(/Correo electrónico o usuario/i).fill(credentials.username);
   await page.locator('input[name="password"][autocomplete="current-password"]').fill(credentials.password);
-  await page.getByRole('button',{name:/Entrar a mi cuenta/i}).click();
+  await page.getByRole('button',{name:/Iniciar sesión/i}).click();
   await expect(page.locator('.sidebar')).toBeAttached();
   const prepNames=['Ana Preparadora','Bruno Preparador','Carla Preparadora'];
   const branchNames=['Norte','Principal'];

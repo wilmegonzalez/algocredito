@@ -16,7 +16,7 @@ async function login(page: Page, project: string) {
   await page.goto(`${ready.uiOrigin}/acceso`);
   await page.getByLabel(/Correo electrónico o usuario/i).fill(account.username);
   await page.locator('input[name="password"][autocomplete="current-password"]').fill(account.password);
-  await page.getByRole('button', { name: /Entrar a mi cuenta/i }).click();
+  await page.getByRole('button', { name: /Iniciar sesión/i }).click();
   await page.waitForURL(/\/inicio/);
 }
 test('existing data, persistent resume, optional steps and completion on real auth/API', async ({ page }, info) => {

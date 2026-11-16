@@ -193,3 +193,7 @@
 @media (max-width: 400px) {
   .renewal-facts { grid-template-columns: 1fr; }
 }
+
+.subscription-tabs { margin-bottom: 18px; }
+[hidden] { display: none !important; }
+@media(max-width:520px){ .subscription-tabs { grid-template-columns:1fr; } }

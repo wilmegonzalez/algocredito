@@ -4754,3 +4754,13 @@ cancela renovación y elimina última tarjeta por el simulador, conservando cort
 cobros/altas. Reactivar durante la capacidad auditada está bloqueado. Sin build productivo
 (`BILLING_E2E_DEVELOPMENT=1`), producción o base persistente. Logs:
 `/tmp/algocredito-delete-cancelled-2026-11-16/`. No certifica locks o comportamiento remoto.
+
+
+## Suscripción: pestañas e historial —2026-11-16
+
+Frontend1863/1863, verify y backend sin emisiónPASS; focal194/194. PG de lectura4PASS
+con5000filas, paginación externa incompleta y RLS; arnés `BILLING_HISTORY_ONLY=1` sin build.
+PG Billing101PASS; Chromium actualizado11+legacy44 y WebKit escritorio11PASS. WebKit
+móvil nativoFAIL en navegación lateral previa al módulo, no cuenta como PASS. E2E con
+`BILLING_E2E_DEVELOPMENT=1`, sin producción ni base persistente. No prueba búsqueda global
+externa: q/status/method solo espejo. [Evidencia y omisiones](../frontend/docs/SUBSCRIPTION_TABS_HISTORY_2026-11-16.md).

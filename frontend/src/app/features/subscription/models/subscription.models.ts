@@ -225,6 +225,8 @@ export interface AlgoBackPaymentMirror {
 }
 
 export interface AlgoBackPaymentHistory {
+  scope?: 'CONFIRMED_MIRROR' | 'REMOTE_PAGE';
+  remoteTotal?: number;
   items: AlgoBackPaymentMirror[];
   page: number;
   limit: number;

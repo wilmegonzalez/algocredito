@@ -32,13 +32,28 @@ import { paymentStatusLabel, subscriptionStatusLabel } from '../domain/subscript
   styleUrl: './subscription.page.scss'
 })
 export class SubscriptionPage implements OnInit, OnDestroy {
+  tab: 'plan' | 'methods' | 'history' = 'plan';
+  historyVisited = false;
+  readonly subscriptionTabs = [
+    {id:'plan' as const,label:'Plan y consumo',description:'Plan actual y límites'},
+    {id:'methods' as const,label:'Métodos de pago',description:'Tarjetas de la suscripción'},
+    {id:'history' as const,label:'Historial de pagos',description:'Pagos y comprobantes'}
+  ];
+  selectTab(tab: 'plan' | 'methods' | 'history'): void {
+    this.tab=tab;if(tab==='history')this.historyVisited=true;this.cdr.markForCheck();
+  }
+  tabKeydown(event: KeyboardEvent, index: number): void {
+    const keys=['ArrowRight','ArrowLeft','Home','End'];if(!keys.includes(event.key))return;
+    event.preventDefault();
+    const next=event.key==='Home'?0:event.key==='End'?2:(index+(event.key==='ArrowRight'?1:2))%3;
+    this.selectTab(this.subscriptionTabs[next].id);
+    (event.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLButtonElement>('[role=tab]')[next]?.focus();
+  }
   @ViewChild('plansHeading')
   private plansHeading?: ElementRef<HTMLElement>;
 
   @ViewChild(AlgoBackPaymentMethodsComponent)
   private paymentMethodsComponent?: AlgoBackPaymentMethodsComponent;
-  @ViewChild('paymentDisclosure')
-  private paymentDisclosure?: ElementRef<HTMLDetailsElement>;
 
   private readonly subscriptionApi = inject(SubscriptionApiService);
   private readonly session = inject(SessionService);
@@ -170,6 +185,7 @@ export class SubscriptionPage implements OnInit, OnDestroy {
 
   /** Lleva al usuario a los planes sin cambiar la ruta actual de Angular. */
   scrollToPlans(): void {
+    this.selectTab('plan');
     // Closing the dialog restores its trigger's focus during destruction.
     // Navigate after rendering so that restoration cannot override the target.
     afterNextRender(()=>{
@@ -192,7 +208,8 @@ export class SubscriptionPage implements OnInit, OnDestroy {
 
   async openPaymentMethods(add = false): Promise<void> {
     // A modal inside a closed native details element is hidden by its ancestor.
-    if (this.paymentDisclosure) this.paymentDisclosure.nativeElement.open = true;
+    this.selectTab('methods');
+    this.cdr.detectChanges();
     await this.paymentMethodsComponent?.open();
     if (add && this.paymentMethodsComponent?.state === 'list' && !this.paymentMethodsComponent.error) {
       await this.paymentMethodsComponent.showAddForm();

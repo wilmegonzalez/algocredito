@@ -7,7 +7,7 @@ const work=process.env['BILLING_E2E_WORK'];
 if(!work?.startsWith('/tmp/algocredito-billing-e2e.')||process.env['BILLING_E2E_UPDATED_CONTRACT']!=='1')throw new Error('Use isolated updated-contract harness');
 const ready: {uiOrigin:string;username:string;password:string;tenantId:string}=JSON.parse(readFileSync(resolve(work,'ready.json'),'utf8'));
 type RecordEntry={method:string;path:string;bodyKeys:string[]};
-type State={cards: {id:number;marca:string;ultimos_4:string;predeterminado:boolean;verificado:boolean}[];subscription:{estado:string;plan:string;ciclo:string;proximo_cobro:string}|null;records:RecordEntry[];initialPaid?:boolean;shortSession?:boolean;scheduledCancellation?:boolean;fault?:{path:string;status?:number;code?:string}};
+type State={cards: {id:number;marca:string;ultimos_4:string;predeterminado:boolean;verificado:boolean}[];subscription:{estado:string;plan:string;ciclo:string;proximo_cobro:string}|null;records:RecordEntry[];initialPaid?:boolean;shortSession?:boolean;historyRows?:number;scheduledCancellation?:boolean;fault?:{path:string;status?:number;code?:string}};
 const read=():State=>JSON.parse(readFileSync(resolve(work!,'state.json'),'utf8'));
 const update=(patch:Partial<State>)=>{const path=resolve(work!,'state.json'),tmp=`${path}.updated.tmp`;writeFileSync(tmp,JSON.stringify({...read(),...patch}),{mode:0o600});renameSync(tmp,path);};
 const card={id:31,marca:'visa',ultimos_4:'0747',predeterminado:true,verificado:true};
@@ -16,7 +16,7 @@ test.describe.configure({mode:'serial'});
 test.beforeAll(async({browser})=>{
   context=await browser.newContext({ignoreHTTPSErrors:true});page=await context.newPage();
   await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/i).fill(ready.username);
-  await page.locator('input[name="password"]').fill(ready.password);await page.getByRole('button',{name:/Entrar a mi cuenta/i}).click();await page.waitForURL(/\/inicio/);
+  await page.locator('input[name="password"]').fill(ready.password);await page.getByRole('button',{name:/Iniciar sesión/i}).click();await page.waitForURL(/\/inicio/);
 });
 test.afterAll(async()=>context.close());
 async function billing(){
@@ -32,7 +32,7 @@ async function billing(){
   await expect(page.locator('.plans-grid')).toBeVisible();
 }
 function plan(name:string){return page.locator('.plan-card').filter({has:page.getByRole('heading',{name,exact:true})});}
-async function openCards(){const disclosure=page.locator('.payment-disclosure');if(await disclosure.getAttribute('open')===null)await disclosure.locator(':scope > summary').click();await page.getByRole('button',{name:'Administrar tarjetas',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();}
+async function openCards(){await page.getByRole('tab',{name:'Métodos de pago',exact:true}).click();await page.getByRole('button',{name:'Administrar tarjetas',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();}
 async function closeCards(){await page.getByRole('dialog').getByRole('button',{name:'Cerrar',exact:true}).first().click();await expect(page.getByRole('dialog')).toHaveCount(0);}
 
 test('updated: no card blocks selection and page load creates no card session',async()=>{
@@ -54,6 +54,7 @@ test('updated: active linked card cannot obtain a deletion token, administration
   const viewport=page.viewportSize();
   for(const width of [1280,390]) {
     await page.setViewportSize({width,height:900});
+    await page.getByRole('tab',{name:'Plan y consumo',exact:true}).click();
     await expect(page.getByRole('group',{name:'Cuándo aplicar el cambio',exact:true})).toBeVisible();
     if(directory)await page.locator('.plan-controls').screenshot({path:resolve(directory,`controls-${width}.png`)});
     await openCards();
@@ -62,6 +63,7 @@ test('updated: active linked card cannot obtain a deletion token, administration
     await expect(page.getByRole('dialog').getByRole('button',{name:'Eliminar',exact:true})).toHaveCount(0);
     if(directory)await page.getByRole('dialog').screenshot({path:resolve(directory,`cards-${width}.png`)});
     await closeCards();
+    await page.getByRole('tab',{name:'Historial de pagos',exact:true}).click();
     const history=page.locator('app-algoback-payment-history');
     await expect(history.getByRole('heading',{name:'Historial de pagos',exact:true})).toBeVisible();
     await expect(page.locator('.payment-disclosure app-algoback-payment-history')).toHaveCount(0);
@@ -123,6 +125,7 @@ test('updated: definitive cancellation preserves cards and allows explicit recon
   const response=page.waitForResponse(r=>r.url().endsWith('/billing/plan/cancel')&&r.request().method()==='POST');
   await page.getByRole('alertdialog').getByRole('button',{name:'Solicitar cancelación',exact:true}).click();expect((await response).status()).toBe(200);
   await expect(page.getByText('Tu suscripción fue cancelada.',{exact:true}).first()).toBeVisible();await openCards();await closeCards();
+  await page.getByRole('tab',{name:'Plan y consumo',exact:true}).click();
   await plan('Esencial').getByRole('button',{name:'Elegir plan',exact:true}).click();
   await page.getByRole('alertdialog').getByRole('button',{name:'Confirmar contratación',exact:true}).click();
   await expect(page.getByRole('button',{name:'Cancelar suscripción',exact:true})).toBeVisible();
@@ -143,6 +146,27 @@ test('updated: next-cycle change retains current plan, limits and blocks duplica
   expect(read().records.filter(r=>r.path==='/api/w/suscripciones')).toHaveLength(2);
 });
 
+test('history: lazy tabs, remote pages and scoped server search',async()=>{
+  update({historyRows:1000});await billing();
+  await expect(page.locator('app-algoback-payment-history')).toHaveCount(0);
+  await page.getByRole('tab',{name:'Historial de pagos',exact:true}).click();
+  const history=page.locator('app-algoback-payment-history');
+  await expect(history.locator('.history-row')).toHaveCount(25);
+  await expect(history).toContainText('Página 1 de 40');
+  const next=page.waitForResponse(r=>r.url().includes('/billing/payments?page=2'));
+  await history.getByRole('button',{name:'Ir a la página siguiente',exact:true}).click();
+  const data=await (await next).json();expect(data.items).toHaveLength(25);expect(data.total).toBe(1000);
+  await expect(history).toContainText('Página 2 de 40');
+  await history.getByLabel('Buscar pago',{exact:true}).fill('8800001');
+  await history.getByRole('button',{name:'Buscar',exact:true}).click();
+  await expect(history.locator('.history-row')).toHaveCount(1);
+  await expect(history.getByRole('status')).toContainText('pagos sincronizados');
+  await history.getByRole('button',{name:'Limpiar',exact:true}).click();
+  await expect(history.locator('.history-row')).toHaveCount(25);
+  await page.getByRole('tab',{name:'Historial de pagos',exact:true}).focus();
+  await page.keyboard.press('Home');await expect(page.getByRole('tab',{name:'Plan y consumo',exact:true})).toHaveAttribute('aria-selected','true');
+  update({historyRows:undefined});
+});
 test('updated: expired AlgoCrédito authentication cannot renew a temporary authorization',async()=>{
   await billing();update({shortSession:true});await openCards();
   await expect(page.getByText('La verificación ha expirado',{exact:true})).toBeVisible();

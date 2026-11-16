@@ -22,7 +22,7 @@ test.beforeAll(async()=>{
  await sql('UPDATE organizations SET cash_module_enabled=false WHERE id=$1',[tenant.tenantId]);
 });
 test.afterAll(async()=>{await purgeTenant(tenant.tenantId);});
-async function login(page:Page){await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());await page.emulateMedia({reducedMotion:'reduce'});await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/).fill(tenant.username);await page.locator('input[name=password]').fill(tenant.password);await page.getByRole('button',{name:/Entrar a mi cuenta/}).click();await page.waitForURL(/\/inicio/);}
+async function login(page:Page){await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());await page.emulateMedia({reducedMotion:'reduce'});await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/).fill(tenant.username);await page.locator('input[name=password]').fill(tenant.password);await page.getByRole('button',{name:/Iniciar sesión/}).click();await page.waitForURL(/\/inicio/);}
 async function shot(page:Page,name:string){await page.screenshot({path:resolve(out,`${stage}-${test.info().project.name}-${name}.png`),fullPage:false});}
 async function badgeContrast(badge:Locator){return badge.evaluate(host=>{
  const el=host.querySelector('.status')??host,s=getComputedStyle(el);

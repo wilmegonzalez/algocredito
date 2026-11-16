@@ -6,7 +6,7 @@ test('MFA wrong enrollment code keeps session/cookie and permits correct retry',
   await page.goto('/acceso');
   await page.locator('input[name=identifier]').fill(fixture.username);
   await page.locator('input[name=password]').fill(fixture.password);
-  await page.getByRole('button',{name:'Entrar a mi cuenta'}).click();
+  await page.getByRole('button',{name:'Iniciar sesión'}).click();
   await expect(page).not.toHaveURL(/acceso/);
   await page.goto('/perfil');await page.getByRole('button',{name:'Segundo factor'}).click();
   const card=page.locator('app-profile-mfa-card');
@@ -49,7 +49,7 @@ test('real five minute access expiration refreshes once; expired principal sessi
   await page.goto('/acceso');
   await page.locator('input[name=identifier]').fill(fixture.username);
   await page.locator('input[name=password]').fill(fixture.password);
-  await page.getByRole('button',{name:'Entrar a mi cuenta'}).click();
+  await page.getByRole('button',{name:'Iniciar sesión'}).click();
   const code=(await (await request.get('/__passkey-test/totp')).json()).code;
   await page.locator('input[autocomplete=one-time-code]').fill(code);
   await page.getByRole('button',{name:/Verificar|Confirmar/}).click();

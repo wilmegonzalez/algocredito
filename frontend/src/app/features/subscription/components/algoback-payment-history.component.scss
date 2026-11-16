@@ -1,4 +1,4 @@
-:host { display: block; margin-top: 20px; }
+:host { display: grid; gap:14px; }
 .payment-history { display: grid; gap: 14px; padding: 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-neutral-surface); }
 .billing-heading h2 { margin: 0; font: 700 17px var(--font-display); }
 .billing-heading p, .muted { margin: 4px 0 0; color: var(--text-neutral-muted); font-size: 12.5px; line-height: 1.5; }
@@ -26,3 +26,9 @@
   .history-row td.row-actions .button { width: 100%; }
   .history-detail td { padding: 0 0 12px; border: 0; background: transparent; }
 }
+
+.history-filters {display:grid;grid-template-columns:minmax(180px,2fr) repeat(4,minmax(110px,1fr));gap:12px;align-items:end;}
+.history-filters label {display:grid;gap:6px;font-size:12px;font-weight:600;}
+.filter-actions {display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1;}
+@media(max-width:900px){.history-filters{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:520px){.history-filters{grid-template-columns:minmax(0,1fr);}}

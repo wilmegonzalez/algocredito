@@ -46,9 +46,11 @@ export class SubscriptionApiService extends ApiClient {
     );
   }
 
-  algoBackPayments() {
+  algoBackPayments(input: {page?:number;q?:string;status?:string;method?:string;desde?:string;hasta?:string} = {}) {
+    const params=new URLSearchParams({page:String(input.page??1)});
+    for(const [key,value] of Object.entries(input))if(key!=='page'&&value)params.set(key,String(value));
     return this.http.get<AlgoBackPaymentHistory>(
-      `${this.base}/subscription/billing/payments?page=1`
+      `${this.base}/subscription/billing/payments?${params}`
     );
   }
 

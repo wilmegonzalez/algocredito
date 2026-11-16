@@ -38,7 +38,7 @@ test('Real Chromium + API + PostgreSQL: enroll UV passkey, passwordless login, r
   await page.goto('/acceso');
   await page.locator('input[name=identifier]').fill(fixture.username);
   await page.locator('input[name=password]').fill(fixture.password);
-  await page.getByRole('button',{name:'Entrar a mi cuenta'}).click();
+  await page.getByRole('button',{name:'Iniciar sesión'}).click();
   // Existing TOTP is retained for the password path.
   const code1=(await (await request.get('/__passkey-test/totp')).json()).code;
   await page.locator('input[autocomplete=one-time-code]').fill(code1);

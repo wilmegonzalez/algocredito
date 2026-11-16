@@ -11,7 +11,7 @@ test('numeraciones: navegación, edición, preview sin consumo y persistencia ad
   await page.goto(`${ready.uiOrigin}/acceso`);const account=ready.accounts[info.project.name];
   await page.getByLabel(/Correo electrónico o usuario/i).fill(account.username);
   await page.locator('input[name="password"][autocomplete="current-password"]').fill(account.password);
-  await page.getByRole('button',{name:/Entrar a mi cuenta/i}).click();await page.waitForURL(/\/inicio/);
+  await page.getByRole('button',{name:/Iniciar sesión/i}).click();await page.waitForURL(/\/inicio/);
   await expect(page.locator('.page-heading h1')).toBeVisible();
   const menu=page.getByRole('button',{name:'Abrir menú',exact:true});
   if((page.viewportSize()?.width ?? 1440)<1000) {
