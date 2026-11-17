@@ -1,5 +1,15 @@
 # Estado actual — AlgoCrédito
 
+## Alta de tarjeta: desafío 3DS pendiente — 2026-11-16
+
+Corregida localmente la compatibilidad frontend con `desafio_pendiente/challengeUrl`
+devuelto por continuar después de Method-only. URL validada con origen existente;
+iframe preservado en polling, sin inferir aprobación ni repetir operaciones. RED 2,
+GREEN Suscripción 197/197, frontend 1870/1870+verify, WebKit E2E 12/12 y PG Billing
+101/101. Versión 1.5.8 conservada, sin Billing Core ni proveedor real/deploy. GO local
+de esta corrección, sin certificar el resultado bancario externo.
+[Reproducción, cambios y límites](../frontend/docs/PAYMENT_METHOD_3DS_CHALLENGE_2026-11-16.md).
+
 ## Licenciamiento Enterprise de cuentas — 2026-11-16
 
 **GO técnico local del alcance autorizado; no productivo.** Modo de salida completado
@@ -3634,7 +3644,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.8**.
+- Producto / objetivo estable: **1.5.9**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

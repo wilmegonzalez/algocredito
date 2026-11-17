@@ -722,6 +722,19 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     page.close();
   });
 
+  it('abre el desafío recibido después de method-only sin asumir registro ni repetir continuar', async()=>{
+    remote.addPaymentMethod.and.resolveTo({requiresThreeDs:true,sid:'sid_test_123',methodFrameUrl:'https://billing.example.test/pagos-3ds/method-form/sid_test_123'});
+    remote.continueThreeDs.and.resolveTo({state:'desafio_pendiente',challengeFrameUrl:'https://billing.example.test/pagos-3ds/challenge/sid_test_123'});
+    const page=mount().componentInstance;await page.open();
+    page.cardNumber='4111111111111111';page.expiration='12/29';page.cvc='123';page.cardholderName='Persona Prueba';await page.submitCard();
+    await page.onThreeDsFrameLoad();expect(page.state).toBe('challenge');expect(page.frameUrl).not.toBeNull();
+    const frame=page.frameUrl;
+    await page.onThreeDsFrameLoad();expect(page.frameUrl).toBe(frame);
+    expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);
+    expect(api.reconcileAlgoBackBilling).not.toHaveBeenCalled();
+    page.close();
+  });
+
   it('presents Method as compact progress while keeping its iframe mounted and sandboxed', async () => {
     remote.addPaymentMethod.and.resolveTo({ requiresThreeDs: true, sid: 'sid_test_123',
       methodFrameUrl: 'https://billing.example.test/pagos-3ds/method/sid_test_123' });

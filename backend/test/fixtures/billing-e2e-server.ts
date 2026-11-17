@@ -30,7 +30,7 @@ type State = {
   historyRows?: number;
   shortSession?: boolean; failedCharge?: boolean; revokeAfterCheck?: boolean;
   initialPaid?: boolean;
-  methodOnlyResponse?: boolean;
+  methodOnlyResponse?: boolean; challengeOnContinue?: boolean;
   confirmationLagReads?: number; confirmationFailures?: number;
 };
 const read = (): State => JSON.parse(readFileSync(statePath, 'utf8'));
@@ -206,6 +206,9 @@ stub.delete('/pago-externo/metodos-pago/:id', (req, res) => {
   save(state); res.json({ success: true, message: 'Método de pago eliminado' });
 });
 stub.post('/pago-externo/3ds/:sid/continuar', (_req, res) => {
+  if(read().challengeOnContinue && read().threeDs!=='approve') {
+    res.json({success:true,data:{estado:'desafio_pendiente',challengeUrl:`${cardOrigin}/pagos-3ds/challenge/sid_local_0001`}});return;
+  }
   if(read().threeDs==='approve') res.status(201).json({success:true,data:{verificado:true},anulacionOk:true});
   else res.json({success:true});
 });
@@ -215,7 +218,8 @@ stub.get('/pago-externo/3ds/:sid/estado', (_req, res) => {
     const card = { id: 42, marca: 'visa', ultimos_4: '4242', predeterminado: false,verificado:true };
     if (!state.cards.some(method => method.id === 42)) state.cards.push(card);
     save(state); res.json({ success: true, data:{estado: 'aprobada', metodoPago: {...card,verificado:true}} });
-  } else res.json({ success: true, estado: state.threeDs === 'reject' ? 'rechazada' : 'pendiente' });
+  } else if(state.challengeOnContinue) res.json({success:true,data:{estado:'desafio_pendiente',challengeUrl:`${cardOrigin}/pagos-3ds/challenge/sid_local_0001`}});
+  else res.json({ success: true, estado: state.threeDs === 'reject' ? 'rechazada' : 'pendiente' });
 });
 stub.get('/pagos-3ds/:step/:sid', (req, res) => {
   // Presentation-only simulator: script execution is observable, never approval.

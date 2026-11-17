@@ -530,6 +530,15 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
       return;
     }
     if (this.verificationConfirmed) return;
+    if (result.state === 'desafio_pendiente') {
+      const url = result.challengeFrameUrl ?? this.challengeFrameUrl;
+      if (!url) throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
+      this.challengeFrameUrl = url;
+      // Polling must not reload a bank challenge that the user is completing.
+      if (this.threeDsStep !== 'challenge' || this.rawFrameUrl !== url) this.showFrame('challenge', url);
+      this.schedulePoll();
+      return;
+    }
     if (result.verificationConfirmed && result.state === 'pendiente') {
       this.verificationConfirmed = true;
       this.pendingConfirmation();

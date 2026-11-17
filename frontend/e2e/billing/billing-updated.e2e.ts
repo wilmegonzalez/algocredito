@@ -7,7 +7,7 @@ const work=process.env['BILLING_E2E_WORK'];
 if(!work?.startsWith('/tmp/algocredito-billing-e2e.')||process.env['BILLING_E2E_UPDATED_CONTRACT']!=='1')throw new Error('Use isolated updated-contract harness');
 const ready: {uiOrigin:string;username:string;password:string;tenantId:string}=JSON.parse(readFileSync(resolve(work,'ready.json'),'utf8'));
 type RecordEntry={method:string;path:string;bodyKeys:string[]};
-type State={cards: {id:number;marca:string;ultimos_4:string;predeterminado:boolean;verificado:boolean}[];subscription:{estado:string;plan:string;ciclo:string;proximo_cobro:string}|null;records:RecordEntry[];initialPaid?:boolean;shortSession?:boolean;historyRows?:number;scheduledCancellation?:boolean;fault?:{path:string;status?:number;code?:string}};
+type State={cards: {id:number;marca:string;ultimos_4:string;predeterminado:boolean;verificado:boolean}[];subscription:{estado:string;plan:string;ciclo:string;proximo_cobro:string}|null;records:RecordEntry[];initialPaid?:boolean;shortSession?:boolean;historyRows?:number;threeDs?:'approve'|'reject'|'pending';methodOnlyResponse?:boolean;challengeOnContinue?:boolean;scheduledCancellation?:boolean;fault?:{path:string;status?:number;code?:string}};
 const read=():State=>JSON.parse(readFileSync(resolve(work!,'state.json'),'utf8'));
 const update=(patch:Partial<State>)=>{const path=resolve(work!,'state.json'),tmp=`${path}.updated.tmp`;writeFileSync(tmp,JSON.stringify({...read(),...patch}),{mode:0o600});renameSync(tmp,path);};
 const card={id:31,marca:'visa',ultimos_4:'0747',predeterminado:true,verificado:true};
@@ -166,6 +166,29 @@ test('history: lazy tabs, remote pages and scoped server search',async()=>{
   await page.getByRole('tab',{name:'Historial de pagos',exact:true}).focus();
   await page.keyboard.press('Home');await expect(page.getByRole('tab',{name:'Plan y consumo',exact:true})).toHaveAttribute('aria-selected','true');
   update({historyRows:undefined});
+});
+test('updated: method-only opens the pending bank challenge from continue, then confirms the actual card',async()=>{
+  update({cards:[],threeDs:'pending',methodOnlyResponse:true,challengeOnContinue:true});await billing();await openCards();
+  const charges=read().records.filter(r=>r.path.endsWith('/cobrar')).length;
+  const continuations=read().records.filter(r=>r.path.endsWith('/continuar')).length;
+  await page.getByRole('dialog').getByRole('button',{name:'Agregar tarjeta',exact:true}).click();
+  await page.getByLabel('Número de tarjeta',{exact:true}).fill('4111111111111111');
+  await page.getByLabel('Expiración',{exact:true}).fill('12/99');await page.getByLabel('CVC',{exact:true}).fill('123');
+  await page.getByLabel('Nombre del tarjetahabiente',{exact:true}).fill('Persona Prueba');
+  await page.getByRole('button',{name:'Verificar tarjeta',exact:true}).click();
+  const frame=page.locator('iframe.three-ds-challenge');await expect(frame).toBeVisible();
+  await expect(page.frameLocator('iframe.three-ds-challenge').getByText('Desafío bancario simulado',{exact:true})).toBeVisible();
+  expect(read().records.filter(r=>r.path.endsWith('/continuar'))).toHaveLength(continuations+1);
+  await frame.evaluate(el=>el.setAttribute('data-continuity','preserved'));
+  const poll=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/3ds/sid_local_0001/estado'));
+  await poll;await expect(frame).toHaveAttribute('data-continuity','preserved');
+  await expect(page.getByText('Tarjeta registrada correctamente.',{exact:true})).toHaveCount(0);
+  await page.frameLocator('iframe.three-ds-challenge').getByRole('button',{name:'Confirmar con banco simulado',exact:true}).click();
+  update({threeDs:'approve'});await expect(page.getByText('Tarjeta registrada correctamente.',{exact:true})).toBeVisible();
+  await expect(page.locator('.registered-card')).toHaveText('Visa •••• 4242');
+  expect(read().records.filter(r=>r.path.endsWith('/cobrar'))).toHaveLength(charges);
+  expect(read().records.filter(r=>r.path.endsWith('/continuar'))).toHaveLength(continuations+1);
+  await closeCards();update({threeDs:undefined,methodOnlyResponse:false,challengeOnContinue:false});
 });
 test('updated: expired AlgoCrédito authentication cannot renew a temporary authorization',async()=>{
   await billing();update({shortSession:true});await openCards();

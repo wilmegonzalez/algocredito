@@ -3,7 +3,7 @@ import type {
   AlgoBackPaymentMethod, AlgoBackPaymentSession
 } from '../models/subscription.models';
 
-export type ThreeDsState = 'aprobada' | 'rechazada' | 'pendiente';
+export type ThreeDsState = 'aprobada' | 'rechazada' | 'pendiente' | 'desafio_pendiente';
 export type ThreeDsStep = 'method' | 'challenge';
 
 export interface CardInput {
@@ -37,6 +37,7 @@ export interface ThreeDsStatus {
   paymentMethod?: AlgoBackPaymentMethod;
   paymentMethodId?: number;
   verificationConfirmed?: boolean;
+  challengeFrameUrl?: string;
 }
 
 export class AlgoBackPaymentApiError extends Error {
@@ -50,7 +51,7 @@ export class AlgoBackPaymentApiError extends Error {
   }
 }
 
-const ALLOWED_STATES = new Set<ThreeDsState>(['aprobada', 'rechazada', 'pendiente']);
+const ALLOWED_STATES = new Set<ThreeDsState>(['aprobada', 'rechazada', 'pendiente', 'desafio_pendiente']);
 const PROVIDER_ERROR_CODES = new Set([
   'PROPOSITO_INCORRECTO', 'DATOS_INVALIDOS', 'COBRO_EN_CURSO', 'NOT_FOUND',
   'RECURRENTE_DE_OTRAS_EMPRESAS', 'TARJETA_EN_USO'
@@ -114,6 +115,10 @@ export class AlgoBackPaymentApiService {
     const payload = await this.request(
       `/pago-externo/3ds/${encodeURIComponent(validSid(sid))}/estado`, 'GET'
     );
+    return this.readThreeDsStatus(payload);
+  }
+
+  private readThreeDsStatus(payload: unknown): ThreeDsStatus {
     if (!isRecord(payload) || payload['success'] !== true) {
       throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
     }
@@ -125,6 +130,7 @@ export class AlgoBackPaymentApiService {
       throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
     }
     const result: ThreeDsStatus = { state: state as ThreeDsState };
+    if (data['challengeUrl'] !== undefined) result.challengeFrameUrl = this.validFrameUrl(data['challengeUrl']);
     if (data['metodoPago'] !== undefined) {
       try { result.paymentMethod = readPaymentMethod(data['metodoPago']); }
       catch (error) {
@@ -144,6 +150,10 @@ export class AlgoBackPaymentApiService {
   async continueThreeDs(sid: string): Promise<ThreeDsStatus> {
     const valid = encodeURIComponent(validSid(sid));
     const payload = await this.request(`/pago-externo/3ds/${valid}/continuar`, 'POST', {});
+    // A challenge is the next step, not approval. Its URL is authoritative only
+    // after validating the same trusted provider origin as the initial frames.
+    if (isRecord(payload) && payload['success'] === true && isRecord(payload['data'])
+        && payload['data']['estado'] === 'desafio_pendiente') return this.readThreeDsStatus(payload);
     const verified = isRecord(payload) && payload['success'] === true
       && isRecord(payload['data']) && payload['data']['verificado'] === true;
     try { return await this.threeDsStatus(sid); }

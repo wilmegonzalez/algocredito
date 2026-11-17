@@ -277,3 +277,11 @@ global financiero no se reejecutaron; se ejecutó la regresión pertinente.
   de trial/contrato afectada. Cambios previos y concurrentes se conservan.
 
 No commit, push, tag ni deploy. No cambios en el servidor AlgoBack.
+
+## Compatibilidad 3DS observada — 2026-11-16
+
+Continuar #16 puede devolver `data.estado=desafio_pendiente` y `data.challengeUrl`
+antes de un método registrado. El frontend valida el origen y abre ese desafío;
+polling #15 conserva el iframe y solo aprobación/confirmación de método completa el
+alta. Sin autorización de cobros ni cambios del contrato monetario.
+[Evidencia local y limitaciones](../../../frontend/docs/PAYMENT_METHOD_3DS_CHALLENGE_2026-11-16.md).

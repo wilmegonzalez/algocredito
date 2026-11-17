@@ -251,6 +251,21 @@ describe('AlgoBackPaymentApiService', () => {
       .toEqual(['estado', 'continuar', 'estado']);
   });
 
+  it('abre el desafío devuelto por continuar sin perderlo en una segunda lectura', async () => {
+    service.setSession(session());
+    fetchSpy.and.returnValue(Promise.resolve(response({success:true,data:{estado:'desafio_pendiente',challengeUrl:'https://billing.example.test/pagos-3ds/challenge/sid_test_123'}})));
+    expect(await service.continueThreeDs('sid_test_123')).toEqual(jasmine.objectContaining({state:'desafio_pendiente',challengeFrameUrl:'https://billing.example.test/pagos-3ds/challenge/sid_test_123'}));
+    expect(fetchSpy.calls.count()).toBe(1);
+  });
+
+  it('conserva el desafío en polling y rechaza URLs de otro origen',async()=>{
+    service.setSession(session());
+    fetchSpy.and.returnValue(Promise.resolve(response({success:true,data:{estado:'desafio_pendiente',challengeUrl:'https://billing.example.test/pagos-3ds/challenge/sid_test_123'}})));
+    expect(await service.threeDsStatus('sid_test_123')).toEqual(jasmine.objectContaining({state:'desafio_pendiente',challengeFrameUrl:'https://billing.example.test/pagos-3ds/challenge/sid_test_123'}));
+    fetchSpy.and.returnValue(Promise.resolve(response({success:true,data:{estado:'desafio_pendiente',challengeUrl:'https://evil.example/challenge'}})));
+    await expectAsync(service.continueThreeDs('sid_test_123')).toBeRejectedWith(jasmine.objectContaining({code:'IFRAME_ORIGIN_REJECTED'}));
+  });
+
   it('lee aprobación real bajo data con metadata verificado, después de continuar 201', async () => {
     service.setSession(session());
     fetchSpy.and.callFake((url: string | URL | Request) => String(url).endsWith('/continuar')
