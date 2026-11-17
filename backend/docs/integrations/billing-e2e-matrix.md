@@ -285,3 +285,10 @@ antes de un método registrado. El frontend valida el origen y abre ese desafío
 polling #15 conserva el iframe y solo aprobación/confirmación de método completa el
 alta. Sin autorización de cobros ni cambios del contrato monetario.
 [Evidencia local y limitaciones](../../../frontend/docs/PAYMENT_METHOD_3DS_CHALLENGE_2026-11-16.md).
+
+## Challenge inicial directo — 2026-11-17
+
+Agregar #14 admite la respuesta observada `requiere3DS=true, paso=challenge, sid,
+challengeUrl`, además de Method y el envelope legacy. No se llama #16 para ese paso:
+se muestra la URL de origen validado y se consulta #15 hasta un resultado autoritativo.
+[Evidencia, CSP y límites contractuales](../../../frontend/docs/PAYMENT_METHOD_3DS_DIRECT_CHALLENGE_2026-11-17.md).

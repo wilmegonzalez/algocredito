@@ -525,7 +525,8 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     if ('requiresThreeDs' in result) {
       this.sid = result.sid;
       this.challengeFrameUrl = result.challengeFrameUrl ?? '';
-      this.showFrame('method', result.methodFrameUrl);
+      if (result.step === 'challenge') this.showFrame('challenge', result.challengeFrameUrl);
+      else this.showFrame('method', result.methodFrameUrl);
       this.schedulePoll();
       return;
     }
@@ -548,6 +549,8 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     else if (result.paymentMethodId) this.newMethodId = result.paymentMethodId;
     if (result.state === 'aprobada') { await this.approved(); return; }
     if (result.state === 'rechazada') { this.rejected(); return; }
+    if (result.state === 'expirada') { this.fail(new AlgoBackPaymentApiError('SESSION_EXPIRED'), true); return; }
+    if (result.state === 'cancelada') { this.fail(new AlgoBackPaymentApiError('VERIFICATION_CANCELLED'), true); return; }
     if (result.state === 'pendiente' && !this.frameUrl) {
       this.state = 'processing'; this.clearFrame();
     }
@@ -835,6 +838,7 @@ function paymentErrorMessage(code: string): string {
     ALGOBACK_PAYMENT_SETUP_NOT_ALLOWED: 'No es posible agregar una tarjeta mientras se completa la actualización de tu suscripción.',
     ALGOBACK_CARD_DELETE_REVIEW_REQUIRED: 'No pudimos confirmar que esta tarjeta esté libre de obligaciones. Su eliminación permanece protegida.',
     SESSION_EXPIRED: 'La verificación ha expirado.',
+    VERIFICATION_CANCELLED: 'La verificación fue cancelada. Puedes verificar nuevamente.',
     SESSION_REJECTED: 'AlgoBack rechazó la autorización temporal. Puedes verificar nuevamente.',
     CARD_INVALID: 'Revisa los datos de la tarjeta.',
     METHOD_NOT_FOUND: 'Ese método de pago ya no existe o no pertenece a esta empresa.',

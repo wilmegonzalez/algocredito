@@ -251,6 +251,20 @@ describe('AlgoBackPaymentApiService', () => {
       .toEqual(['estado', 'continuar', 'estado']);
   });
 
+  it('rechaza Challenge directo inseguro, incompleto o con paso desconocido',async()=>{
+    service.setSession(session());
+    for(const patch of [{challengeUrl:'https://evil.example/challenge'},{challengeUrl:'http://billing.example.test/challenge'},{challengeUrl:undefined},{paso:'unknown'}]){
+      fetchSpy.and.returnValue(response({success:true,requiere3DS:true,paso:'challenge',sid:'sid_test_123',challengeUrl:'https://billing.example.test/pagos-3ds/challenge/sid_test_123',...patch}));
+      await expectAsync(service.addPaymentMethod(card)).toBeRejected();
+    }
+  });
+
+  it('acepta Challenge directo sin Method ni iframes legacy',async()=>{
+    service.setSession(session());fetchSpy.and.returnValue(response({success:true,requiere3DS:true,paso:'challenge',sid:'sid_test_123',challengeUrl:'https://billing.example.test/pagos-3ds/challenge/sid_test_123'}));
+    expect(await service.addPaymentMethod(card)).toEqual(jasmine.objectContaining({requiresThreeDs:true,step:'challenge',sid:'sid_test_123',challengeFrameUrl:'https://billing.example.test/pagos-3ds/challenge/sid_test_123'}));
+    expect(fetchSpy.calls.count()).toBe(1);
+  });
+
   it('abre el desafío devuelto por continuar sin perderlo en una segunda lectura', async () => {
     service.setSession(session());
     fetchSpy.and.returnValue(Promise.resolve(response({success:true,data:{estado:'desafio_pendiente',challengeUrl:'https://billing.example.test/pagos-3ds/challenge/sid_test_123'}})));

@@ -1,5 +1,6 @@
 /** Test-only full HTTP topology. No production hooks or invented provider routes. */
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -30,7 +31,7 @@ type State = {
   historyRows?: number;
   shortSession?: boolean; failedCharge?: boolean; revokeAfterCheck?: boolean;
   initialPaid?: boolean;
-  methodOnlyResponse?: boolean; challengeOnContinue?: boolean;
+  initialChallenge?: boolean; threeDsOutcome?: 'cancelada'|'expirada'; methodOnlyResponse?: boolean; challengeOnContinue?: boolean;
   confirmationLagReads?: number; confirmationFailures?: number;
 };
 const read = (): State => JSON.parse(readFileSync(statePath, 'utf8'));
@@ -180,6 +181,7 @@ stub.get('/pago-externo/metodos-pago', (_req, res) => {
 stub.post('/pago-externo/metodos-pago', (_req, res) => {
   const state = read();
   if (state.threeDs) {
+    if(state.initialChallenge) {res.json({success:true,requiere3DS:true,paso:'challenge',sid:'sid_local_0001',challengeUrl:`${cardOrigin}/pagos-3ds/challenge/sid_local_0001`});return;}
     if (state.methodOnlyResponse) {
       res.json({success:true,requiere3DS:true,paso:'method',sid:'sid_local_0001',
         methodFormUrl:`${cardOrigin}/pagos-3ds/method-form/sid_local_0001`}); return;
@@ -214,11 +216,12 @@ stub.post('/pago-externo/3ds/:sid/continuar', (_req, res) => {
 });
 stub.get('/pago-externo/3ds/:sid/estado', (_req, res) => {
   const state = read();
+  if(state.threeDsOutcome){res.json({success:true,data:{estado:state.threeDsOutcome}});return;}
   if (state.threeDs === 'approve') {
     const card = { id: 42, marca: 'visa', ultimos_4: '4242', predeterminado: false,verificado:true };
     if (!state.cards.some(method => method.id === 42)) state.cards.push(card);
     save(state); res.json({ success: true, data:{estado: 'aprobada', metodoPago: {...card,verificado:true}} });
-  } else if(state.challengeOnContinue) res.json({success:true,data:{estado:'desafio_pendiente',challengeUrl:`${cardOrigin}/pagos-3ds/challenge/sid_local_0001`}});
+  } else if(state.threeDs==='pending'&&(state.challengeOnContinue||state.initialChallenge)) res.json({success:true,data:{estado:'desafio_pendiente',challengeUrl:`${cardOrigin}/pagos-3ds/challenge/sid_local_0001`}});
   else res.json({ success: true, estado: state.threeDs === 'reject' ? 'rechazada' : 'pendiente' });
 });
 stub.get('/pagos-3ds/:step/:sid', (req, res) => {
@@ -294,6 +297,11 @@ const api = createApp(), web = express();
 web.use((req, res, next) => req.path.startsWith('/api/') || req.path.startsWith('/internal/') ? api(req, res, next) : next());
 const dist = process.env.BILLING_E2E_FRONTEND_DIR ?? resolve('../frontend/dist/algocredito-frontend');
 if(process.env.BILLING_E2E_FRONTEND_DIR) assert.equal(resolve(dist),resolve(work,'frontend/browser'));
+if(process.env.BILLING_E2E_EDGE_CSP==='1') {
+  const csp=execFileSync(process.env.PYTHON??'python3',['../deployment/tests/lib/render-frontend-csp.py','../deployment/nginx/app.conf.j2',uiOrigin,cardOrigin],{encoding:'utf8'}).trim();
+  assert.ok(csp.includes(`frame-src 'self' ${cardOrigin}`));
+  web.use((_req,res,next)=>{res.setHeader('Content-Security-Policy',csp);next();});
+}
 web.use(express.static(dist));
 web.use((_req, res) => res.sendFile(resolve(dist, 'index.html')));
 ui.on('request', web);

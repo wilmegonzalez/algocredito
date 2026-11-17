@@ -3,7 +3,7 @@ import type {
   AlgoBackPaymentMethod, AlgoBackPaymentSession
 } from '../models/subscription.models';
 
-export type ThreeDsState = 'aprobada' | 'rechazada' | 'pendiente' | 'desafio_pendiente';
+export type ThreeDsState = 'aprobada' | 'rechazada' | 'pendiente' | 'desafio_pendiente' | 'cancelada' | 'expirada';
 export type ThreeDsStep = 'method' | 'challenge';
 
 export interface CardInput {
@@ -21,12 +21,9 @@ export interface CardInput {
   };
 }
 
-export interface ThreeDsFlow {
-  requiresThreeDs: true;
-  sid: string;
-  methodFrameUrl: string;
-  challengeFrameUrl?: string;
-}
+export type ThreeDsFlow =
+  | { requiresThreeDs: true; sid: string; step?: 'method'; methodFrameUrl: string; challengeFrameUrl?: string }
+  | { requiresThreeDs: true; sid: string; step: 'challenge'; challengeFrameUrl: string; methodFrameUrl?: never };
 
 export type AddCardResult =
   | { requiresThreeDs: false; paymentMethod: AlgoBackPaymentMethod }
@@ -51,7 +48,7 @@ export class AlgoBackPaymentApiError extends Error {
   }
 }
 
-const ALLOWED_STATES = new Set<ThreeDsState>(['aprobada', 'rechazada', 'pendiente', 'desafio_pendiente']);
+const ALLOWED_STATES = new Set<ThreeDsState>(['aprobada', 'rechazada', 'pendiente', 'desafio_pendiente', 'cancelada', 'expirada']);
 const PROVIDER_ERROR_CODES = new Set([
   'PROPOSITO_INCORRECTO', 'DATOS_INVALIDOS', 'COBRO_EN_CURSO', 'NOT_FOUND',
   'RECURRENTE_DE_OTRAS_EMPRESAS', 'TARJETA_EN_USO'
@@ -190,6 +187,9 @@ export class AlgoBackPaymentApiService {
       return { requiresThreeDs: true, sid,
         methodFrameUrl: this.validFrameUrl(payload['methodFormUrl']) };
     }
+    if (payload['paso'] === 'challenge') return { requiresThreeDs: true, sid, step: 'challenge',
+      challengeFrameUrl: this.validFrameUrl(payload['challengeUrl']) };
+    if (payload['paso'] !== undefined) throw new AlgoBackPaymentApiError('RESPONSE_INVALID');
     const iframes = payload['iframes'];
     if (!isRecord(iframes) || typeof iframes['method'] !== 'string'
         || typeof iframes['challenge'] !== 'string'

@@ -722,6 +722,25 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     page.close();
   });
 
+  for(const outcome of ['rechazada','cancelada','expirada'] as const)it(`Challenge directo ${outcome} detiene el flujo sin registrar ni cobrar`,fakeAsync(()=>{
+    remote.addPaymentMethod.and.resolveTo({requiresThreeDs:true,step:'challenge',sid:'sid_test_123',challengeFrameUrl:'https://billing.example.test/pagos-3ds/challenge/sid_test_123'});
+    remote.threeDsStatus.and.resolveTo({state:outcome});
+    const page=mount().componentInstance;void page.open();flushMicrotasks();
+    page.cardNumber='4111111111111111';page.expiration='12/29';page.cvc='123';page.cardholderName='Persona Prueba';void page.submitCard();flushMicrotasks();
+    expect(page.state).toBe('challenge');tick(2500);flushMicrotasks();
+    expect(page.state).toBe(outcome==='rechazada'?'rejected':outcome==='expirada'?'expired':'error');
+    expect(page.frameUrl).toBeNull();const reads=remote.threeDsStatus.calls.count();tick(5000);flushMicrotasks();expect(remote.threeDsStatus.calls.count()).toBe(reads);
+    expect(remote.continueThreeDs).not.toHaveBeenCalled();expect(api.reconcileAlgoBackBilling).not.toHaveBeenCalled();page.close();
+  }));
+
+  it('presenta Challenge directo y no ejecuta continuar ni confirma el alta prematuramente',async()=>{
+    remote.addPaymentMethod.and.resolveTo({requiresThreeDs:true,step:'challenge',sid:'sid_test_123',challengeFrameUrl:'https://billing.example.test/pagos-3ds/challenge/sid_test_123'} as any);
+    const fixture=mount();const page=fixture.componentInstance;await page.open();
+    page.cardNumber='4111111111111111';page.expiration='12/29';page.cvc='123';page.cardholderName='Persona Prueba';await page.submitCard();fixture.detectChanges();
+    expect(page.state).toBe('challenge');expect(fixture.nativeElement.querySelector('iframe.three-ds-challenge')).not.toBeNull();
+    expect(remote.continueThreeDs).not.toHaveBeenCalled();expect(api.reconcileAlgoBackBilling).not.toHaveBeenCalled();page.close();
+  });
+
   it('abre el desafío recibido después de method-only sin asumir registro ni repetir continuar', async()=>{
     remote.addPaymentMethod.and.resolveTo({requiresThreeDs:true,sid:'sid_test_123',methodFrameUrl:'https://billing.example.test/pagos-3ds/method-form/sid_test_123'});
     remote.continueThreeDs.and.resolveTo({state:'desafio_pendiente',challengeFrameUrl:'https://billing.example.test/pagos-3ds/challenge/sid_test_123'});

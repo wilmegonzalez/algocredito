@@ -1,5 +1,14 @@
 # Estado actual — AlgoCrédito
 
+## Alta de tarjeta: Challenge directo — 2026-11-17
+
+Corregido `paso=challenge` en la respuesta inicial de agregar tarjeta; antes se exigía
+Method o iframes legacy. Unión por etapa, apertura directa, SID/polling/confirmación
+existentes; sin continuar ni aprobación prematura. Cancelación/expiración cierran el
+transporte y conservan recuperación segura. Frontend 1876/1876+verify; E2E con CSP
+canónica 17/17 WebKit y 17/17 Chrome, y PG Billing 101/101. Sin cambios financieros, versiones,
+producción o deploy. [Evidencia y límites externos](../frontend/docs/PAYMENT_METHOD_3DS_DIRECT_CHALLENGE_2026-11-17.md).
+
 ## Alta de tarjeta: desafío 3DS pendiente — 2026-11-16
 
 Corregida localmente la compatibilidad frontend con `desafio_pendiente/challengeUrl`
@@ -2806,7 +2815,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-11-16**
+**Última actualización: 2026-11-17**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -3644,7 +3653,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.9**.
+- Producto / objetivo estable: **1.5.10**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).
