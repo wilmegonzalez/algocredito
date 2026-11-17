@@ -992,9 +992,15 @@ caso. No se cambia expirada, acceso pagado ni permisos de tarjetas. Una respuest
 #5 rechazada sigue incierta: no se acepta por HTTP200 ni por este recibo ajeno.
 
 El cliente registra responseDiagnostic seguro, no un cuerpo remoto. Iframes
-Method/Challenge tienen instancia por etapa; load de about:blank no completa el
-indicador visual del challenge. Estas señales nunca son aprobación bancaria;
-continuar/polling/confirmación remota conservan su autoridad.
+Method/Challenge tienen instancia por etapa. Desde la corrección 2026-11-17 no se
+lee contentDocument ni contentWindow para distinguir documentos externos: load del
+iframe conectado de la etapa actual solo actualiza la presentación. Una carga
+inicial vacía tampoco otorga aprobación; continuar/polling/confirmación remota
+conservan su autoridad. La CSP de Nginx permite únicamente el ACS reportado
+https://bpd-msc.mycardplace.com en frame-src cuando la autoridad es ALGOBACK;
+no amplía connect-src, scripts ni formularios. Las políticas de documentos
+AlgoBack/banco siguen siendo responsabilidad de sus servidores.
+[Pruebas y límites](../frontend/docs/3DS_ACS_CSP_SAME_ORIGIN_2026-11-17.md).
 
 
 ## Recuperación administrativa SaaS — 2026-10-14

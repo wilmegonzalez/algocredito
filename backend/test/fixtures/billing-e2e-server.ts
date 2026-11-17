@@ -48,6 +48,8 @@ const ui = createServer();
 await new Promise<void>(done => ui.listen(0, '127.0.0.1', done));
 const uiOrigin = `http://127.0.0.1:${(ui.address() as AddressInfo).port}`;
 let cardOrigin = '';
+let acsOrigin = '';
+const bankChallenge = '<p>Desafío bancario simulado</p><button onclick="this.textContent=\'Respuesta enviada al simulador\'">Confirmar con banco simulado</button>';
 const stub = express();
 stub.use((req, res, next) => {
   if (req.get('Origin') === uiOrigin) {
@@ -225,6 +227,7 @@ stub.get('/pago-externo/3ds/:sid/estado', (_req, res) => {
   else res.json({ success: true, estado: state.threeDs === 'reject' ? 'rechazada' : 'pendiente' });
 });
 stub.get('/pagos-3ds/:step/:sid', (req, res) => {
+  if(req.params.step==='challenge' && process.env.BILLING_E2E_ACS==='1'){res.redirect(302,acsOrigin+'/acs');return;}
   // Presentation-only simulator: script execution is observable, never approval.
   const content = req.params.step === 'challenge'
     ? '<p>Desafío bancario simulado</p><button onclick="this.textContent=\'Respuesta enviada al simulador\'">Confirmar con banco simulado</button>'
@@ -232,6 +235,9 @@ stub.get('/pagos-3ds/:step/:sid', (req, res) => {
   res.type('html').send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>3DS local</title>${content}`);
 });
 stub.use((_req, res) => res.status(404).json({ success: false }));
+const acs = createHttpsServer({key:readFileSync(resolve(work,'key.pem')),cert:readFileSync(resolve(work,'cert.pem'))},(_req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end('<!doctype html><title>ACS local</title>'+bankChallenge);});
+await new Promise<void>(done=>acs.listen(0,'127.0.0.1',done));
+acsOrigin=`https://127.0.0.1:${(acs.address() as AddressInfo).port}`;
 const s2s = createServer(stub);
 const cards = createHttpsServer({ key: readFileSync(resolve(work, 'key.pem')),
   cert: readFileSync(resolve(work, 'cert.pem')) }, stub);
@@ -298,14 +304,14 @@ web.use((req, res, next) => req.path.startsWith('/api/') || req.path.startsWith(
 const dist = process.env.BILLING_E2E_FRONTEND_DIR ?? resolve('../frontend/dist/algocredito-frontend');
 if(process.env.BILLING_E2E_FRONTEND_DIR) assert.equal(resolve(dist),resolve(work,'frontend/browser'));
 if(process.env.BILLING_E2E_EDGE_CSP==='1') {
-  const csp=execFileSync(process.env.PYTHON??'python3',['../deployment/tests/lib/render-frontend-csp.py','../deployment/nginx/app.conf.j2',uiOrigin,cardOrigin],{encoding:'utf8'}).trim();
+  const csp=execFileSync(process.env.PYTHON??'python3',['../deployment/tests/lib/render-frontend-csp.py','../deployment/nginx/app.conf.j2',uiOrigin,cardOrigin,...(process.env.BILLING_E2E_ACS==='1'?[acsOrigin]:[])],{encoding:'utf8'}).trim();
   assert.ok(csp.includes(`frame-src 'self' ${cardOrigin}`));
   web.use((_req,res,next)=>{res.setHeader('Content-Security-Policy',csp);next();});
 }
 web.use(express.static(dist));
 web.use((_req, res) => res.sendFile(resolve(dist, 'index.html')));
 ui.on('request', web);
-writeFileSync(resolve(work, 'ready.json'), JSON.stringify({ uiOrigin, cardOrigin, tenantId, username, password }), { mode: 0o600 });
+writeFileSync(resolve(work, 'ready.json'), JSON.stringify({ uiOrigin, cardOrigin, acsOrigin, tenantId, username, password }), { mode: 0o600 });
 writeFileSync(resolve(work, 'database.json'), JSON.stringify({ url: process.env.DATABASE_URL }), { mode: 0o600 });
-process.on('SIGTERM', () => { ui.closeAllConnections(); s2s.closeAllConnections(); cards.closeAllConnections();
+process.on('SIGTERM', () => { acs.closeAllConnections();acs.close();ui.closeAllConnections(); s2s.closeAllConnections(); cards.closeAllConnections();
   ui.close(); s2s.close(); cards.close(); void pool.end().finally(() => process.exit(0)); });

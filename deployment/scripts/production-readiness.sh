@@ -387,6 +387,9 @@ if any(origin in directives.get("script-src", []) for origin in (api_origin, mod
     raise SystemExit(1)
 if "*" in directives.get("connect-src", []) or "*" in directives.get("frame-src", []):
     raise SystemExit(1)
+acs = "https://bpd-msc.mycardplace.com"
+if acs not in directives.get("frame-src", []) or any(acs in directives.get(key, []) for key in ("connect-src", "script-src", "form-action")):
+    raise SystemExit(1)
 if "https://authentication.cardinalcommerce.com" in directives.get("frame-src", []):
     raise SystemExit(1)
 permissions = [line.split(":", 1)[1].strip() for line in headers

@@ -17,4 +17,11 @@ config = Environment(autoescape=False).from_string(Path(sys.argv[1]).read_text(e
     app_effective_tls_certificate_path='/etc/ssl/app.pem', app_effective_tls_private_key_path='/etc/ssl/app.key',
     app_app_root='/opt/algocredito', app_slug='algocredito', app_max_upload_bytes=10485760, app_port=3000)
 policies = [line.split('"', 2)[1] for line in config.splitlines() if 'add_header Content-Security-Policy ' in line]
-print(next(value for value in policies if value.startswith("default-src 'self'")))
+policy = next(value for value in policies if value.startswith("default-src 'self'"))
+if len(sys.argv)>4:
+    from urllib.parse import urlsplit
+    acs=urlsplit(sys.argv[4])
+    assert acs.scheme=='https' and acs.hostname=='127.0.0.1' and not acs.username and not acs.password and acs.path=='' and not acs.query and not acs.fragment
+    # Test-only mapping of the one approved production ACS to a distinct loopback origin.
+    policy=policy.replace('https://bpd-msc.mycardplace.com',sys.argv[4])
+print(policy)

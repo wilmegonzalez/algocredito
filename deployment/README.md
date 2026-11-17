@@ -363,10 +363,19 @@ comodines ni ampliar `script-src`. En producción ambos apuntan a
 permitir en CORS el origen exacto de `DOMAIN`; AlgoCredito no puede configurar
 ese servidor.
 
-El reto 3DS de `/pagos-3ds/challenge/*` lo sirve AlgoBack. Su propio documento
-debe permitir `https://authentication.cardinalcommerce.com` en `frame-src`.
-Este repositorio controla Nginx/CSP de AlgoCrédito, no la CSP del challenge
-remoto; no se añade Cardinal a la CSP del frontend.
+El reto 3DS de `/pagos-3ds/challenge/*` lo sirve AlgoBack. El iframe exterior puede
+navegar desde esa página al ACS bancario. Por la reproducción reportada, la CSP del
+frontend permite también **solo** `https://bpd-msc.mycardplace.com` en `frame-src`
+cuando la autoridad es ALGOBACK. No se añade a `connect-src`, `script-src` ni
+`form-action`, y LOCAL no hereda ese origen. No se utilizan comodines de emisores.
+
+Si AlgoBack crea un iframe bancario hijo, su propio documento HTML debe autorizar
+el ACS en su `frame-src` y, si envía un formulario al banco, en su `form-action`.
+Su `frame-ancestors`/X-Frame-Options también deben permitir la integración autorizada.
+AlgoCrédito no puede reemplazar esas cabeceras remotas. Cardinal, otros emisores y
+orígenes futuros no se añaden por inferencia: requieren evidencia y revisión específica.
+La plantilla corregida debe aplicarse a la configuración Nginx del frontend por el
+operador; publicar únicamente JavaScript no actualiza una CSP instalada anteriormente.
 
 La plantilla Nginx conserva el CSP y los headers también en
 `/runtime-config.json`, cuya ubicación reemplaza los headers heredados por

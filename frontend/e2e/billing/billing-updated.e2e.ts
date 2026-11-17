@@ -5,16 +5,18 @@ import pg from 'pg';
 import {openSidebarLink} from '../navigation';
 const work=process.env['BILLING_E2E_WORK'];
 if(!work?.startsWith('/tmp/algocredito-billing-e2e.')||process.env['BILLING_E2E_UPDATED_CONTRACT']!=='1')throw new Error('Use isolated updated-contract harness');
-const ready: {uiOrigin:string;username:string;password:string;tenantId:string}=JSON.parse(readFileSync(resolve(work,'ready.json'),'utf8'));
+const ready: {uiOrigin:string;acsOrigin:string;username:string;password:string;tenantId:string}=JSON.parse(readFileSync(resolve(work,'ready.json'),'utf8'));
 type RecordEntry={method:string;path:string;bodyKeys:string[]};
 type State={cards: {id:number;marca:string;ultimos_4:string;predeterminado:boolean;verificado:boolean}[];subscription:{estado:string;plan:string;ciclo:string;proximo_cobro:string}|null;records:RecordEntry[];initialPaid?:boolean;shortSession?:boolean;historyRows?:number;threeDs?:'approve'|'reject'|'pending';initialChallenge?:boolean;threeDsOutcome?:'cancelada'|'expirada';methodOnlyResponse?:boolean;challengeOnContinue?:boolean;scheduledCancellation?:boolean;fault?:{path:string;status?:number;code?:string}};
 const read=():State=>JSON.parse(readFileSync(resolve(work!,'state.json'),'utf8'));
 const update=(patch:Partial<State>)=>{const path=resolve(work!,'state.json'),tmp=`${path}.updated.tmp`;writeFileSync(tmp,JSON.stringify({...read(),...patch}),{mode:0o600});renameSync(tmp,path);};
 const card={id:31,marca:'visa',ultimos_4:'0747',predeterminado:true,verificado:true};
 let page:Page,context:BrowserContext;
+const frameSecurityErrors:string[]=[];
 test.describe.configure({mode:'serial'});
 test.beforeAll(async({browser})=>{
   context=await browser.newContext({ignoreHTTPSErrors:true});page=await context.newPage();
+  page.on('pageerror',error=>{if(error.name==='SecurityError'||/Blocked a frame|cross-origin frame/i.test(error.message))frameSecurityErrors.push(error.message);});
   await page.goto(ready.uiOrigin+'/acceso');await page.getByLabel(/Correo electrónico o usuario/i).fill(ready.username);
   await page.locator('input[name="password"]').fill(ready.password);await page.getByRole('button',{name:/Iniciar sesión/i}).click();await page.waitForURL(/\/inicio/);
 });
@@ -178,6 +180,10 @@ test('updated: method-only opens the pending bank challenge from continue, then 
   await page.getByRole('button',{name:'Verificar tarjeta',exact:true}).click();
   const frame=page.locator('iframe.three-ds-challenge');await expect(frame).toBeVisible();
   await expect(page.frameLocator('iframe.three-ds-challenge').getByText('Desafío bancario simulado',{exact:true})).toBeVisible();
+  if(process.env['BILLING_E2E_ACS']==='1') {
+    expect(page.frames().some(frame=>frame.url()===ready.acsOrigin+'/acs')).toBe(true);
+    expect(frameSecurityErrors).toEqual([]);
+  }
   expect(read().records.filter(r=>r.path.endsWith('/continuar'))).toHaveLength(continuations+1);
   await frame.evaluate(el=>el.setAttribute('data-continuity','preserved'));
   const poll=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/3ds/sid_local_0001/estado'));
@@ -200,6 +206,10 @@ for(const outcome of ['approve','reject','cancelada','expirada'] as const)test(`
   const frame=page.locator('iframe.three-ds-challenge');await expect(frame).toBeVisible();
   await expect(frame).toHaveAttribute('sandbox','allow-forms allow-scripts allow-same-origin');
   await expect(page.frameLocator('iframe.three-ds-challenge').getByText('Desafío bancario simulado',{exact:true})).toBeVisible();
+  if(process.env['BILLING_E2E_ACS']==='1') {
+    expect(page.frames().some(frame=>frame.url()===ready.acsOrigin+'/acs')).toBe(true);
+    expect(frameSecurityErrors).toEqual([]);
+  }
   expect(read().records.filter(r=>r.path.endsWith('/continuar'))).toHaveLength(before.filter(r=>r.path.endsWith('/continuar')).length);
   await expect(page.locator('iframe.three-ds-method')).toHaveCount(0);
   if(outcome==='approve'||outcome==='reject')update({threeDs:outcome});else update({threeDsOutcome:outcome});
@@ -224,6 +234,20 @@ test('updated: registration without Challenge still confirms once without 3DS co
   const added=read().records.slice(before);expect(added.filter(r=>r.method==='POST'&&r.path==='/pago-externo/metodos-pago')).toHaveLength(1);
   expect(added.filter(r=>r.path.endsWith('/continuar')||r.path.endsWith('/cobrar'))).toHaveLength(0);
   await expect(page.locator('iframe.three-ds-challenge')).toHaveCount(0);await closeCards();
+});
+test('CSP: parent document blocks an ACS missing from frame-src',async()=>{
+  test.skip(process.env['BILLING_E2E_ACS']!=='1','Requires two-origin ACS simulator');
+  const probe=await context.newPage();
+  try{
+    const response=await probe.request.get(ready.uiOrigin+'/');
+    const csp=response.headers()['content-security-policy'];expect(csp).toContain(ready.acsOrigin);
+    await probe.addInitScript(()=>{(window as Window & {__csp: {document:string;blocked:string;directive:string}[]}).__csp=[];document.addEventListener('securitypolicyviolation',event=>(window as Window & {__csp: {document:string;blocked:string;directive:string}[]}).__csp.push({document:event.documentURI,blocked:event.blockedURI,directive:event.effectiveDirective}));});
+    const url=ready.uiOrigin+'/csp-probe';
+    await probe.route(url,route=>route.fulfill({status:200,contentType:'text/html',headers:{'Content-Security-Policy':csp.replace(' '+ready.acsOrigin,'')},body:'<!doctype html><title>CSP probe</title><body></body>'}));
+    await probe.goto(url);
+    await probe.evaluate(src=>{const frame=document.createElement('iframe');frame.src=src;document.body.appendChild(frame);},ready.acsOrigin+'/acs');
+    await expect.poll(()=>probe.evaluate(()=>(window as Window & {__csp: {document:string;blocked:string;directive:string}[]}).__csp)).toEqual(expect.arrayContaining([expect.objectContaining({document:url,directive:'frame-src',blocked:expect.stringContaining(ready.acsOrigin)})]));
+  }finally{await probe.close();}
 });
 test('updated: expired AlgoCrédito authentication cannot renew a temporary authorization',async()=>{
   await billing();update({shortSession:true});await openCards();

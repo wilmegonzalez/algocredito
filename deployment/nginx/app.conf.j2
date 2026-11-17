@@ -49,7 +49,9 @@ map $upstream_http_content_security_policy $app_api_csp {
 {% set app_frontend_api_origin_csp = app_frontend_api_base_url | lower %}
 {% set app_algoback_origins = [app_algoback_billing_api_base_url | lower, app_algoback_billing_modal_base_url | lower] if (app_subscription_billing_authority | default('LOCAL')) == 'ALGOBACK' else [] %}
 {% set app_csp_connect_origins = ([app_frontend_api_origin_csp] + app_algoback_origins) | reject('equalto', app_frontend_origin_csp) | unique | list %}
-{% set app_csp_frame_origins = app_algoback_origins | reject('equalto', app_frontend_origin_csp) | unique | list %}
+{# Exact ACS observed in the bank Challenge navigation. No wildcard issuer domains. #}
+{% set app_3ds_acs_origins = ['https://bpd-msc.mycardplace.com'] if (app_subscription_billing_authority | default('LOCAL')) == 'ALGOBACK' else [] %}
+{% set app_csp_frame_origins = (app_algoback_origins + app_3ds_acs_origins) | reject('equalto', app_frontend_origin_csp) | unique | list %}
 {% set app_frontend_csp = [
   "default-src 'self'",
   "base-uri 'self'",

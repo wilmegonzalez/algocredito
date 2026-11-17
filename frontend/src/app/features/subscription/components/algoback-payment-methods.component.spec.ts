@@ -713,8 +713,8 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     page.cardNumber = '4111111111111111'; page.expiration = '12/29'; page.cvc = '123';
     page.cardholderName = 'Persona Prueba';
     await page.submitCard();
-    // Karma carga el iframe `method` inmediatamente; ese evento realiza una
-    // sola continuación y deja visible el challenge.
+    // Exercise Method completion explicitly; browser E2E covers native load events.
+    await page.onThreeDsFrameLoad();
     expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);
     expect(page.state).toBe('challenge');
     await Promise.all([page.onThreeDsFrameLoad(), page.onThreeDsFrameLoad()]);
@@ -804,11 +804,10 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     methodFrame.dispatchEvent(new Event('load')); // A late retired Method load cannot dismiss Challenge loading.
     expect(element.querySelector('.challenge-loading')).not.toBeNull();
     expect(remote.continueThreeDs).toHaveBeenCalledTimes(1);
-    const blankDocument = document.implementation.createHTMLDocument('Initial iframe');
-    expect(blankDocument.URL).toBe('about:blank');
-    spyOnProperty(frame, 'contentDocument', 'get').and.returnValue(blankDocument);
-    frame.dispatchEvent(new Event('load')); // WebKit can load its initial empty document first.
-    expect(element.querySelector('.challenge-loading')).not.toBeNull();
+    const documentRead=spyOnProperty(frame,'contentDocument','get').and.throwError('SecurityError: external frame');
+    const windowRead=spyOnProperty(frame,'contentWindow','get').and.throwError('SecurityError: external window');
+    frame.dispatchEvent(new Event('load')); // Presentation only: never inspect the bank document.
+    expect(documentRead).not.toHaveBeenCalled();expect(windowRead).not.toHaveBeenCalled();
     frameLoads.and.stub();
     await loaded(); // Challenge document load only dismisses its loading text.
     expect(element.querySelector('.challenge-loading')).toBeNull();

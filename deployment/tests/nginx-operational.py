@@ -120,6 +120,7 @@ with tempfile.TemporaryDirectory(prefix='algocredito-nginx-') as directory:
                 else:
                     assert "connect-src 'self' https://api-dgii.algoback.com" in csp[0]
                     assert "frame-src 'self' https://api-dgii.algoback.com" in csp[0]
+                    assert "frame-src 'self' https://api-dgii.algoback.com https://bpd-msc.mycardplace.com" in csp[0]
                     assert 'cardinalcommerce' not in csp[0]
 
             for path in ('/', '/nested/spa/route', '/index.html', '/runtime-config.json', '/main-HASH.js', '/missing.js'):

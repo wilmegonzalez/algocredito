@@ -1,5 +1,18 @@
 # Estado actual — AlgoCrédito
 
+## 3DS: ACS y acceso a iframe externo — 2026-11-17
+
+**GO técnico local del alcance corregido.** CSP Nginx ALGOBACK admite el origen ACS
+exacto reportado solo en frame-src; frontend elimina lectura de contentDocument,
+sin cambiar sandbox, polling, sesiones o aprobación. Frontend 1876/1876 y verify;
+E2E con CSP canónica y ACS HTTPS separado 18/18 WebKit y 18/18 Chromium; PostgreSQL
+Billing 101/101, render Nginx y contrato readiness PASS. Incluye negativo CSP del
+padre, navegación real proveedor→ACS y Challenge aprobado/rechazado/cancelado/expirado.
+No se consultaron servidores reales; no se certifica CSP del HTML remoto ni banco
+real. Publicación futura debe incluir frontend y configuración Nginx; no se hizo
+build productivo/deploy ni se alteró Billing Core, versiones, schema o baselines.
+[Evidencia, responsabilidad de AlgoBack y límites](../frontend/docs/3DS_ACS_CSP_SAME_ORIGIN_2026-11-17.md).
+
 ## Alta de tarjeta: Challenge directo — 2026-11-17
 
 Corregido `paso=challenge` en la respuesta inicial de agregar tarjeta; antes se exigía
@@ -3653,7 +3666,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.10**.
+- Producto / objetivo estable: **1.5.11**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

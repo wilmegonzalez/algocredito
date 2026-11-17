@@ -53,6 +53,7 @@ def assert_policy(config, expected_connect_origins, expected_frame_origins):
                             else expected_frame_origins)
         for origin in expected_origins:
             assert values.count(origin) == 1, f"{directive} must allow {origin} once: {values}"
+        assert set(values) == {"'self'", *expected_origins}, f"unexpected origin in {directive}: {values}"
         assert "*" not in values, f"wildcard in {directive}"
         assert len(values) == len(set(values)), f"duplicate origins in {directive}: {values}"
     assert "authentication.cardinalcommerce.com" not in frontend[0]
@@ -75,7 +76,7 @@ production = render(
 assert_policy(
     production,
     ["https://api-dgii.algoback.com"],
-    ["https://api-dgii.algoback.com"],
+    ["https://api-dgii.algoback.com", "https://bpd-msc.mycardplace.com"],
 )
 
 # Orígenes externos distintos también quedan explícitos y sin duplicados.
@@ -92,7 +93,7 @@ assert_policy(
         "https://api.algoback.example.test",
         "https://pagos.algoback.example.test",
     ],
-    ["https://api.algoback.example.test", "https://pagos.algoback.example.test"],
+    ["https://api.algoback.example.test", "https://pagos.algoback.example.test", "https://bpd-msc.mycardplace.com"],
 )
 
 # LOCAL no hereda ni filtra orígenes AlgoBack.
@@ -105,6 +106,7 @@ local = render(
 )
 assert_policy(local, [], [])
 assert "algoback.example.test" not in local
+assert "mycardplace.com" not in local
 
 print("OK: CSP renderizada para ALGOBACK/LOCAL, hosts únicos, runtime-config y Permissions-Policy estricta.")
 PY

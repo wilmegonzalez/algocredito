@@ -212,7 +212,7 @@ for path, expected in [('/', 200), ('/api/health', 200), ('/api/auth/session', 4
     if not path.startswith('/api/'):
         for key in ('connect-src', 'frame-src'):
             directive = next(x.strip() for x in csp.split(';') if x.strip().startswith(key+' '))
-            assert directive.split() == [key, "'self'", 'https://api-dgii.algoback.com'], directive
+            assert directive.split() == [key, "'self'", 'https://api-dgii.algoback.com'] + (['https://bpd-msc.mycardplace.com'] if key=='frame-src' else []), directive
     results[path] = values
 c = http.client.HTTPSConnection(domain, timeout=15, context=ssl.create_default_context())
 c.request('GET', '/api/health', headers={'Origin': 'https://unauthorized.example.test'})
