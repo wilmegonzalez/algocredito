@@ -1,28 +1,28 @@
-<form class="history-filters" (ngSubmit)="applyFilters()" aria-label="Filtros del historial de pagos">
-  <label>Buscar pago<input name="paymentSearch" type="search" maxlength="100" [(ngModel)]="filters.q" placeholder="Referencia, comprobante o método" /></label>
-  <label>Estado<select name="paymentStatus" [(ngModel)]="filters.status"><option value="">Todos</option><option value="completado">Completado</option><option value="pendiente">Pendiente</option><option value="fallido">Fallido</option><option value="anulado">Anulado</option></select></label>
-  <label>Método<input name="paymentMethod" maxlength="40" [(ngModel)]="filters.method" /></label>
-  <label>Desde<input name="paymentFrom" type="date" [(ngModel)]="filters.desde" /></label>
-  <label>Hasta<input name="paymentTo" type="date" [(ngModel)]="filters.hasta" /></label>
-  <div class="filter-actions"><button class="button primary small" type="submit" [disabled]="loading">Buscar</button><button class="button secondary small" type="button" [disabled]="loading" (click)="clearFilters()">Limpiar</button></div>
-</form>
-@if (filterError) { <p role="alert">{{ filterError }}</p> }
-@if (!billing.subscriptionLinked) { <p class="muted">El historial estará disponible cuando exista una suscripción contratada.</p> }
-@if (loading && !history) { <section class="payment-history" role="status"><p class="muted">Cargando historial de pagos…</p></section> }
-@if (error) {
-  <section class="payment-history" role="status">
-    <p class="muted">No pudimos consultar tus pagos en este momento.</p>
-    <button class="button secondary small" type="button" [disabled]="loading" (click)="load()">Volver a intentar</button>
-  </section>
-}
-@if (history; as paymentHistory) {
-  <section class="payment-history" appAccessibleTables aria-labelledby="payment-history-heading">
-    <header class="billing-heading">
-      <div>
-        <h2 id="payment-history-heading">Historial de pagos</h2>
-        <p>Consulta tus pagos y comprobantes.</p>
-      </div>
-    </header>
+<section class="payment-history" appAccessibleTables aria-labelledby="payment-history-heading">
+  <header class="billing-heading">
+    <div>
+      <h2 id="payment-history-heading">Historial de pagos</h2>
+      <p>Consulta tus pagos y comprobantes.</p>
+    </div>
+  </header>
+  <form class="history-filters" (ngSubmit)="applyFilters()" aria-label="Filtros del historial de pagos">
+    <label class="search-field">Buscar pago<input name="paymentSearch" type="search" maxlength="100" [(ngModel)]="filters.q" placeholder="Referencia, comprobante o método" /></label>
+    <label>Estado<select name="paymentStatus" [(ngModel)]="filters.status"><option value="">Todos</option><option value="completado">Completado</option><option value="pendiente">Pendiente</option><option value="fallido">Fallido</option><option value="anulado">Anulado</option></select></label>
+    <label>Método<input name="paymentMethod" maxlength="40" [(ngModel)]="filters.method" /></label>
+    <label>Desde<input name="paymentFrom" type="date" [(ngModel)]="filters.desde" /></label>
+    <label>Hasta<input name="paymentTo" type="date" [(ngModel)]="filters.hasta" /></label>
+    <div class="filter-actions"><button class="button ghost small" type="button" [disabled]="loading" (click)="clearFilters()">Limpiar</button><button class="button secondary small" type="submit" [disabled]="loading" [attr.aria-busy]="loading">Buscar</button></div>
+  </form>
+  @if (filterError) { <p class="filter-error" role="alert">{{ filterError }}</p> }
+  @if (!billing.subscriptionLinked) { <p class="muted">El historial estará disponible cuando exista una suscripción contratada.</p> }
+  @if (loading && !history) { <p class="muted state-note" role="status">Cargando historial de pagos…</p> }
+  @if (error) {
+    <div class="state-note" role="status">
+      <p class="muted">No pudimos consultar tus pagos en este momento.</p>
+      <button class="button secondary small" type="button" [disabled]="loading" (click)="load()">Volver a intentar</button>
+    </div>
+  }
+  @if (history; as paymentHistory) {
     @if (paymentHistory.scope === 'CONFIRMED_MIRROR') {
       <p class="muted" role="status">Búsqueda sobre pagos sincronizados en AlgoCrédito. AlgoBack no ofrece búsqueda global por texto, estado o método.</p>
     }
@@ -49,7 +49,7 @@
                 <td data-label="Estado"><app-status-badge [label]="paymentStatusLabel(payment.status)" [tone]="paymentStatusTone(payment.status)" /></td>
                 <td data-label="Comprobante fiscal" class="encf">{{ payment.encf || '—' }}</td>
                 <td class="row-actions">
-                  <button type="button" class="button ghost small" [attr.aria-expanded]="expandedPaymentId === payment.paymentId"
+                  <button type="button" class="button ghost small detail-toggle" [attr.aria-expanded]="expandedPaymentId === payment.paymentId"
                     [attr.aria-controls]="'payment-detail-' + payment.paymentId" (click)="togglePaymentDetail(payment.paymentId)">
                     {{ expandedPaymentId === payment.paymentId ? 'Ocultar detalle' : 'Ver detalle' }}
                   </button>
@@ -83,6 +83,6 @@
     }
     <app-pagination-bar [page]="page" [totalPages]="totalPages" [total]="paymentHistory.total" [pageSize]="paymentHistory.limit" noun="pagos" (pageChange)="changePage($event)" />
     @if (paymentHistory.stale) { <small class="stale">Mostrando el último historial confirmado.</small> }
-  </section>
-}
+  }
+</section>
 

@@ -7,7 +7,7 @@ import { finalize, firstValueFrom, forkJoin, of, switchMap } from 'rxjs';
 import {
   LucideCheck as Check, LucideCreditCard as CreditCard, LucideCircleGauge as CircleGauge,
   LucideShieldCheck as ShieldCheck, LucideSparkles as Sparkles,
-  LucideLock as Lock
+  LucideLock as Lock, LucideRefreshCw as RefreshCw
 } from '@lucide/angular';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { SessionService } from '../../../core/session.service';
@@ -61,7 +61,7 @@ export class SubscriptionPage implements OnInit, OnDestroy {
   private readonly confirmation = inject(ConfirmationService);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
-  readonly icons = { Check, CreditCard, CircleGauge, ShieldCheck, Sparkles, Lock };
+  readonly icons = { Check, CreditCard, CircleGauge, ShieldCheck, Sparkles, Lock, RefreshCw };
   private recoveryPollTimer:number|null=null;
   private recoveryPollStartedAt:number|null=null;
   private destroyed=false;
@@ -214,6 +214,17 @@ export class SubscriptionPage implements OnInit, OnDestroy {
     if (add && this.paymentMethodsComponent?.state === 'list' && !this.paymentMethodsComponent.error) {
       await this.paymentMethodsComponent.showAddForm();
     }
+  }
+
+  /**
+   * Cerrar el modal descarta la comprobación en vuelo; si la página quedó sin
+   * resultado se repite la lectura canónica. Una cuenta vinculada con el contrato
+   * anterior no recibe sesiones de tarjetas automáticas.
+   */
+  paymentMethodsClosed(availabilityPending: boolean): void {
+    const billing = this.algoBackBilling;
+    if (!availabilityPending || this.paymentMethodAvailability !== 'UNKNOWN' || !billing) return;
+    if (billing.updatedContractEnabled || !billing.subscriptionLinked) this.retryPaymentMethodCheck();
   }
 
   retryPaymentMethodCheck(): void {

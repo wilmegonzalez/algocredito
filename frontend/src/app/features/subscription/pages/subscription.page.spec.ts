@@ -927,6 +927,24 @@ describe('Updated API W subscription selection',()=>{
     expect(busyButtons[1]?.disabled).toBeTrue();
   });
 
+  it('repite la comprobación de tarjeta si se cerró el modal sin resultado', async () => {
+    for (const [billing, availability, pending, expected] of [
+      [{...FACTURACION,updatedContractEnabled:true}, 'UNKNOWN', true, true],
+      [{...FACTURACION,updatedContractEnabled:true}, 'AVAILABLE', true, false],
+      [{...FACTURACION,updatedContractEnabled:true}, 'UNKNOWN', false, false],
+      [{...FACTURACION,subscriptionLinked:true,state:'activa'}, 'UNKNOWN', true, false],
+    ] as const) {
+      TestBed.resetTestingModule();
+      const fixture = montar(suscripcion(), billing as typeof FACTURACION);
+      await fixture.whenStable(); fixture.detectChanges();
+      const page = fixture.componentInstance;
+      const precheck = spyOn(page['paymentMethodsComponent']!, 'precheckActivePaymentMethod').and.resolveTo('AVAILABLE');
+      page.paymentMethodAvailability = availability;
+      page.paymentMethodsClosed(pending);
+      expect(precheck.calls.count()).withContext(`${availability}/${pending}`).toBe(expected ? 1 : 0);
+    }
+  });
+
   it('presenta el historial fuera del desplegable de tarjetas', async () => {
     const fixture = montar(suscripcion(), FACTURACION);
     await fixture.whenStable(); fixture.detectChanges();

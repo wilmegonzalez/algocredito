@@ -1,5 +1,19 @@
 # Estado actual — AlgoCrédito
 
+## Suscripción: refinamiento visual de `/suscripcion` — 2026-11-18
+
+**GO técnico local de presentación.** Jerarquía de botones con clases globales, gestión
+de la suscripción con «Cancelar» en `danger ghost`, plan vigente como estado, pestaña y
+modal de tarjetas compactos. Cada tarjeta tiene un menú contextual; el menú compartido
+admite `[portal]="false"` dentro de diálogos. Historial en una sola superficie. Sin
+cambios de AlgoBack/3DS, polling, idempotencia, autorizaciones, Billing Core, schema ni
+versión. Corregido además: cerrar el modal durante la comprobación #21 dejaba la página
+en «Comprobando» hasta recargar; ahora la página repite la lectura si quedó sin resultado.
+Unitarias 1889/1889 y `verify` PASS. E2E del contrato actualizado: Chromium y WebKit
+móvil 19 PASS / 1 SKIP condicional. La suite legacy falla en T/V igual que HEAD limpio,
+por expectativas 3DS obsoletas. Sin build productivo,
+commit ni deploy. [Decisiones, archivos y evidencia](../frontend/docs/SUBSCRIPTION_UX_REFINEMENT_2026-11-18.md).
+
 ## Registro de tarjeta: finalización tardía 3DS — 2026-11-17
 
 **GO técnico local del cliente; no certificación bancaria productiva.** `procesando`
@@ -2840,7 +2854,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-11-17**
+**Última actualización: 2026-11-18**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -3678,7 +3692,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.12**.
+- Producto / objetivo estable: **1.5.13**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

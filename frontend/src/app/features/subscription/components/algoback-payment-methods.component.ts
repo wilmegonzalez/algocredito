@@ -7,8 +7,8 @@ import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom } from 'rxjs';
 import {
-  LucideCreditCard as CreditCard, LucidePlus as Plus, LucideShieldCheck as ShieldCheck,
-  LucideTrash2 as Trash, LucideX as X
+  LucideCreditCard as CreditCard, LucideLockKeyhole as Lock, LucidePlus as Plus, LucideShieldCheck as ShieldCheck,
+  LucideStar as Star, LucideTrash2 as Trash, LucideX as X
 } from '@lucide/angular';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
@@ -23,6 +23,7 @@ import type {
   PaymentMethodAvailability, PaymentSessionPurpose
 } from '../models/subscription.models';
 import { StatusBadgeComponent, type StatusTone } from '../../../shared/ui/status-badge.component';
+import { RowActionsMenuComponent, type RowAction } from '../../../shared/ui/row-actions-menu.component';
 import { paymentMethodAvailability } from '../domain/payment-method-availability';
 
 type MaskedPaymentMethod = Pick<AlgoBackPaymentMethod,
@@ -37,7 +38,7 @@ const MAX_CONFIRMATION_READS = 3;
 @Component({
   selector: 'app-algoback-payment-methods',
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent, AccessibleDialogDirective, StatusBadgeComponent],
+  imports: [CommonModule, FormsModule, IconComponent, AccessibleDialogDirective, StatusBadgeComponent, RowActionsMenuComponent],
   templateUrl: './algoback-payment-methods.component.html',
   styleUrl: './algoback-payment-methods.component.scss'
 })
@@ -56,12 +57,17 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   @Output() readonly plansRequested = new EventEmitter<void>();
   @Output() readonly paymentMethodAvailabilityChange =
     new EventEmitter<PaymentMethodAvailability>();
+  /** Avisa al cerrar si una comprobación de disponibilidad quedó descartada sin resultado. */
+  @Output() readonly closed = new EventEmitter<{ availabilityPending: boolean }>();
 
-  readonly icons = { CreditCard, Plus, ShieldCheck, Trash, X };
+  readonly icons = { CreditCard, Lock, Plus, ShieldCheck, Star, Trash, X };
   methods: AlgoBackPaymentMethod[] = [];
   private displayedMethods: MaskedPaymentMethod[] = [];
   private hasListedMethods = false;
   private availabilitySequence = 0;
+  private lastAvailability: PaymentMethodAvailability | null = null;
+  private readonly availabilityTracking =
+    this.paymentMethodAvailabilityChange.subscribe(value => { this.lastAvailability = value; });
   private availabilityCheck: Promise<PaymentMethodAvailability> | null = null;
   checkingPaymentMethods = false;
   paymentCheckFailed = false;
@@ -72,6 +78,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   success = '';
   successCardLabel = '';
   threeDsProcessing = false;
+  processingChallengeVisible = false;
   private recoveryAllowed = false;
   deleteBlockedByUse = false;
   blockedDeletionId: number | null = null;
@@ -105,6 +112,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.availabilityTracking.unsubscribe();
     this.cleanupSensitiveState();
   }
 
@@ -174,8 +182,14 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   close(): void {
+    const availabilityPending = this.lastAvailability === 'UNKNOWN';
     this.modalOpen = false;
     this.cleanupSensitiveState();
+    this.closed.emit({ availabilityPending });
+  }
+
+  get compactBankProcessing(): boolean {
+    return this.state === 'challenge' && this.threeDsProcessing && !this.processingChallengeVisible;
   }
 
   get verificationIsConfirmed(): boolean { return this.verificationConfirmed; }
@@ -264,6 +278,34 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
         this.checkingPaymentMethods = false; this.safeDetectChanges();
       }
     }
+  }
+
+  /**
+   * Acciones de cada tarjeta en un menú contextual. Las mismas guardas que
+   * `makeDefault`/`deletePaymentMethod`; el menú solo las presenta. Eliminar
+   * se omite si el backend no lo autoriza y se desactiva con su motivo
+   * cuando AlgoBack informó que la tarjeta sigue en uso.
+   */
+  methodActions(method: AlgoBackPaymentMethod): RowAction[] {
+    const actions: RowAction[] = [];
+    if (!method.isDefault) {
+      const reason = method.isActive === false ? 'La tarjeta está inactiva.'
+        : method.isVerified !== true ? 'La tarjeta aún no está verificada.'
+        : !this.canSetDefault ? 'No disponible en el estado actual.' : undefined;
+      actions.push({ id: 'default', label: 'Marcar predeterminada', icon: this.icons.Star,
+        disabled: this.busy || !!reason, disabledReason: reason });
+    }
+    if (this.canDeleteCard) {
+      const inUse = this.blockedDeletionId === method.id;
+      actions.push({ id: 'delete', label: 'Eliminar', icon: this.icons.Trash, danger: true,
+        disabled: this.busy || inUse, disabledReason: inUse ? 'Esta tarjeta sigue en uso.' : undefined });
+    }
+    return actions;
+  }
+
+  onMethodAction(method: AlgoBackPaymentMethod, action: string): void {
+    if (action === 'default') void this.makeDefault(method);
+    else if (action === 'delete') void this.deletePaymentMethod(method);
   }
 
   methodStatusTone(method: AlgoBackPaymentMethod): StatusTone {
@@ -845,6 +887,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   }
 
   private clearFrame(): void {
+    this.processingChallengeVisible = false;
     this.threeDsProcessing = false;
     this.challengeFrameLoaded = false;
     this.frameUrl = null; this.rawFrameUrl = ''; this.threeDsStep = null;

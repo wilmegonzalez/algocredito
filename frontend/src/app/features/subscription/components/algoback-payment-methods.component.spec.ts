@@ -187,7 +187,15 @@ describe('AlgoBackPaymentMethodsComponent', () => {
       expect(page.error).toBe('');expect(page.modalOpen).toBeTrue();
       expect(fixture.nativeElement.querySelector('iframe')).toBe(frame);
       expect(remote.listPaymentMethods).toHaveBeenCalledTimes(1);
+      expect(page.compactBankProcessing).toBeTrue();
+      expect(frame.getAttribute('aria-hidden')).toBe('true');
+      expect(frame.getAttribute('tabindex')).toBe('-1');
+      expect(fixture.nativeElement.textContent).toContain('Confirmando con tu banco');
     }
+    const reveal=Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(button=>button.textContent?.includes('Ver ventana del banco'))!;
+    reveal.click();fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('iframe')).toBe(frame);
+    expect(frame.getAttribute('aria-hidden')).toBeNull();
     tick(2500);flushMicrotasks();fixture.detectChanges();
     expect(page.modalOpen).toBeFalse();expect(page.state).toBe('approved');
     expect(fixture.nativeElement.textContent).toContain('Tarjeta registrada correctamente.');
@@ -366,6 +374,17 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(states).not.toContain('AVAILABLE');
   }));
 
+  it('al cerrar informa si la comprobación de disponibilidad quedó sin resultado', fakeAsync(() => {
+    const late=new Subject<AlgoBackBillingOverview>();api.billing.and.returnValue(late);
+    const page=mount({...billing,updatedContractEnabled:true,paymentMethodActions:{canList:true,canAdd:true,canDelete:false,canMakeDefault:true}}).componentInstance;
+    const closes:boolean[]=[];page.closed.subscribe(event=>closes.push(event.availabilityPending));
+    void page.open();flushMicrotasks();page.close();
+    late.next({...billing,paymentMethodCheck:{chargeable:true,methodId:31}});late.complete();flushMicrotasks();
+    api.billing.and.returnValue(of({...billing,paymentMethodCheck:{chargeable:true,methodId:31}}));
+    void page.open();flushMicrotasks();page.close();
+    expect(closes).toEqual([true,false]);
+  }));
+
   it('recupera con lectura fresca, comparte doble clic y no repite operaciones monetarias', fakeAsync(() => {
     const page=mount().componentInstance;void page.open();flushMicrotasks();tick(600000);
     const pending=new Subject<typeof session>();api.paymentSession.and.returnValue(pending);
@@ -532,6 +551,35 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(fixture.componentInstance.subscriptionCardSummary)
       .toBe('No aplica: todavía no hay una suscripción contratada.');
     expect(text).toContain('Eliminar');
+  });
+
+  it('agrupa las acciones de cada tarjeta en un menú contextual dentro del diálogo', async () => {
+    const methods = [
+      { id: 77, brand: 'Visa', last4: '0747', isDefault: true, isVerified: true },
+      { id: 78, brand: 'Visa', last4: '4242', isDefault: false, isVerified: true },
+      { id: 79, brand: 'Visa', last4: '1111', isDefault: false, isVerified: false }
+    ];
+    remote.listPaymentMethods.and.resolveTo(methods);
+    const fixture = mount({ ...billing, subscriptionLinked: false, state: null,
+      paymentMethodActions: { canList: true, canAdd: true, canDelete: true, canMakeDefault: true } });
+    const page = fixture.componentInstance;
+    await page.open();
+    fixture.detectChanges();
+    const rows = Array.from(fixture.nativeElement.querySelectorAll('.method-list li')) as HTMLElement[];
+    expect(rows.length).toBe(3);
+    expect(rows[0].querySelector('.row-menu-trigger')?.getAttribute('aria-label')).toBe('Acciones de Visa terminada en 0747');
+    expect(page.methodActions(methods[0]).map(action => action.id)).toEqual(['delete']);
+    expect(page.methodActions(methods[1]).map(action => action.id)).toEqual(['default', 'delete']);
+    const unverified = page.methodActions(methods[2])[0];
+    expect(unverified.disabled).toBeTrue();
+    expect(unverified.disabledReason).toBe('La tarjeta aún no está verificada.');
+    expect(page.methodActions(methods[1]).find(action => action.id === 'delete')?.danger).toBeTrue();
+    spyOn(page, 'deletePaymentMethod').and.resolveTo();
+    page.onMethodAction(methods[1], 'delete');
+    expect(page.deletePaymentMethod).toHaveBeenCalledOnceWith(methods[1]);
+    (rows[1].querySelector('.row-menu-trigger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.payment-modal .row-menu-list:not([hidden])')).not.toBeNull();
   });
 
   it('conserva el borrado autorizado para contratos terminados', () => {

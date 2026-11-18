@@ -1,12 +1,13 @@
 <section class="algoback-billing" aria-labelledby="payment-methods-heading">
   <header class="billing-heading">
-    <div>
-      <h2 id="payment-methods-heading"><lucide-icon [img]="icons.CreditCard" [size]="18" /> Métodos de pago</h2>
+    <span class="heading-mark" aria-hidden="true"><lucide-icon [img]="icons.CreditCard" [size]="18" /></span>
+    <div class="heading-copy">
+      <h2 id="payment-methods-heading">Métodos de pago</h2>
       <p>Administra las tarjetas registradas para tu suscripción.</p>
     </div>
     @if (canManagePaymentMethods) {
     <button class="button secondary small" type="button" [disabled]="busy || (!canListCards && !canInspectSelectedCard)" (click)="open()">
-      <lucide-icon [img]="icons.CreditCard" [size]="15" /> {{ canListCards ? 'Administrar tarjetas' : 'Consultar tarjeta' }}
+      {{ canListCards ? 'Administrar tarjetas' : 'Consultar tarjeta' }}
     </button>
     }
   </header>
@@ -16,14 +17,14 @@
       @if (successCardLabel) { <span class="registered-card">{{ successCardLabel }}</span> }
     </div>
     @if (state === 'approved' && canContinueToPlans && !billing.subscriptionLinked) {
-      <button type="button" class="button primary" (click)="continueToPlans()">Elegir plan</button>
+      <button type="button" class="button primary small continue-plans" (click)="continueToPlans()">Elegir plan</button>
     }
   }
-  @if (!canListCards && canManagePaymentMethods) { <p class="muted" role="status">{{ cardRestrictionMessage }}</p> }
-  <div class="billing-summary">
-    <div><small>MÉTODOS REGISTRADOS</small><strong>{{ registeredPaymentMethodsSummary }}</strong></div>
-    <div><small>TARJETA DE LA SUSCRIPCIÓN</small><strong>{{ subscriptionCardSummary }}</strong></div>
-  </div>
+  @if (!canListCards && canManagePaymentMethods) { <p class="muted restriction" role="status">{{ cardRestrictionMessage }}</p> }
+  <dl class="billing-summary">
+    <div><dt>MÉTODOS REGISTRADOS</dt><dd>{{ registeredPaymentMethodsSummary }}</dd></div>
+    <div><dt>TARJETA DE LA SUSCRIPCIÓN</dt><dd>{{ subscriptionCardSummary }}</dd></div>
+  </dl>
 
   @if (billing.selectedPaymentMethod; as card) {
     <p class="muted selected-card">Tarjeta consultada: {{ brandLabel(card.brand) }} •••• {{ card.last4 }}.
@@ -34,60 +35,60 @@
 
 @if (modalOpen) {
   <div class="payment-backdrop" role="dialog" aria-modal="true" aria-labelledby="payment-title">
-    <section class="payment-modal" [class.is-progress]="state === 'method' || state === 'processing' || state === 'verified-syncing'" [class.is-outcome]="state === 'approved' || state === 'pending-confirmation' || state === 'rejected' || state === 'expired' || state === 'error' || state === 'auth-required'">
+    <section class="payment-modal" [class.is-bank-processing]="compactBankProcessing" [class.is-progress]="compactBankProcessing || state === 'method' || state === 'processing' || state === 'verified-syncing'" [class.is-outcome]="state === 'approved' || state === 'pending-confirmation' || state === 'rejected' || state === 'expired' || state === 'error' || state === 'auth-required'">
       <header>
         <div>
           <h2 id="payment-title">Métodos de pago</h2>
-          <p class="privacy-note">Los datos de tu tarjeta se envían directamente a AlgoBack, proveedor de pagos. Este formulario no guarda el número completo ni el CVC.</p>
+          <p class="privacy-note"><lucide-icon [img]="icons.Lock" [size]="13" /><span>Los datos de tu tarjeta se envían directamente a AlgoBack, proveedor de pagos. Este formulario no guarda el número completo ni el CVC.</span></p>
         </div>
         <button type="button" class="icon-button" aria-label="Cerrar" data-dialog-close (click)="close()">
-          <lucide-icon [img]="icons.X" [size]="20" />
+          <lucide-icon [img]="icons.X" [size]="18" />
         </button>
       </header>
 
-      <div class="modal-body" [class.is-verifying]="state === 'challenge'" [class.is-outcome]="state === 'approved' || state === 'pending-confirmation' || state === 'rejected' || state === 'expired' || state === 'error' || state === 'auth-required'">
+      <div class="modal-body" [class.is-bank-processing]="compactBankProcessing" [class.is-verifying]="state === 'challenge' && !compactBankProcessing" [class.is-outcome]="state === 'approved' || state === 'pending-confirmation' || state === 'rejected' || state === 'expired' || state === 'error' || state === 'auth-required'">
         @if (error) { <p class="payment-error" role="alert">{{ error }}</p> }
         @if (!canDeleteCard && methods.length && state === 'list') { <p class="muted" role="status">{{ deletionRestrictionMessage }}</p> }
         @if (success) { <p class="payment-success" role="status">{{ success }}</p> }
         @if (deleteBlockedByUse && state === 'list' && !busy) {
-          <button class="button secondary" type="button" (click)="showAddForm()">Agregar otra tarjeta</button>
+          <button class="button secondary small add-another" type="button" (click)="showAddForm()">Agregar otra tarjeta</button>
         }
 
         @if (state === 'list') {
           @if (!canListCards && billing.selectedPaymentMethod; as card) {
-            <div class="billing-summary">
-              <div><small>TARJETA CONSULTADA</small><strong>{{ brandLabel(card.brand) }} •••• {{ card.last4 }}</strong></div>
-              <div><small>VENCIMIENTO INFORMADO</small><strong>{{ card.expiresOn || 'No informado' }}</strong></div>
-            </div>
+            <dl class="billing-summary">
+              <div><dt>TARJETA CONSULTADA</dt><dd>{{ brandLabel(card.brand) }} •••• {{ card.last4 }}</dd></div>
+              <div><dt>VENCIMIENTO INFORMADO</dt><dd>{{ card.expiresOn || 'No informado' }}</dd></div>
+            </dl>
             <p class="muted">{{ card.chargeable ? 'Aptitud para cobro confirmada en la última consulta.' : 'La última consulta no confirmó aptitud para cobro.' }} Verificación no informada.</p>
             <p class="muted">Esta consulta no autoriza cobros ni cambios de tarjeta. {{ cardRestrictionMessage }}</p>
           } @else if (busy) { <p class="muted">Cargando métodos de pago…</p> }
           @else {
             @if (methods.length) {
-              <ul class="method-list">
+              <ul class="method-list" aria-label="Tarjetas registradas">
                 @for (method of methods; track method.id) {
-                  <li [class.is-default]="method.isDefault">
-                    <span class="card-mark"><lucide-icon [img]="icons.CreditCard" [size]="17" /></span>
-                    <span class="method-identity"><strong>{{ brandLabel(method.brand) }} •••• {{ method.last4 }}</strong><app-status-badge [label]="methodStatusLabel(method)" [tone]="methodStatusTone(method)" /></span>
-                    <span class="method-actions">
-                      @if (!method.isDefault) {
-                        <button type="button" class="link" [disabled]="busy || !canSetDefault || method.isActive === false || method.isVerified !== true" (click)="makeDefault(method)">Marcar predeterminada</button>
-                      }
-                      @if (canDeleteCard) {
-                        <button type="button" class="link danger" [disabled]="busy || blockedDeletionId === method.id"
-                          [attr.title]="blockedDeletionId === method.id ? 'Esta tarjeta sigue en uso.' : null"
-                          (click)="deletePaymentMethod(method)">
-                          <lucide-icon [img]="icons.Trash" [size]="14" /> Eliminar
-                        </button>
-                      }
+                  <li [class.is-default]="method.isDefault" [class.is-inactive]="method.isActive === false">
+                    <span class="card-mark" aria-hidden="true"><lucide-icon [img]="icons.CreditCard" [size]="16" /></span>
+                    <span class="method-identity">
+                      <strong>{{ brandLabel(method.brand) }} •••• {{ method.last4 }}</strong>
+                      <app-status-badge [label]="methodStatusLabel(method)" [tone]="methodStatusTone(method)" />
                     </span>
+                    @if (methodActions(method); as actions) {
+                      @if (actions.length) {
+                        <span class="method-actions">
+                          <app-row-actions-menu [actions]="actions" [portal]="false"
+                            [label]="'Acciones de ' + brandLabel(method.brand) + ' terminada en ' + method.last4"
+                            (selected)="onMethodAction(method, $event)" />
+                        </span>
+                      }
+                    }
                   </li>
                 }
               </ul>
             } @else if (!error) {
               <p class="muted">No tienes métodos de pago registrados.</p>
             }
-            <button class="button primary" type="button" [disabled]="busy || !canAddCard" (click)="showAddForm()">
+            <button class="button secondary small add-card" type="button" [disabled]="busy || !canAddCard" (click)="showAddForm()">
               <lucide-icon [img]="icons.Plus" [size]="15" /> Agregar tarjeta
             </button>
           }
@@ -114,14 +115,14 @@
                 [(ngModel)]="cardholderName" [disabled]="busy" />
             </label>
             <p class="muted">Esta tarjeta se usará para las próximas renovaciones.</p>
-            <button class="button primary" type="submit" [disabled]="busy || !validCardForm">
+            <button class="button primary submit-card" type="submit" [disabled]="busy || !validCardForm" [attr.aria-busy]="busy">
               {{ busy ? 'Verificando…' : 'Verificar tarjeta' }}
             </button>
           </form>
         }
 
         @if (state === 'method' || state === 'challenge') {
-          @if (state === 'challenge') {
+          @if (state === 'challenge' && !compactBankProcessing) {
             <div class="three-ds-heading">
               <lucide-icon [img]="icons.ShieldCheck" [size]="20" />
               <span role="status"><strong>{{ threeDsProcessing ? 'El banco está procesando el resultado. Espera la confirmación.' : 'Confirma la operación con tu banco.' }}</strong></span>
@@ -133,24 +134,27 @@
           @if (frameUrl) {
             @for (step of [state]; track step) {
               <iframe [src]="frameUrl" [class.three-ds-method]="state === 'method'" [class.three-ds-challenge]="state === 'challenge'"
-                [attr.aria-hidden]="state === 'method' ? 'true' : null" [attr.tabindex]="state === 'method' ? '-1' : null"
+                [attr.aria-hidden]="state === 'method' || compactBankProcessing ? 'true' : null" [attr.tabindex]="state === 'method' || compactBankProcessing ? '-1' : null"
                 [title]="state === 'method' ? 'Verificación automática de tarjeta' : 'Verificación bancaria 3DS'"
                 sandbox="allow-forms allow-scripts allow-same-origin" (load)="onThreeDsFrameLoad($event)"></iframe>
             }
           }
         }
 
-        @if (state === 'method' || state === 'processing' || state === 'verified-syncing') {
+        @if (compactBankProcessing || state === 'method' || state === 'processing' || state === 'verified-syncing') {
           <div class="verification-progress" role="status">
             <span class="progress-mark" aria-hidden="true"><lucide-icon [img]="icons.ShieldCheck" [size]="24" /></span>
-            <strong>{{ state === 'verified-syncing' ? 'Confirmando registro' : 'Estamos verificando tu tarjeta...' }}</strong>
-            <p>{{ state === 'verified-syncing' ? 'Tarjeta verificada. Actualizando métodos de pago...' : 'Esto puede tardar unos segundos.' }}</p>
+            <strong>{{ compactBankProcessing ? 'Confirmando con tu banco' : state === 'verified-syncing' ? 'Confirmando registro' : 'Estamos verificando tu tarjeta...' }}</strong>
+            <p>{{ compactBankProcessing ? 'Estamos esperando la respuesta final. Tu tarjeta aparecerá aquí cuando se confirme el registro.' : state === 'verified-syncing' ? 'Tarjeta verificada. Actualizando métodos de pago...' : 'Esto puede tardar unos segundos.' }}</p>
             <span class="progress-line" aria-hidden="true"></span>
+            @if (compactBankProcessing) {
+              <button type="button" class="link" (click)="processingChallengeVisible = true">Ver ventana del banco</button>
+            }
           </div>
         }
         @if (state === 'pending-confirmation') {
           <p role="status">{{ verificationIsConfirmed ? 'La tarjeta fue verificada, pero todavía no pudimos actualizar la información. Puedes consultar tus métodos de pago nuevamente.' : 'No se ha confirmado el resultado. La operación puede seguir procesándose; consulta su estado antes de intentar agregar la tarjeta otra vez.' }}</p>
-          <button class="button secondary" type="button" [disabled]="busy" (click)="refreshConfirmedMethods()">Consultar métodos de pago</button>
+          <button class="button secondary small" type="button" [disabled]="busy" (click)="refreshConfirmedMethods()">Consultar métodos de pago</button>
         }
         @if (state === 'approved') {
           <div class="terminal success" role="status">
@@ -174,14 +178,14 @@
 
       <footer>
         @if (canRecoverVerification) {
-          <button type="button" class="button primary" [disabled]="busy" (click)="recoverVerification()">Verificar nuevamente</button>
+          <button type="button" class="button primary small" [disabled]="busy" (click)="recoverVerification()">Verificar nuevamente</button>
         }
         @if (state === 'approved') {
           @if (canContinueToPlans && !billing.subscriptionLinked) {
-            <button type="button" class="button secondary" (click)="close()">Listo</button>
-            <button type="button" class="button primary" (click)="continueToPlans()">Elegir plan</button>
-          } @else { <button type="button" class="button primary" (click)="close()">Listo</button> }
-        } @else { <button type="button" class="button secondary" (click)="close()">Cerrar</button> }
+            <button type="button" class="button secondary small" (click)="close()">Listo</button>
+            <button type="button" class="button primary small" (click)="continueToPlans()">Elegir plan</button>
+          } @else { <button type="button" class="button primary small" (click)="close()">Listo</button> }
+        } @else { <button type="button" class="button secondary small" (click)="close()">Cerrar</button> }
       </footer>
     </section>
   </div>

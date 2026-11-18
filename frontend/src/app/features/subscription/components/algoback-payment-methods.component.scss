@@ -1,36 +1,65 @@
 :host { display: grid; gap: 14px; }
-/* Administración de tarjetas. */
-.algoback-billing { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 13px; background: var(--bg-neutral-surface); }
-.billing-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; }
-.billing-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0; font: 700 14px var(--font-display); color: var(--text-neutral-strong); }
-.billing-heading p { margin: 3px 0 0; color: var(--text-neutral-muted); font-size: 12px; line-height: 1.45; }
-.billing-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.billing-summary > div { padding: 11px 13px; border: 1px solid var(--border-neutral-subtle, var(--border)); border-radius: 10px; background: var(--bg-neutral-subtle); display: grid; gap: 4px; min-width: 0; }
-.billing-summary small { color: var(--text-neutral-muted); font-size: 10.5px; font-weight: 800; letter-spacing: .06em; }
-.billing-summary strong { font-size: 12.5px; line-height: 1.45; text-transform: none; overflow-wrap: anywhere; color: var(--text-neutral-strong); }
-.selected-card { margin: 0; }
+/*
+ * Administración de tarjetas. Una sola superficie: encabezado con su acción
+ * secundaria, y el resumen como lista de definiciones discreta.
+ */
+.algoback-billing { display: grid; gap: 16px; padding: 18px 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-neutral-surface); }
+.billing-heading { display: flex; align-items: center; gap: 12px 14px; }
+.heading-mark { flex: 0 0 auto; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; color: var(--text-accent-strong); background: var(--bg-accent-subtle); }
+.heading-copy { flex: 1 1 auto; min-width: 0; }
+.billing-heading h2 { margin: 0; font: 700 15px/1.3 var(--font-display); color: var(--text-neutral-strong); }
+.billing-heading p { margin: 2px 0 0; color: var(--text-neutral-muted); font-size: 12.5px; line-height: 1.45; }
+.billing-heading .button { flex: 0 0 auto; }
+.billing-summary { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 11px; overflow: hidden; }
+.billing-summary > div { padding: 12px 14px; display: grid; gap: 4px; min-width: 0; background: var(--bg-neutral-subtle); }
+.billing-summary > div + div { border-left: 1px solid var(--border); }
+.billing-summary dt { color: var(--text-neutral-muted); font-size: 10.5px; font-weight: 800; letter-spacing: .06em; }
+.billing-summary dd { margin: 0; font-size: 13px; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; color: var(--text-neutral-strong); }
+.selected-card, .restriction { margin: 0; }
+.continue-plans { justify-self: start; }
 
-
-.payment-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 18px; background: rgba(8,14,11,.66); }
-.payment-modal { width: min(620px,100%); max-height: 94vh; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 17px; box-shadow: 0 24px 70px rgba(0,0,0,.38); transition: width .22s ease; }
-.payment-modal.is-outcome,.payment-modal.is-progress { width: min(480px,100%); }
-.payment-modal > header { display: flex; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--border); }
-.payment-modal h2 { margin: 0; font-size: 17px; }.payment-modal header p { margin: 4px 0 0; color: var(--muted); font-size: 11.5px; }
-.icon-button { border: 0; background: transparent; color: var(--muted); cursor: pointer; }
-.modal-body { position: relative; min-height: 220px; padding: 20px; display: grid; align-content: start; gap: 14px; transition: min-height .22s ease; }
+.payment-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 18px; background: rgba(8,14,11,.6); }
+.payment-modal { width: min(540px,100%); max-height: 92vh; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 64px rgba(0,0,0,.32); transition: width .22s ease; }
+.payment-modal.is-outcome,.payment-modal.is-progress { width: min(460px,100%); }
+.payment-modal > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 16px 18px 14px 20px; border-bottom: 1px solid var(--border); }
+.payment-modal h2 { margin: 0; font: 700 16px/1.3 var(--font-display); }
+.privacy-note { display: flex; align-items: flex-start; gap: 6px; margin: 5px 0 0; color: var(--text-neutral-muted); font-size: 11.5px; line-height: 1.45; }
+.privacy-note lucide-icon { flex: 0 0 auto; margin-top: 2px; color: var(--text-accent-strong); }
+.icon-button { flex: 0 0 auto; width: 36px; height: 36px; margin: -4px -4px 0 0; display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: var(--text-neutral-muted); cursor: pointer; transition: background .15s, color .15s; }
+.icon-button:hover { background: var(--bg-neutral-subtle); color: var(--text-neutral-strong); }
+.icon-button:focus-visible { outline: 2px solid var(--border-accent-strong, var(--text-accent-strong)); outline-offset: 2px; }
+.modal-body { position: relative; min-height: 180px; padding: 18px 20px; display: grid; align-content: start; gap: 12px; transition: min-height .22s ease; }
 .modal-body.is-verifying { min-height: 490px; }
 .modal-body.is-outcome { min-height: 0; }
-.payment-modal footer { display: flex; justify-content: flex-end; gap: 10px; padding: 13px 20px; border-top: 1px solid var(--border); }
-.method-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.method-list li { display: flex; align-items: center; gap: 11px; border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px; }
-.method-list li.is-default { border-color: var(--border-accent-soft); background: var(--bg-accent-surface); }
-.method-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; flex: 1; min-width: 0; }.method-list strong { font-size: 13px; font-variant-numeric: tabular-nums; }.method-list small,.muted { color: var(--text-neutral-muted); font-size: 12px; line-height: 1.45; }
-.method-actions { display: inline-flex; align-items: center; gap: 10px; }
-.card-mark { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: var(--text-accent-strong); background: var(--bg-accent-subtle); }
-.link { border: 0; background: transparent; color: var(--text-accent-strong); font-weight: 700; cursor: pointer; }
-.link.danger { display: inline-flex; align-items: center; gap: 4px; color: var(--text-danger-muted); }
-form { display: grid; gap: 13px; } form label { display: grid; gap: 6px; font-size: 12px; font-weight: 700; }
-form input:not([type=checkbox]) { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: inherit; }
+.payment-modal footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); background: var(--bg-neutral-subtle); }
+
+/*
+ * Cada tarjeta, una fila compacta: marca, identidad con su estado discreto
+ * y un único menú de acciones. Eliminar vive dentro del menú, en rojo
+ * suave, detrás de la confirmación existente.
+ */
+.method-list { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--border); border-radius: 12px; overflow: visible; }
+.method-list li { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 9px 8px 9px 12px; }
+.method-list li + li { border-top: 1px solid var(--border); }
+.method-list li:first-child { border-radius: 11px 11px 0 0; }
+.method-list li:last-child { border-radius: 0 0 11px 11px; }
+.method-list li:only-child { border-radius: 11px; }
+.method-list li.is-default { background: var(--bg-accent-surface); }
+.method-list li.is-inactive .method-identity strong { color: var(--text-neutral-muted); }
+.method-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; flex: 1; min-width: 0; }
+.method-list strong { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.method-list small,.muted { color: var(--text-neutral-muted); font-size: 12px; line-height: 1.45; }
+.muted { margin: 0; }
+.method-actions { display: inline-flex; align-items: center; margin-left: auto; }
+.card-mark { flex: 0 0 auto; width: 38px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: var(--text-accent-strong); background: var(--bg-neutral-surface); border: 1px solid var(--border); }
+.is-default .card-mark { border-color: var(--border-accent-soft); }
+.add-card, .add-another { justify-self: start; }
+.link { min-height: 32px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; color: var(--text-accent-strong); font-weight: 700; cursor: pointer; }
+.link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.link:focus-visible { outline: 2px solid var(--border-accent-strong, var(--text-accent-strong)); outline-offset: 2px; }
+form { display: grid; gap: 12px; } form label { display: grid; gap: 6px; font-size: 12px; font-weight: 700; }
+form input:not([type=checkbox]) { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: inherit; }
+.submit-card { justify-self: end; }
 .card-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }.default-check { display: flex; grid-auto-flow: column; justify-content: start; align-items: center; }
 .three-ds-heading { display: flex; gap: 10px; align-items: flex-start; }.three-ds-heading span { display: grid; gap: 2px; }.three-ds-heading small { color: var(--muted); }
 // Method stays rendered so scripts/forms/load still run. Only the explicitly
@@ -53,7 +82,16 @@ form input:not([type=checkbox]) { width: 100%; min-height: 44px; padding: 0 12px
 .progress-line::after { content: ''; display: block; width: 50%; height: 100%; border-radius: inherit; background: var(--text-accent-strong); animation: card-progress 1.4s ease-in-out infinite alternate; }
 @keyframes card-progress { from { transform: translateX(0); } to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .payment-modal,.modal-body { transition: none; }.progress-line::after { animation: none; } }
-@media (max-width: 760px){.billing-heading{flex-direction:column;align-items:flex-start}}
+@media (max-width: 760px){.billing-heading{flex-wrap:wrap}.billing-heading .button{width:100%}}
 /* En móvil cada pago es una tarjeta compacta con sus etiquetas visibles. */
-@media (max-width: 520px){.payment-backdrop{padding:0}.payment-modal{width:100%;height:100%;max-height:none;border-radius:0}.billing-summary,.card-fields{grid-template-columns:1fr}.history-meta{grid-template-columns:1fr 1fr}}
-@media (max-width: 520px){.payment-modal.is-outcome,.payment-modal.is-progress{width:calc(100% - 24px);height:auto;max-height:94vh;border-radius:17px}.method-list li{flex-wrap:wrap}.method-actions{flex-wrap:wrap}}
+@media (max-width: 520px){.payment-backdrop{padding:0;align-items:end}.payment-modal{width:100%;max-height:96vh;border-radius:16px 16px 0 0}.billing-summary,.card-fields{grid-template-columns:1fr}.billing-summary>div+div{border-left:0;border-top:1px solid var(--border)}.submit-card{justify-self:stretch}.payment-modal footer .button{flex:1 1 auto}}
+@media (max-width: 520px){.payment-modal.is-outcome,.payment-modal.is-progress{width:calc(100% - 24px);height:auto;max-height:94vh;border-radius:17px}.method-identity{flex-direction:column;align-items:flex-start}}
+
+// Keep the bank's document alive while presenting a compact, non-interactive wait.
+// Never remove its node or change its URL during processing.
+.modal-body.is-bank-processing { min-height: 0; grid-template-rows: auto; }
+.is-bank-processing .three-ds-challenge { position: absolute; width: 1px; height: 1px; min-height: 0; border: 0; margin: 0; padding: 0; clip-path: inset(50%); overflow: hidden; pointer-events: none; }
+.is-bank-processing .verification-progress { padding: 18px 8px; }
+.is-bank-processing .verification-progress strong { font-size: 17px; line-height: 1.4; }
+.is-bank-processing .verification-progress p { max-width: 320px; }
+.is-bank-processing .link { min-height: 36px; font-size: 12px; }

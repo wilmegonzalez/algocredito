@@ -44,7 +44,7 @@ export interface RowAction {
   standalone: true,
   imports: [IconComponent],
   template: `
-    <div #anchor class="row-menu">
+    <div #anchor class="row-menu" [class.inline]="!portal">
       <button
         type="button"
         class="row-menu-trigger"
@@ -57,8 +57,8 @@ export interface RowAction {
       </button>
       <div #menu class="row-menu-list" role="menu" [attr.aria-label]="label"
         [hidden]="!open" (keydown)="onMenuKeydown($event)"
-        [style.top.px]="position.top" [style.left.px]="position.left"
-        [style.maxHeight.px]="position.maxHeight">
+        [style.top.px]="portal ? position.top : null" [style.left.px]="portal ? position.left : null"
+        [style.maxHeight.px]="portal ? position.maxHeight : null">
         @for (action of actions; track action.id) {
           <button
             type="button"
@@ -103,6 +103,9 @@ export interface RowAction {
       overflow-y: auto;
     }
     .row-menu-list[hidden] { display: none; }
+    /* Dentro de un diálogo modal la lista no sale al body: queda bajo el
+       mismo aria-modal y la trampa de foco, anclada al botón. */
+    .row-menu.inline .row-menu-list { position: absolute; top: calc(100% + 4px); right: 0; left: auto; width: max-content; min-width: 200px; max-width: min(280px, calc(100vw - 32px)); }
     .row-menu-list button {
       display: flex; align-items: center; gap: .55rem;
       width: 100%; min-height: var(--ui-hit-target, 36px); padding: 8px 12px;
@@ -133,6 +136,12 @@ export class RowActionsMenuComponent implements OnDestroy {
 
   @Input({ required: true }) actions: readonly RowAction[] = [];
   @Input() label = 'Acciones';
+  /**
+   * `false` mantiene la lista junto al botón. Necesario dentro de un diálogo
+   * con aria-modal: fuera de él la lista sería inerte para lectores de
+   * pantalla y escaparía de la trampa de foco del diálogo.
+   */
+  @Input() portal = true;
   @Output() readonly selected = new EventEmitter<string>();
 
   readonly icons = { EllipsisVertical };
@@ -148,6 +157,10 @@ export class RowActionsMenuComponent implements OnDestroy {
     this.coordinator.open(this.menuId, () => this.close());
     this.open = true;
     this.trigger = event.currentTarget as HTMLElement;
+    if (!this.portal) {
+      afterNextRender(() => { if (this.open) this.menu?.nativeElement.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus(); }, { injector: this.injector });
+      return;
+    }
     this.placeNear(this.trigger);
     /*
      * Un `position: fixed` sigue perteneciendo al stacking context de la
@@ -198,6 +211,7 @@ export class RowActionsMenuComponent implements OnDestroy {
   @HostListener('window:scroll')
   @HostListener('window:resize')
   closeOnViewportChange(): void {
+    if (!this.portal) return;
     this.close();
   }
 
@@ -229,6 +243,8 @@ export class RowActionsMenuComponent implements OnDestroy {
   onMenuKeydown(event: KeyboardEvent): void {
     const items = Array.from(this.menu?.nativeElement.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
     if (event.key === 'Tab') { this.close(true); return; }
+    // Dentro de un diálogo, Escape cierra solo el menú, no el diálogo.
+    if (event.key === 'Escape' && this.open) { event.stopPropagation(); this.close(true); return; }
     if (!items.length || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const current = items.indexOf(this.document.activeElement as HTMLButtonElement);

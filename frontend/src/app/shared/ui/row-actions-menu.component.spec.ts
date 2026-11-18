@@ -43,4 +43,26 @@ describe('RowActionsMenuComponent', () => {
     expect(first.componentInstance.open).toBeFalse();
     expect(second.componentInstance.open).toBeTrue();
   });
+
+  it('sin portal queda dentro de su ancla y Escape no llega al diálogo contenedor', () => {
+    TestBed.configureTestingModule({ imports: [RowActionsMenuComponent] });
+    const fixture = TestBed.createComponent(RowActionsMenuComponent);
+    fixture.componentRef.setInput('actions', [{ id: 'delete', label: 'Eliminar', danger: true }]);
+    fixture.componentRef.setInput('portal', false);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const parentKeys: string[] = [];
+    host.parentElement?.addEventListener('keydown', event => parentKeys.push(event.key));
+    (host.querySelector('.row-menu-trigger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const menu = host.querySelector('.row-menu-list') as HTMLElement;
+    expect(menu).not.toBeNull();
+    expect(getComputedStyle(menu).position).toBe('absolute');
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.open).toBeFalse();
+    expect(parentKeys).toEqual([]);
+    window.dispatchEvent(new Event('scroll'));
+    expect(host.querySelector('.row-menu-list')).toBe(menu);
+  });
 });

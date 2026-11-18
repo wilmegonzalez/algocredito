@@ -21,6 +21,14 @@ test.beforeAll(async({browser})=>{
   await page.locator('input[name="password"]').fill(ready.password);await page.getByRole('button',{name:/Iniciar sesión/i}).click();await page.waitForURL(/\/inicio/);
 });
 test.afterAll(async()=>context.close());
+// Las acciones de cada tarjeta viven en su menú contextual.
+async function cardMenuAction(name: string, which: 'first'|'last' = 'last') {
+  const dialog=page.getByRole('dialog');
+  const triggers=dialog.getByRole('button',{name:/^Acciones de /});
+  await (which==='last'?triggers.last():triggers.first()).click();
+  await dialog.getByRole('menuitem',{name,exact:true}).click();
+}
+
 async function billing(){
   for(const name of [/^Resumen$/,/^Suscripción$/]){
     const menu=page.getByRole('button',{name:'Abrir menú',exact:true});
@@ -62,7 +70,7 @@ test('updated: active linked card cannot obtain a deletion token, administration
     await openCards();
     const heading=await page.getByRole('dialog').getByRole('heading',{name:'Métodos de pago',exact:true}).boundingBox();
     expect(heading?.y).toBeGreaterThanOrEqual(0);
-    await expect(page.getByRole('dialog').getByRole('button',{name:'Eliminar',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('dialog').locator('.row-menu-list button.danger')).toHaveCount(0);
     if(directory)await page.getByRole('dialog').screenshot({path:resolve(directory,`cards-${width}.png`)});
     await closeCards();
     await page.getByRole('tab',{name:'Historial de pagos',exact:true}).click();
@@ -108,7 +116,7 @@ test('updated: scheduled cancellation enables deleting the last card before paid
   await expect(page.locator('.plan-copy')).toContainText('La cancelación está programada');
   const before=read().records.filter(r=>r.path==='/api/w/suscripciones'||r.path.endsWith('/cobrar'));
   await openCards();
-  await page.getByRole('dialog').getByRole('button',{name:'Eliminar',exact:true}).click();
+  await cardMenuAction('Eliminar');
   const issued=page.waitForResponse(r=>r.url().endsWith('/billing/payment-session')&&r.request().postDataJSON()?.purpose==='eliminar_tarjeta');
   await page.getByRole('alertdialog').getByRole('button',{name:'Eliminar tarjeta',exact:true}).click();
   const expires=Date.parse((await (await issued).json()).expiresAt);
@@ -126,7 +134,9 @@ test('updated: definitive cancellation preserves cards and allows explicit recon
   await page.getByRole('button',{name:'Cancelar suscripción',exact:true}).click();
   const response=page.waitForResponse(r=>r.url().endsWith('/billing/plan/cancel')&&r.request().method()==='POST');
   await page.getByRole('alertdialog').getByRole('button',{name:'Solicitar cancelación',exact:true}).click();expect((await response).status()).toBe(200);
-  await expect(page.getByText('Tu suscripción fue cancelada.',{exact:true}).first()).toBeVisible();await openCards();await closeCards();
+  await expect(page.getByText('Tu suscripción fue cancelada.',{exact:true}).first()).toBeVisible();
+  // Cerrar sin esperar la comprobación #21: la página la repite y no queda en «Comprobando».
+  await openCards();await closeCards();
   await page.getByRole('tab',{name:'Plan y consumo',exact:true}).click();
   await plan('Esencial').getByRole('button',{name:'Elegir plan',exact:true}).click();
   await page.getByRole('alertdialog').getByRole('button',{name:'Confirmar contratación',exact:true}).click();
@@ -251,9 +261,27 @@ test('3DS: OTP completes, processing preserves frame despite persisted card, lat
   await submitChallengeCard();const frame=page.locator('iframe.three-ds-challenge');
   await frame.evaluate(el=>el.setAttribute('data-continuity','processing'));
   await page.frameLocator('iframe.three-ds-challenge').getByRole('button',{name:'Confirmar con banco simulado',exact:true}).click();
-  update({threeDs:'approve',processingReads:3,persistDuringProcessing:true});
-  await expect(page.getByText('El banco está procesando el resultado. Espera la confirmación.',{exact:true})).toBeVisible();
+  update({threeDs:'approve',processingReads:process.env['BILLING_E2E_VISUAL_DIR']?100:3,persistDuringProcessing:true});
+  await expect(page.getByText('Confirmando con tu banco',{exact:true})).toBeVisible();
   expect(read().cards.filter(card=>card.id===42)).toHaveLength(1);
+  const modal=page.locator('.payment-modal');
+  expect((await modal.boundingBox())!.height).toBeLessThan(500);
+  await expect(frame).toHaveAttribute('aria-hidden','true');
+  const directory=process.env['BILLING_E2E_VISUAL_DIR'];
+  if(directory) {
+    const viewport=page.viewportSize();
+    for(const width of [375,1024]) {
+      await page.setViewportSize({width,height:900});
+      for(const theme of ['light','dark']) {
+        await page.evaluate(theme=>document.documentElement.setAttribute('data-theme',theme),theme);
+        await modal.screenshot({path:resolve(directory,`processing-${process.env['BILLING_E2E_BROWSER']}-${width}-${theme}.png`)});
+      }
+    }
+    await page.evaluate(()=>document.documentElement.removeAttribute('data-theme'));
+    if(viewport)await page.setViewportSize(viewport);
+    update({processingReads:3});
+  }
+
   await expect(frame).toHaveAttribute('data-continuity','processing');
   await expect(page.getByText('Tarjeta registrada correctamente.',{exact:true})).toHaveCount(0);
   await expect.poll(()=>read().processingReads).toBe(0);

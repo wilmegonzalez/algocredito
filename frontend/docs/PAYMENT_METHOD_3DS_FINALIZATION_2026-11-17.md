@@ -115,3 +115,28 @@ no identifica el método, la UI queda pendiente y no inventa un éxito ni repite
 el registro. No se corrigieron ni se atribuyó causalidad a las advertencias
 X-Frame-Options/style-src del banco. Una interrupción que cierre el diálogo
 elimina su referencia en memoria; al reabrir se consulta la lista existente.
+
+## Presentación de la espera bancaria — 2026-11-17
+
+Tras confirmar el operador que el registro funciona, se sustituye únicamente la
+presentación de `procesando`: panel compacto con indicador existente, explicación
+breve y «Ver ventana del banco». El iframe permanece montado con idéntico src;
+solo se recorta visualmente y se retira de navegación por teclado/accesibilidad
+mientras no es interactivo. Mostrarlo otra vez conserva su instancia. No se
+cambian polling, TTL, aprobación, APIs, CSP/Nginx ni sandbox. La espera no anuncia
+éxito antes de confirmación. Animación respeta reduced-motion.
+
+Validación nueva: frontend 1885/1885 y verify PASS; Chromium20/20 y WebKit20/20
+PASS, PG Billing101/101 del arnés en bases desechables. Unitarias comprueban
+identidad del iframe, aria-hidden/tabindex y retorno a la ventana bancaria;
+E2E comprueba altura compacta menor de500px y continuidad hasta aprobación.
+Capturas inspeccionadas en375/1024px y temas claro/oscuro:
+`frontend/artifacts/3ds-processing-2026-11-17/processing-webkit-*.png`.
+Logs temporales `/tmp/3ds-wait-unit.log`, `/tmp/3ds-wait-verify.log`,
+`/tmp/3ds-wait-chromium.log`, `/tmp/3ds-wait-webkit.log`.
+
+Las advertencias ALLOW-FROM/style-src reportadas pertenecen a documentos bancarios;
+no se alteran sus cabeceras ni se les atribuye causalidad sin evidencia. La primera
+ejecución visual se detuvo por la guarda que exige directorio temporal; se usó el
+directorio autorizado del arnés y se completó. GO local de presentación; sin build
+productivo, operaciones reales, cambios de versión, commit o despliegue.

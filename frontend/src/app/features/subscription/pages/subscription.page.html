@@ -4,7 +4,7 @@
       description="Administra tu plan, métodos de pago e historial." />
 
     @if (error) {
-      <div class="load-error" role="alert"><span>{{ error }}</span>@if (uiState === 'REMOTE_ERROR') { <button class="button secondary" (click)="load(true)">Reintentar</button> }</div>
+      <div class="load-error" role="alert"><span>{{ error }}</span>@if (uiState === 'REMOTE_ERROR') { <button class="button secondary small" type="button" (click)="load(true)">Reintentar</button> }</div>
     }
 
     @if (uiState === 'LOCAL_DISABLED' || uiState === 'ON_PREMISES_DISABLED') {
@@ -201,20 +201,21 @@
         }
         @if ((billing.subscriptionLinked && canManageSubscription) || billing.canChargeNow || canResumeSubscription || canCancelRenewal) {
           <div class="subscription-actions surface">
-            @if (billing.canChargeNow) {
-              <p class="actions-copy">También puedes pagar ahora. AlgoBack cobrará en DOP el precio del plan más ITBIS 18%.</p>
-            }
+            <div class="actions-copy">
+              <strong>Gestión de la suscripción</strong>
+              <p>{{ billing.canChargeNow ? 'También puedes pagar ahora. AlgoBack cobrará en DOP el precio del plan más ITBIS 18%.' : 'Consulta el estado confirmado por AlgoBack o administra tu renovación.' }}</p>
+            </div>
             <div class="action-row">
-              @if (billing.subscriptionLinked && canManageSubscription) {
-                <button class="button secondary small" type="button" [disabled]="billingBusy"
-                  (click)="refreshBillingState()">Actualizar estado</button>
-              }
               @if (canResumeSubscription) {
                 <button class="button secondary small" type="button" [disabled]="billingBusy"
                   (click)="resumePlan()">Reactivar suscripción</button>
               } @else if (canCancelRenewal) {
-                <button class="button secondary small cancel-renewal" type="button" [disabled]="billingBusy"
+                <button class="button danger ghost small cancel-renewal" type="button" [disabled]="billingBusy"
                   (click)="cancelPlan()">Cancelar suscripción</button>
+              }
+              @if (billing.subscriptionLinked && canManageSubscription) {
+                <button class="button secondary small" type="button" [disabled]="billingBusy" [attr.aria-busy]="billingBusy"
+                  (click)="refreshBillingState()"><lucide-icon [img]="icons.RefreshCw" [size]="14" /> Actualizar estado</button>
               }
               @if (billing.canChargeNow) {
                 <button class="button primary small" type="button" [disabled]="billingBusy" (click)="chargeNow()">
@@ -278,7 +279,7 @@
         <section id="plan-selection-blocked" class="notice info plan-selection-blocked" role="status">
           <p>{{ planSelectionMessage }}</p>
           @if (showPaymentMethodPlanAction) {
-            <button class="button secondary" type="button" [disabled]="billingBusy"
+            <button class="button secondary small" type="button" [disabled]="billingBusy"
               (click)="paymentMethodPlanAction()">{{ paymentMethodPlanActionLabel }}</button>
           }
         </section>
@@ -323,12 +324,14 @@
               <summary>Ver qué incluye</summary>
               <ul>@for (feature of plan.features; track feature){<li><lucide-icon [img]="icons.Check" [size]="14" />{{ feature }}</li>}</ul>
             </details>
-            @if (algoBackBilling) { <button class="button small" type="button"
+            @if (algoBackBilling) { <button class="button small plan-action" type="button"
               [class.primary]="!isCurrentPlanSelection(plan) && plan.code === 'PROFESSIONAL'"
-              [class.secondary]="isCurrentPlanSelection(plan) || plan.code !== 'PROFESSIONAL'"
+              [class.secondary]="!isCurrentPlanSelection(plan) && plan.code !== 'PROFESSIONAL'"
+              [class.is-current]="isCurrentPlanSelection(plan)"
               [disabled]="billingBusy || isCurrentPlanSelection(plan) || !canSelectPaidPlan"
               [attr.aria-describedby]="!canSelectPaidPlan ? 'plan-selection-blocked' : null"
               (click)="changePlan(plan)">
+              @if (isCurrentPlanSelection(plan)) { <lucide-icon [img]="icons.Check" [size]="14" /> }
               {{ isCurrentPlanSelection(plan) ? 'Plan actual' : historicalSubscription ? (canSelectPaidPlan ? 'Elegir plan' : 'Contratación no disponible') : algoBackBilling.subscriptionLinked ? 'Cambiar de plan' : 'Elegir plan' }}
             </button> }
           </article>
@@ -345,6 +348,7 @@
               [canContinueToPlans]="canSelectPaidPlan && !billing.subscriptionLinked"
               (plansRequested)="scrollToPlans()"
               (billingChanged)="refreshBillingOverview()"
+              (closed)="paymentMethodsClosed($event.availabilityPending)"
               (paymentMethodAvailabilityChange)="paymentMethodAvailabilityChanged($event)" />
           </section>
           @if(historyVisited) {

@@ -72,6 +72,14 @@ test.beforeEach(async () => {
   }
 },75000);
 
+// Las acciones de cada tarjeta viven en su menú contextual.
+async function cardMenuAction(name: string, which: 'first'|'last' = 'last') {
+  const dialog=page.getByRole('dialog');
+  const triggers=dialog.getByRole('button',{name:/^Acciones de /});
+  await (which==='last'?triggers.last():triggers.first()).click();
+  await dialog.getByRole('menuitem',{name,exact:true}).click();
+}
+
 async function billing() {
   // Preserve the live rotating/DPoP-bound session; full reloads would create
   // unnecessary auth refreshes and exhaust the unchanged rate limit.
@@ -218,7 +226,7 @@ test('C/D/E: seleccionar entre varias tarjetas actualiza predeterminada en AlgoB
   update({ cards: [{ ...card, predeterminado: false },
     { ...card, id: 32, ultimos_4: '4242', predeterminado: false }] });
   await billing(); await open();
-  await page.getByRole('dialog').getByRole('button', { name: 'Marcar predeterminada', exact: true }).last().click();
+  await cardMenuAction('Marcar predeterminada');
   await expect(page.getByRole('dialog').getByText('Predeterminada', { exact: true })).toBeVisible();
   expect(read().cards.find(method => method.predeterminado)?.id).toBe(32);
   await close();
@@ -251,7 +259,7 @@ test('timeout browser #13: aborta en 15s y se recupera sin asumir éxito', async
 test('Q: borrar una entre varias conserva la otra y confirma la lista remota', async () => {
   update({ cards: [card, { ...card, id: 32, ultimos_4: '4242', predeterminado: false }] });
   await billing(); await open();
-  await page.getByRole('dialog').getByRole('button', { name: 'Eliminar', exact: true }).last().click();
+  await cardMenuAction('Eliminar');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar tarjeta', exact: true }).click();
   await expect(page.getByText('Método de pago eliminado')).toBeVisible();
   await expect(page.getByRole('dialog').getByText('Visa •••• 0747')).toBeVisible();
@@ -262,7 +270,7 @@ test('Q: borrar una entre varias conserva la otra y confirma la lista remota', a
 
 test('R: borrar última tarjeta en trial usa sesión nueva y deja selección bloqueada', async () => {
   update({ cards: [card] }); await billing(); await open();
-  await page.getByRole('dialog').getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await cardMenuAction('Eliminar');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar tarjeta', exact: true }).click();
   await expect(page.getByText('Método de pago eliminado')).toBeVisible();
   expect(read().cards).toEqual([]); await close();
@@ -271,7 +279,7 @@ test('R: borrar última tarjeta en trial usa sesión nueva y deja selección blo
 
 test('S: TARJETA_EN_USO no borra ni inventa éxito', async () => {
   update({ cards: [card], deleteBlocked: 'TARJETA_EN_USO' }); await billing(); await open();
-  await page.getByRole('dialog').getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await cardMenuAction('Eliminar');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar tarjeta', exact: true }).click();
   await expect(page.getByText('Esta tarjeta está vinculada a tu suscripción y no puede eliminarse mientras siga en uso.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Agregar otra tarjeta', exact: true })).toBeVisible();
@@ -600,7 +608,7 @@ for (const estado of ['cancelada', 'suspendida', 'vencida', 'expirada'])
       const dialog=page.getByRole('dialog');
       await expect(dialog.getByText(/Verificación no informada/)).toBeVisible();
       await expect(dialog.getByRole('button',{name:'Agregar tarjeta',exact:true})).toHaveCount(0);
-      await expect(dialog.getByRole('button',{name:'Eliminar',exact:true})).toHaveCount(0);
+      await expect(dialog.locator('.row-menu-list button.danger')).toHaveCount(0);
       await close();
       expect(read().records.filter(item=>item.method==='POST')).toHaveLength(readsBefore);
     }
