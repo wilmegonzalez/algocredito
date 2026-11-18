@@ -7,7 +7,7 @@ const work=process.env['BILLING_E2E_WORK'];
 if(!work?.startsWith('/tmp/algocredito-billing-e2e.')||process.env['BILLING_E2E_UPDATED_CONTRACT']!=='1')throw new Error('Use isolated updated-contract harness');
 const ready: {uiOrigin:string;acsOrigin:string;username:string;password:string;tenantId:string}=JSON.parse(readFileSync(resolve(work,'ready.json'),'utf8'));
 type RecordEntry={method:string;path:string;bodyKeys:string[]};
-type State={cards: {id:number;marca:string;ultimos_4:string;predeterminado:boolean;verificado:boolean}[];subscription:{estado:string;plan:string;ciclo:string;proximo_cobro:string}|null;records:RecordEntry[];initialPaid?:boolean;shortSession?:boolean;historyRows?:number;threeDs?:'approve'|'reject'|'pending';initialChallenge?:boolean;threeDsOutcome?:'cancelada'|'expirada';methodOnlyResponse?:boolean;challengeOnContinue?:boolean;scheduledCancellation?:boolean;fault?:{path:string;status?:number;code?:string}};
+type State={cards: {id:number;marca:string;ultimos_4:string;predeterminado:boolean;verificado:boolean}[];subscription:{estado:string;plan:string;ciclo:string;proximo_cobro:string}|null;records:RecordEntry[];initialPaid?:boolean;shortSession?:boolean;processingReads?:number;persistDuringProcessing?:boolean;cardSessionMs?:number;historyRows?:number;threeDs?:'approve'|'reject'|'pending';initialChallenge?:boolean;threeDsOutcome?:'cancelada'|'expirada';methodOnlyResponse?:boolean;challengeOnContinue?:boolean;scheduledCancellation?:boolean;fault?:{path:string;status?:number;code?:string}};
 const read=():State=>JSON.parse(readFileSync(resolve(work!,'state.json'),'utf8'));
 const update=(patch:Partial<State>)=>{const path=resolve(work!,'state.json'),tmp=`${path}.updated.tmp`;writeFileSync(tmp,JSON.stringify({...read(),...patch}),{mode:0o600});renameSync(tmp,path);};
 const card={id:31,marca:'visa',ultimos_4:'0747',predeterminado:true,verificado:true};
@@ -149,7 +149,8 @@ test('updated: next-cycle change retains current plan, limits and blocks duplica
 });
 
 test('history: lazy tabs, remote pages and scoped server search',async()=>{
-  update({historyRows:1000});await billing();
+  await billing();update({historyRows:1000});
+  expect(read().historyRows).toBe(1000); // Set the fixture after navigation's outstanding reads.
   await expect(page.locator('app-algoback-payment-history')).toHaveCount(0);
   await page.getByRole('tab',{name:'Historial de pagos',exact:true}).click();
   const history=page.locator('app-algoback-payment-history');
@@ -194,7 +195,7 @@ test('updated: method-only opens the pending bank challenge from continue, then 
   await expect(page.locator('.registered-card')).toHaveText('Visa •••• 4242');
   expect(read().records.filter(r=>r.path.endsWith('/cobrar'))).toHaveLength(charges);
   expect(read().records.filter(r=>r.path.endsWith('/continuar'))).toHaveLength(continuations+1);
-  await closeCards();update({threeDs:undefined,methodOnlyResponse:false,challengeOnContinue:false});
+  await expect(page.getByRole('dialog')).toHaveCount(0);update({threeDs:undefined,methodOnlyResponse:false,challengeOnContinue:false});
 });
 for(const outcome of ['approve','reject','cancelada','expirada'] as const)test(`updated: direct Challenge ${outcome} keeps CSP and never runs Method continuation`,async()=>{
   update({cards:[],threeDs:'pending',initialChallenge:true,challengeOnContinue:false,methodOnlyResponse:false,threeDsOutcome:undefined});await billing();await openCards();
@@ -221,7 +222,8 @@ for(const outcome of ['approve','reject','cancelada','expirada'] as const)test(`
   const added=read().records.slice(before.length);
   expect(added.filter(r=>r.method==='POST'&&r.path==='/pago-externo/metodos-pago')).toHaveLength(1);
   expect(added.filter(r=>r.path.endsWith('/cobrar'))).toHaveLength(0);
-  await closeCards();update({initialChallenge:false,threeDs:undefined,threeDsOutcome:undefined});
+  if(outcome==='approve')await expect(page.getByRole('dialog')).toHaveCount(0);else await closeCards();
+  update({initialChallenge:false,threeDs:undefined,threeDsOutcome:undefined});
 });
 test('updated: registration without Challenge still confirms once without 3DS continuation',async()=>{
   update({cards:[],threeDs:undefined,initialChallenge:false,challengeOnContinue:false,methodOnlyResponse:false,threeDsOutcome:undefined});await billing();await openCards();
@@ -234,6 +236,52 @@ test('updated: registration without Challenge still confirms once without 3DS co
   const added=read().records.slice(before);expect(added.filter(r=>r.method==='POST'&&r.path==='/pago-externo/metodos-pago')).toHaveLength(1);
   expect(added.filter(r=>r.path.endsWith('/continuar')||r.path.endsWith('/cobrar'))).toHaveLength(0);
   await expect(page.locator('iframe.three-ds-challenge')).toHaveCount(0);await closeCards();
+});
+async function submitChallengeCard() {
+  await page.getByRole('dialog').getByRole('button',{name:'Agregar tarjeta',exact:true}).click();
+  await page.getByLabel('Número de tarjeta',{exact:true}).fill('4111111111111111');
+  await page.getByLabel('Expiración',{exact:true}).fill('12/99');await page.getByLabel('CVC',{exact:true}).fill('123');
+  await page.getByLabel('Nombre del tarjetahabiente',{exact:true}).fill('Persona Prueba');
+  await page.getByRole('button',{name:'Verificar tarjeta',exact:true}).click();
+  await expect(page.locator('iframe.three-ds-challenge')).toBeVisible();
+}
+test('3DS: OTP completes, processing preserves frame despite persisted card, late approval closes and refreshes',async()=>{
+  update({cards:[],threeDs:'pending',initialChallenge:true,processingReads:0,persistDuringProcessing:false});
+  await billing();await openCards();const before=read().records.length;
+  await submitChallengeCard();const frame=page.locator('iframe.three-ds-challenge');
+  await frame.evaluate(el=>el.setAttribute('data-continuity','processing'));
+  await page.frameLocator('iframe.three-ds-challenge').getByRole('button',{name:'Confirmar con banco simulado',exact:true}).click();
+  update({threeDs:'approve',processingReads:3,persistDuringProcessing:true});
+  await expect(page.getByText('El banco está procesando el resultado. Espera la confirmación.',{exact:true})).toBeVisible();
+  expect(read().cards.filter(card=>card.id===42)).toHaveLength(1);
+  await expect(frame).toHaveAttribute('data-continuity','processing');
+  await expect(page.getByText('Tarjeta registrada correctamente.',{exact:true})).toHaveCount(0);
+  await expect.poll(()=>read().processingReads).toBe(0);
+  await expect(frame).toHaveAttribute('data-continuity','processing');
+  await expect(page.getByText('Tarjeta registrada correctamente.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.locator('.registered-card')).toHaveText('Visa •••• 4242');
+  const records=read().records.slice(before);
+  expect(records.filter(r=>r.method==='POST'&&r.path==='/pago-externo/metodos-pago')).toHaveLength(1);
+  expect(records.filter(r=>r.path.endsWith('/continuar')||r.path.endsWith('/cobrar'))).toHaveLength(0);
+  expect(read().cards.filter(card=>card.id===42)).toHaveLength(1);
+  await page.getByRole('button',{name:'Administrar tarjetas',exact:true}).click();
+  await expect(page.getByRole('dialog').getByText('Visa •••• 4242',{exact:true})).toBeVisible();await closeCards();
+  update({threeDs:undefined,initialChallenge:false,processingReads:0,persistDuringProcessing:false});
+});
+test('3DS: wait expiry is indeterminate and fresh authorized GET recovers without card replay',async()=>{
+  update({cards:[],threeDs:'pending',initialChallenge:true,processingReads:100,cardSessionMs:9000});
+  await billing();await openCards();const before=read().records.length;await submitChallengeCard();
+  await expect(page.getByText(/No se ha confirmado el resultado/)).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveCount(0);
+  await expect(page.getByText('Tarjeta registrada correctamente.',{exact:true})).toHaveCount(0);
+  update({threeDs:'approve',processingReads:0,cardSessionMs:undefined});
+  await page.getByRole('button',{name:'Consultar métodos de pago',exact:true}).click();
+  await expect(page.getByText('Tarjeta registrada correctamente.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const records=read().records.slice(before);
+  expect(records.filter(r=>r.method==='POST'&&r.path==='/pago-externo/metodos-pago')).toHaveLength(1);
+  expect(records.filter(r=>r.path.endsWith('/continuar')||r.path.endsWith('/cobrar'))).toHaveLength(0);
+  update({threeDs:undefined,initialChallenge:false,processingReads:0,cardSessionMs:undefined});
 });
 test('CSP: parent document blocks an ACS missing from frame-src',async()=>{
   test.skip(process.env['BILLING_E2E_ACS']!=='1','Requires two-origin ACS simulator');

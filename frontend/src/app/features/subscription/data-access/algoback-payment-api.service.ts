@@ -3,7 +3,7 @@ import type {
   AlgoBackPaymentMethod, AlgoBackPaymentSession
 } from '../models/subscription.models';
 
-export type ThreeDsState = 'aprobada' | 'rechazada' | 'pendiente' | 'desafio_pendiente' | 'cancelada' | 'expirada';
+export type ThreeDsState = 'aprobada' | 'rechazada' | 'pendiente' | 'procesando' | 'desafio_pendiente' | 'cancelada' | 'expirada';
 export type ThreeDsStep = 'method' | 'challenge';
 
 export interface CardInput {
@@ -48,7 +48,7 @@ export class AlgoBackPaymentApiError extends Error {
   }
 }
 
-const ALLOWED_STATES = new Set<ThreeDsState>(['aprobada', 'rechazada', 'pendiente', 'desafio_pendiente', 'cancelada', 'expirada']);
+const ALLOWED_STATES = new Set<ThreeDsState>(['aprobada', 'rechazada', 'pendiente', 'procesando', 'desafio_pendiente', 'cancelada', 'expirada']);
 const PROVIDER_ERROR_CODES = new Set([
   'PROPOSITO_INCORRECTO', 'DATOS_INVALIDOS', 'COBRO_EN_CURSO', 'NOT_FOUND',
   'RECURRENTE_DE_OTRAS_EMPRESAS', 'TARJETA_EN_USO'

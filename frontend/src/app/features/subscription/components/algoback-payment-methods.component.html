@@ -11,6 +11,14 @@
     }
   </header>
 
+  @if (!modalOpen && success) {
+    <div class="payment-success" role="status"><strong>{{ success }}</strong>
+      @if (successCardLabel) { <span class="registered-card">{{ successCardLabel }}</span> }
+    </div>
+    @if (state === 'approved' && canContinueToPlans && !billing.subscriptionLinked) {
+      <button type="button" class="button primary" (click)="continueToPlans()">Elegir plan</button>
+    }
+  }
   @if (!canListCards && canManagePaymentMethods) { <p class="muted" role="status">{{ cardRestrictionMessage }}</p> }
   <div class="billing-summary">
     <div><small>MÉTODOS REGISTRADOS</small><strong>{{ registeredPaymentMethodsSummary }}</strong></div>
@@ -116,7 +124,7 @@
           @if (state === 'challenge') {
             <div class="three-ds-heading">
               <lucide-icon [img]="icons.ShieldCheck" [size]="20" />
-              <span><strong>Confirma la operación con tu banco.</strong></span>
+              <span role="status"><strong>{{ threeDsProcessing ? 'El banco está procesando el resultado. Espera la confirmación.' : 'Confirma la operación con tu banco.' }}</strong></span>
             </div>
             @if (!challengeFrameLoaded) {
               <p class="challenge-loading" role="status">Cargando la verificación del banco...</p>
@@ -141,7 +149,7 @@
           </div>
         }
         @if (state === 'pending-confirmation') {
-          <p role="status">La tarjeta fue verificada, pero todavía no pudimos actualizar la información. Puedes consultar tus métodos de pago nuevamente.</p>
+          <p role="status">{{ verificationIsConfirmed ? 'La tarjeta fue verificada, pero todavía no pudimos actualizar la información. Puedes consultar tus métodos de pago nuevamente.' : 'No se ha confirmado el resultado. La operación puede seguir procesándose; consulta su estado antes de intentar agregar la tarjeta otra vez.' }}</p>
           <button class="button secondary" type="button" [disabled]="busy" (click)="refreshConfirmedMethods()">Consultar métodos de pago</button>
         }
         @if (state === 'approved') {

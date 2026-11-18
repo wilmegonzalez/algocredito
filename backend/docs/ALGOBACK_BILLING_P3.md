@@ -66,6 +66,14 @@ una predeterminada, AlgoBack asigna la más reciente según el contrato.
 
 ## 3DS
 
+Actualización de finalización 2026-11-17: se reconoce `data.estado=procesando`
+como no terminal. Se conserva iframe/polling en la autorización original;
+vencimiento sin resultado queda indeterminado, recuperable por lectura. El
+registro 3DS se cierra automáticamente solo tras aprobación y método exacto en
+lista autorizada. No cambia el motor de pagos ni `/pagos-3ds/term` remoto.
+[Corrección, RED/GREEN y resultados](../../frontend/docs/PAYMENT_METHOD_3DS_FINALIZATION_2026-11-17.md).
+
+
 La máquina local usa `method`, `challenge`, `processing`, `approved`,
 `rejected`, `expired` y `error`. Solo acepta los estados contractuales de
 AlgoBack, valida que cada iframe use exactamente el origen configurado, evita

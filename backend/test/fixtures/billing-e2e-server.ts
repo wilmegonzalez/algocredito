@@ -32,6 +32,7 @@ type State = {
   shortSession?: boolean; failedCharge?: boolean; revokeAfterCheck?: boolean;
   initialPaid?: boolean;
   initialChallenge?: boolean; threeDsOutcome?: 'cancelada'|'expirada'; methodOnlyResponse?: boolean; challengeOnContinue?: boolean;
+  processingReads?: number; persistDuringProcessing?: boolean; cardSessionMs?: number;
   confirmationLagReads?: number; confirmationFailures?: number;
 };
 const read = (): State => JSON.parse(readFileSync(statePath, 'utf8'));
@@ -111,7 +112,7 @@ stub.post('/api/w/clientes', (_req, res) => res.json({ success: true, data: { te
 stub.post('/api/w/sesiones-pago', (req, res) => {
   const state = read();
   const token = `sp_local_${randomUUID()}`;
-  const expires = Date.now() + (state.shortSession ? 1500 : 600_000);
+  const expires = Date.now() + (state.shortSession ? 1500 : req.body.proposito === 'agregar_tarjeta' ? state.cardSessionMs ?? 600_000 : 600_000);
   sessions.set(token, { purpose: req.body.proposito, expires });
   res.json({ success: true, data: { token, expira_en: new Date(expires).toISOString() } });
 });
@@ -219,6 +220,12 @@ stub.post('/pago-externo/3ds/:sid/continuar', (_req, res) => {
 stub.get('/pago-externo/3ds/:sid/estado', (_req, res) => {
   const state = read();
   if(state.threeDsOutcome){res.json({success:true,data:{estado:state.threeDsOutcome}});return;}
+  if((state.processingReads??0)>0) {
+    state.processingReads!--;
+    if(state.persistDuringProcessing && !state.cards.some(card=>card.id===42))
+      state.cards.push({id:42,marca:'visa',ultimos_4:'4242',predeterminado:true,verificado:true});
+    save(state);res.json({success:true,data:{estado:'procesando'}});return;
+  }
   if (state.threeDs === 'approve') {
     const card = { id: 42, marca: 'visa', ultimos_4: '4242', predeterminado: false,verificado:true };
     if (!state.cards.some(method => method.id === 42)) state.cards.push(card);

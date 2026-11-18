@@ -165,6 +165,81 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     expect(api.paymentSession.calls.count()).toBe(calls);expect(remote.deletePaymentMethod).not.toHaveBeenCalled();
   });
 
+  function startDelayedChallenge() {
+    remote.addPaymentMethod.and.resolveTo({requiresThreeDs:true,step:'challenge',sid:'sid_test_123',
+      challengeFrameUrl:'https://billing.example.test/pagos-3ds/challenge/sid_test_123'});
+    const fixture=mount();const page=fixture.componentInstance;
+    void page.open();flushMicrotasks();void page.showAddForm();flushMicrotasks();
+    page.cardNumber='4111111111111111';page.expiration='12/29';page.cvc='123';page.cardholderName='Persona Prueba';
+    void page.submitCard();flushMicrotasks();fixture.detectChanges();
+    return fixture;
+  }
+
+  it('procesando repetido conserva iframe y espera estado terminal aunque la tarjeta ya esté persistida', fakeAsync(() => {
+    let reads=0;
+    remote.threeDsStatus.and.callFake(async()=>++reads<=3
+      ? {state:'procesando'} : {state:'aprobada',paymentMethodId:42});
+    const fixture=startDelayedChallenge(),page=fixture.componentInstance;
+    const frame=fixture.nativeElement.querySelector('iframe');
+    remote.listPaymentMethods.and.resolveTo([{id:42,brand:'visa',last4:'4242',isDefault:true}]);
+    for(let i=0;i<3;i++) {
+      tick(2500);flushMicrotasks();fixture.detectChanges();
+      expect(page.error).toBe('');expect(page.modalOpen).toBeTrue();
+      expect(fixture.nativeElement.querySelector('iframe')).toBe(frame);
+      expect(remote.listPaymentMethods).toHaveBeenCalledTimes(1);
+    }
+    tick(2500);flushMicrotasks();fixture.detectChanges();
+    expect(page.modalOpen).toBeFalse();expect(page.state).toBe('approved');
+    expect(fixture.nativeElement.textContent).toContain('Tarjeta registrada correctamente.');
+    expect(page.registeredPaymentMethodsSummary).toContain('4242');
+    expect(remote.addPaymentMethod).toHaveBeenCalledTimes(1);expect(remote.continueThreeDs).not.toHaveBeenCalled();
+    expect(remote.makeDefault).not.toHaveBeenCalled();page.close();
+  }));
+
+  it('autorización vencida al consultar conserva SID indeterminado y recupera por GET sin repetir alta', fakeAsync(() => {
+    remote.threeDsStatus.and.rejectWith(new AlgoBackPaymentApiError('SESSION_EXPIRED'));
+    const page=startDelayedChallenge().componentInstance;tick(2500);flushMicrotasks();
+    expect(page.state).toBe('pending-confirmation');expect(page.error).toBe('');expect(page.sid).toBe('sid_test_123');
+    remote.threeDsStatus.and.resolveTo({state:'aprobada',paymentMethodId:42});
+    remote.listPaymentMethods.and.resolveTo([{id:42,brand:'visa',last4:'4242',isDefault:true}]);
+    void page.refreshConfirmedMethods();void page.refreshConfirmedMethods();flushMicrotasks();
+    expect(page.modalOpen).toBeFalse();expect(page.state).toBe('approved');
+    expect(remote.addPaymentMethod).toHaveBeenCalledTimes(1);expect(remote.threeDsStatus).toHaveBeenCalledTimes(2);
+    expect(api.paymentSession.calls.mostRecent().args).toEqual(['elegir_tarjeta']);page.close();
+  }));
+
+  for(const code of ['REQUEST_TIMEOUT','NETWORK_ERROR','PROVIDER_UNAVAILABLE']) it(`lectura ${code} conserva iframe y reanuda polling sin repetir alta`, fakeAsync(() => {
+    remote.threeDsStatus.and.rejectWith(new AlgoBackPaymentApiError(code));
+    const fixture=startDelayedChallenge(),page=fixture.componentInstance;
+    const frame=fixture.nativeElement.querySelector('iframe');tick(2500);flushMicrotasks();fixture.detectChanges();
+    expect(page.state).toBe('challenge');expect(page.error).toBe('');
+    expect(fixture.nativeElement.querySelector('iframe')).toBe(frame);
+    remote.threeDsStatus.and.resolveTo({state:'aprobada',paymentMethodId:42});
+    remote.listPaymentMethods.and.resolveTo([{id:42,brand:'visa',last4:'4242',isDefault:true}]);
+    tick(2500);flushMicrotasks();expect(page.state).toBe('approved');expect(page.modalOpen).toBeFalse();
+    expect(remote.addPaymentMethod).toHaveBeenCalledTimes(1);page.close();
+  }));
+
+  for(const status of [401,403]) it(`recuperación 3DS no renueva autorización tras rechazo principal ${status}`, fakeAsync(() => {
+    remote.threeDsStatus.and.rejectWith(new AlgoBackPaymentApiError('SESSION_EXPIRED'));
+    const page=startDelayedChallenge().componentInstance;tick(2500);flushMicrotasks();
+    api.paymentSession.and.returnValue(throwError(()=>new HttpErrorResponse({status})));
+    void page.refreshConfirmedMethods();flushMicrotasks();
+    expect(page.state).toBe(status===401?'auth-required':'error');
+    expect(remote.threeDsStatus).toHaveBeenCalledTimes(1);
+    expect(remote.addPaymentMethod).toHaveBeenCalledTimes(1);expect(page.canRecoverVerification).toBeFalse();page.close();
+  }));
+
+  it('vencimiento de autorización con Challenge en curso no afirma rechazo ni aprobación', fakeAsync(() => {
+    api.paymentSession.and.returnValue(of({...session,expiresAt:new Date(Date.now()+10000).toISOString()}));
+    remote.threeDsStatus.and.resolveTo({state:'procesando'});
+    const fixture=startDelayedChallenge(),page=fixture.componentInstance;tick(10001);flushMicrotasks();fixture.detectChanges();
+    expect(page.state).toBe('pending-confirmation');expect(page.error).toBe('');expect(page.sid).toBe('sid_test_123');
+    expect(fixture.nativeElement.textContent).toContain('No se ha confirmado el resultado');
+    expect(fixture.nativeElement.textContent).not.toContain('La tarjeta fue verificada');
+    expect(remote.addPaymentMethod).toHaveBeenCalledTimes(1);page.close();
+  }));
+
   it('aprobada con método presente actualiza Tarjetas y pagos sin otra alta', fakeAsync(() => {
     remote.listPaymentMethods.and.returnValues(Promise.resolve([]),
       Promise.resolve([{id:42,brand:'visa',last4:'4242',isDefault:true}]));
@@ -386,7 +461,7 @@ describe('AlgoBackPaymentMethodsComponent', () => {
     const page=startConfirmedThreeDs();
     page.canContinueToPlans=true;
     const next=spyOn(page.plansRequested,'emit');page.continueToPlans();
-    expect(next).not.toHaveBeenCalled();expect(page.modalOpen).toBeTrue();page.close();
+    expect(next).not.toHaveBeenCalled();expect(page.state).toBe('approved');expect(page.modalOpen).toBeFalse();page.close();
   }));
 
   it('pendiente y rechazo no ofrecen selección de plan ni mensajes de éxito', fakeAsync(() => {

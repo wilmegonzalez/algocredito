@@ -865,6 +865,11 @@ verified-syncing y pending-confirmation conservan la evidencia remota. La
 consulta manual usa payment-session elegir_tarjeta y rutas GET ya existentes;
 no reenvía el registro/continuación. Se requieren ID validado y presencia en
 lista para completar; #4 sigue confirmando por separado la suscripción.
+`data.estado=procesando` es no terminal: mantiene iframe y polling durante el TTL
+existente. Errores transitorios de GET no implican rechazo. Vencer sin resultado
+terminal conserva pendiente y permite lectura autorizada nueva por el mismo SID;
+no repite alta/continuación. Aprobación más método exacto presente cierra el modal
+3DS y actualiza la UI. [Evidencia y límites](../frontend/docs/PAYMENT_METHOD_3DS_FINALIZATION_2026-11-17.md).
 
 ### Consentimiento y revisión crítica de billing web
 

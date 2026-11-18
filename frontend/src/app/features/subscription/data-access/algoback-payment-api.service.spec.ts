@@ -234,6 +234,14 @@ describe('AlgoBackPaymentApiService', () => {
     }
   });
 
+  it('acepta el estado real procesando como no terminal y conserva validación estricta', async () => {
+    service.setSession(session());
+    fetchSpy.and.callFake(() => response({success:true,data:{estado:'procesando'}}));
+    expect((await service.threeDsStatus('sid_test_123')).state as string).toBe('procesando');
+    fetchSpy.and.callFake(() => response({success:true,data:{estado:'unknown'}}));
+    await expectAsync(service.threeDsStatus('sid_test_123')).toBeRejectedWith(jasmine.objectContaining({code:'RESPONSE_INVALID'}));
+  });
+
   it('lee estado 3DS en la envoltura contractual, continúa con {} y reconsulta #15', async () => {
     service.setSession(session());
     let stateReads = 0;

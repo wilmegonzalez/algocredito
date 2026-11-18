@@ -1,5 +1,17 @@
 # Estado actual — AlgoCrédito
 
+## Registro de tarjeta: finalización tardía 3DS — 2026-11-17
+
+**GO técnico local del cliente; no certificación bancaria productiva.** `procesando`
+faltaba en la allowlist y disparaba RESPONSE_INVALID, detención del polling y
+falso error. Ahora conserva iframe/espera; vencimiento sin resultado queda
+indeterminado y recupera por GET autorizado. Solo aprobación e ID presente en
+lista completan y cierran automáticamente el modal 3DS, actualizando UI sin recarga.
+RED focal 4 FAIL; frontend final 1885/1885 y verify PASS; PG Billing 101/101,
+Chromium 20/20 y WebKit 20/20 con simuladores. Producto vigente conservado;
+sin Billing/Financial Core, CSP/Nginx, schema, baselines, producción ni build
+productivo/commit/deploy. [Evidencia, archivos y dependencia de AlgoBack](../frontend/docs/PAYMENT_METHOD_3DS_FINALIZATION_2026-11-17.md).
+
 ## 3DS: ACS y acceso a iframe externo — 2026-11-17
 
 **GO técnico local del alcance corregido.** CSP Nginx ALGOBACK admite el origen ACS
@@ -3666,7 +3678,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.11**.
+- Producto / objetivo estable: **1.5.12**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).
