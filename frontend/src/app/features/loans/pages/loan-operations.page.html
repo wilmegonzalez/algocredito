@@ -15,97 +15,227 @@
       <div class="operation-grid">@for (_ of [1,2,3]; track _){<section class="surface skeleton"></section>}</div>
     } @else if (loan) {
       <div class="operation-grid">
-        <section class="surface">
-          <div class="surface-header">
-            <div><h2>Garantes personales</h2><p>Vínculos y condiciones propios del préstamo</p></div>
-            <span class="counter">{{ guarantees?.guarantors?.length || 0 }}</span>
+        @if (canViewGuarantees && guaranteeError) {
+          <div class="load-error guarantee-error" role="alert">
+            {{ guaranteeError }}
+            @if (!guarantees) {
+              <button class="button secondary small" type="button" (click)="load()">Reintentar</button>
+            }
           </div>
-          <div class="list">
-            @for (item of guarantees?.guarantors || []; track item.linkId) {
+        }
+        @if (guarantees; as records) {
+        <section class="surface guarantee-section">
+          <div class="surface-header">
+            <div><h2>Garantes personales</h2><p>Identidad, contacto y préstamos respaldados</p></div>
+            <span class="counter">{{ activeGuarantors.length }} activos</span>
+          </div>
+          <div class="list guarantee-list">
+            @for (item of records.guarantors; track item.linkId) {
               <article>
-                <div><strong>{{ item.firstName }} {{ item.lastName }}</strong><small>{{ label(item.documentType) }} · {{ item.documentNumber }} · {{ item.relationshipToClient }}</small></div>
-                <app-status-badge [value]="item.validationStatus" [label]="state(item.validationStatus)" />
-                @if (canValidate && item.validationStatus === 'PENDING') {
-                  <button class="button small ghost" (click)="validateGuarantor(item.id, 'VALIDATED')">Validar</button>
-                  <button class="button small ghost danger" (click)="validateGuarantor(item.id, 'REJECTED')">Rechazar</button>
-                }
-                @if (canArchiveGuarantees) {
-                  <button class="button small ghost danger" (click)="archiveGuarantor(item.linkId)">Archivar</button>
-                }
+                <div class="guarantee-record">
+                  <div class="guarantee-title">
+                    <strong>{{ item.firstName }} {{ item.lastName }}</strong>
+                    <app-status-badge [value]="item.validationStatus" [label]="state(item.validationStatus)" />
+                    @if (!item.isActive) { <app-status-badge label="Vínculo archivado" tone="NEUTRAL" /> }
+                  </div>
+                  <small>{{ label(item.documentType) }} · {{ item.documentNumber }} @if (item.issuingCountry) { · {{ item.issuingCountry }} }</small>
+                  <small>{{ item.relationshipToClient }} · {{ item.phone }} @if (item.email) { · {{ item.email }} }</small>
+                  @if (item.address || item.occupation || item.monthlyIncome != null) {
+                    <details class="guarantee-details">
+                      <summary>Datos del garante</summary>
+                      @if (item.address) { <p>Dirección {{ item.address }}</p> }
+                      @if (item.occupation) { <p>Ocupación {{ item.occupation }}</p> }
+                      @if (item.monthlyIncome != null) { <p>Ingreso mensual registrado {{ item.monthlyIncome | quantity:2 }}</p> }
+                    </details>
+                  }
+                  @if (item.linkedAt) { <small>Vinculado {{ item.linkedAt | appDate:'short' }}</small> }
+                  @if (item.validatedAt) { <small>Revisado {{ item.validatedAt | appDate:'short' }} · {{ item.validationNotes }}</small> }
+                  @if (item.archivedAt) { <small>Archivado {{ item.archivedAt | appDate:'short' }} · {{ item.archiveReason }}</small> }
+                  <app-loan-guarantee-related [loanId]="loanId" kind="GUARANTOR" [targetId]="item.id" />
+                  @if (item.isActive) {
+                    <div class="guarantee-actions">
+                      @if (canCreateGuarantees) {
+                        <button class="button small ghost" type="button" [disabled]="saving" (click)="editGuarantorContact(item)">Editar contacto</button>
+                      }
+                      @if (canValidate && item.validationStatus === 'PENDING') {
+                        <button class="button small ghost" type="button" [disabled]="saving" (click)="validateGuarantee('GUARANTOR', item.id, 'VALIDATED')">Validar</button>
+                        <button class="button small ghost danger" type="button" [disabled]="saving" (click)="validateGuarantee('GUARANTOR', item.id, 'REJECTED')">Rechazar</button>
+                      }
+                      @if (canArchiveGuarantees) {
+                        <button class="button small ghost danger" type="button" [disabled]="saving" (click)="archiveGuarantee('GUARANTOR', item.linkId)">Desvincular garante</button>
+                      }
+                    </div>
+                  }
+                  @if (contactEditor?.id === item.id && canCreateGuarantees) {
+                    @if (contactEditor; as contact) {
+                      <form #contactForm="ngForm" class="contact-editor" (ngSubmit)="saveGuarantorContact(contactForm)">
+                        <div class="form-grid">
+                          <label>Teléfono de contacto<input name="contactPhone" type="tel" [(ngModel)]="contact.phone" required></label>
+                          <label>Correo de contacto<input name="contactEmail" type="email" email [(ngModel)]="contact.email" maxlength="254"></label>
+                          <label>Dirección<input name="contactAddress" [(ngModel)]="contact.address" maxlength="500"></label>
+                          <label>Ocupación<input name="contactOccupation" [(ngModel)]="contact.occupation" maxlength="160"></label>
+                        </div>
+                        <div class="guarantee-actions">
+                          <button class="button secondary small" type="button" [disabled]="saving" (click)="contactEditor = null">Cancelar</button>
+                          <button class="button primary small" type="submit" [disabled]="saving || contactForm.invalid">Guardar contacto</button>
+                        </div>
+                      </form>
+                    }
+                  }
+                </div>
               </article>
             } @empty { <p class="empty-copy">Sin garantes vinculados.</p> }
           </div>
           @if (canCreateGuarantees) {
-            <form #guarantorForm="ngForm" class="inline-form" (ngSubmit)="saveGuarantor(guarantorForm)">
-              <h3>Agregar garante</h3>
-              <div class="form-grid">
-                <label>Nombre *<input name="firstName" [(ngModel)]="guarantor.firstName" required></label>
-                <label>Apellido *<input name="lastName" [(ngModel)]="guarantor.lastName" required></label>
-                <label>Documento *<input name="documentNumber" [(ngModel)]="guarantor.documentNumber" required></label>
-                <label>Teléfono *<input name="phone" [(ngModel)]="guarantor.phone" required inputmode="tel"></label>
-                <label>Relación *<input name="relationshipToClient" [(ngModel)]="guarantor.relationshipToClient" required></label>
-                <label>Ingreso mensual<input name="monthlyIncome" type="number" [(ngModel)]="guarantor.monthlyIncome" min="0"></label>
-              </div>
-              <button class="button secondary" [disabled]="saving || guarantorForm.invalid">{{ saving ? 'Guardando…' : 'Crear y vincular' }}</button>
-            </form>
+            <div class="inline-form">
+              <h3>Vincular garante</h3>
+              @if (!savedGuarantorId) {
+                <app-loan-guarantee-related [loanId]="loanId" kind="GUARANTOR" [disabled]="saving"
+                  (picked)="guarantorSelection = $event" />
+              }
+              <form #guarantorForm="ngForm" (ngSubmit)="saveGuarantor(guarantorForm)">
+                @if (savedGuarantorId) {
+                  <p role="status">El garante ya fue registrado. Reintenta el vínculo desde aquí.</p>
+                } @else if (guarantorSelection) {
+                  <p role="status">Seleccionado {{ guarantorSelection.label }}
+                    <button class="button small ghost" type="button" [disabled]="saving" (click)="guarantorSelection = null">Quitar selección</button>
+                  </p>
+                } @else {
+                  <div class="form-grid">
+                    <label>Nombre del garante *<input name="firstName" [(ngModel)]="guarantor.firstName" required></label>
+                    <label>Apellido del garante *<input name="lastName" [(ngModel)]="guarantor.lastName" required></label>
+                    <label>Tipo de identificación
+                      <select name="documentType" [(ngModel)]="guarantor.documentType">
+                        <option value="CEDULA">Cédula</option><option value="PASSPORT">Pasaporte</option><option value="OTHER">Otro</option>
+                      </select>
+                    </label>
+                    <label>Número de identificación *<input name="documentNumber" [(ngModel)]="guarantor.documentNumber" required minlength="3" maxlength="80"></label>
+                    <label>País emisor (código ISO de dos letras)<input name="issuingCountry" [(ngModel)]="guarantor.issuingCountry"
+                      [required]="guarantor.documentType === 'PASSPORT'" pattern="[A-Za-z]{2}" maxlength="2" placeholder="DO"></label>
+                    <label>Teléfono *<input name="phone" [(ngModel)]="guarantor.phone" required type="tel"></label>
+                  </div>
+                  <details class="guarantee-details">
+                    <summary>Otros datos del garante</summary>
+                    <div class="form-grid">
+                      <label>Correo<input name="email" [(ngModel)]="guarantor.email" type="email" email maxlength="254"></label>
+                      <label>Dirección<input name="address" [(ngModel)]="guarantor.address" maxlength="500"></label>
+                      <label>Ocupación<input name="occupation" [(ngModel)]="guarantor.occupation" maxlength="160"></label>
+                      <label>Ingreso mensual<input name="monthlyIncome" type="number" [(ngModel)]="guarantor.monthlyIncome" min="0" step="0.01"></label>
+                    </div>
+                  </details>
+                }
+                <div class="form-grid">
+                  <label>Relación con el prestatario *<input name="relationshipToClient" [(ngModel)]="guarantor.relationshipToClient" required minlength="2" maxlength="120"></label>
+                </div>
+                <button class="button secondary" type="submit" [disabled]="saving || guarantorForm.invalid">
+                  {{ savedGuarantorId ? 'Reintentar vínculo' : guarantorSelection ? 'Vincular garante existente' : 'Crear y vincular garante' }}
+                </button>
+              </form>
+            </div>
           }
         </section>
 
-        <section class="surface">
-          <div class="surface-header">
-            <div><h2>Bienes en garantía</h2><p>Valor, propietario y validación</p></div>
-            <span class="counter">{{ guarantees?.collateral?.length || 0 }}</span>
-          </div>
-          <div class="list">
-            @for (item of guarantees?.collateral || []; track item.linkId) {
+        <section class="surface guarantee-section">
+          <div class="surface-header"><div><h2>Bienes en garantía</h2><p>Propietario, valor estimado y vigencia del vínculo</p></div></div>
+          <div class="list guarantee-list">
+            @for (item of records.collateral; track item.linkId) {
               <article>
-                <div><strong>{{ item.assetType | label }} · {{ money(item.estimatedValue) }}</strong><small>{{ item.description }} · propietario: {{ item.ownerName }}</small></div>
-                <app-status-badge [value]="item.validationStatus" [label]="state(item.validationStatus)" />
-                @if (canValidate && item.validationStatus === 'PENDING') {
-                  <button class="button small ghost" (click)="validateCollateral(item.id, 'VALIDATED')">Validar</button>
-                  <button class="button small ghost danger" (click)="validateCollateral(item.id, 'REJECTED')">Rechazar</button>
-                }
-                @if (canArchiveGuarantees) {
-                  <button class="button small ghost danger" (click)="archiveCollateral(item.linkId)">Archivar</button>
-                }
+                <div class="guarantee-record">
+                  <div class="guarantee-title">
+                    <strong>{{ item.assetType | label }}</strong>
+                    <app-status-badge [value]="item.validationStatus" [label]="state(item.validationStatus)" />
+                    @if (!item.isActive) { <app-status-badge label="Vínculo archivado" tone="NEUTRAL" /> }
+                  </div>
+                  <small>{{ item.description }}</small>
+                  <small>Propietario {{ item.ownerName }} @if (item.ownershipReference) { · Referencia {{ item.ownershipReference }} }</small>
+                  <small>Valor estimado {{ item.estimatedValue | quantity:2 }} · moneda sin especificar</small>
+                  @if (item.guarantorId) { <small>Garante asociado {{ guaranteeName('GUARANTOR', item.guarantorId) }}</small> }
+                  @if (item.linkedAt) { <small>Vinculado {{ item.linkedAt | appDate:'short' }}</small> }
+                  @if (item.validatedAt) { <small>Revisado {{ item.validatedAt | appDate:'short' }} · {{ item.validationNotes }}</small> }
+                  @if (item.archivedAt) { <small>Archivado {{ item.archivedAt | appDate:'short' }} · {{ item.archiveReason }}</small> }
+                  <app-loan-guarantee-related [loanId]="loanId" kind="COLLATERAL" [targetId]="item.id" />
+                  <div class="guarantee-actions">
+                    @if (item.isActive && canValidate && item.validationStatus === 'PENDING') {
+                      <button class="button small ghost" type="button" [disabled]="saving" (click)="validateGuarantee('COLLATERAL', item.id, 'VALIDATED')">Validar</button>
+                      <button class="button small ghost danger" type="button" [disabled]="saving" (click)="validateGuarantee('COLLATERAL', item.id, 'REJECTED')">Rechazar</button>
+                    }
+                    @if (item.isActive && canArchiveGuarantees) {
+                      <button class="button small ghost danger" type="button" [disabled]="saving" (click)="archiveGuarantee('COLLATERAL', item.linkId)">Desvincular bien</button>
+                    }
+                  </div>
+                </div>
               </article>
             } @empty { <p class="empty-copy">Sin bienes vinculados.</p> }
           </div>
           @if (canCreateGuarantees) {
-            <form #collateralForm="ngForm" class="inline-form" (ngSubmit)="saveCollateral(collateralForm)">
-              <h3>Agregar bien</h3>
-              <div class="form-grid">
-                <label>Tipo *<input name="assetType" [(ngModel)]="collateral.assetType" required></label>
-                <label>Valor estimado *<input name="estimatedValue" type="number" [(ngModel)]="collateral.estimatedValue" required min="0"></label>
-                <label>Propietario *<input name="ownerName" [(ngModel)]="collateral.ownerName" required></label>
-                <label>Referencia<input name="ownershipReference" [(ngModel)]="collateral.ownershipReference"></label>
-                <label class="full">Descripción *<textarea name="description" [(ngModel)]="collateral.description" required [attr.minlength]="notesMin"></textarea></label>
-              </div>
-              @if (canCaptureGeolocation) {
-                <app-geolocation-capture
-                  locationType="GUARANTEE"
-                  label="Ubicación de la garantía"
-                  [compact]="true"
-                  (captured)="collateralLocation = $event" />
+            <div class="inline-form">
+              <h3>Vincular bien</h3>
+              @if (!savedCollateralId) {
+                <app-loan-guarantee-related [loanId]="loanId" kind="COLLATERAL" [disabled]="saving"
+                  (picked)="collateralSelection = $event" />
               }
-              <button class="button secondary" [disabled]="saving || collateralForm.invalid">{{ saving ? 'Guardando…' : 'Crear y vincular' }}</button>
-            </form>
+              <form #collateralForm="ngForm" (ngSubmit)="saveCollateral(collateralForm)">
+                @if (savedCollateralId) {
+                  <p role="status">El bien ya fue registrado. Reintenta el vínculo desde aquí.</p>
+                } @else if (collateralSelection) {
+                  <p role="status">Seleccionado {{ collateralSelection.label }} · {{ collateralSelection.detail }}
+                    <button class="button small ghost" type="button" [disabled]="saving" (click)="collateralSelection = null">Quitar selección</button>
+                  </p>
+                } @else {
+                  <div class="form-grid">
+                    <label>Tipo de bien *<input name="assetType" [(ngModel)]="collateral.assetType" required minlength="2" maxlength="80"></label>
+                    <label>Valor estimado *<input name="estimatedValue" type="number" [(ngModel)]="collateral.estimatedValue" required min="0" max="999999999" step="0.01"></label>
+                    <label>Propietario *<input name="ownerName" [(ngModel)]="collateral.ownerName" required minlength="2" maxlength="180"></label>
+                    <label>Referencia<input name="ownershipReference" [(ngModel)]="collateral.ownershipReference" maxlength="200"></label>
+                    @if (activeGuarantors.length) {
+                      <label>Garante asociado
+                        <select name="assetGuarantor" [(ngModel)]="collateral.guarantorId">
+                          <option value="">Sin garante asociado</option>
+                          @for (item of activeGuarantors; track item.linkId) {
+                            <option [value]="item.id">{{ item.firstName }} {{ item.lastName }}</option>
+                          }
+                        </select>
+                      </label>
+                    }
+                    <label class="full">Descripción *<textarea name="description" [(ngModel)]="collateral.description" required [minlength]="notesMin" maxlength="1000"></textarea></label>
+                  </div>
+                  @if (canCaptureGeolocation) {
+                    <app-geolocation-capture locationType="GUARANTEE" label="Ubicación de la garantía"
+                      [compact]="true" (captured)="collateralLocation = $event" />
+                  }
+                }
+                <button class="button secondary" type="submit" [disabled]="saving || collateralForm.invalid">
+                  {{ savedCollateralId ? 'Reintentar vínculo del bien' : collateralSelection ? 'Vincular bien existente' : 'Crear y vincular bien' }}
+                </button>
+              </form>
+            </div>
           }
         </section>
 
-        <section class="surface">
+        <section class="surface guarantee-section">
           <div class="surface-header">
-            <div><h2>Documentos de garantía</h2><p>Archivos seguros, versionados y auditados</p></div>
+            <div><h2>Documentos de garantía</h2><p>Identificación, propiedad y evidencias del expediente</p></div>
             <lucide-icon [img]="icons.FileCheck2" [size]="20" />
           </div>
-          <div class="list">
-            @for (document of guarantees?.documents || []; track document.id) {
+          <div class="list guarantee-list">
+            @for (document of records.documents; track document.id) {
               <article>
-                <div><strong>{{ document.title }}</strong><small>{{ label(document.documentType) }} · versión {{ document.version }} · {{ document.originalName }}</small></div>
-                <button class="button small ghost" (click)="downloadGuaranteeDocument(document.id, document.originalName)">Descargar</button>
-                @if (canArchiveGuarantees) {
-                  <button class="button small ghost danger" (click)="archiveDocument(document.id)">Archivar</button>
-                }
+                <div class="guarantee-record">
+                  <div class="guarantee-title">
+                    <strong>{{ document.title }}</strong>
+                    @if (!document.isActive) { <app-status-badge label="Archivado" tone="NEUTRAL" /> }
+                  </div>
+                  <small>{{ guaranteeName(document.targetType, document.targetId) }} · {{ label(document.documentType) }} · versión {{ document.version }}</small>
+                  <small>{{ document.originalName }} · {{ document.createdBy }} · {{ document.createdAt | appDate:'dateTime' }}</small>
+                  @if (document.archivedAt) { <small>Archivado {{ document.archivedAt | appDate:'short' }} · {{ document.archiveReason }}</small> }
+                  <div class="guarantee-actions">
+                    <button class="button small ghost" type="button" (click)="openGuaranteeDocument(document.id, document.originalName, false)">Ver documento</button>
+                    <button class="button small ghost" type="button" (click)="openGuaranteeDocument(document.id, document.originalName, true)">Descargar</button>
+                    @if (document.isActive && canArchiveGuarantees) {
+                      <button class="button small ghost danger" type="button" [disabled]="saving" (click)="archiveGuarantee('DOCUMENT', document.id)">Archivar documento</button>
+                    }
+                  </div>
+                </div>
               </article>
             } @empty { <p class="empty-copy">Sin documentos de garantía.</p> }
           </div>
@@ -120,17 +250,19 @@
                     }
                   </select>
                 </label>
-                <label>Título *<input [(ngModel)]="documentTitle" [ngModelOptions]="{standalone:true}"></label>
-                <label>Tipo *<input [(ngModel)]="documentType" [ngModelOptions]="{standalone:true}"></label>
+                <label>Título *<input [(ngModel)]="documentTitle" [ngModelOptions]="{standalone:true}" maxlength="180"></label>
+                <label>Tipo *<input [(ngModel)]="documentType" [ngModelOptions]="{standalone:true}" maxlength="60"></label>
                 <label>Archivo *<input type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="pickFile($event)"></label>
               </div>
-              <button class="button secondary" type="button" [disabled]="!documentFile || saving" (click)="uploadDocument()">
+              <button class="button secondary" type="button" [disabled]="!documentFile || saving || documentTitle.trim().length < 2" (click)="uploadDocument()">
                 <lucide-icon [img]="icons.Upload" [size]="15" /> Cargar
               </button>
             </div>
           }
         </section>
+        }
 
+        @if (canViewCollections) {
         <section class="surface">
           <div class="surface-header">
             <div><h2>Historial de cobranza</h2><p>Acciones, promesas y acuerdos inmutables</p></div>
@@ -176,6 +308,7 @@
           }
         </section>
 
+        }
         <section class="surface wide">
           <div class="surface-header">
             <div>
@@ -239,6 +372,7 @@
           }
         </section>
 
+        @if (canViewWorkouts) {
         <section class="surface wide">
           <div class="surface-header">
             <div><h2>Reestructuraciones y refinanciamientos</h2><p>El contrato y cronograma original nunca se sobrescriben</p></div>
@@ -308,5 +442,6 @@
             </form>
           }
         </section>
+        }
       </div>
     }

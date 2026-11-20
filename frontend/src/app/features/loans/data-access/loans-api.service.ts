@@ -4,7 +4,7 @@ import { tap } from 'rxjs';
 import { ApiClient, type AuditFilters } from '../../../core/http/api-client';
 import type { LoansPage, LoanContractTemplate, AmortizationResponse, AmortizationStatus, AmortizationView, Loan, LoanClientOptionsResponse, LoanContract, LoanDetail, LoanDocument, LoanGuarantees, LoanProduct, LoanWorkout, LoanInterestRateChange, LoanInterestRateChangeResult,
   LoanSimulation,
-  LoanSimulationRequest
+  LoanSimulationRequest, GuaranteeKind, GuaranteeOption, GuaranteeObligation, GuaranteePage
 } from '../models/loans.models';
 import type { AuditResponse } from '../../../shared/models/audit.models';
 import { CatalogCacheService } from '../../../shared/services/catalog-cache.service';
@@ -305,6 +305,20 @@ export class LoansApiService extends ApiClient {
         `${this.base}/loans/${loanId}/guarantees`
       );
     }
+
+  guaranteeOptions(loanId: string, kind: GuaranteeKind, search: string, page: number) {
+    return this.http.get<GuaranteePage<GuaranteeOption>>(`${this.base}/loans/${loanId}/guarantees/options`,
+      { params: { kind, search, page } });
+  }
+
+  guaranteeObligations(loanId: string, kind: GuaranteeKind, targetId: string, page: number) {
+    return this.http.get<GuaranteePage<GuaranteeObligation>>(`${this.base}/loans/${loanId}/guarantees/obligations`,
+      { params: { kind, targetId, page } });
+  }
+
+  updateGuarantorContact(id: string, contact: { phone: string; email: string | null; address: string; occupation: string }) {
+    return this.http.patch<{ id: string }>(`${this.base}/guarantors/${id}/contact`, contact);
+  }
 
   createGuarantor(clientId: string, body: Record<string, unknown>) {
       return this.http.post<{ id: string }>(

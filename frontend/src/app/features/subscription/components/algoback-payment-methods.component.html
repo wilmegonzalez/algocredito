@@ -96,24 +96,48 @@
 
         @if (state === 'add') {
           <form (ngSubmit)="submitCard()" autocomplete="off">
-            <label>Número de tarjeta
-              <input name="cardNumber" inputmode="numeric" autocomplete="cc-number" maxlength="23"
-                [(ngModel)]="cardNumber" [disabled]="busy" />
-            </label>
-            <div class="card-fields">
-              <label>Expiración
-                <input name="expiration" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA" maxlength="5"
-                  [(ngModel)]="expiration" [disabled]="busy" />
-              </label>
-              <label>CVC
-                <input name="cvc" type="password" inputmode="numeric" autocomplete="cc-csc" maxlength="4"
-                  [(ngModel)]="cvc" [disabled]="busy" />
-              </label>
+            <div class="card-field">
+              <label for="new-card-number">Número de tarjeta</label>
+              <input id="new-card-number" name="cardNumber" inputmode="numeric" autocomplete="cc-number"
+                [value]="cardNumber" (input)="updateCardField('cardNumber', $event)" (blur)="cardFieldsTouched.add('cardNumber')"
+                [attr.aria-invalid]="visibleCardError('cardNumber') ? 'true' : null"
+                [attr.aria-describedby]="visibleCardError('cardNumber') ? 'card-number-error' : null" [disabled]="busy" />
+              @if (visibleCardError('cardNumber'); as message) {
+                <small class="card-field-error" id="card-number-error">{{ message }}</small>
+              }
             </div>
-            <label>Nombre del tarjetahabiente
-              <input name="cardholderName" autocomplete="cc-name" maxlength="120"
-                [(ngModel)]="cardholderName" [disabled]="busy" />
-            </label>
+            <div class="card-fields">
+              <div class="card-field">
+                <label for="new-card-expiration">Expiración</label>
+                <input id="new-card-expiration" name="expiration" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA"
+                  [value]="expiration" (input)="updateCardField('expiration', $event)" (blur)="cardFieldsTouched.add('expiration')"
+                  [attr.aria-invalid]="visibleCardError('expiration') ? 'true' : null"
+                  [attr.aria-describedby]="visibleCardError('expiration') ? 'card-expiration-error' : null" [disabled]="busy" />
+                @if (visibleCardError('expiration'); as message) {
+                  <small class="card-field-error" id="card-expiration-error">{{ message }}</small>
+                }
+              </div>
+              <div class="card-field">
+                <label for="new-card-cvc">CVC</label>
+                <input id="new-card-cvc" name="cvc" type="password" inputmode="numeric" autocomplete="cc-csc"
+                  [value]="cvc" (input)="updateCardField('cvc', $event)" (blur)="cardFieldsTouched.add('cvc')"
+                  [attr.aria-invalid]="visibleCardError('cvc') ? 'true' : null"
+                  [attr.aria-describedby]="visibleCardError('cvc') ? 'card-cvc-error' : null" [disabled]="busy" />
+                @if (visibleCardError('cvc'); as message) {
+                  <small class="card-field-error" id="card-cvc-error">{{ message }}</small>
+                }
+              </div>
+            </div>
+            <div class="card-field">
+              <label for="new-cardholder-name">Nombre del tarjetahabiente</label>
+              <input id="new-cardholder-name" name="cardholderName" autocomplete="cc-name" maxlength="120"
+                [(ngModel)]="cardholderName" (blur)="cardFieldsTouched.add('cardholderName')"
+                [attr.aria-invalid]="visibleCardError('cardholderName') ? 'true' : null"
+                [attr.aria-describedby]="visibleCardError('cardholderName') ? 'cardholder-name-error' : null" [disabled]="busy" />
+              @if (visibleCardError('cardholderName'); as message) {
+                <small class="card-field-error" id="cardholder-name-error">{{ message }}</small>
+              }
+            </div>
             <p class="muted">Esta tarjeta se usará para las próximas renovaciones.</p>
             <button class="button primary submit-card" type="submit" [disabled]="busy || !validCardForm" [attr.aria-busy]="busy">
               {{ busy ? 'Verificando…' : 'Verificar tarjeta' }}

@@ -9,3 +9,7 @@
  */
 .aging-panel { display: grid; gap: 16px; }
 .aging-workspace-nav { margin-bottom: 2px; }
+
+/* Cobrador: búsqueda y páginas del servidor en lugar del censo completo. */
+.collector-filter { display: grid; gap: 5px; min-width: 0; font-size: 11px; font-weight: 750; color: var(--text-neutral-strong); }
+.collector-filter app-member-picker { font-weight: 500; }

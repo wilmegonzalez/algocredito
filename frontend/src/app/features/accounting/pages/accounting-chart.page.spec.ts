@@ -59,11 +59,11 @@ describe('Contabilidad → Plan de cuentas', () => {
   });
 
   /** Responde todo lo que la página pidió al abrir: lo que no es del plan, vacío. */
-  function responder(): void {
+  function responder(accounts: AccountingAccount[] = ACCOUNTS): void {
     for (const request of http.match(() => true)) {
       const url = request.request.url;
       if (url.endsWith('/accounting/settings')) request.flush(SETTINGS);
-      else if (url.endsWith('/accounting/accounts')) request.flush(ACCOUNTS);
+      else if (url.endsWith('/accounting/accounts')) request.flush(accounts);
       else if (url.includes('branch-context')) request.flush({ branches: [] });
       else request.flush([]);
     }
@@ -170,5 +170,60 @@ describe('Contabilidad → Plan de cuentas', () => {
     expect(text()).not.toContain('Nueva cuenta');
     expect(text()).not.toContain('Editar configuración');
     expect(text()).not.toContain('Subcuenta');
+  });
+
+  /** Catálogo sintético grande: 2 clases, 4 grupos por clase y 5 cuentas por grupo (50 cuentas). */
+  function catalogoGrande(): AccountingAccount[] {
+    const accounts: AccountingAccount[] = [];
+    for (const root of ['1', '2']) {
+      accounts.push(cuenta({ id: 'r' + root, code: root, name: 'Clase ' + root, isPostable: false, allowsPosting: false, hasChildren: true }));
+      for (let group = 1; group <= 4; group++) {
+        const code = `${root}${group}`;
+        accounts.push(cuenta({ id: 'g' + code, code, name: 'Grupo ' + code, parentId: 'r' + root, level: 2,
+          isPostable: false, allowsPosting: false, hasChildren: true }));
+        for (let leaf = 1; leaf <= 5; leaf++) {
+          accounts.push(cuenta({ id: `l${code}0${leaf}`, code: `${code}0${leaf}`, name: leaf === 3 && code === '23' ? 'Cuenta buscada' : `Cuenta ${code}0${leaf}`,
+            parentId: 'g' + code, level: 3 }));
+        }
+      }
+    }
+    return accounts;
+  }
+
+  function codes(): string[] {
+    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('table.chart-table tbody tr .chart-code strong'))
+      .map(cell => cell.textContent?.trim() ?? '');
+  }
+
+  it('un catálogo grande abre con clases y grupos plegados, cuenta lo que hay dentro y busca dentro de lo plegado', async () => {
+    responder(catalogoGrande());
+    await fixture.whenStable();
+    expect(codes()).toEqual(['1', '11', '12', '13', '14', '2', '21', '22', '23', '24']);
+    const element = fixture.nativeElement as HTMLElement;
+    const group = element.querySelector('button[aria-label="Expandir 23"]') as HTMLButtonElement;
+    expect(group.getAttribute('aria-expanded')).toBe('false');
+    expect(group.closest('tr')?.querySelector('.chart-hidden-count')?.textContent?.trim()).toBe('5');
+    const search = element.querySelector('input.chart-search') as HTMLInputElement;
+    search.value = 'buscada';
+    search.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(codes()).toEqual(['2', '23', '2303']);
+    search.value = '';
+    search.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(codes().length).toBe(10);
+  });
+
+  it('expandir y contraer todo recorren todo el árbol', async () => {
+    responder(catalogoGrande());
+    await fixture.whenStable();
+    const button = (label: string) => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find(item => item.textContent?.trim() === label) as HTMLButtonElement;
+    button('Expandir todo').click();
+    await fixture.whenStable();
+    expect(codes().length).toBe(50);
+    button('Contraer todo').click();
+    await fixture.whenStable();
+    expect(codes()).toEqual(['1', '2']);
   });
 });

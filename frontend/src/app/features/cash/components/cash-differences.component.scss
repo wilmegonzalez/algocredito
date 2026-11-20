@@ -1,13 +1,21 @@
 .differences-surface { margin-top: 24px; }
 
-.differences-filters {
+.history-filters {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: 12px;
   padding: 0 20px 12px;
 
-  label { display: flex; flex-direction: column; gap: 4px; }
+  label { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 160px; max-width: 220px; }
   label > span { font-size: 11px; font-weight: 850; color: var(--text-neutral-muted); }
-  select { min-width: 200px; }
+  select, input { width: 100%; }
+  .range-error { flex-basis: 100%; margin: 0; color: var(--text-danger-muted); font-size: 12px; }
+  .range-error:empty { display: none; }
+}
+
+@media (max-width: 640px) {
+  .history-filters label { max-width: none; flex-basis: calc(50% - 6px); }
 }
 
 .row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }

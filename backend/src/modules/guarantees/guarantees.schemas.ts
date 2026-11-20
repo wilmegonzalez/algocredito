@@ -11,6 +11,13 @@ import {
 } from '../../shared/http/request-helpers.js';
 import { embeddedGeolocationCaptureSchema } from '../geolocation/geolocation.schemas.js';
 
+const contactFields = {
+  phone: phoneNumber,
+  email: z.string().trim().email().max(254).optional().nullable(),
+  address: optionalText(500),
+  occupation: optionalText(160)
+};
+
 export const guarantorSchema = z.object({
   firstName: personName,
   lastName: personName,
@@ -18,10 +25,7 @@ export const guarantorSchema = z.object({
   documentNumber: z.string().trim().min(3).max(80),
   issuingCountry: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/)
     .optional().nullable(),
-  phone: phoneNumber,
-  email: z.string().trim().email().max(254).optional().nullable(),
-  address: optionalText(500),
-  occupation: optionalText(160),
+  ...contactFields,
   monthlyIncome: z.union([money, z.null()]).optional()
 }).strict().superRefine((data, context) => {
   if (data.documentType === 'PASSPORT' && !data.issuingCountry) {
@@ -32,6 +36,17 @@ export const guarantorSchema = z.object({
     });
   }
 });
+
+export const guarantorContactSchema = z.object(contactFields).strict();
+
+const relatedPage = {
+  kind: z.enum(['GUARANTOR', 'COLLATERAL']),
+  page: z.coerce.number().int().min(1).max(10000).default(1)
+};
+export const guaranteeOptionsSchema = z.object({
+  ...relatedPage, search: z.string().trim().max(100).default('')
+}).strict();
+export const guaranteeObligationsSchema = z.object({ ...relatedPage, targetId: uuid }).strict();
 
 export const guarantorLinkSchema = z.object({
   relationshipToClient: z.string().trim().min(2).max(120),

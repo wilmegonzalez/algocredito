@@ -2,12 +2,48 @@ import { Injectable } from '@angular/core';
 import { ApiClient, type AuditFilters } from '../../../core/http/api-client';
 import type { AccessSchedule, AccessScheduleException, AuditResponse, RoleDefinition, RolesResponse, TeamMember, TeamMemberCashierProfile, TeamMemberOfficerProfile, TeamMemberOperationalProfile, CashRegisterOption, BusinessOfficerCandidate, BusinessOfficerProfile, PortfolioOfficerHistoryEntry, PortfolioTransferPreview, PortfolioTransferResult } from '../models/security.models';
 import type { SodResponse } from '../domain/sod-supervision.logic';
+export type RolePeopleGroup = 'MEMBERS' | 'AVAILABLE' | 'ASSIGNED' | 'UNAVAILABLE';
+export type TeamRosterFilter = '' | 'ACTIVE' | 'INACTIVE' | 'PENDING_PASSWORD';
+export interface TeamRosterQuery { page: number; pageSize: number; search: string; filter: TeamRosterFilter }
+export interface TeamRosterPage {
+  items: TeamMember[];
+  total: number;
+  page: number;
+  pageSize: number;
+  counts: Record<'ALL' | 'ACTIVE' | 'INACTIVE' | 'PENDING_PASSWORD', number>;
+}
+export interface RolePeoplePage {
+  items: TeamMember[];
+  total: number;
+  page: number;
+  pageSize: number;
+  counts: Record<Exclude<RolePeopleGroup, 'MEMBERS'>, number>;
+}
 
 @Injectable({ providedIn: 'root' })
 export class SecurityApiService extends ApiClient {
   users() {
       return this.http.get<TeamMember[]>(`${this.base}/users`);
     }
+
+  /** Página del listado de Usuarios: búsqueda, filtro y orden los resuelve el servidor. */
+  teamPage(query: TeamRosterQuery) {
+    return this.http.get<TeamRosterPage>(`${this.base}/users`, { params: {
+      page: query.page, pageSize: query.pageSize, search: query.search.trim(), filter: query.filter
+    } });
+  }
+
+  memberByUserId(userId: string) {
+    return this.http.get<TeamMember[]>(`${this.base}/users`, { params: { userId } });
+  }
+
+  memberById(membershipId: string) {
+    return this.http.get<TeamMember[]>(`${this.base}/users`, { params: { membershipId } });
+  }
+
+  rolePeople(roleId: string, group: RolePeopleGroup, status: string, search: string, page: number) {
+    return this.http.get<RolePeoplePage>(`${this.base}/users`, { params: { roleId, group, status, search, page } });
+  }
 
   createMember(body: Record<string, unknown>) {
       return this.http.post<TeamMember>(`${this.base}/users`, body);

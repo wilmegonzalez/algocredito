@@ -1,6 +1,6 @@
 <section class="surface operations" aria-labelledby="account-operations-title" data-testid="account-operations">
  <div class="section-heading"><div><h2 id="account-operations-title">Solicitudes y devoluciones</h2><p>Decisiones independientes y seguimiento de tus operaciones.</p></div>
- @if(account && (canRequest('DEPOSIT_APPROVAL') || canRequest('DEPOSIT_REVERSAL'))){<button class="button secondary" type="button" (click)="start()" [disabled]="busy">Nueva solicitud</button>}
+ @if(account && (canRequest('DEPOSIT_APPROVAL') || canRequest('DEPOSIT_REVERSAL'))){<button class="button secondary small" type="button" (click)="start()" [disabled]="busy">Nueva solicitud</button>}
  </div>
  @if(error){<p class="notice notice-error" role="alert">{{ error }}</p>}
  @if(draft; as d){

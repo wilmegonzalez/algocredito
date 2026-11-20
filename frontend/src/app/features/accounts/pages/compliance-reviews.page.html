@@ -5,6 +5,13 @@
   backLink="/clientes"
   backLabel="Clientes" />
 
+@if (data?.selfReviewPolicy?.administration?.status === 'BLOCKED') {
+  <p class="notice info" data-testid="kyc-self-review-policy">
+    <strong>Sin excepciones de autorrevisión autorizadas.</strong>
+    La habilitación requiere una política formal por procedimiento y una autoridad independiente designada.
+  </p>
+}
+
 @if (openingReturn) {
   <p class="notice info return-notice">Estás completando un requisito de una apertura. Al terminar, vuelve para comprobar los requisitos del titular.
     <a class="button secondary small" routerLink="/cuentas" [state]="openingNavigation.encode(openingReturn)">Volver a la apertura y comprobar</a></p>

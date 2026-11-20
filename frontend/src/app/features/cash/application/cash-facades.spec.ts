@@ -40,8 +40,8 @@ describe('facades de caja', () => {
     officers = jasmine.createSpy('officers').and.returnValue(of([]));
     cashDenominations = jasmine.createSpy('cashDenominations').and.returnValue(of([]));
     cashTransfers = jasmine.createSpy('cashTransfers').and.returnValue(of([]));
-    cashAudits = jasmine.createSpy('cashAudits').and.returnValue(of([]));
-    cashDifferences = jasmine.createSpy('cashDifferences').and.returnValue(of([]));
+    cashAudits = jasmine.createSpy('cashAuditsPage').and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 25 }));
+    cashDifferences = jasmine.createSpy('cashDifferencesPage').and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 25 }));
     branchContext = jasmine.createSpy('branchContext').and.returnValue(of({
       deploymentMode: 'CLOUD',
       tenancyMode: 'MULTI_TENANT',
@@ -65,8 +65,9 @@ describe('facades de caja', () => {
             cashRegisters,
             cashSessions,
             cashTransfers,
-            cashAudits,
-            cashDifferences,
+            cashAuditsPage: cashAudits,
+            cashDifferencesPage: cashDifferences,
+            cashDifferences: () => of([]),
             cashSessionDetail,
             cashiers,
             officers,
@@ -159,6 +160,41 @@ describe('facades de caja', () => {
     expect(cashDifferences).toHaveBeenCalledTimes(1);
     expect(cashDailySummary).not.toHaveBeenCalled();
     expect(cashTransfers).not.toHaveBeenCalled();
+  });
+
+  it('el historial de arqueos pide páginas con filtros y la respuesta tardía no pisa la nueva', () => {
+    const facade = TestBed.inject(CashOverviewFacade);
+    const first = new Subject<unknown>();
+    const second = new Subject<unknown>();
+    cashAudits.and.returnValues(first, second);
+
+    facade.loadAudits();
+    facade.applyAuditFilters({ status: 'RESOLVED', type: 'VAULT', from: '2026-11-01', to: '2026-11-19' });
+
+    expect(cashAudits.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+      page: 1, pageSize: 25, status: 'RESOLVED', auditType: 'VAULT', from: '2026-11-01', to: '2026-11-19'
+    }));
+    first.next({ items: [{ id: 'tarde' }], total: 9, page: 1, pageSize: 25 });
+    expect(facade.audits).toEqual([]);
+    second.next({ items: [{ id: 'nuevo' }], total: 1, page: 1, pageSize: 25 });
+    expect(facade.audits.map((audit) => audit.id)).toEqual(['nuevo']);
+    expect(facade.auditTotal).toBe(1);
+  });
+
+  it('el historial de jornadas no descarta un cambio de filtro mientras carga', () => {
+    const facade = TestBed.inject(CashOverviewFacade);
+    const pending = new Subject<unknown>();
+    cashSessions.and.returnValues(pending, of({
+      items: [], pagination: { page: 1, limit: 25, total: 0, totalPages: 1 }
+    }));
+
+    facade.loadSessionHistory();
+    facade.applySessionHistoryFilters({ status: 'CLOSED', from: '2026-11-01' });
+
+    expect(cashSessions).toHaveBeenCalledTimes(2);
+    expect(cashSessions.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+      page: 1, limit: 25, status: 'CLOSED', from: '2026-11-01'
+    }));
   });
 
   it('carga por separado asignaciones vigentes e historial', () => {

@@ -1,36 +1,107 @@
-<section class="memberships" aria-label="Membresías de roles" [attr.aria-busy]="loading || busy">
+<section class="memberships" aria-label="Membresías de roles" [attr.aria-busy]="loading || busy" appAccessibleTables>
   <div class="membership-heading">
     <div><h3 data-members-heading tabindex="-1">{{role ? 'Usuarios asignados' : 'Roles asignados'}}</h3><p>{{role ? 'Personas que tienen acceso mediante este rol.' : 'El principal identifica el acceso; los adicionales suman permisos.'}}</p></div>
-    @if(role && !role.isOwner && canManage && !picking && loaded){<button type="button" class="button primary" data-open-picker [disabled]="loading || busy" (click)="openPicker()"><lucide-icon [img]="icons.Plus" [size]="16" /> Agregar usuarios</button>}
+    @if(canAssignToRole && !picking && loaded){<button type="button" class="button primary" data-open-picker [disabled]="loading || busy" (click)="openPicker()"><lucide-icon [img]="icons.Plus" [size]="16" /> Agregar usuarios</button>}
   </div>
   @if(role?.isOwner || currentMember?.roleCode === 'OWNER'){<p class="membership-notice">Propietario está protegido. Su cambio requiere el procedimiento de transferencia de propiedad.</p>}
-  @if(currentMember?.id === sessionId){<p class="membership-notice">No puedes modificar tus propios privilegios desde esta sección.</p>}
+  @if(currentMember && currentMember.id === sessionId){<p class="membership-notice">No puedes modificar tus propios privilegios desde esta sección.</p>}
   @if(error){<div class="notice danger membership-error" role="alert"><span>{{error}}</span><button type="button" class="button secondary" [disabled]="loading || busy" (click)="load(true)">Reintentar</button></div>}
+  @if(result){<p class="membership-result" role="status">{{result}}</p>}
+  @if(failures.length){
+    <div class="notice danger" role="alert" data-membership-failures tabindex="-1">
+      <strong>Cambios por revisar</strong>
+      <ul>@for(failure of failures; track $index){<li>{{failure.name}} · {{failure.message}}</li>}</ul>
+    </div>
+  }
   @if(loading){<p role="status" class="membership-loading">Actualizando membresías…</p>}
   @if(loaded){
     @if(role){
       @if(picking){
         <section class="member-picker" aria-label="Agregar usuarios al rol">
-          <div class="picker-heading"><div><h4>Seleccionar usuario</h4><p>Asigna una persona por operación. Sus otros roles se conservan.</p></div><button class="picker-close" type="button" aria-label="Cerrar selección de usuarios" [disabled]="busy" (click)="closePicker()"><lucide-icon [img]="icons.X" [size]="18" /></button></div>
-          <label class="picker-search">Buscar usuarios para agregar<input data-candidate-search name="candidateSearch" [(ngModel)]="candidateSearch" placeholder="Nombre, correo o sucursal" [disabled]="busy"></label>
-          <div class="candidate-filters segmented-control" role="group" aria-label="Disponibilidad de usuarios">@for(filter of candidateFilters;track filter.value){<button type="button" [attr.aria-pressed]="candidateFilter === filter.value" [class.active]="candidateFilter === filter.value" (click)="candidateFilter = filter.value">{{filter.label}} <span>{{candidateCount(filter.value)}}</span></button>}</div>
+          <div class="picker-heading"><div><h4>Seleccionar usuarios</h4></div><button class="picker-close" type="button" aria-label="Cerrar selección de usuarios" [disabled]="busy" (click)="closePicker()"><lucide-icon [img]="icons.X" [size]="18" /></button></div>
+          <label class="picker-search">Buscar usuarios para agregar<input data-candidate-search name="candidateSearch" [ngModel]="candidateSearch" (ngModelChange)="updateSearch($event)" maxlength="120" placeholder="Nombre, usuario, correo o sucursal" [disabled]="busy"></label>
+          <div class="candidate-filters segmented-control" role="group" aria-label="Disponibilidad de usuarios">@for(filter of candidateFilters;track filter.value){<button type="button" [attr.aria-pressed]="candidateFilter === filter.value" [class.active]="candidateFilter === filter.value" [disabled]="busy || loading" (click)="changeCandidateFilter(filter.value)">{{filter.label}} <span>{{candidateCount(filter.value)}}</span></button>}</div>
           <div class="candidate-list">
             @for(candidate of candidates;track candidate.id){
               @if(candidateState(candidate) === 'AVAILABLE'){
-                <label class="candidate" [class.selected]="selected === candidate.id"><input type="radio" name="candidateMember" [value]="candidate.id" [(ngModel)]="selected" [disabled]="busy" [attr.aria-label]="'Seleccionar ' + candidate.name"><span class="member-copy"><strong>{{candidate.name}}</strong><small>{{candidate.email}}</small><small>{{candidate.primaryBranchName || 'Sin sucursal principal'}}</small></span></label>
+                <label class="candidate" [class.selected]="selectedCandidates.has(candidate.id)"><input #candidateCheck type="checkbox" [checked]="selectedCandidates.has(candidate.id)" (change)="selectMember(selectedCandidates, candidate, candidateCheck.checked)" [disabled]="busy || loading" [attr.aria-label]="'Seleccionar ' + candidate.name"><span class="member-copy"><strong>{{candidate.name}}</strong><small>{{candidate.email}}</small><small>{{candidate.primaryBranchName || 'Sin sucursal principal'}}</small></span></label>
               }@else{<div class="candidate unavailable"><span class="member-copy"><strong>{{candidate.name}}</strong><small>{{candidate.email}}</small><small class="eligibility-reason">{{candidateReason(candidate)}}</small></span></div>}
-            }@empty{<div class="membership-empty"><strong>No hay usuarios con estos criterios.</strong><p>Prueba otra búsqueda o consulta las otras categorías.</p></div>}
+            }@empty{@if (!loading) {<div class="membership-empty"><strong>No hay usuarios con estos criterios.</strong><p>Prueba otra búsqueda o consulta las otras categorías.</p></div>}}
           </div>
           <div class="picker-footer">
-            <div class="selection-summary" role="status">@if(selectedMember;as chosen){<strong>1 usuario seleccionado</strong><small>{{chosen.name}}</small><button type="button" aria-label="Quitar selección" [disabled]="busy" (click)="selected = ''"><lucide-icon [img]="icons.X" [size]="16" /></button>}@else{<span>Ningún usuario seleccionado</span>}</div>
-            <div class="picker-actions"><button type="button" class="button secondary" [disabled]="busy" (click)="closePicker()">Cancelar</button><button type="button" class="button primary" [disabled]="!selected || busy || loading" (click)="add()">{{busy ? 'Asignando…' : 'Agregar miembro'}}</button></div>
+            <div class="selection-summary" role="status">
+              @if(selectedCandidates.size){
+                <strong>{{selectedCandidates.size}} {{selectedCandidates.size === 1 ? 'usuario seleccionado' : 'usuarios seleccionados'}}</strong>
+                <small>{{selectedCandidateNames.slice(0, 3).join(', ')}}{{selectedCandidates.size > 3 ? ' y ' + (selectedCandidates.size - 3) + ' más' : ''}}</small>
+                <button type="button" aria-label="Quitar selección" [disabled]="busy || loading" (click)="selectedCandidates.clear()"><lucide-icon [img]="icons.X" [size]="16" /></button>
+              }@else{<span>Ningún usuario seleccionado</span>}
+            </div>
+            <div class="picker-actions">
+              <button type="button" class="button secondary" [disabled]="busy" (click)="closePicker()">Cancelar</button>
+              <button type="button" class="button primary" [disabled]="!selectedCandidates.size || busy || loading" (click)="add()">
+                {{busy ? 'Asignando…' : selectedCandidates.size > 1 ? 'Agregar ' + selectedCandidates.size + ' usuarios' : 'Agregar miembro'}}
+              </button>
+            </div>
           </div>
         </section>
       }@else{
-        @if(roleMembers.length){<div class="members-toolbar"><label>Buscar usuarios asignados<input name="memberSearch" [(ngModel)]="search" placeholder="Nombre, correo o sucursal"></label><span role="status">{{assignedMembers.length}} de {{roleMembers.length}}</span></div>}
-        <div class="membership-list">@for(m of assignedMembers;track m.id){
-          <div class="membership-row"><div class="member-copy"><strong>{{m.name}}</strong><small>{{m.email}}</small><small>{{m.primaryBranchName || 'Sin sucursal principal'}}</small></div><div class="member-state"><app-status-badge [label]="m.isActive ? 'Activo' : 'Inactivo'" [tone]="m.isActive ? 'POSITIVE' : 'NEUTRAL'" />@if(isPrimary(m)){<app-status-badge class="primary-badge" label="Principal" tone="NEUTRAL" title="Es su rol principal. Para sustituirlo utiliza Editar usuario." />}</div><app-row-actions-menu [label]="'Acciones de ' + m.name" [actions]="memberActions(m)" (selected)="memberAction($event,m)" /></div>
-        }@empty{<div class="membership-empty"><strong>{{search ? 'No hay usuarios con estos criterios.' : 'Este rol aún no tiene usuarios'}}</strong><p>{{search ? 'Prueba otro nombre, correo o sucursal.' : role.isOwner ? 'La propiedad se administra desde Usuarios.' : canManage ? 'Utiliza Agregar usuarios para asignar el primer miembro.' : 'Los miembros aparecerán aquí cuando se asignen.'}}</p></div>}</div>
+        @if(candidateCount('ASSIGNED') || search || memberStatus !== 'ALL'){
+          <div class="members-toolbar">
+            <label>Buscar usuarios asignados<input type="search" name="memberSearch" [ngModel]="search" (ngModelChange)="updateSearch($event)" maxlength="120" placeholder="Nombre, usuario, correo o sucursal"></label>
+            <label><span id="assigned-member-status-label">Estado</span>
+              <select name="memberStatus" aria-labelledby="assigned-member-status-label" [ngModel]="memberStatus" (ngModelChange)="changeMemberStatus($event)">
+                <option value="ALL">Todos</option><option value="ACTIVE">Activos</option><option value="INACTIVE">Inactivos</option>
+              </select>
+            </label>
+            <span role="status">{{pagination?.total ?? 0}} de {{candidateCount('ASSIGNED')}}</span>
+          </div>
+        }
+        @if(selectedRemovals.size){
+          <div class="member-selection">
+            <span role="status">{{selectedRemovals.size}} {{selectedRemovals.size === 1 ? 'usuario seleccionado' : 'usuarios seleccionados'}}</span>
+            <button type="button" class="button secondary" [disabled]="busy || loading" (click)="selectedRemovals.clear()">Limpiar selección</button>
+            <button type="button" class="button secondary remove-role" [disabled]="busy || loading" (click)="removeSelected()">Quitar seleccionados</button>
+          </div>
+        }
+        @if(assignedMembers.length){
+          <div class="table-scroll members-table-scroll">
+            <table class="members-table" aria-label="Usuarios asignados">
+              <thead><tr>
+                @if(canManage){<th scope="col" class="member-select">Selección</th>}
+                <th scope="col">Usuario</th><th scope="col">Sucursal principal</th><th scope="col">Estado</th><th scope="col">Acciones</th>
+              </tr></thead>
+              <tbody>
+                @for(m of assignedMembers; track m.id){
+                  <tr class="membership-row" [class.selected]="selectedRemovals.has(m.id)">
+                    @if(canManage){<td class="member-select">
+                      @if(canRemoveFromRole(m)){
+                        <input #removalCheck type="checkbox" [checked]="selectedRemovals.has(m.id)" [attr.aria-label]="'Seleccionar a ' + m.name + ' para quitar del rol'"
+                          [disabled]="busy || loading" (change)="selectMember(selectedRemovals, m, removalCheck.checked)">
+                      }
+                    </td>}
+                    <th scope="row"><span class="member-copy"><strong>{{m.name}}</strong><small>{{m.username}} · {{m.email}}</small></span></th>
+                    <td>{{m.primaryBranchName || 'Sin sucursal principal'}}</td>
+                    <td><div class="member-state"><app-status-badge [label]="m.isActive ? 'Activo' : 'Inactivo'" [tone]="m.isActive ? 'POSITIVE' : 'NEUTRAL'" />
+                      @if(isPrimary(m)){<app-status-badge class="primary-badge" label="Principal" tone="NEUTRAL" title="Es su rol principal. Para sustituirlo utiliza Editar usuario." />}
+                    </div></td>
+                    <td><app-row-actions-menu [label]="'Acciones de ' + m.name" [actions]="memberActions(m)" (selected)="memberAction($event,m)" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }@else if (!loading){
+          <div class="membership-empty">
+            <strong>{{search || memberStatus !== 'ALL' ? 'No hay usuarios con estos criterios.' : 'Este rol aún no tiene usuarios'}}</strong>
+            @if(search || memberStatus !== 'ALL'){<button type="button" class="button secondary" (click)="clearMemberFilters()">Limpiar filtros</button>}
+          </div>
+        }
+      }
+      @if (pagination; as pager) {
+        @if (!loading && pager.total > pager.pageSize) {
+          <app-pagination-bar [page]="pager.page" [totalPages]="totalPages" [total]="pager.total"
+            [pageSize]="pager.pageSize" noun="usuarios" (pageChange)="loadPage($event)" />
+        }
       }
     }@else{
       <div class="membership-list">@for(r of assignedRoles;track r.roleId){<div class="membership-row"><div class="member-copy"><strong>{{r.roleName}}</strong><small>{{roleDescription(r.roleId)}}</small></div>@if(r.isPrimary){<app-status-badge class="primary-badge" label="Principal" tone="NEUTRAL" title="Es su rol principal. Para sustituirlo utiliza Editar usuario." />}@else if(currentMember && canChange(currentMember) && catalog.length){<button type="button" class="button secondary remove-role" [disabled]="busy || loading" (click)="removeAssigned(r.roleId)">Retirar rol</button>}</div>}@empty{<p>Sin roles asignados.</p>}</div>

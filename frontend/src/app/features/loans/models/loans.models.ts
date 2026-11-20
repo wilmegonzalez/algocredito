@@ -364,6 +364,27 @@ export interface LoanDetail extends Loan {
   readiness: LoanReadiness | null;
 }
 
+export type GuaranteeKind = 'GUARANTOR' | 'COLLATERAL';
+export interface GuaranteeOption {
+  id: string;
+  label: string;
+  detail: string | null;
+  validationStatus: 'PENDING' | 'VALIDATED' | 'REJECTED';
+}
+export interface GuaranteeObligation {
+  id: string;
+  loanNumber: string;
+  status: string;
+  isActive: boolean;
+  linkedAt: string;
+  archivedAt: string | null;
+}
+export interface GuaranteePage<T> {
+  items: T[];
+  page: number;
+  hasMore: boolean;
+}
+
 export interface LoanGuarantees {
   loanId: string;
   guarantors: Array<{
@@ -375,12 +396,20 @@ export interface LoanGuarantees {
     documentNumber: string;
     phone: string;
     email?: string;
+    issuingCountry?: string | null;
+    address?: string | null;
+    occupation?: string | null;
+    validatedAt?: string | null;
+    validationNotes?: string | null;
     monthlyIncome?: number;
     relationshipToClient: string;
     conditions: Record<string, unknown>;
     requiredByProduct: boolean;
     validationStatus: 'PENDING' | 'VALIDATED' | 'REJECTED';
     isActive: boolean;
+    linkedAt?: string;
+    archivedAt?: string | null;
+    archiveReason?: string | null;
   }>;
   collateral: Array<{
     linkId: string;
@@ -389,11 +418,17 @@ export interface LoanGuarantees {
     description: string;
     estimatedValue: number;
     ownerName: string;
+    guarantorId?: string | null;
+    validatedAt?: string | null;
+    validationNotes?: string | null;
     ownershipReference?: string;
     validationStatus: 'PENDING' | 'VALIDATED' | 'REJECTED';
     conditions: Record<string, unknown>;
     requiredByProduct: boolean;
     isActive: boolean;
+    linkedAt?: string;
+    archivedAt?: string | null;
+    archiveReason?: string | null;
   }>;
   documents: Array<{
     id: string;
@@ -409,6 +444,8 @@ export interface LoanGuarantees {
     byteSize: number;
     sha256: string;
     createdBy: string;
+    archivedAt?: string | null;
+    archiveReason?: string | null;
   }>;
 }
 

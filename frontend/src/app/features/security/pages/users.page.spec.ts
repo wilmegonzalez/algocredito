@@ -1,7 +1,7 @@
 import {ChangeDetectorRef} from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject, type Observable } from 'rxjs';
 import type { NgForm } from '@angular/forms';
 import { UsersPage } from './users.page';
 import { SecurityApiService } from '../data-access/security-api.service';
@@ -9,7 +9,9 @@ import { OrganizationApiService } from '../../organization/data-access/organizat
 import { SessionService } from '../../../core/session.service';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { ToastService } from '../../../core/toast.service';
-import { TEAM_LIST_VIEW_STORAGE_KEY } from '../domain/users-page.list';
+import { TEAM_LIST_VIEW_STORAGE_KEY, visibleTeamMembers, type TeamFilter } from '../domain/users-page.list';
+import type { TeamRosterPage, TeamRosterQuery } from '../data-access/security-api.service';
+import { ListStateService } from '../../../shared/services/list-state.service';
 import type { RoleDefinition, TeamMember } from '../models/security.models';
 
 /*
@@ -72,7 +74,27 @@ const ROLES: RoleDefinition[] = [
   }
 ];
 
-async function montar(): Promise<ComponentFixture<UsersPage>> {
+/** Servidor de mentira: filtra y pagina como el real, con la regla de dominio vigente. */
+function servidor(equipo: TeamMember[], query: TeamRosterQuery): TeamRosterPage {
+  const filtered = visibleTeamMembers({ members: equipo, filter: query.filter as TeamFilter, search: query.search });
+  const start = (query.page - 1) * query.pageSize;
+  return {
+    items: filtered.slice(start, start + query.pageSize), total: filtered.length,
+    page: query.page, pageSize: query.pageSize,
+    counts: {
+      ALL: equipo.length, ACTIVE: equipo.filter(m => m.isActive).length,
+      INACTIVE: equipo.filter(m => !m.isActive).length,
+      PENDING_PASSWORD: equipo.filter(m => m.mustChangePassword).length
+    }
+  };
+}
+
+let consultas: TeamRosterQuery[] = [];
+let responder: (query: TeamRosterQuery) => Observable<TeamRosterPage>;
+let equipoActual: TeamMember[] = EQUIPO;
+let parametros: Record<string, string> = {};
+
+async function montar(recordado?: Record<string, unknown>): Promise<ComponentFixture<UsersPage>> {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [UsersPage],
@@ -80,7 +102,10 @@ async function montar(): Promise<ComponentFixture<UsersPage>> {
       {
         provide: SecurityApiService,
         useValue: {
-          users: () => of(EQUIPO),
+          users: () => of(equipoActual),
+          teamPage: (query: TeamRosterQuery) => { consultas.push(query); return responder(query); },
+          memberByUserId: (userId: string) => of(equipoActual.filter(m => m.userId === userId)),
+          memberById: (id: string) => of(equipoActual.filter(m => m.id === id)),
           roles: () => of({ roles: ROLES, permissionCatalog: [] }),
           accessSchedules: () => of([])
         }
@@ -98,7 +123,7 @@ async function montar(): Promise<ComponentFixture<UsersPage>> {
       } },
       {
         provide: ActivatedRoute,
-        useValue: { snapshot: { queryParamMap: convertToParamMap({}) } }
+        useValue: { snapshot: { queryParamMap: convertToParamMap(parametros) } }
       },
       {
         provide: SessionService,
@@ -113,7 +138,8 @@ async function montar(): Promise<ComponentFixture<UsersPage>> {
         }
       },
       { provide: ConfirmationService, useValue: { ask: async () => false } },
-      { provide: ToastService, useValue: { success: () => {}, error: () => {} } }
+      { provide: ToastService, useValue: { success: () => {}, error: () => {} } },
+      ...(recordado ? [{ provide: ListStateService, useValue: { restore: () => recordado, remember: () => {} } }] : [])
     ]
   });
   const fixture = TestBed.createComponent(UsersPage);
@@ -150,8 +176,20 @@ function pulsar(
   fixture.detectChanges();
 }
 
+/** La búsqueda espera una pausa al escribir antes de consultar. */
+async function pausa(fixture: ComponentFixture<UsersPage>): Promise<void> {
+  await new Promise(resolve => setTimeout(resolve, 350));
+  fixture.detectChanges();
+}
+
 describe('usuarios', () => {
-  beforeEach(() => localStorage.removeItem(TEAM_LIST_VIEW_STORAGE_KEY));
+  beforeEach(() => {
+    localStorage.removeItem(TEAM_LIST_VIEW_STORAGE_KEY);
+    consultas = [];
+    equipoActual = EQUIPO;
+    parametros = {};
+    responder = query => of(servidor(equipoActual, query));
+  });
   afterAll(() => localStorage.removeItem(TEAM_LIST_VIEW_STORAGE_KEY));
 
   it('abre en la tabla y ofrece las mismas tres vistas', async () => {
@@ -197,6 +235,7 @@ describe('usuarios', () => {
   it('busca por sucursal, no solo por nombre', async () => {
     const fixture = await montar();
     escribir(fixture, '.team-search input', 'Norte');
+    await pausa(fixture);
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelectorAll('.data-table tbody tr').length).toBe(1);
     expect(texto(fixture)).toContain('Ana Pérez');
@@ -227,11 +266,77 @@ describe('usuarios', () => {
   it('el listado vacío por filtros se puede deshacer desde el propio aviso', async () => {
     const fixture = await montar();
     escribir(fixture, '.team-search input', 'nadie con este nombre');
+    await pausa(fixture);
     expect(texto(fixture)).toContain('No hay personas con estos filtros');
 
     pulsar(fixture, '.empty-state button', 'Limpiar filtros');
     expect((fixture.nativeElement as HTMLElement)
       .querySelectorAll('.data-table tbody tr').length).toBe(3);
+  });
+
+  it('consulta al servidor una sola vez por pausa al escribir, desde la primera página', async () => {
+    const fixture = await montar();
+    consultas = [];
+    for (const parcial of ['A', 'An', 'Ana']) escribir(fixture, '.team-search input', parcial);
+    expect(consultas.length).toBe(0);
+    await pausa(fixture);
+    expect(consultas).toEqual([{ page: 1, pageSize: 25, search: 'Ana', filter: '' }]);
+  });
+
+  it('una respuesta tardía de una consulta anterior no pinta otro filtro', async () => {
+    const fixture = await montar();
+    const lenta = new Subject<TeamRosterPage>();
+    responder = query => query.filter === 'INACTIVE' ? lenta : of(servidor(equipoActual, query));
+    pulsar(fixture, '.filter-tabs button', 'Inactivos');
+    pulsar(fixture, '.filter-tabs button', 'Clave pendiente');
+    lenta.next(servidor(equipoActual, { page: 1, pageSize: 25, search: '', filter: 'INACTIVE' }));
+    fixture.detectChanges();
+    expect(texto(fixture)).toContain('Rosa Díaz');
+    expect(texto(fixture)).not.toContain('Luis Gómez');
+  });
+
+  it('pagina en el servidor y conserva búsqueda, filtro y página al volver', async () => {
+    equipoActual = Array.from({ length: 60 }, (_, n) => persona({
+      id: `m-${n}`, userId: `u-${n}`, name: `Persona ${String(n).padStart(2, '0')}`,
+      username: `persona${n}`, email: `p${n}@empresa.test`
+    }));
+    const fixture = await montar();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelectorAll('.data-table tbody tr').length).toBe(25);
+    expect(texto(fixture)).toContain('Página 1 de 3');
+    pulsar(fixture, '.page-number', '3');
+    expect(consultas.at(-1)).toEqual({ page: 3, pageSize: 25, search: '', filter: '' });
+    expect(element.querySelectorAll('.data-table tbody tr').length).toBe(10);
+    const tamano = element.querySelector<HTMLSelectElement>('select[name="teamPageSize"]')!;
+    tamano.value = tamano.options[2].value;
+    tamano.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(consultas.at(-1)).toEqual({ page: 1, pageSize: 50, search: '', filter: '' });
+    pulsar(fixture, '.page-number', '2');
+    // Volver de la ficha: ListStateService (solo en memoria y con sesión) devuelve lo recordado.
+    const recordado = fixture.componentInstance as unknown as { teamPage: number; teamPageSize: number };
+    expect([recordado.teamPage, recordado.teamPageSize]).toEqual([2, 50]);
+    consultas = [];
+    await montar({ search: 'Persona', filter: 'ACTIVE', page: 2, pageSize: 50 });
+    expect(consultas[0]).toEqual({ page: 2, pageSize: 50, search: 'Persona', filter: 'ACTIVE' });
+  });
+
+  it('descarta lo recordado que no es una opción válida', async () => {
+    await montar({ search: 'x'.repeat(500), filter: 'OWNER', page: -4, pageSize: 1000 });
+    expect(consultas[0]).toEqual({ page: 1, pageSize: 25, search: 'x'.repeat(120), filter: '' });
+  });
+
+  it('si la página recordada ya no existe, va a la última que sí existe', async () => {
+    const otra = await montar({ search: '', filter: '', page: 9, pageSize: 25 });
+    expect(consultas.map(q => q.page)).toEqual([9, 1]);
+    expect((otra.nativeElement as HTMLElement).querySelectorAll('.data-table tbody tr').length).toBe(3);
+  });
+
+  it('?member= abre la ficha aunque esa persona no esté en la página visible', async () => {
+    parametros = { member: 'usuario-2' };
+    responder = query => of({ ...servidor(equipoActual, query), items: [] , total: 3 });
+    const fixture = await montar();
+    expect(fixture.componentInstance.profileMember?.name).toBe('Luis Gómez');
   });
 
   it('el alta carga roles del sistema, personalizados y sucursales reales', async () => {

@@ -25,6 +25,27 @@ test('PostgreSQL: membresías bidireccionales, deltas atómicos y controles exis
  await t.test('dos altas concurrentes conservan ambos roles y principal',async()=>{const r=await Promise.all([run(handlers.putMemberRole,request(a)),run(handlers.putMemberRole,request(b))]);assert.deepEqual(r.map(x=>x.status),[200,200]);assert.deepEqual(new Set(await roles()),new Set([target.role_id,a,b]));assert.equal(await auditCount(),2);});
  await t.test('reintento idempotente no duplica relación ni auditoría',async()=>{const before=await auditCount();await Promise.all(Array.from({length:4},()=>run(handlers.putMemberRole,request(a))));assert.equal((await roles()).filter(r=>r===a).length,1);assert.equal(await auditCount(),before);});
  await t.test('retiro conserva otras relaciones y auditoría previous/next',async()=>{assert.equal((await run(handlers.deleteMemberRole,request(a))).status,200);assert.deepEqual(new Set(await roles()),new Set([target.role_id,b]));const audit=(await withTenant(f.tenantId,c=>c.query("SELECT metadata FROM audit_logs WHERE tenant_id=$1 AND entity_id=$2 AND action='MEMBER_UPDATED' ORDER BY created_at DESC LIMIT 1",[f.tenantId,target.id]))).rows[0].metadata;assert.ok(audit.previous.additionalRoleIds.includes(a));assert.ok(!audit.next.additionalRoleIds.includes(a));});
+ await t.test('gestión institucional de acceso conserva las asignaciones de sucursal', async () => {
+   const north = await withTenant(f.tenantId, async client => {
+     const inserted = await client.query(`INSERT INTO branches(tenant_id,code,name,currency,timezone,is_main,status)
+       SELECT tenant_id,'MEMBER_NORTH','Norte',currency,timezone,false,'ACTIVE' FROM branches WHERE id=$1
+       RETURNING id`, [f.branchId]);
+     const id = inserted.rows[0].id;
+     await client.query(`INSERT INTO user_branch_assignments(tenant_id,user_id,branch_id)
+       VALUES($1,$2,$3)`, [f.tenantId,target.user_id,id]);
+     return id;
+   });
+   const branchAssignments = () => withTenant(f.tenantId, async client => (await client.query(
+     'SELECT branch_id, is_primary, revoked_at FROM user_branch_assignments WHERE tenant_id=$1 AND user_id=$2 ORDER BY branch_id',
+     [f.tenantId,target.user_id])).rows);
+   const original = await branchAssignments();
+   assert.ok(original.some(row => row.branch_id === north));
+   const scoped = {...f,branchContext:{...context,mode:'BRANCH' as const,branchId:f.branchId,canViewAll:false}};
+   assert.equal((await withBranch(scoped,()=>call(handlers.putMemberRole,request(a)))).status,200);
+   assert.deepEqual(await branchAssignments(),original);
+   assert.equal((await withBranch(scoped,()=>call(handlers.deleteMemberRole,request(a)))).status,200);
+   assert.deepEqual(await branchAssignments(),original);
+ });
  await t.test('no retira rol principal ni propietario ni autoasigna',async()=>{assert.equal((await run(handlers.deleteMemberRole,request(target.role_id))).status,409);assert.equal((await run(handlers.putMemberRole,request(owner.role_id))).status,400);assert.equal((await run(handlers.deleteMemberRole,request(owner.role_id,owner.id))).status,403);assert.equal((await run(handlers.putMemberRole,request(a,actor.id,f.officerId))).status,400);});
  await t.test('las identidades técnicas no admiten cambios desde Usuarios',async()=>{
   const id=randomUUID(),role=randomUUID();extraUsers.push(id);

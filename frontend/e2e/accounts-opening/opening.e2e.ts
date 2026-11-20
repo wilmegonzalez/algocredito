@@ -133,6 +133,10 @@ test('cliente existente: requisitos anticipados → socio → documento → reto
  const initialQueue=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/clients/compliance-reviews');await completion.getByRole('link',{name:'Bandeja de revisión de cumplimiento',exact:true}).click();await expect(page.getByRole('heading',{name:'Revisión de cumplimiento',exact:true})).toBeVisible();const queuePath='/api/clients/compliance-reviews';
  const queue=await initialQueue;expect(queue.status()).toBe(200);
  const queueData=await queue.json();expect(queueData.total).toBeGreaterThan(0);expect(queueData.items.some((i:any)=>i.clientId===seed.clientId)).toBe(true);
+ expect(queueData.selfReviewPolicy).toMatchObject({
+   available:false, administration:{status:'BLOCKED',blockers:['NO_FORMAL_PROCEDURE','NO_DESIGNATED_AUTHORITY']}
+ });
+ await expect(page.getByTestId('kyc-self-review-policy')).toContainText('Sin excepciones de autorrevisión autorizadas.');
  const search=page.getByRole('searchbox',{name:'Buscar cliente'});
  await search.fill('sin-coincidencia-sintetica');await search.press('Enter');await expect(page.getByText('Sin resultados para estos filtros')).toBeVisible();await expect(page.locator('app-pagination-bar')).toHaveCount(0);
  await search.fill(queueData.items.find((i:any)=>i.clientId===seed.clientId).clientName);await search.press('Enter');const ownRow=page.getByRole('link',{name:/^Consultar expediente de /});await expect(ownRow).toBeVisible();await expect(page.getByRole('link',{name:/^Revisar expediente de /})).toHaveCount(0);await expect(page.locator('table.review-table')).toBeVisible();await capture('05a-bandeja');
@@ -144,7 +148,10 @@ test('cliente existente: requisitos anticipados → socio → documento → reto
  await page.route('**/api/clients/compliance-reviews?**',route=>route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({message:'synthetic failure'})}));
  await page.getByRole('button',{name:'Actualizar bandeja',exact:true}).click();await expect(page.getByRole('alert')).toContainText('No pudimos consultar');await expect(page.getByText(/0 pendientes/)).toHaveCount(0);await expect(page.getByText('No hay evaluaciones pendientes')).toHaveCount(0);
  await page.unroute('**/api/clients/compliance-reviews?**');await page.getByRole('button',{name:'Reintentar',exact:true}).click();await expect(ownRow).toBeVisible();
- await ownRow.click();await expect(page).toHaveURL(new RegExp(`/clientes/cumplimiento/${seed.clientId}`));await expect(page.getByRole('heading',{level:1})).toContainText('Lucía Ahorro');await expect(page.getByRole('link',{name:'Gestionar usuarios y permisos'})).toHaveCount(0);await expect(page.getByTestId('compliance-next-step')).toContainText('revisión independiente');await expect(page.getByTestId('compliance-next-step')).toContainText('Aprobadora de cuentas');await expect(page.getByTestId('compliance-approve')).toHaveCount(0);await capture('05-owner-bandeja');
+ await ownRow.click();await expect(page).toHaveURL(new RegExp(`/clientes/cumplimiento/${seed.clientId}`));await expect(page.getByRole('heading',{level:1})).toContainText('Lucía Ahorro');await expect(page.getByRole('link',{name:'Gestionar usuarios y permisos'})).toHaveCount(0);await expect(page.getByTestId('compliance-next-step')).toContainText('revisión independiente');await expect(page.getByTestId('compliance-next-step')).toContainText('Aprobadora de cuentas');await expect(page.getByTestId('compliance-approve')).toHaveCount(0);
+ await expect(page.getByTestId('compliance-next-step')).toContainText('La autorrevisión no está habilitada para este procedimiento.');
+ await expect(page.getByTestId('compliance-next-step')).toContainText('Hace falta una autorización formal e independiente.');
+ await capture('05-owner-bandeja');
  await respectApiBudget(page);
  const reviewerContext=await browser.newContext({viewport:info.project.use.viewport,isMobile:info.project.use.isMobile,hasTouch:info.project.use.hasTouch});const reviewer=await reviewerContext.newPage();await login(reviewer,seed.approver);
  await reviewer.goto(`${ready.uiOrigin}/perfil`);await reviewer.getByTestId('profile-integrity-tab').click();await reviewer.getByTestId('declaration-start').click();const declared=reviewer.waitForResponse(r=>r.url().endsWith('/api/me/conflict-declaration')&&r.request().method()==='POST');await reviewer.getByTestId('declaration-submit').click();expect((await declared).status()).toBe(201);

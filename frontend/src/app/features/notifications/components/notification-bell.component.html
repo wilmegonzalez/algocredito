@@ -24,10 +24,13 @@
       } @else {
         <div class="notification-preview">
           @for (item of items; track item.id) {
-            <button type="button" [class.unread]="!item.readAt" (click)="select(item)">
-              <span class="preview-icon" [class.action]="item.category === 'ACTION'"><lucide-icon [img]="icons.Bell" [size]="14" /></span>
-              <span><strong>{{ item.title }}</strong><small>{{ item.body }}</small><time>{{ item.createdAt | appDate:'mediumDateTime' }}</time></span>
-              @if (!item.readAt) { <i></i> }
+            <button type="button" [class.unread]="!item.readAt" [class.restricted]="item.restricted" (click)="select(item)">
+              <span class="preview-icon" [class.action]="item.category === 'ACTION' && !item.restricted"><lucide-icon [img]="icons.Bell" [size]="14" /></span>
+              <span>
+                @if (item.category === 'ACTION' && !item.restricted) { <em class="preview-kind">Requiere tu acción</em> }
+                <strong>{{ item.title }}</strong><small>{{ item.body }}</small><time>{{ item.createdAt | appDate:'mediumDateTime' }}</time>
+              </span>
+              @if (!item.readAt) { <i aria-label="No leída"></i> }
             </button>
           } @empty {
             <div class="notification-state">No hay notificaciones todavía.</div>

@@ -71,4 +71,17 @@ describe('NotificationStateService: consultas visibles y ciclo de vida', () => {
     const count = unread.calls.count(); TestBed.resetTestingModule(); tick(60000);
     expect(unread.calls.count()).toBe(count); discardPeriodicTasks();
   }));
+  it('comparte con las otras pestañas ambos contadores, también lo que pide acción', fakeAsync(() => {
+    const posted = spyOn(BroadcastChannel.prototype, 'postMessage').and.callThrough();
+    start(); expect(state.actionCount()).toBe(2);
+    state.markOneRead(true, true);
+    expect(posted.calls.mostRecent().args[0]).toEqual({ type: 'COUNT', count: 3, action: 1 });
+    const channel = (state as unknown as { channel: BroadcastChannel }).channel;
+    channel.onmessage!(new MessageEvent('message', { data: { type: 'COUNT', count: 1, action: 0 } }));
+    expect(state.unreadCount()).toBe(1); expect(state.actionCount()).toBe(0);
+    // Un mensaje sin el dato de acción no deja más acciones que avisos sin leer.
+    state.setFromServer(5, 4);
+    channel.onmessage!(new MessageEvent('message', { data: { type: 'COUNT', count: 2 } }));
+    expect(state.actionCount()).toBe(2); stop();
+  }));
 });

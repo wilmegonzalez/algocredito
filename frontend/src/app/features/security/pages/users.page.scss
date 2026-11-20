@@ -203,3 +203,24 @@
 .operational-guidance { display: grid; gap: 6px; color: var(--text-neutral-muted); font-size: 12px; font-weight: 400; line-height: 1.5; }
 .operational-guidance > span { display: block; }
 .operational-guidance strong { color: var(--text-neutral-strong); font-weight: 650; }
+
+/* Paginación del servidor: la página anterior queda a la vista, atenuada,
+   mientras llega la siguiente; así la tabla no salta ni parpadea. */
+.team-results { display: grid; gap: var(--space-3, 12px); min-width: 0; }
+.team-results.refreshing > :not(.list-caption-row) { opacity: .55; transition: opacity .15s ease; }
+.list-caption-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--space-2, 8px);
+  .list-caption { margin: 0; }
+}
+.page-size {
+  display: inline-flex; align-items: center; gap: var(--space-2, 8px);
+  font-size: .85rem; color: var(--text-neutral-muted);
+  select { min-height: 36px; width: auto; }
+}
+@media (max-width: 640px) {
+  .page-size select { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .team-results.refreshing > :not(.list-caption-row) { transition: none; }
+}

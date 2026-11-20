@@ -1,4 +1,5 @@
 import { MoneyPipe, MoneyAmountPipe } from '../../../shared/format/format.pipes';
+import { ListStateService } from '../../../shared/services/list-state.service';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { OperationalContextService } from '../../../core/operational-context.service';
@@ -60,6 +61,9 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { ModuleWriteAccessDirective } from '../../../shared/ui/module-write-access.directive';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
+
+/** A partir de este tamaño el plan de cuentas abre con los grupos plegados. */
+const LARGE_CHART_THRESHOLD = 30;
 
 @Component({
   standalone: true,
@@ -221,9 +225,61 @@ export class AccountingPage implements OnInit {
   readonly frameworkOptions = ['IFRS_FOR_SMES', 'IFRS', 'OTHER'] as const;
   accountQuery = '';
   private readonly collapsedAccounts = new Set<string>();
+  private chartStateReady = false;
+  private descendantCounts: { source: readonly AccountingAccount[]; counts: Map<string, number> } | null = null;
+  private readonly listState = inject(ListStateService);
 
   get accountTreeRows(): AccountTreeRow[] {
+    this.prepareChartState();
     return buildAccountTree(this.overview.accounts, this.collapsedAccounts, this.accountQuery);
+  }
+
+  /**
+   * Un catálogo grande abre con las clases y sus grupos plegados: recorrer cien cuentas desplegadas para
+   * llegar a una no es navegar. Uno pequeño se muestra entero. Al volver a la pestaña se recupera lo que
+   * la persona dejó abierto (solo en memoria de la sesión) y se descartan identificadores que ya no existen.
+   */
+  private prepareChartState(): void {
+    const accounts = this.overview.accounts;
+    if (this.chartStateReady || !accounts.length) return;
+    this.chartStateReady = true;
+    const groups = new Set(accounts.filter(account => account.hasChildren).map(account => account.id));
+    const saved = this.listState.restore<{ collapsed: string[] }>('accounting-chart')?.collapsed;
+    if (Array.isArray(saved)) {
+      for (const id of saved) if (typeof id === 'string' && groups.has(id)) this.collapsedAccounts.add(id);
+      return;
+    }
+    if (accounts.length <= LARGE_CHART_THRESHOLD) return;
+    for (const account of accounts) {
+      if (account.parentId !== null && account.hasChildren) this.collapsedAccounts.add(account.id);
+    }
+  }
+
+  private rememberChartState(): void {
+    this.listState.remember('accounting-chart', { collapsed: [...this.collapsedAccounts] });
+  }
+
+  /** Cuentas ocultas bajo un grupo plegado, para saber qué hay dentro sin abrirlo. */
+  hiddenAccounts(row: AccountTreeRow): number {
+    const accounts = this.overview.accounts;
+    if (this.descendantCounts?.source !== accounts) {
+      const children = new Map<string, string[]>();
+      for (const account of accounts) {
+        if (!account.parentId) continue;
+        children.set(account.parentId, [...(children.get(account.parentId) ?? []), account.id]);
+      }
+      const counts = new Map<string, number>();
+      const count = (id: string): number => {
+        const known = counts.get(id);
+        if (known !== undefined) return known;
+        const total = (children.get(id) ?? []).reduce((sum, child) => sum + 1 + count(child), 0);
+        counts.set(id, total);
+        return total;
+      };
+      for (const account of accounts) count(account.id);
+      this.descendantCounts = { source: accounts, counts };
+    }
+    return this.descendantCounts.counts.get(row.account.id) ?? 0;
   }
 
   /** Solo hojas activas reciben mapeos y roles: los grupos no son opciones. */
@@ -239,16 +295,20 @@ export class AccountingPage implements OnInit {
     if (!row.hasChildren) return;
     if (this.collapsedAccounts.has(row.account.id)) this.collapsedAccounts.delete(row.account.id);
     else this.collapsedAccounts.add(row.account.id);
+    this.rememberChartState();
   }
 
+  /** Pliega todos los grupos: quedan solo las clases; al abrir una se ven sus grupos plegados. */
   collapseAllAccounts(): void {
     for (const account of this.overview.accounts) {
-      if (account.parentId === null && account.hasChildren) this.collapsedAccounts.add(account.id);
+      if (account.hasChildren) this.collapsedAccounts.add(account.id);
     }
+    this.rememberChartState();
   }
 
   expandAllAccounts(): void {
     this.collapsedAccounts.clear();
+    this.rememberChartState();
   }
 
   classLabel(type: string): string {

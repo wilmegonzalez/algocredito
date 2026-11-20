@@ -5,7 +5,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import {
   LucideBell as Bell,
   LucideBadgeDollarSign as BadgeDollarSign,
@@ -109,6 +109,7 @@ export class NotificationsPage implements OnInit {
   settingsLoading = this.initialState.settingsLoading;
   savingEvent = this.initialState.savingEvent;
   settingsSection: NotificationSettingsSection = 'COLLECTIONS';
+  private request?: Subscription;
   selectedEventType = '';
 
   setCategory(category: NotificationCategory | ''): void {
@@ -158,11 +159,25 @@ export class NotificationsPage implements OnInit {
     }
   }
 
+  /** Texto del estado vacío según la bandeja: «al día» no significa lo mismo en cada una. */
+  get emptyCopy(): { title: string; body: string } {
+    if (this.category === 'ACTION') {
+      return { title: 'Nada pendiente de tu parte', body: this.unreadOnly
+        ? 'No tienes avisos sin leer que requieran tu acción.'
+        : 'No hay avisos que requieran tu acción.' };
+    }
+    if (this.unreadOnly) return { title: 'Estás al día', body: 'No tienes notificaciones sin leer en esta bandeja.' };
+    return { title: 'Sin notificaciones', body: 'No hay notificaciones para mostrar en esta bandeja.' };
+  }
+
   load(): void {
+    // Cambiar de bandeja, de página o del filtro de no leídas cancela la
+    // consulta anterior: una respuesta tardía no puede pintar otra bandeja.
+    this.request?.unsubscribe();
     this.loading = true;
     this.error = '';
     const query = createNotificationListQuery(this.page, this.unreadOnly);
-    this.notificationsApi.notifications(
+    this.request = this.notificationsApi.notifications(
       query.page,
       query.limit,
       query.unreadOnly,
@@ -176,7 +191,7 @@ export class NotificationsPage implements OnInit {
       next: (response) => {
         const view = notificationListView(response);
         this.items = view.items;
-        this.notificationState.setFromServer(view.unreadCount);
+        this.notificationState.setFromServer(view.unreadCount, response.actionCount);
         this.total = view.total;
         this.totalPages = view.totalPages;
       },
@@ -235,6 +250,8 @@ export class NotificationsPage implements OnInit {
           item.readAt,
           new Date().toISOString()
         );
+        // El servidor la marcó leída si existía: se recalcula allí el contador.
+        this.notificationState.refreshNow();
         this.toast.error(notificationApiErrorMessage(
           error,
           'El recurso ya no está disponible.'

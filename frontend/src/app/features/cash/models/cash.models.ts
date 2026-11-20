@@ -683,6 +683,30 @@ export interface CashAuditParticipant {
   acceptanceNote: string | null;
 }
 
+/** Página de un historial de Caja: elementos y total del filtro completo. */
+export interface CashListPage<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** Filtros de un historial de Caja; cada historial usa los que admite. */
+export interface CashHistoryFilters {
+  status?: string;
+  type?: string;
+  origin?: string;
+  from?: string;
+  to?: string;
+}
+
+/** Arqueo con su desglose por denominación y las firmas de sus participantes. */
+export interface CashAuditView {
+  audit: CashAudit;
+  lines: CashAuditLine[];
+  participants: CashAuditParticipant[];
+}
+
 export interface CashAuditDetail extends CashAudit {
   lines: CashAuditLine[];
   participants: CashAuditParticipant[];

@@ -158,12 +158,23 @@ export interface ComplianceProfileVersion {
   reviewedAt: string | null; identityDocumentId?:string|null; notes?:string|null;
 }
 
+export interface ComplianceSelfReviewPolicy {
+  policyVersion: number;
+  status: 'NO_APPROVED_PROCEDURE';
+  available: false;
+  administration?: {
+    status: 'BLOCKED';
+    blockers: readonly ('NO_FORMAL_PROCEDURE' | 'NO_DESIGNATED_AUTHORITY')[];
+  };
+}
+
 export interface ComplianceProfile {
   clientName?:string;
   defaults?: {economicActivity:string};
   documents?: Array<{id:string;documentType:string;side:string;version:number;expiresOn:string|null}>;
   reviewers?: Array<{id:string;name:string;declarationCurrent:boolean}>;
   reviewBlockReason?: 'PERMISSION'|'PREPARER'|'CONFLICT_OR_BRANCH'|'DECLARATION'|null;
+  selfReviewPolicy?: ComplianceSelfReviewPolicy;
   clientId: string; state: 'MISSING' | 'PENDING_REVIEW' | 'RETURNED' | 'EXPIRED' | 'CURRENT';
   current: ComplianceProfileVersion | null; history: ComplianceProfileVersion[]; canReviewLatest: boolean;
 }

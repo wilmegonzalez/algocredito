@@ -127,17 +127,39 @@
 @if (view === 'sessions') {
   <section class="surface">
     <div class="surface-header">
-      <div><h2>Jornadas e historial</h2><p>{{ sessions.length }} {{ sessions.length === 1 ? 'jornada encontrada' : 'jornadas encontradas' }}</p></div>
-      <label>Estado<select [(ngModel)]="statusFilter" (change)="changeStatusFilter()"><option value="">Todos</option>@for (status of statuses; track status) {<option [value]="status">{{ statusLabel(status) }}</option>}</select></label>
+      <div><h2>Jornadas e historial</h2><p>Aperturas, cuadres y cierres de caja.</p></div>
     </div>
-    @if (loadingSessions) {<div class="surface-body"><div class="skeleton" style="height:210px"></div></div>}
-    @else if (sessions.length) {
-      <div class="table-wrap"><table class="data-table"><thead><tr><th>SUCURSAL</th><th>CAJA</th><th>RESPONSABLE</th><th>FECHA OPERATIVA</th><th>FONDO INICIAL</th><th>ESTADO</th><th></th></tr></thead><tbody>
-        @for (item of sessions; track item.id) {
-          <tr tabindex="0" (click)="sessionSelected.emit(item.id)" (keydown.enter)="sessionSelected.emit(item.id)"><td><strong>{{ item.branchName }}</strong><small>{{ item.sessionCode || 'Jornada de caja' }}</small></td><td>{{ item.cashRegisterName }}<small>{{ item.currency }}</small></td><td>{{ item.responsibleUser }}</td><td>{{ item.operationalDate | appDate:'medium':true }}</td><td>{{ money(item.openingAmount, item.currency) }}</td><td><app-status-badge [value]="item.status" /></td><td><button class="button secondary small" type="button" (click)="$event.stopPropagation(); sessionSelected.emit(item.id)">Ver detalle</button></td></tr>
+    <form class="history-filters" (ngSubmit)="applyHistoryFilters()" aria-label="Filtros de jornadas">
+      <label><span>Estado</span>
+        <select name="historyStatus" [(ngModel)]="historyDraft.status" (ngModelChange)="applyHistoryFilters()">
+          <option [ngValue]="undefined">Todos</option>
+          @for (status of statuses; track status) {<option [value]="status">{{ statusLabel(status) }}</option>}
+        </select>
+      </label>
+      <label><span>Desde</span>
+        <input type="date" name="historyFrom" [(ngModel)]="historyDraft.from" (change)="applyHistoryFilters()"
+          [attr.aria-invalid]="historyRangeError ? 'true' : null" aria-describedby="history-range-error">
+      </label>
+      <label><span>Hasta</span>
+        <input type="date" name="historyTo" [(ngModel)]="historyDraft.to" (change)="applyHistoryFilters()"
+          [attr.aria-invalid]="historyRangeError ? 'true' : null" aria-describedby="history-range-error">
+      </label>
+      @if (hasHistoryFilters) {
+        <button class="button ghost small" type="button" (click)="clearHistoryFilters()">Limpiar filtros</button>
+      }
+      <p id="history-range-error" class="range-error" role="alert">{{ historyRangeError }}</p>
+    </form>
+    @if (historyError) {<p class="form-error" role="alert">{{ historyError }}</p>}
+    @if (loadingHistory && !history.length) {<div class="surface-body"><div class="skeleton" style="height:210px"></div></div>}
+    @else if (history.length) {
+      <div class="table-wrap" [attr.aria-busy]="loadingHistory"><table class="data-table"><caption class="visually-hidden">Jornadas de caja</caption><thead><tr><th scope="col">SUCURSAL</th><th scope="col">CAJA</th><th scope="col">RESPONSABLE</th><th scope="col">FECHA OPERATIVA</th><th scope="col">FONDO INICIAL</th><th scope="col">CIERRE</th><th scope="col">ESTADO</th><th scope="col"></th></tr></thead><tbody>
+        @for (item of history; track item.id) {
+          <tr tabindex="0" (click)="sessionSelected.emit(item.id)" (keydown.enter)="sessionSelected.emit(item.id)"><td><strong>{{ item.branchName }}</strong><small>{{ item.sessionCode || 'Jornada de caja' }}</small></td><td>{{ item.cashRegisterName }}<small>{{ item.currency }}</small></td><td>{{ item.responsibleUser }}</td><td>{{ item.operationalDate | appDate:'medium':true }}</td><td>{{ money(item.openingAmount, item.currency) }}</td><td>{{ item.closedAt ? (item.closedAt | appDate:'dateTime') : (item.submittedAt ? 'Cuadre enviado ' + (item.submittedAt | appDate:'dateTime') : '—') }}</td><td><app-status-badge [value]="item.status" /></td><td><button class="button secondary small" type="button" [attr.aria-label]="'Ver detalle de la jornada ' + (item.sessionCode || item.cashRegisterName)" (click)="$event.stopPropagation(); sessionSelected.emit(item.id)">Ver detalle</button></td></tr>
         }
       </tbody></table></div>
-    } @else {<app-empty-state [icon]="icons.BadgeDollarSign" title="No hay jornadas con estos filtros" message="Abre una jornada o cambia el estado seleccionado." />}
+      <app-pagination-bar [page]="historyPage" [totalPages]="historyTotalPages" [total]="historyTotal"
+        [pageSize]="historyPageSize" noun="jornadas" (pageChange)="historyPageChange.emit($event)" />
+    } @else {<app-empty-state [icon]="icons.BadgeDollarSign" title="No hay jornadas con estos filtros" [message]="hasHistoryFilters ? 'Cambia o limpia los filtros.' : 'Abre una jornada para empezar.'" />}
   </section>
 }
 

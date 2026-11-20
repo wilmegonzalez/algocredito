@@ -114,7 +114,8 @@ export async function listNotifications(
   access: NotificationAccess = {
     loans: false, payments: false, clients: false, organization: false,
     assignedOnly: true, readArchivedClients: false, accounts: false
-  }
+  },
+  actionEventTypes: string[] = []
 ) {
   const offset = (page - 1) * limit;
   const rows = await client.query(
@@ -153,17 +154,22 @@ export async function listNotifications(
   const totals = await client.query(
     `SELECT COUNT(*) FILTER (WHERE read_at IS NULL)::int AS unread,
             COUNT(*) FILTER (
+              WHERE read_at IS NULL AND event_type = ANY($5::text[])
+            )::int AS action,
+            COUNT(*) FILTER (
               WHERE ($3::boolean = false OR read_at IS NULL)
                 AND (cardinality($4::text[]) = 0 OR event_type = ANY($4::text[]))
             )::int AS total
      FROM notifications
      WHERE tenant_id = $1 AND recipient_user_id = $2`,
-    [tenantId, userId, unreadOnly, eventTypes]
+    [tenantId, userId, unreadOnly, eventTypes, actionEventTypes]
   );
   const total = Number(totals.rows[0]?.total ?? 0);
   return {
     items: rows.rows,
     unreadCount: Number(totals.rows[0]?.unread ?? 0),
+    // Mismo conteo que /unread-count: la lista y el icono no se contradicen.
+    actionCount: Number(totals.rows[0]?.action ?? 0),
     pagination: {
       page,
       limit,

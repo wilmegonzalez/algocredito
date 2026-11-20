@@ -23,7 +23,15 @@
   // Un solo tamaño de texto en campos y filtros; el aumento a 16px en móvil sigue en styles.scss.
   input, select, textarea { font-size: .875rem; }
   // Calendario propio (NativeControlPopupService): el icono es decorativo y la zona lo abre.
-  input[type='date']:not([data-native-picker]) { cursor: text; }
+  // DD/MM/AAAA completo más el icono: en filtros estrechos el día quedaba oculto.
+  // En reposo se lee como algo que se pulsa (abre el calendario); con el foco, se escribe.
+  input[type='date']:not([data-native-picker]) { cursor: pointer; min-inline-size: 9rem; transition: border-color .16s, box-shadow .16s; }
+  input[type='date']:not([data-native-picker]):not(:disabled):not([readonly]):hover { border-color: var(--border-accent-strong); }
+  input[type='date']:not([data-native-picker]):focus { cursor: text; }
+  // Los segmentos internos (día/mes/año) de Chromium y WebKit heredan el cursor del campo.
+  input[type='date']::-webkit-datetime-edit { cursor: inherit; }
+  input[type='date']::-webkit-datetime-edit-fields-wrapper { cursor: inherit; }
+  input[type='date']:is(:disabled, [readonly]) { cursor: not-allowed; }
   input[type='date']:not([data-native-picker])::-webkit-calendar-picker-indicator { display: none; }
   @supports selector(::-webkit-calendar-picker-indicator) {
     input[type='date']:not([data-native-picker]) {

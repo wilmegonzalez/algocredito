@@ -3,7 +3,7 @@ import { ComponentPortal } from '@angular/cdk/portal';
 import { Injector, NgZone } from '@angular/core';
 import { DatePanelComponent } from './date-panel.component';
 import { SelectPanelComponent } from './select-panel.component';
-import { applyDateValue, applySelectIndex, controlAccessibleName, readSelectOptions } from './native-control.logic';
+import { applyDateValue, applySelectIndex, controlAccessibleName, dateRangePartner, readSelectOptions } from './native-control.logic';
 
 /*
  * Se carga aparte (import dinámico): el CDK y los paneles no pesan en el arranque.
@@ -81,23 +81,37 @@ export function attachSelectPanel(
   });
 }
 
+export interface DatePanelHandle {
+  /** Lleva el foco a los días del calendario. */
+  focusGrid(): void;
+}
+
 export function attachDatePanel(
   overlay: OverlayRef,
   injector: Injector,
   input: HTMLInputElement,
-  callbacks: PopupCallbacks
-): void {
+  callbacks: PopupCallbacks,
+  focusPanel = true
+): DatePanelHandle {
   const panel = overlay.attach(new ComponentPortal(DatePanelComponent, null, injector)).instance;
   panel.onChoose = (value) => {
     callbacks.close(true);
     applyDateValue(input, value);
   };
   panel.onClose = (restoreFocus) => callbacks.close(restoreFocus);
+  const range = dateRangePartner(input);
   panel.configure({
     name: controlAccessibleName(input),
     value: input.value,
     min: input.min,
     max: input.max,
-    required: input.required
+    required: input.required,
+    focus: focusPanel,
+    range: range ? { role: range.role, partner: range.partner.value } : null
   });
+  // Escribir la fecha a mano con el calendario abierto lo mantiene al día.
+  const sync = (): void => { panel.sync(input.value); overlay.updatePosition(); };
+  input.addEventListener('input', sync);
+  overlay.detachments().subscribe(() => input.removeEventListener('input', sync));
+  return { focusGrid: () => panel.focusGrid() };
 }

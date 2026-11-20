@@ -45,14 +45,11 @@
         }
 
         @if (needsCustodian) {
-          <label class="full">Oficial de caja a arquear *
-            <select name="custodianUserId" [(ngModel)]="draft.custodianUserId" required>
-              <option value="">Selecciona una persona</option>
-              @for (member of teamMembers; track member.userId) {
-                <option [value]="member.userId">{{ member.name }}</option>
-              }
-            </select>
-          </label>
+          <div class="full member-picker-field">
+            <span class="field-label" aria-hidden="true">Oficial de caja a arquear *</span>
+            <app-member-picker name="custodianUserId" label="Oficial de caja a arquear" placeholder="Selecciona una persona" [showRole]="false"
+              [(ngModel)]="draft.custodianUserId" required />
+          </div>
         }
 
         <p class="full form-warning">

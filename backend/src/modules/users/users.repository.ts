@@ -90,7 +90,7 @@ export async function replaceAdditionalRoles(
  * desajuste no pueda volver: si el listado necesita un campo, el guardado lo
  * devuelve por construcción.
  */
-const TEAM_MEMBER_QUERY = `
+const teamMemberQuery = (paged = false) => `
   SELECT m.id, u.id AS "userId", u.name,
          COALESCE(u.given_name, u.name) AS "firstName",
          COALESCE(u.family_name, '') AS "lastName",
@@ -248,7 +248,7 @@ const TEAM_MEMBER_QUERY = `
       LIMIT 1
     ) AS cash_session ON true
    WHERE m.tenant_id = $1
-     AND ($2::uuid IS NULL OR m.id = $2)
+     AND ${paged ? 'm.id = ANY($2::uuid[])' : '($2::uuid IS NULL OR m.id = $2)'}
      AND m.user_id NOT IN (${HIDDEN_ACTORS})
    ORDER BY m.created_at`;
 
@@ -262,7 +262,7 @@ const TEAM_MEMBER_QUERY = `
  * identidad, membresía y RBAC; conserva aislamiento tenant y nunca sustituye
  * las reglas de autorización del endpoint.
  */
-const TEAM_MEMBER_COMPATIBILITY_QUERY = `
+const teamMemberCompatibilityQuery = (paged = false) => `
   SELECT m.id, u.id AS "userId", u.name,
          u.name AS "firstName", ''::text AS "lastName",
          u.username, u.email,
@@ -320,7 +320,7 @@ const TEAM_MEMBER_COMPATIBILITY_QUERY = `
     JOIN users AS u ON u.id = m.user_id
     JOIN roles AS r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
    WHERE m.tenant_id = $1
-     AND ($2::uuid IS NULL OR m.id = $2)
+     AND ${paged ? 'm.id = ANY($2::uuid[])' : '($2::uuid IS NULL OR m.id = $2)'}
      AND m.user_id NOT IN (${HIDDEN_ACTORS})
    ORDER BY m.created_at`;
 
@@ -345,12 +345,29 @@ export async function teamMembers(
   tenantId: string,
   membershipId: string | null = null
 ) {
+  return teamRows(client, tenantId, false, membershipId);
+}
+
+/**
+ * Filas canónicas de una página, en el orden de `ids`. Solo se evalúan los
+ * joins operativos (Caja, cartera, permisos) de esas personas.
+ */
+export async function teamMembersByIds(client: PoolClient, tenantId: string, ids: string[]) {
+  if (!ids.length) return [];
+  const rows = await teamRows(client, tenantId, true, ids);
+  const byId = new Map(rows.map(row => [row.id, row]));
+  return ids.flatMap(id => byId.has(id) ? [byId.get(id)] : []);
+}
+
+async function teamRows(
+  client: PoolClient, tenantId: string, paged: boolean, key: string | string[] | null
+) {
   // Una consulta SQL fallida deja la transacción en estado abortado. El
   // savepoint permite recuperar solo este intento y ejecutar la proyección
   // de continuidad dentro del mismo contexto RLS/tenant.
   await client.query('SAVEPOINT team_member_full_projection');
   try {
-    const result = await client.query(TEAM_MEMBER_QUERY, [tenantId, membershipId]);
+    const result = await client.query(teamMemberQuery(paged), [tenantId, key]);
     await client.query('RELEASE SAVEPOINT team_member_full_projection');
     return result.rows;
   } catch (error) {
@@ -361,12 +378,126 @@ export async function teamMembers(
       'El censo de usuarios usa temporalmente la proyección de compatibilidad '
       + `(PostgreSQL ${(error as { code?: string }).code ?? 'sin-código'}).`
     );
-    const fallback = await client.query(
-      TEAM_MEMBER_COMPATIBILITY_QUERY,
-      [tenantId, membershipId]
-    );
+    const fallback = await client.query(teamMemberCompatibilityQuery(paged), [tenantId, key]);
     return fallback.rows;
   }
+}
+
+export type TeamRosterFilter = '' | 'ACTIVE' | 'INACTIVE' | 'PENDING_PASSWORD';
+
+/**
+ * Página del listado de Usuarios. Búsqueda (nombre, correo, usuario, roles y
+ * sucursal principal), filtro, conteos y orden se resuelven aquí; el orden
+ * es el del censo completo (alta y desempate por ID) para que sea estable.
+ */
+export async function teamRosterPage(
+  client: PoolClient, tenantId: string,
+  query: { filter: TeamRosterFilter; search: string; page: number; pageSize: number }
+) {
+  const result = await client.query<{
+    ids: string[]; total: number; everyone: number; active: number; inactive: number; pending: number;
+  }>(`
+    WITH visible AS (
+      SELECT m.id, m.created_at, m.is_active AND u.is_active AS active,
+             u.must_change_password AS pending,
+             ($2='' OR strpos(lower(concat_ws(' ', u.name, u.email, u.username, r.name)), $2) > 0
+               OR EXISTS (
+                 SELECT FROM membership_roles link JOIN roles linked
+                   ON linked.tenant_id=link.tenant_id AND linked.id=link.role_id
+                 WHERE link.tenant_id=$1 AND link.membership_id=m.id
+                   AND strpos(lower(linked.name), $2) > 0)
+               OR EXISTS (
+                 SELECT FROM user_branch_assignments assignment JOIN branches b
+                   ON b.tenant_id=assignment.tenant_id AND b.id=assignment.branch_id
+                 WHERE assignment.tenant_id=$1 AND assignment.user_id=m.user_id
+                   AND assignment.revoked_at IS NULL AND assignment.is_primary
+                   AND strpos(lower(b.name), $2) > 0)) AS matches
+      FROM memberships m JOIN users u ON u.id=m.user_id
+      JOIN roles r ON r.tenant_id=m.tenant_id AND r.id=m.role_id
+      WHERE m.tenant_id=$1 AND m.user_id NOT IN (${HIDDEN_ACTORS})
+    ), filtered AS (
+      SELECT id, created_at FROM visible WHERE matches AND CASE $3
+        WHEN 'ACTIVE' THEN active WHEN 'INACTIVE' THEN NOT active
+        WHEN 'PENDING_PASSWORD' THEN pending ELSE true END
+    )
+    SELECT ARRAY(SELECT id FROM filtered ORDER BY created_at, id LIMIT $4 OFFSET $5) AS ids,
+      (SELECT count(*)::int FROM filtered) AS total,
+      count(*)::int AS everyone,
+      count(*) FILTER (WHERE active)::int AS active,
+      count(*) FILTER (WHERE NOT active)::int AS inactive,
+      count(*) FILTER (WHERE pending)::int AS pending
+    FROM visible`,
+    [tenantId, query.search.toLowerCase(), query.filter, query.pageSize, (query.page - 1) * query.pageSize]
+  );
+  const { ids, total, everyone, active, inactive, pending } = result.rows[0]!;
+  return {
+    items: await teamMembersByIds(client, tenantId, ids),
+    total, page: query.page, pageSize: query.pageSize,
+    counts: { ALL: everyone, ACTIVE: active, INACTIVE: inactive, PENDING_PASSWORD: pending }
+  };
+}
+
+export async function rolePeoplePage(
+  client: PoolClient, tenantId: string, roleId: string, actorId: string,
+  permissions: string[], query: {
+    group: 'MEMBERS' | 'AVAILABLE' | 'ASSIGNED' | 'UNAVAILABLE';
+    status: 'ALL' | 'ACTIVE' | 'INACTIVE';
+    search: string;
+    page: number;
+  }
+) {
+  const pageSize = 25;
+  const result = await client.query<{
+    ids: string[]; total: number; assigned: number; available: number; unavailable: number;
+  }>(`
+    WITH visible AS (
+      SELECT m.id, u.name, m.is_active AND u.is_active AS active,
+             m.role_id=$2 OR EXISTS (
+               SELECT FROM membership_roles link
+               WHERE link.tenant_id=$1 AND link.membership_id=m.id AND link.role_id=$2
+             ) AS assigned,
+             CASE WHEN $3='MEMBERS' THEN false ELSE
+               m.id<>$4 AND m.is_active AND u.is_active AND NOT primary_role.is_owner
+               AND primary_role.code NOT IN (${HIDDEN_ROLES})
+               AND NOT target.is_owner AND target.code NOT IN (${HIDDEN_ROLES})
+               AND ('*'=ANY($5::text[]) OR (
+                 target.permissions <@ $5::text[]
+                 AND membership_effective_permissions_058(m.tenant_id,m.id) <@ $5::text[]
+               ))
+             END AS eligible,
+             ($6='' OR strpos(lower(concat_ws(' ',u.name,u.username,u.email)), lower($6))>0 OR EXISTS (
+               SELECT FROM user_branch_assignments assignment JOIN branches b
+                 ON b.tenant_id=assignment.tenant_id AND b.id=assignment.branch_id
+               WHERE assignment.tenant_id=$1 AND assignment.user_id=m.user_id
+                 AND assignment.revoked_at IS NULL AND strpos(lower(b.name),lower($6))>0
+             )) AS matches
+      FROM memberships m JOIN users u ON u.id=m.user_id
+      JOIN roles primary_role ON primary_role.tenant_id=m.tenant_id AND primary_role.id=m.role_id
+      JOIN roles target ON target.tenant_id=m.tenant_id AND target.id=$2
+      WHERE m.tenant_id=$1 AND m.user_id NOT IN (${HIDDEN_ACTORS})
+    ), filtered AS (
+      SELECT id, name FROM visible WHERE matches AND
+        CASE $3
+          WHEN 'MEMBERS' THEN assigned AND ($7='ALL' OR active=($7='ACTIVE'))
+          WHEN 'ASSIGNED' THEN assigned WHEN 'AVAILABLE' THEN NOT assigned AND eligible
+          ELSE NOT assigned AND NOT eligible
+        END
+    )
+    SELECT ARRAY(SELECT id FROM filtered ORDER BY lower(name),id LIMIT $8 OFFSET $9) AS ids,
+      (SELECT count(*)::int FROM filtered) AS total,
+      count(*) FILTER (WHERE assigned)::int AS assigned,
+      count(*) FILTER (WHERE NOT assigned AND eligible)::int AS available,
+      count(*) FILTER (WHERE NOT assigned AND NOT eligible)::int AS unavailable
+    FROM visible`,
+    [tenantId, roleId, query.group, actorId, permissions, query.search, query.status, pageSize, (query.page - 1) * pageSize]
+  );
+  const { ids, total, assigned, available, unavailable } = result.rows[0]!;
+  return {
+    // Reuse the canonical row, but evaluate its operational joins only on this page.
+    items: await teamMembersByIds(client, tenantId, ids),
+    total, page: query.page, pageSize,
+    counts: { ASSIGNED: assigned, AVAILABLE: available, UNAVAILABLE: unavailable }
+  };
 }
 
 export async function rolesById(
@@ -381,4 +512,11 @@ export async function rolesById(
     [tenantId, roleIds]
   );
   return result.rows;
+}
+
+export async function membershipIdForUser(client: PoolClient, tenantId: string, userId: string) {
+  const result = await client.query<{ id: string }>(
+    `SELECT id FROM memberships WHERE tenant_id=$1 AND user_id=$2 AND user_id NOT IN (${HIDDEN_ACTORS})`,
+    [tenantId, userId]);
+  return result.rows[0]?.id ?? null;
 }

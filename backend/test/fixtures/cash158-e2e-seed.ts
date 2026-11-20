@@ -35,5 +35,13 @@ export async function seedCash158Ui(sql: PoolClient, tenantId: string, ownerId: 
     cashRegisterId: branch.register, currency: branch.currency, cashierUserId: cashierId,
     actorId: ownerId, effectiveFrom: branch.today, effectiveUntil: null,
     reason: 'Asignación sintética de recertificación' });
-  return { cashierId, cashierName: 'Cajera de recertificación', reader };
+  let audits: Awaited<ReturnType<typeof import('./cash-audits-e2e-seed.js').seedCashAuditsUi>> | undefined;
+  if (process.env.CASH_AUDITS_UI_E2E === '1') {
+    const { seedCashAuditsUi } = await import('./cash-audits-e2e-seed.js');
+    audits = await seedCashAuditsUi(sql, {
+      tenantId, branchId: branch.id, vaultId: vault.id, currency: branch.currency,
+      today: branch.today, ownerId, custodianId: cashierId
+    });
+  }
+  return { cashierId, cashierName: 'Cajera de recertificación', reader, ...(audits ? { audits } : {}) };
 }

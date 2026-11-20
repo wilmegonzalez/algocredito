@@ -216,6 +216,17 @@ OWNER conserva permiso operativo, sin aprobar su propia preparación ni adquirir
 privilegios de plataforma. No se añaden membresías PENDING ni reglas AML/legales
 nuevas. Ver informe del módulo para el contrato y pruebas.
 
+La política de autorrevisión KYC permanece cerrada. El catálogo v1 clasifica
+aprobar y devolver un perfil como revisión independiente obligatoria. Un
+procedimiento sin clasificación tampoco puede habilitarse. Una futura excepción
+requiere aprobación formal por autoridad independiente del Owner y nuevas guardas
+coordinadas en API y PostgreSQL. AML, desembolsos, operaciones financieras
+sensibles y procedimientos de revisión independiente obligatoria quedan fuera.
+Los roles de AlgoCrédito Admin y las autorizaciones firmadas para ahorro
+carecen de alcance para aprobar una excepción KYC. La designación y su
+alcance deben constar por separado.
+[Alcance y validación](../backend/docs/accounts/CLIENTS_MEMBERS_ACCOUNTS_LIFECYCLE.md#autorrevisión-kyc--2026-11-19).
+
 ## 2026-11-01 — Un expediente y un preflight para cliente/socio/cuenta
 
 No se introduce una categoría obligatoria «cliente de ahorro» ni otro registro

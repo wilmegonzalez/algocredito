@@ -15,6 +15,7 @@ import * as vaultRepository from './cash-vault.repository.js';
 import * as cashiersRepository from './cash-cashiers.repository.js';
 import * as denominationRepository from './cash-denomination.repository.js';
 import { assertBusinessDayOpen, assertCashModuleEnabled } from './cash-guards.js';
+import { listPage } from './cash-list-page.js';
 import { recordAccountingEvent } from '../accounting/accounting-ledger.service.js';
 import {
   assertVaultHasDenominations,
@@ -234,9 +235,9 @@ export async function listDifferences(req: Request) {
   const context = branchContextOf(req);
   // Quien no revisa diferencias solo ve aquellas de las que es responsable.
   const onlyMine = !can(req, 'cash.differences.review');
-  const rows = await repository.cashDifferencesRepository.withTenant(
+  return repository.cashDifferencesRepository.withTenant(
     auth.tenantId,
-    (client) => repository.differences(client, {
+    (client) => listPage(data, (window) => repository.differences(client, {
       tenantId: auth.tenantId,
       branchId: data.branchId ?? context.branchId ?? null,
       status: data.status,
@@ -244,10 +245,10 @@ export async function listDifferences(req: Request) {
       responsibleUserId: onlyMine ? auth.userId : data.responsibleUserId,
       differenceType: data.differenceType,
       from: data.from,
-      to: data.to
-    })
+      to: data.to,
+      ...window
+    }))
   );
-  return rows;
 }
 
 export async function getDifference(req: Request) {
@@ -261,6 +262,14 @@ export async function getDifference(req: Request) {
         throw controlled(404, 'CASH_DIFFERENCE_NOT_FOUND', 'Diferencia no encontrada.');
       }
       assertAuthorizedBranch(req, row.branchId);
+      // Igual que el listado: sin permiso de revisión solo las propias. Quien
+      // aprueba o cierra expedientes también los consulta para decidir.
+      if (
+        !can(req, 'cash.differences.review') && !can(req, 'cash.differences.approve')
+        && !can(req, 'cash.differences.close') && row.responsibleUserId !== auth.userId
+      ) {
+        throw controlled(404, 'CASH_DIFFERENCE_NOT_FOUND', 'Diferencia no encontrada.');
+      }
       return {
         ...row,
         lines: await repository.lines(client, auth.tenantId, differenceId),

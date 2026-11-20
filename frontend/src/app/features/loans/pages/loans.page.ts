@@ -1,4 +1,5 @@
 import { DraftStorageService } from '../../../shared/services/draft-storage.service';
+import { ListStateService, pickListState } from '../../../shared/services/list-state.service';
 import { FormDraftSession } from '../../../shared/services/form-draft';
 import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
 import { UnsavedChangesDirective } from '../../../shared/ui/unsaved-changes.directive';
@@ -120,6 +121,7 @@ export class LoansPage implements OnInit {
   };
   listView: LoanListView = 'CARDS';
   readonly filters = LOAN_STATUS_FILTERS;
+  private readonly listState = inject(ListStateService);
   loans: Loan[] = [];
   loanSearch = '';
   page = 1;
@@ -206,9 +208,17 @@ export class LoansPage implements OnInit {
     //
     // Solo se acepta un estado que la pantalla ofrezca de verdad: una URL
     // manipulada no puede pedir un filtro que no existe.
-    const requestedStatus = this.route.snapshot.queryParamMap.get('estado') ?? '';
-    if (this.filters.some((option) => option.value === requestedStatus)) {
-      this.filterStatus = requestedStatus;
+    const requestedStatus = this.route.snapshot.queryParamMap.get('estado');
+    // Sin un estado pedido por la URL, volver de una ficha conserva filtro,
+    // búsqueda y página.
+    const saved = pickListState({ status: '', search: '', page: 1 }, this.listState.restore('loans'));
+    const status = requestedStatus ?? saved.status;
+    if (this.filters.some((option) => option.value === status)) {
+      this.filterStatus = status;
+    }
+    if (requestedStatus === null) {
+      this.loanSearch = saved.search;
+      this.page = Math.max(1, Math.trunc(saved.page));
     }
     this.loadInitial();
     const requestedClientId = this.route.snapshot.queryParamMap.get('clientId') ?? '';
@@ -257,6 +267,7 @@ export class LoansPage implements OnInit {
   private fetchLoans(): void {
     this.loading = true;
     this.loadError = '';
+    this.listState.remember('loans', { status: this.filterStatus, search: this.loanSearch, page: this.page });
     this.loansApi.loans(
       this.filterStatus,
       this.loanSearch,

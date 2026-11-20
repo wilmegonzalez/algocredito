@@ -15,15 +15,6 @@
     .primary-metric p span { color: var(--inverse-accent); }
     .metric-card p span.muted { color: var(--text-neutral-muted); }
     .metric-card p span.negative { color: var(--text-danger-muted); }
-    .chart-card, .due-card { min-height: 330px; }
-    .chart-total { color: var(--text-accent-strong); font-size: 12px; font-weight: 800; }
-    .chart-area { display: grid; grid-template-columns: 36px 1fr; gap: 12px; height: 250px; padding: 26px 24px 18px 18px; }
-    .y-labels { display: flex; flex-direction: column; justify-content: space-between; color: var(--text-neutral-soft); font-size: 11px; padding-bottom: 25px; text-align: right; }
-    .bars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; border-bottom: 1px solid var(--border-neutral-border); background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(50% - 1px), var(--bg-neutral-subtle) 50%, transparent calc(50% + 1px)); }
-    .bar-column { display: grid; grid-template-rows: 1fr 24px; align-items: end; text-align: center; color: var(--text-neutral-muted); font-size: 11px; }
-    .bar-track { height: 100%; display: flex; align-items: flex-end; justify-content: center; }
-    .bar { width: min(29px, 68%); min-height: 3px; background: var(--bg-accent-muted); border-radius: 5px 5px 2px 2px; transition: height .4s; }
-    .bar-column:nth-last-child(1) .bar { background: var(--bg-accent-strong); }
     .due-list { padding: 8px 18px; }
     .due-item { display: flex; align-items: center; gap: 11px; padding: 11px 0; border-bottom: 1px solid var(--border-neutral-subtle); }
     .due-item:last-child { border-bottom: 0; }
@@ -153,11 +144,39 @@
   .metric-card > strong.multi-money { font-size: 16px; }
   .metric-card p { font-size: 11px; }
 
-  .chart-card, .due-card { min-height: 0; }
-  .chart-area { height: 200px; padding: 18px 14px 12px 8px; gap: 8px; }
-  .bars { gap: 8px; }
   .due-list { padding: 4px 14px; }
 
   .recent-list { display: block; }
   .recent-table { display: none; }
+}
+
+.executive-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 10px; }
+.executive-heading h2 { font-size: 1rem; margin: 0; }
+.executive-heading > span { color: var(--text-neutral-muted); font-size: .75rem; }
+.executive-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.75rem), 1fr)); gap: 10px; }
+.executive-grid .metric-card { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 14px; }
+.executive-grid .metric-top { gap: 6px; }
+.executive-grid .metric-top i { flex: 0 0 30px; height: 30px; }
+.executive-grid .metric-card > strong { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.executive-grid .metric-card p { flex: 1; margin: 6px 0 0; line-height: 1.45; }
+.executive-grid .primary-metric p { color: var(--inverse-text-soft); }
+.metric-link { display: inline-flex; align-items: center; gap: 4px; align-self: start; min-height: 34px; margin-top: 5px; font-size: .75rem; font-weight: 750; color: var(--text-accent-strong); }
+.primary-metric .metric-link { color: var(--inverse-accent); }
+.metric-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+
+.trend-header { flex-wrap: wrap; row-gap: 8px; }
+.trend-header .segmented-control { justify-self: start; }
+.collection-trend { list-style: none; margin: 0; padding: 8px 18px 16px; }
+.trend-row { display: grid; grid-template-columns: minmax(4rem, auto) minmax(1rem, 1fr) minmax(7.5rem, auto); gap: 12px; align-items: center; min-height: 36px; border-bottom: 1px solid var(--border-neutral-subtle); }
+.trend-row:last-child { border-bottom: 0; }
+.trend-month { font-size: .8125rem; text-transform: capitalize; }
+.trend-month small { display: block; color: var(--text-neutral-muted); font-size: .6875rem; text-transform: none; }
+.trend-track { display: block; height: 7px; background: var(--bg-neutral-subtle); border-radius: 8px; overflow: hidden; }
+.trend-track > span { display: block; height: 100%; background: var(--text-accent-muted); border-radius: inherit; }
+.current-month .trend-track > span { background: var(--text-accent-strong); }
+.trend-row strong { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: .8125rem; }
+@media (max-width: 560px) {
+  .executive-grid > .primary-metric { grid-column: auto; }
+  .collection-trend { padding-inline: 12px; }
+  .trend-row { grid-template-columns: auto minmax(1rem, 1fr) auto; gap: 8px; }
 }

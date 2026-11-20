@@ -203,6 +203,27 @@ describe('mora y cobranza', () => {
     expect(localStorage.getItem(COLLECTION_PAGE_SIZE_STORAGE_KEY)).toBe('50');
   });
 
+  it('limpiar filtros descarta la búsqueda pendiente y permite repetir el último término', fakeAsync(() => {
+    let fixture!: ComponentFixture<CollectionsPage>;
+    void montar().then((creada) => fixture = creada);
+    tick();
+    const page = fixture.componentInstance;
+
+    page.onSearch('Ana');
+    tick(300);
+    page.resetFilters();
+    page.onSearch('Ana');
+    tick(300);
+    expect(llamadas.at(-1)?.search).toBe('Ana');
+
+    page.onSearch('Luis');
+    page.resetFilters();
+    const antes = llamadas.length;
+    tick(300);
+    expect(llamadas.length).toBe(antes);
+    expect(llamadas.at(-1)?.search).toBe('');
+  }));
+
   it('la barra de páginas dice qué tramo se está viendo', async () => {
     const fixture = await montar({ items: CARTERA, total: 120, totalPages: 5 });
     expect(texto(fixture)).toContain('1–25 de 120 préstamos');
@@ -286,6 +307,26 @@ describe('mora y cobranza', () => {
     fixture.componentInstance.setStatus('TODAY'); fixture.detectChanges();
     expect(llamadas.at(-1)?.status).toBe('TODAY');
     expect(llamadas.at(-1)?.page).toBe(1);
+  });
+  it('retira las filas anteriores si falla la consulta del nuevo filtro', async () => {
+    const fixture = await montar();
+    const api = TestBed.inject(CollectionsApiService);
+    const request = spyOn(api, 'delinquencyPortfolio').and.returnValue(
+      throwError(() => ({ status: 500 }))
+    );
+    fixture.componentInstance.setStatus('TODAY');
+    fixture.detectChanges();
+    expect(texto(fixture)).toContain('No pudimos cargar la cartera');
+    expect(texto(fixture)).not.toContain('Ana Pérez');
+    expect(texto(fixture)).not.toContain('Gestionar');
+
+    request.and.returnValue(of({
+      items: [CARTERA[1]],
+      pagination: { page: 1, limit: 25, total: 1, totalPages: 1 }
+    }));
+    pulsar(fixture, '.load-failed button', 'Reintentar');
+    expect(request.calls.mostRecent().args).toEqual(['TODAY', 1, 25, '']);
+    expect(texto(fixture)).toContain('Luis Gómez');
   });
   it('el historial se consulta al abrirlo y puede verse sin registrar una gestión', async () => {
     const fixture = await montar();

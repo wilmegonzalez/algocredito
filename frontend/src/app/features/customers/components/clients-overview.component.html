@@ -149,7 +149,7 @@
                 <td data-label="Cliente">
                   <a class="client-link" [routerLink]="['/clientes', client.id]">
                     <span class="cell-avatar">{{ initials(client) }}</span>
-                    <span class="cell-copy"><strong>{{ fullName(client) }}</strong><small>{{ client.occupation || 'Sin ocupación registrada' }}</small></span>
+                    <span class="cell-copy"><strong>{{ fullName(client) }}</strong>@if (client.occupation) {<small>{{ client.occupation }}</small>}</span>
                   </a>
                 </td>
                 <td data-label="Contacto">
@@ -168,7 +168,10 @@
                 <td data-label="Préstamos" class="numeric">{{ client.loanCount }}</td>
                 <td data-label="Aprobación">
                   <app-status-badge class="approval-status" [value]="client.approvalStatus" />
-                  <small class="approval-meta">Creado por {{ client.createdByName || 'usuario de la empresa' }}</small>
+                  @if (client.approvalStatus !== 'APPROVED') {
+                    <!-- Quién lo preparó importa mientras está en revisión (segregación de funciones). -->
+                    <small class="approval-meta">Creado por {{ client.createdByName || 'usuario de la empresa' }}</small>
+                  }
                 </td>
                 <td data-label="Asignado a">
                   @if (canAssign) {

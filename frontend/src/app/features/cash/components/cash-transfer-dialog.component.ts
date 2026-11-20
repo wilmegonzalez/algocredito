@@ -1,3 +1,4 @@
+import { MemberPickerComponent } from '../../security/components/member-picker.component';
 import { CommonModule } from '@angular/common';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
@@ -10,7 +11,6 @@ import {
 } from '../domain/cash-page.logic';
 import type { CashTransferRequestForm } from '../domain/cash-page.types';
 import type { BranchContextResponse } from '../../organization/models/organization.models';
-import type { TeamMember } from '../../security/models/security.models';
 import type { CashRegister } from '../models/cash.models';
 
 /**
@@ -20,14 +20,13 @@ import type { CashRegister } from '../models/cash.models';
 @Component({
   selector: 'app-cash-transfer-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent],
+  imports: [MemberPickerComponent, CommonModule, FormsModule, IconComponent],
   templateUrl: './cash-transfer-dialog.component.html',
   styleUrls: ['./cash-form-dialogs.scss']
 })
 export class CashTransferDialogComponent {
   @Input({ required: true }) draft!: CashTransferRequestForm;
   @Input({ required: true }) branchContext: BranchContextResponse | null = null;
-  @Input({ required: true }) teamMembers: readonly TeamMember[] = [];
   @Input({ required: true }) registers: readonly CashRegister[] = [];
   @Input({ required: true }) canAuthorizeExtraordinary = false;
   @Input({ required: true }) saving = false;

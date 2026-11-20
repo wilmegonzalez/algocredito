@@ -10,7 +10,7 @@ import { evaluateLoanReadiness } from '../src/modules/loans/loan-readiness.servi
 import { insertAssignment } from '../src/modules/business-officers/business-officers.repository.js';
 import { removeStoredFile } from '../src/shared/secure-file-storage.js';
 import { seedCashTenant, withBranch, type CashFixture } from './helpers/cash-fixture.js';
-import { purgeTenant } from './helpers/purge-tenant.js';
+import { purgeAsOwner } from './helpers/owner-cleanup.js';
 
 const enabled = process.env.RUN_POSTGRES_TESTS === '1';
 const scoped = ['guarantees.view','guarantees.create','guarantees.validate','guarantees.archive','portfolio.assigned'];
@@ -78,6 +78,45 @@ test('garantes/garantías: privacidad, integridad y lifecycle existente en Postg
     await t.test('lista de préstamo fuera de cartera devuelve 404',async()=>{
       assert.equal((await invoke(service.getLoanGuarantees,scoped,{loanId:loanHidden})).status,404);
     });
+    await t.test('selector, contacto y obligaciones respetan cliente, cartera y vigencia del vínculo', async () => {
+      const created = await invoke(service.postGuarantor, scoped, { clientId: visible }, {
+        ...guaBody('PASS-VISIBLE'), firstName: 'Recuperable', documentType: 'PASSPORT', issuingCountry: 'DO'
+      });
+      const id = created.body.id;
+      assert.equal(created.status, 201);
+      const read = (handler: RequestHandler, loanId: string, query: Request['query'], permissions = scoped) =>
+        withBranch(f, () => call(handler, Object.assign(req(f, permissions, { loanId }), { query })));
+      const options = () => read(service.getGuaranteeOptions, loanVisible, { kind: 'GUARANTOR', search: 'recuperable' });
+      assert.deepEqual((await options()).body.items.map((row: { id: string }) => row.id), [id]);
+      assert.equal((await read(service.getGuaranteeOptions, loanHidden, { kind: 'GUARANTOR' })).status, 404);
+      assert.deepEqual((await read(service.getGuaranteeOptions, loanHidden, { kind: 'GUARANTOR', search: 'recuperable' }, ['*'])).body.items, []);
+      assert.equal((await read(service.getGuaranteeObligations, loanVisible, { kind: 'GUARANTOR', targetId: id })).status, 404);
+      const link = await invoke(service.postLoanGuarantor, scoped, { loanId: loanVisible, guarantorId: id }, linkBody);
+      assert.equal(link.status, 201);
+      assert.deepEqual((await options()).body.items, []);
+      const contact = { phone: '8095550171', email: 'sintetico@example.test', address: 'Dirección sintética', occupation: 'Analista' };
+      assert.equal((await invoke(service.patchGuarantorContact, scoped, { id }, contact)).status, 200);
+      const persisted = (await invoke(service.getLoanGuarantees, scoped, { loanId: loanVisible })).body.guarantors
+        .find((row: { id: string }) => row.id === id);
+      assert.equal(persisted.email, contact.email);
+      assert.equal(persisted.issuingCountry, 'DO');
+      assert.equal(persisted.validationStatus, 'PENDING');
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM audit_logs WHERE entity_id=$1 AND action='GUARANTOR_CONTACT_UPDATED' AND metadata='{}'", [id])).rows[0].n, 1);
+      await invoke(service.postLoanGuarantor, ['*'], { loanId: loanShared, guarantorId: id }, linkBody);
+      const obligations = { kind: 'GUARANTOR', targetId: id };
+      assert.deepEqual((await read(service.getGuaranteeObligations, loanVisible, obligations)).body.items.map((row: { id: string }) => row.id), [loanVisible]);
+      assert.equal((await read(service.getGuaranteeObligations, loanVisible, obligations, ['*'])).body.items.length, 2);
+      assert.equal((await invoke(service.patchGuarantorContact, scoped, { id }, contact)).status, 404);
+      for (const loanId of [loanVisible, loanShared]) {
+        const row = (await invoke(service.getLoanGuarantees, ['*'], { loanId })).body.guarantors
+          .find((row: { id: string }) => row.id === id);
+        assert.equal((await invoke(service.postLoanGuarantorArchive, ['*'], { id: row.linkId }, { reason: 'Sustitución sintética' })).status, 200);
+      }
+      const history = (await read(service.getGuaranteeObligations, loanVisible, obligations)).body.items[0];
+      assert.equal(history.isActive, false);
+      assert.ok(history.archivedAt);
+      assert.deepEqual((await options()).body.items, []);
+    });
     for(const [name,handler,id] of [['garante',service.postGuarantorValidation,gHidden],['bien',service.postCollateralValidation,cHidden]] as const) {
       await t.test(`validar ${name} fuera de cartera se rechaza sin cambiar estado`,async()=>{
         assert.equal((await invoke(handler,scoped,{id},validation)).status,404);
@@ -108,6 +147,11 @@ test('garantes/garantías: privacidad, integridad y lifecycle existente en Postg
         const request=req(f,['*'],params,body);Object.assign(request,{branchContext});
         assert.equal((await runWithBranchContext(branchContext,()=>call(handler,request))).status,404);
       }
+      const inaccessible = req(f, ['*'], { loanId: loanVisible });
+      Object.assign(inaccessible, { branchContext, query: { kind: 'GUARANTOR', targetId: gVisible } });
+      assert.equal((await runWithBranchContext(branchContext, () => call(service.getGuaranteeObligations, inaccessible))).status, 404);
+      Object.assign(inaccessible, { query: { kind: 'GUARANTOR' } });
+      assert.equal((await runWithBranchContext(branchContext, () => call(service.getGuaranteeOptions, inaccessible))).status, 404);
     });
     await t.test('documento permitido devuelve bytes y evita almacenamiento en caché',async()=>{
       const result=await invoke(service.getGuaranteeDocumentContent,scoped,{id:dVisible});
@@ -120,7 +164,13 @@ test('garantes/garantías: privacidad, integridad y lifecycle existente en Postg
     });
     await t.test('crear desde préstamo asignado funciona aunque el cliente tenga otro oficial',async()=>{
       await db.query('UPDATE clients SET assigned_to=$2 WHERE id=$1',[visible,f.cashierId]);
-      assert.equal((await invoke(service.postGuarantor,scoped,{clientId:visible},guaBody('40200000113'))).status,201);
+      const own = await invoke(service.postGuarantor, scoped, { clientId: visible }, guaBody('40200000113'));
+      assert.equal(own.status, 201);
+      const another = await invoke(service.postGuarantor, ['*'], { clientId: visible }, guaBody('40200000382'));
+      assert.equal(another.status, 201);
+      const request = Object.assign(req(f, scoped, { loanId: loanVisible }), { query: { kind: 'GUARANTOR' } });
+      const options = await withBranch(f, () => call(service.getGuaranteeOptions, request));
+      assert.deepEqual(options.body.items.map((item: { id: string }) => item.id), [own.body.id]);
       assert.equal((await invoke(service.postCollateral,scoped,{clientId:visible},colBody)).status,201);
       await db.query('UPDATE clients SET assigned_to=$2 WHERE id=$1',[visible,f.officerId]);
     });
@@ -250,12 +300,20 @@ test('garantes/garantías: privacidad, integridad y lifecycle existente en Postg
         [other.tenantId,loanVisible,cVisible,other.ownerId]),{code:'42501'});
     });
   } finally {
-    for(const f of fixtures.reverse()) {
-      await db.query("SELECT set_config('app.tenant_id',$1,false)",[f.tenantId]);
-      const files=await db.query('SELECT storage_key FROM stored_files WHERE tenant_id=$1',[f.tenantId]);
-      for(const file of files.rows) await removeStoredFile(file.storage_key);
-      await purgeTenant(db,f.tenantId);await db.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[[f.ownerId,f.officerId,f.cashierId]]);
+    try {
+      for (const f of fixtures.reverse()) {
+        await db.query("SELECT set_config('app.tenant_id',$1,false)", [f.tenantId]);
+        const files = await db.query('SELECT storage_key FROM stored_files WHERE tenant_id=$1', [f.tenantId]);
+        for (const file of files.rows) await removeStoredFile(file.storage_key);
+      }
+    } finally {
+      db.release();
+      try {
+        await purgeAsOwner(pool, fixtures.map(f => f.tenantId), fixtures.flatMap(f => [f.ownerId, f.officerId, f.cashierId]));
+      } finally {
+        await pool.end();
+        await closeDatabase();
+      }
     }
-    db.release();await pool.end();await closeDatabase();
   }
 });

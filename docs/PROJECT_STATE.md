@@ -1,5 +1,109 @@
 # Estado actual — AlgoCrédito
 
+## Caja: arqueos, diferencias e historial — 2026-11-19
+
+**GO técnico local.** Se reutilizan arqueo por denominación, expedientes de sobrante/faltante con
+revisión independiente y bloqueos de cierre existentes. Corregido: el detalle por ID de arqueos y
+diferencias era más abierto que el listado (un cajero leía arqueos ajenos de su sucursal; ahora 404).
+Historial paginado y filtrado en el servidor (arqueos, diferencias y jornadas), detalle del arqueo
+por denominación y participantes; el historial de jornadas ya no descarta un filtro mientras carga.
+Sin migración, schema, versión ni cambios de dinero o asientos. Pendiente de decisión: cerrar
+cuadre, jornada, custodia o día con un arqueo en curso. PostgreSQL de Caja 137/137 (nueva 5/5, RED
+sin la corrección), backend 1188 PASS, frontend 1966/1966 y verify; E2E Chromium 3/3 y WebKit 1/1.
+[Detalle, decisiones y pruebas](../backend/docs/cash/AUDITS_HISTORY_2026-11-19.md).
+
+## Autorrevisión KYC — 2026-11-19
+
+Catálogo v1 cerrado. La bandeja y el expediente explican la falta de política
+formal por procedimiento y de autoridad independiente designada. El Owner
+sigue sujeto a revisión independiente incluso cuando es el único usuario
+autorizado. El flujo administrativo está diseñado y su implementación de
+escritura queda pendiente de esas decisiones. [Alcance, pruebas y límites](../backend/docs/accounts/CLIENTS_MEMBERS_ACCOUNTS_LIFECYCLE.md#autorrevisión-kyc--2026-11-19).
+
+## Calendario compartido de fechas — 2026-11-19
+
+Los 96 campos de fecha abren el calendario con un clic o toque en el campo (antes solo con el
+icono), permiten seguir escribiendo, navegan por mes y año y resaltan rangos Desde/Hasta. Solo
+frontend: valores, contratos de API, validaciones y reglas financieras sin cambios.
+[Detalle](../frontend/docs/VISUAL_MODERNIZATION.md#calendario-compartido-clic-en-el-campo-escritura-y-rangos--2026-11-19).
+
+## Escalabilidad de Roles, Usuarios y Reportes — 2026-11-19
+
+Roles consulta miembros y candidatos paginados desde PostgreSQL. Usuarios pagina, busca y
+filtra en el servidor (2.000 personas: 2,86 MB → 36 KB por página); Caja, el filtro de cobrador
+y Horarios usan esa misma página. Sin cambiar el contrato anterior de `GET /users` ni las membresías
+([detalle](../frontend/docs/ROLE_MEMBERSHIPS.md#listado-general-de-usuarios-paginado--2026-11-19)). Reportes
+consulta clientes bajo demanda y ordena en el servidor siete reportes.
+[Membresías](../frontend/docs/ROLE_MEMBERSHIPS.md#paginación-del-servidor)
+· [Reportes](../frontend/docs/REPORTS_MODERNIZATION_2026-11-19.md#escalabilidad-de-consultas).
+
+## Asistente de primeros pasos — 2026-11-19
+
+**GO técnico local de presentación.** Registro, aprovisionamiento idempotente y guarda del servidor se conservan.
+Corregido:
+- «Finalizar guía» activo con pasos sin revisar (ahora lista lo pendiente);
+- la guía se vaciaba al volver a la pestaña;
+- un conflicto entre ventanas exigía volver a consultar a mano;
+- el aviso consultaba la API en cada navegación tras finalizar.
+
+Solo frontend. Frontend 1936/1936 y verify PASS; PostgreSQL de onboarding y registro 18/18; E2E Chromium y WebKit
+3/3. [Detalle](../backend/docs/onboarding/design.md#correcciones-del-asistente--2026-11-19).
+
+## Notificaciones y «Mis tareas» — 2026-11-19
+
+**GO técnico local.** Se corrigieron fallos concretos sin rehacer lo que ya funcionaba:
+- respuestas tardías que pintaban otra bandeja o filtro (bandeja, campana y «Mis tareas»);
+- contador de acción desfasado entre la lista, el icono y otras pestañas (`actionCount` aditivo en `GET /notifications`);
+- aviso de un recurso que ya no está disponible no reflejado como leído;
+- avisos sin acceso que se veían como enlaces normales;
+- estados vacíos idénticos en todas las bandejas;
+- tarea cerrada por otra persona que seguía ofreciendo «Completar».
+
+Sin migración, schema, permisos ni reglas financieras. Frontend 1931/1931 y verify PASS; backend 1188 PASS y build PASS;
+PostgreSQL notificaciones/agenda/tareas 47/47; E2E Chromium 2/2 y WebKit 2/2, con RED previo.
+[Detalle](../frontend/docs/NOTIFICATIONS_TASKS_2026-11-19.md).
+
+## Integración de Dashboard y Reportes — 2026-11-19
+
+**GO técnico integrado local.** Ambos trabajos conviven en el árbol actual.
+El visor bloquea exportaciones cuando falla la consulta de los filtros aplicados.
+[Validación y alcance](../frontend/docs/REPORTS_MODERNIZATION_2026-11-19.md#integración-con-dashboard).
+
+## Visor de reportes — 2026-11-19
+
+**GO técnico local de presentación.** El visor de los 33 reportes reconoce `integer` y `date` (antes
+cantidades a la izquierda y fechas ISO), cancela consultas superadas, exporta con los filtros
+aplicados (no con los del panel sin aplicar), atiende el cambio de reporte en la misma pantalla y
+oculta el selector de estado que el servidor no llena. Fichas de filtros, validación de fechas,
+tamaño de página, enlaces a préstamo/cliente según permiso y filtros recordados solo en memoria (R-03).
+Solo frontend: sin API, cálculos, permisos, schema ni versión. Unitarias 1916/1916, verify PASS,
+E2E Chromium/WebKit 2/2. Después, con autorización del propietario, la API envía el filtro de
+estado real de cada reporte (rótulo y valores, 400 si no es válido); sin SQL ni cálculos.
+El orden por columna se amplió después a los reportes indicados arriba.
+[Detalle](../frontend/docs/REPORTS_MODERNIZATION_2026-11-19.md).
+
+## Integración de listados y membresías de roles — 2026-11-18
+
+**GO técnico integrado.** Cobranza respeta Tabla con desplazamiento horizontal local y Fichas como
+opción explícita. Ambos trabajos están presentes en el árbol principal.
+E2E integrado de evolución 7/7 Chromium y WebKit, membresías 2/2 por motor
+Chromium/WebKit/Firefox, navegación y tablas 6/6. Frontend 1900/1900 y verify.
+Cuentas integral 3/3 Chromium y 1/1 WebKit. PostgreSQL desechable 52 PASS
+y 1 SKIP de volumen SoD. [Detalle](../frontend/docs/PRODUCT_EVOLUTION_2026-11-18.md#integración-con-membresías-de-roles--2026-11-18).
+
+## Listados y presentación transversal — 2026-11-18
+
+**GO técnico local de presentación.** Clientes, Préstamos, Pagos, Cobranza y Empleados
+recuerdan búsqueda/filtros/página al volver de una ficha, solo en memoria de la sesión (R-03).
+Barra superior sin truncar sucursal/fecha; tablas de Clientes y Cobranza compactas con
+acciones fijas; indicadores de Cobranza accionables; agenda del Inicio y sección de solicitudes
+de Cuentas ajustadas. Solo frontend: sin API, reglas financieras, permisos, schema ni versión.
+Consolidación: Cobranza sin columnas fijas (tabla a 1440, fichas en contenedores estrechos),
+filtros de Cuentas en banda propia, plan de cuentas plegado con conteo y expansión recordada,
+persistencia en Cuentas/Usuarios/Auditoría. Unitarias 1896/1896, verify PASS, E2E Chromium/WebKit
+6/6, UX fase 2 6/6, Cuentas integral Chromium 3/3 y WebKit 1/1. Sin commit/
+build productivo/deploy. [Detalle y límites](../frontend/docs/PRODUCT_EVOLUTION_2026-11-18.md).
+
 ## Suscripción: refinamiento visual de `/suscripcion` — 2026-11-18
 
 **GO técnico local de presentación.** Jerarquía de botones con clases globales, gestión
@@ -2854,7 +2958,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-11-18**
+**Última actualización: 2026-11-19**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -3692,7 +3796,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.13**.
+- Producto / objetivo estable: **1.5.14**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

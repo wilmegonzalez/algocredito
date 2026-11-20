@@ -40,11 +40,14 @@ export const reportCodeParamSchema = z.object({
 const detailedReportQueryObject = {
   ...reportQueryObject,
   branchId: z.union([z.string().guid('Invalid uuid'), z.literal('')]).default(''),
-  search: z.string().trim().max(120).default('')
+  search: z.string().trim().max(120).default(''),
+  sortBy: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/).optional(),
+  sortDirection: z.enum(['asc', 'desc']).optional()
 };
 
 export const detailedReportQuerySchema = z.object({
   ...detailedReportQueryObject,
+  clientOptions: z.literal('selected').optional(),
   page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(1),
   pageSize: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).default(25)
 }).strict().superRefine(validateDates);
@@ -79,4 +82,11 @@ export type DetailedReportFilters = Omit<ReportFilters, 'productId' | 'userId' |
   clientId: string;
   branchId: string;
   search: string;
+  sortBy?: string;
+  sortDirection?: 'asc' | 'desc';
 };
+
+export const reportClientLookupSchema = z.object({
+  search: z.string().trim().min(2).max(120),
+  page: z.coerce.number().int().min(1).max(100000).default(1)
+}).strict();

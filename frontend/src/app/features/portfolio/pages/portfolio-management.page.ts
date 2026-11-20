@@ -27,6 +27,7 @@ import {
   finalize,
   forkJoin,
   of,
+  type Subscription,
   switchMap,
   takeWhile,
   timer
@@ -123,6 +124,7 @@ export class PortfolioManagementPage implements OnInit {
   historyStatus = '';
   historyLoading = false;
   historyError='';
+  private historyRequest?: Subscription;
   creatingTarget = false;
   exporting = false;
   newTarget: PortfolioTargetDraft = createPortfolioTargetDraft();
@@ -391,14 +393,16 @@ export class PortfolioManagementPage implements OnInit {
   }
 
   loadHistory(page: number) {
+    this.historyRequest?.unsubscribe();
+    this.history = null;
     this.historyLoading = true;
-    this.historyError='';
-    this.portfolioApi.portfolioAssignmentHistory(page, 10, this.historyStatus).pipe(
+    this.historyError = '';
+    this.historyRequest = this.portfolioApi.portfolioAssignmentHistory(page, 10, this.historyStatus).pipe(
       finalize(() => { this.historyLoading = false; this.cdr.markForCheck(); }),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: (history) => this.history = history,
-      error: (cause) => this.historyError=portfolioManagementErrorMessage(cause)
+      error: (cause) => this.historyError = portfolioManagementErrorMessage(cause)
     });
   }
 

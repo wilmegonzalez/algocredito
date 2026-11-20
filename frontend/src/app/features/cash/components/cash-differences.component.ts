@@ -3,8 +3,9 @@ import { RowActionsMenuComponent, type RowAction } from '../../../shared/ui/row-
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { AppDatePipe } from '../../../shared/format/format.pipes';
 import { MoneyPipe } from '../../../shared/format/format.pipes';
+import { PaginationBarComponent } from '../../../shared/ui/pagination-bar.component';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   LucideScale as Scale,
@@ -20,7 +21,8 @@ import {
 } from '../domain/cash-page.logic';
 import type {
   CashDifference,
-  CashDifferenceDetail
+  CashDifferenceDetail,
+  CashHistoryFilters
 } from '../models/cash.models';
 
 export type CashDifferenceDecision =
@@ -39,11 +41,11 @@ export type CashDifferenceDecision =
 @Component({
   selector: 'app-cash-differences',
   standalone: true,
-  imports: [ApiErrorComponent, RowActionsMenuComponent, StatusBadgeComponent, AppDatePipe, MoneyPipe, CommonModule, FormsModule, IconComponent],
+  imports: [ApiErrorComponent, RowActionsMenuComponent, StatusBadgeComponent, AppDatePipe, MoneyPipe, PaginationBarComponent, CommonModule, FormsModule, IconComponent],
   templateUrl: './cash-differences.component.html',
   styleUrl: './cash-differences.component.scss'
 })
-export class CashDifferencesComponent {
+export class CashDifferencesComponent implements OnChanges {
   @Input({ required: true }) differences: readonly CashDifference[] = [];
   @Input({ required: true }) loading = false;
   @Input({ required: true }) saving = false;
@@ -52,14 +54,16 @@ export class CashDifferencesComponent {
   @Input({ required: true }) canClose = false;
   @Input({ required: true }) isOwner = false;
   @Input({ required: true }) currentUserId = '';
-  @Input({ required: true }) statusFilter = '';
-  @Input({ required: true }) originFilter = '';
+  @Input() filters: CashHistoryFilters = {};
+  @Input() page = 1;
+  @Input() pageSize = 25;
+  @Input() total = 0;
   @Input() detail: CashDifferenceDetail | null = null;
   @Input() loadingDetail = false;
   @Input() error = '';
 
-  @Output() readonly statusFilterChanged = new EventEmitter<string>();
-  @Output() readonly originFilterChanged = new EventEmitter<string>();
+  @Output() readonly filtersChanged = new EventEmitter<CashHistoryFilters>();
+  @Output() readonly pageChange = new EventEmitter<number>();
   @Output() readonly detailRequested = new EventEmitter<CashDifference>();
   @Output() readonly detailClosed = new EventEmitter<void>();
   @Output() readonly explanationRequested = new EventEmitter<CashDifference>();
@@ -72,6 +76,38 @@ export class CashDifferencesComponent {
   @Output() readonly closureRequested = new EventEmitter<CashDifference>();
 
   readonly icons = { Scale, ShieldAlert, X };
+
+  /** Borrador de filtros: el rango se valida antes de consultar. */
+  draft: CashHistoryFilters = {};
+  rangeError = '';
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['filters']) this.draft = { ...this.filters };
+  }
+
+  get totalPages(): number {
+    return Math.max(1, Math.ceil(this.total / this.pageSize));
+  }
+
+  get hasFilters(): boolean {
+    const f = this.filters;
+    return Boolean(f.status || f.origin || f.type || f.from || f.to);
+  }
+
+  applyFilters(): void {
+    const { from, to } = this.draft;
+    this.rangeError = from && to && from > to
+      ? 'La fecha final no puede ser anterior a la inicial.'
+      : '';
+    if (this.rangeError) return;
+    this.filtersChanged.emit({ ...this.draft });
+  }
+
+  clearFilters(): void {
+    this.draft = {};
+    this.rangeError = '';
+    this.filtersChanged.emit({});
+  }
 
   originLabel(origin: string): string {
     return cashDifferenceOriginLabel(origin);

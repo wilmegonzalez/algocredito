@@ -1,4 +1,5 @@
 import { PaginationBarComponent } from '../../../shared/ui/pagination-bar.component';
+import { ListStateService, pickListState } from '../../../shared/services/list-state.service';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
@@ -96,6 +97,7 @@ export class AuditPage implements OnInit {
   loading = true;
   loadError = '';
   expandedId = '';
+  private readonly listState = inject(ListStateService);
   filters = this.emptyFilters();
 
   ngOnInit(): void {
@@ -115,7 +117,32 @@ export class AuditPage implements OnInit {
      * resolviendo el servidor en cada consulta.
      */
     this.filters.section = this.availableSections[0]?.value ?? 'INTERNAL';
+    // La bitácora general recuerda su consulta al volver; la de un usuario o un enlace con búsqueda no.
+    if (this.remembers) {
+      const saved = pickListState({
+        search: '', action: '', entityType: '', result: '', from: '', to: '', group: '', section: '', page: 1
+      }, this.listState.restore('audit'));
+      const date = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
+      const token = (value: string) => /^[A-Za-z0-9_.:-]{0,80}$/.test(value) ? value : '';
+      this.filters.search = saved.search.slice(0, 120);
+      this.filters.action = token(saved.action);
+      this.filters.entityType = token(saved.entityType);
+      this.filters.result = (['', 'SUCCESS', 'DENIED'] as const).find(value => value === saved.result) ?? '';
+      this.filters.from = date(saved.from);
+      this.filters.to = date(saved.to);
+      this.filters.group = (['', 'LAST_24H', 'ACCESS', 'SECURITY'] as const).find(value => value === saved.group) ?? '';
+      // Solo una sección que la sesión actual puede abrir; los permisos pudieron cambiar.
+      const section = this.availableSections.find(option => option.value === saved.section);
+      if (section) this.filters.section = section.value;
+      this.load(Math.max(1, Math.trunc(saved.page)));
+      return;
+    }
     this.load();
+  }
+
+  /** Solo la bitácora general, sin usuario ni búsqueda pedidos por enlace, recuerda su consulta. */
+  private get remembers(): boolean {
+    return !this.embedded && !this.actorId && !this.route.snapshot.queryParamMap.get('search');
   }
 
   /**
@@ -206,6 +233,13 @@ export class AuditPage implements OnInit {
       from,
       to
     };
+    if (this.remembers) {
+      // Sin sucursal: un filtro de sucursal no se restaura porque el alcance pudo cambiar.
+      const { search, action, entityType, result, from: fromDate, to: toDate, group, section } = this.filters;
+      this.listState.remember('audit', {
+        search, action, entityType, result, from: fromDate, to: toDate, group, section, page
+      });
+    }
     const request = this.actorId
       ? this.securityApi.userAuditLogs(this.actorId, filters)
       : this.securityApi.auditLogs({ ...filters, actorId: this.filters.actorId });

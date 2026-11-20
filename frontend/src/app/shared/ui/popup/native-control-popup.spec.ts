@@ -8,12 +8,16 @@ import {
   applySelectIndex,
   clampToRange,
   controlAccessibleName,
+  dateRangePartner,
+  dateRangeRole,
+  displayDate,
   filterOptions,
   isEnhanceableDate,
   isEnhanceableSelect,
   monthGrid,
   nextEnabled,
   parseIso,
+  browserToday,
   readSelectOptions,
   type SelectPanelOption
 } from './native-control.logic';
@@ -37,11 +41,13 @@ import {
       <select name="off" aria-label="Apagado" disabled><option>Nada</option></select>
       <select name="multi" aria-label="Varios" multiple [(ngModel)]="multi"><option value="a">A</option></select>
       <label>Desde <input name="from" type="date" [(ngModel)]="from" min="2026-03-05" max="2026-03-20" required /></label>
+      <label>Hasta <input name="to" type="date" [(ngModel)]="to" /></label>
       <button type="button" id="next">Siguiente</button>
     </form>
     @if (showDialog()) {
       <div role="dialog" aria-modal="true" aria-label="Diálogo">
         <select name="inner" aria-label="Interior" [(ngModel)]="inner"><option value="x">X</option><option value="y">Y</option></select>
+        <input name="when" type="date" aria-label="Vigencia desde" [(ngModel)]="when" />
         <button type="button" class="close-button" (click)="showDialog.set(false)">Cerrar</button>
       </div>
     }`
@@ -56,7 +62,9 @@ class HostComponent {
   currency = 'USD';
   multi: string[] = [];
   from = '2026-03-10';
+  to = '2026-03-15';
   inner = 'x';
+  when = '';
   showDialog = signal(false);
 }
 
@@ -258,6 +266,31 @@ describe('NativeControlPopupService', () => {
     expect(host.showDialog()).toBeTrue();
   });
 
+  it('en un diálogo, «Hoy» escribe la fecha aunque Safari pase el foco al diálogo', async () => {
+    host.showDialog.set(true);
+    await settle();
+    const dialog = root().querySelector<HTMLElement>('[role="dialog"]')!;
+    const when = root().querySelector<HTMLInputElement>('input[name="when"]')!;
+    when.focus();
+    await press(when, 'ArrowDown', { altKey: true });
+    expect(calendar()).not.toBeNull();
+    // Safari no enfoca el botón pulsado: el foco va al diálogo que contiene el panel.
+    dialog.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await settle();
+    expect(calendar()).not.toBeNull();
+    Array.from(calendar()!.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Hoy')!.click();
+    await settle();
+    expect(calendar()).toBeNull();
+    expect(host.when).toBe(browserToday());
+
+    // Enfocar algo que no contiene el panel sí lo cierra.
+    await press(when, 'ArrowDown', { altKey: true });
+    expect(calendar()).not.toBeNull();
+    root().querySelector<HTMLElement>('#next')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await settle();
+    expect(calendar()).toBeNull();
+  });
+
   it('un clic fuera cierra sin cambiar el valor; retirar el select también', async () => {
     await mouseDown(select('status'));
     await mouseDown(root().querySelector('#next')!);
@@ -303,5 +336,99 @@ describe('NativeControlPopupService', () => {
     expect(controlAccessibleName(select('many'))).toBe('Moneda');
     expect(readSelectOptions(select('status')).length).toBe(4);
     expect(applySelectIndex(select('many'), select('many').selectedIndex)).toBeFalse();
+  });
+
+  const click = async (element: Element, init: MouseEventInit = {}): Promise<MouseEvent> => {
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init });
+    element.dispatchEvent(event);
+    await settle();
+    return event;
+  };
+
+  it('un clic en el texto de la fecha abre el calendario sin quitar el foco para escribir', async () => {
+    const input = dateInput();
+    input.focus();
+    const x = input.getBoundingClientRect().left + 2;
+    const down = await mouseDown(input, { clientX: x });
+    expect(down.defaultPrevented).toBeFalse();
+    await click(input, { clientX: x });
+    expect(calendar()).not.toBeNull();
+    expect(document.activeElement).toBe(input);
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+    expect(calendar()!.getAttribute('role')).toBe('dialog');
+    expect(calendar()!.textContent).toContain('Seleccionada: 10/03/2026');
+
+    // Escribir a mano mueve el calendario y lo seleccionado, sin cerrarlo.
+    input.value = '2026-03-18';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    expect(host.from).toBe('2026-03-18');
+    expect(calendar()!.querySelector('.day.selected')?.getAttribute('data-date')).toBe('2026-03-18');
+    expect(calendar()!.textContent).toContain('Seleccionada: 18/03/2026');
+
+    // Otro clic en el campo no lo cierra; Alt+↓ entra en los días; Escape vuelve al campo.
+    await mouseDown(input, { clientX: x });
+    await click(input, { clientX: x });
+    expect(calendar()).not.toBeNull();
+    await press(input, 'ArrowDown', { altKey: true });
+    expect((document.activeElement as HTMLElement).getAttribute('data-date')).toBe('2026-03-18');
+    await press(document.activeElement!, 'Escape');
+    expect(calendar()).toBeNull();
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('Escape en el campo cierra solo el calendario y salir con Tab lo cierra', async () => {
+    const input = dateInput();
+    input.focus();
+    await click(input, { clientX: input.getBoundingClientRect().left + 2 });
+    const escape = await press(input, 'Escape');
+    expect(escape.defaultPrevented).toBeTrue();
+    expect(calendar()).toBeNull();
+    await click(input, { clientX: input.getBoundingClientRect().left + 2 });
+    expect(calendar()).not.toBeNull();
+    root().querySelector<HTMLButtonElement>('#next')!.focus();
+    await settle();
+    expect(calendar()).toBeNull();
+  });
+
+  it('cerrar con el icono no vuelve a abrir con el clic que sigue', async () => {
+    const input = dateInput();
+    const icon = { clientX: input.getBoundingClientRect().right - 8 };
+    await mouseDown(input, icon);
+    expect(calendar()).not.toBeNull();
+    await click(input, icon);
+    expect(calendar()).not.toBeNull();
+    await mouseDown(input, icon);
+    await click(input, icon);
+    expect(calendar()).toBeNull();
+  });
+
+  it('Desde/Hasta: reconoce el rango y lo resalta sin añadir restricciones', async () => {
+    const to = root().querySelector<HTMLInputElement>('input[name="to"]')!;
+    expect(dateRangeRole(dateInput())).toBe('start');
+    expect(dateRangeRole(to)).toBe('end');
+    expect(dateRangePartner(to)?.partner).toBe(dateInput());
+    expect(dateRangePartner(dateInput())?.partner).toBe(to);
+    await press(to, 'ArrowDown', { altKey: true });
+    const days = (selector: string) => Array.from(calendar()!.querySelectorAll(selector)).map((d) => d.getAttribute('data-date'));
+    expect(days('.day.in-range')).toEqual(['2026-03-11', '2026-03-12', '2026-03-13', '2026-03-14']);
+    expect(days('.day.range-edge')).toEqual(['2026-03-10']);
+    // Hasta no tiene min: días anteriores al Desde siguen disponibles.
+    expect(calendar()!.querySelector<HTMLButtonElement>('[data-date="2026-03-02"]')!.disabled).toBeFalse();
+  });
+
+  it('cambia de año con los botones y conserva el día de la cadena, sin husos horarios', async () => {
+    const to = root().querySelector<HTMLInputElement>('input[name="to"]')!;
+    await press(to, 'ArrowDown', { altKey: true });
+    calendar()!.querySelector<HTMLButtonElement>('[aria-label="Año siguiente"]')!.click();
+    await settle();
+    expect(calendar()!.querySelector<HTMLInputElement>('.year')!.value).toBe('2027');
+    calendar()!.querySelector<HTMLButtonElement>('[data-date="2027-03-15"]')!.click();
+    await settle();
+    expect(host.to).toBe('2027-03-15');
+    expect(displayDate('2024-02-29')).toBe('29/02/2024');
+    expect(displayDate('2024-02-30')).toBe('');
+    expect(addMonths('2024-02-29', 12)).toBe('2025-02-28');
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
   });
 });

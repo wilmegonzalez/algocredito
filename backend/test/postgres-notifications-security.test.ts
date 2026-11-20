@@ -236,6 +236,21 @@ test('PostgreSQL: notificaciones — destinatarios, privacidad, bandeja e integr
     const mine = owner.body.items[0];
     const counts = await withBranch(f, () => call(notifications.getUnreadCount, as(f.ownerId, ['*'], { roleCode: 'OWNER' })));
     assert.equal(counts.body.unreadCount, owner.body.unreadCount, 'contador y listado coinciden');
+    // Lo que pide acción también coincide entre la lista y el icono, en
+    // cualquier bandeja: una alerta operativa sin leer cuenta en ambos.
+    await withTenant(f.tenantId, (c) => c.query(
+      `INSERT INTO notifications (tenant_id, recipient_user_id, event_type, title, body)
+       VALUES ($1,$2,'OPERATIONAL_ALERT','Alerta de prueba','x')`, [f.tenantId, f.ownerId]));
+    const withAction = await inbox(f.ownerId, ['*'], 'OWNER');
+    const recount = await withBranch(f, () => call(notifications.getUnreadCount, as(f.ownerId, ['*'], { roleCode: 'OWNER' })));
+    assert.ok(recount.body.actionCount >= 1);
+    assert.equal(withAction.body.actionCount, recount.body.actionCount, 'acción: lista e icono coinciden');
+    const infoOnly = await withBranch(f, () => call(notifications.getNotifications,
+      as(f.ownerId, ['*'], { roleCode: 'OWNER', query: { limit: '50', category: 'INFO' } })));
+    assert.equal(infoOnly.body.actionCount, recount.body.actionCount, 'la bandeja elegida no cambia el contador de acción');
+    const otherCounts = await withBranch(other, () => call(notifications.getNotifications,
+      as(other.ownerId, ['*'], { roleCode: 'OWNER', tenant: other, query: { limit: '50' } })));
+    assert.equal(otherCounts.body.actionCount, 0, 'otra empresa no cuenta avisos ajenos');
     const foreignOpen = await withBranch(f, () => call(notifications.postOpenNotification,
       as(adminId, ['notifications.view', 'payments.view'], { roleCode: 'ADMIN', params: { notificationId: mine.id } })));
     assert.equal(foreignOpen.status, 404, 'abrir el aviso de otra persona');

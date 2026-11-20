@@ -15,7 +15,7 @@ import {
   LucideExternalLink as ExternalLink,
   LucideSettings2 as Settings2
 } from '@lucide/angular';
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { ToastService } from '../../../core/toast.service';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { NotificationStateService } from '../application/notification-state.service';
@@ -41,6 +41,7 @@ export class NotificationBellComponent {
   open = false;
   loading = false;
   items: AppNotification[] = [];
+  private request?: Subscription;
 
   @ViewChild('picker') private picker?: ElementRef<HTMLElement>;
 
@@ -72,9 +73,11 @@ export class NotificationBellComponent {
 
   toggle(): void {
     this.open = !this.open;
+    // Abrir y cerrar rápido no deja que una respuesta vieja pinte la lista.
+    this.request?.unsubscribe();
     if (!this.open) return;
     this.loading = true;
-    this.notificationsApi.notifications(1, 8).pipe(
+    this.request = this.notificationsApi.notifications(1, 8).pipe(
       finalize(() => {
         this.loading = false;
         this.cdr.detectChanges();
@@ -82,7 +85,7 @@ export class NotificationBellComponent {
     ).subscribe({
       next: (response) => {
         this.items = response.items;
-        this.state.setFromServer(response.unreadCount);
+        this.state.setFromServer(response.unreadCount, response.actionCount);
       },
       error: () => this.toast.error('No pudimos cargar las notificaciones.')
     });
@@ -98,9 +101,14 @@ export class NotificationBellComponent {
         this.open = false;
         void this.router.navigateByUrl(response.url);
       },
-      error: (error) => this.toast.error(
-        apiErrorMessage(error, 'El recurso ya no está disponible.')
-      )
+      error: (error) => {
+        // El servidor ya la marcó leída si existía; el contador se recalcula
+        // allí en lugar de suponer cuál de los dos cambió.
+        item.readAt ||= new Date().toISOString();
+        this.state.refreshNow();
+        this.cdr.detectChanges();
+        this.toast.error(apiErrorMessage(error, 'El recurso ya no está disponible.'));
+      }
     });
   }
 

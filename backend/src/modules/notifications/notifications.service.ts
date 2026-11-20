@@ -61,7 +61,8 @@ export const getNotifications: RequestHandler = async (req, res, next) => {
             assignedOnly: assignedPortfolioOnly(req),
             readArchivedClients: auth.role === 'OWNER' || canReadArchivedClients(auth.permissions),
             accounts: can('accounts.view')
-          }
+          },
+          eventTypesOf('ACTION')
         )
       ));
     res.json({

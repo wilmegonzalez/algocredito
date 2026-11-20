@@ -43,6 +43,8 @@ describe('loan operations page domain', () => {
       firstName: '',
       lastName: '',
       documentNumber: '',
+      documentType: 'CEDULA',
+      issuingCountry: '',
       phone: '',
       monthlyIncome: 0,
       relationshipToClient: ''
@@ -129,8 +131,11 @@ describe('loan operations page domain', () => {
     expect(loanGuaranteeTargets(null)).toEqual([]);
     expect(loanGuaranteeTargets(buildGuarantees())).toEqual([
       { value: 'GUARANTOR:guarantor-1', label: 'Garante: Ana Pérez' },
-      { value: 'COLLATERAL:collateral-1', label: 'Bien: VEHICLE' }
+      { value: 'COLLATERAL:collateral-1', label: 'Bien: VEHICLE · Ana Pérez' }
     ]);
+    const archived = buildGuarantees();
+    archived.guarantors[0].isActive = false;
+    expect(loanGuaranteeTargets(archived).map(target => target.value)).toEqual(['COLLATERAL:collateral-1']);
   });
 
   it('limita las operaciones a préstamos desembolsados, activos o en mora', () => {

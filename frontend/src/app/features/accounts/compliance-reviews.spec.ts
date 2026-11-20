@@ -39,6 +39,23 @@ describe('Revisión de cumplimiento: bandeja y expediente', () => {
 
   function list() { const f = TestBed.createComponent(ComplianceReviewsPage); f.detectChanges(); return f; }
 
+  it('explica el bloqueo administrativo sin convertir en revisable el expediente propio', () => {
+    api.complianceQueue.and.returnValue(of({
+      ...queue([row(1, { preparedByMe: true }), row(2)]),
+      selfReviewPolicy: {
+        policyVersion: 1, status: 'NO_APPROVED_PROCEDURE', available: false,
+        administration: { status: 'BLOCKED', blockers: ['NO_FORMAL_PROCEDURE', 'NO_DESIGNATED_AUTHORITY'] }
+      }
+    }));
+    const f = list();
+    const notice = f.nativeElement.querySelector('[data-testid="kyc-self-review-policy"]');
+    expect(notice.textContent).toContain('Sin excepciones de autorrevisión autorizadas');
+    expect(notice.textContent).toContain('autoridad independiente designada');
+    expect(notice.querySelector('button, a')).toBeNull();
+    expect(f.nativeElement.querySelector('[aria-label="Consultar expediente de Cliente 1"]')).not.toBeNull();
+    expect(f.nativeElement.querySelector('[aria-label="Revisar expediente de Cliente 2"]')).not.toBeNull();
+  });
+
   it('consulta la bandeja en el servidor con búsqueda, página y tamaño; no filtra en el navegador', () => {
     const f = list(); const page = f.componentInstance;
     expect(api.complianceQueue).toHaveBeenCalledWith(jasmine.objectContaining({ search: '', page: 1, pageSize: 20, sort: 'preparedAt', order: 'asc' }));

@@ -87,12 +87,13 @@ export interface OperationalReport {
 
 /** Cómo se pinta y se alinea una columna del reporte. */
 export type ReportColumnType =
-  | 'text' | 'money' | 'number' | 'date' | 'percent' | 'status';
+  | 'text' | 'money' | 'number' | 'integer' | 'date' | 'percent' | 'status';
 
 export interface ReportColumn {
   key: string;
   label: string;
   type: ReportColumnType;
+  sortable?: boolean;
 }
 
 export interface ReportCategory {
@@ -123,6 +124,8 @@ export interface ReportDefinition {
   supportsUser: boolean;
   supportsClient?: boolean;
   supportsSearch?: boolean;
+  /** Rótulo y valores del filtro de estado que la consulta aplica de verdad. */
+  statusFilter?: { label: string; values: string[] };
   exportFormats: string[];
   canExport: boolean;
 }
@@ -186,6 +189,8 @@ export interface DetailedReportFilters {
   search: string;
   page: number;
   pageSize: number;
+  sortBy?: string;
+  sortDirection?: 'asc' | 'desc';
 }
 
 export function emptyDetailedReportFilters(): DetailedReportFilters {

@@ -25,10 +25,31 @@ import {
   collateralLinkSchema,
   collateralSchema,
   guaranteeDocumentHeadersSchema,
+  guaranteeObligationsSchema,
+  guaranteeOptionsSchema,
+  guarantorContactSchema,
   guarantorLinkSchema,
   guarantorSchema,
   validationSchema
 } from './guarantees.schemas.js';
+
+const guaranteeEntities = {
+  GUARANTOR: { table: 'guarantors', links: 'loan_guarantors', key: 'guarantor_id',
+    label: "concat_ws(' ', entity.first_name, entity.last_name)", detail: 'NULL::text' },
+  COLLATERAL: { table: 'collateral_assets', links: 'loan_collateral', key: 'collateral_id',
+    label: 'entity.asset_type', detail: 'entity.owner_name' }
+} as const;
+
+function entityReadScope(links: string, key: string, includeOwnUnlinked = false): string {
+  return `(EXISTS (
+    SELECT 1 FROM ${links} link JOIN loans loan
+      ON loan.tenant_id=link.tenant_id AND loan.id=link.loan_id
+    WHERE link.tenant_id=entity.tenant_id AND link.${key}=entity.id
+      AND ($3::boolean=false OR loan.assigned_to=$4)
+  ) OR (($3::boolean=false OR customer.assigned_to=$4 ${includeOwnUnlinked ? 'OR entity.created_by=$4' : ''}) AND NOT EXISTS (
+    SELECT 1 FROM ${links} link WHERE link.tenant_id=entity.tenant_id AND link.${key}=entity.id
+  )))`;
+}
 
 // Reutiliza la autoridad de cartera de préstamos y la privacidad de clientes.
 // Un cambio global debe poder operar TODOS los préstamos activos afectados.
@@ -50,14 +71,7 @@ async function entityForActor(
      JOIN clients customer ON customer.tenant_id=entity.tenant_id AND customer.id=entity.client_id
      WHERE entity.tenant_id=$1 AND entity.id=$2
        AND ($5::boolean OR (customer.is_archived=false AND customer.is_anonymized=false))
-       AND (EXISTS (
-         SELECT 1 FROM ${links} link JOIN loans loan
-           ON loan.tenant_id=link.tenant_id AND loan.id=link.loan_id
-         WHERE link.tenant_id=entity.tenant_id AND link.${key}=entity.id
-           AND ($3::boolean=false OR loan.assigned_to=$4)
-       ) OR (($3::boolean=false OR customer.assigned_to=$4) AND NOT EXISTS (
-         SELECT 1 FROM ${links} link WHERE link.tenant_id=entity.tenant_id AND link.${key}=entity.id
-       )))
+       AND ${entityReadScope(links, key)}
        AND ($6::boolean=false OR NOT EXISTS (
          SELECT 1 FROM ${links} link
          WHERE link.tenant_id=entity.tenant_id AND link.${key}=entity.id AND link.is_active=true
@@ -120,12 +134,15 @@ export const getLoanGuarantees: RequestHandler = async (req, res, next) => {
                 guarantor.document_type AS "documentType",
                 guarantor.document_number AS "documentNumber",
                 guarantor.phone, guarantor.email,
+                guarantor.issuing_country AS "issuingCountry", guarantor.address, guarantor.occupation,
+                guarantor.validated_at AS "validatedAt", guarantor.validation_notes AS "validationNotes",
                 guarantor.monthly_income::float AS "monthlyIncome",
                 link.relationship_to_client AS "relationshipToClient",
                 link.conditions_snapshot AS conditions,
                 link.required_by_product AS "requiredByProduct",
                 link.validation_status AS "validationStatus",
-                link.is_active AS "isActive"
+                link.is_active AS "isActive", link.linked_at AS "linkedAt",
+                link.archived_at AS "archivedAt", link.archive_reason AS "archiveReason"
          FROM loan_guarantors link
          JOIN guarantors guarantor
            ON guarantor.tenant_id=link.tenant_id
@@ -139,11 +156,14 @@ export const getLoanGuarantees: RequestHandler = async (req, res, next) => {
                 asset.asset_type AS "assetType", asset.description,
                 asset.estimated_value::float AS "estimatedValue",
                 asset.owner_name AS "ownerName",
+                asset.guarantor_id AS "guarantorId",
                 asset.ownership_reference AS "ownershipReference",
                 asset.validation_status AS "validationStatus",
+                asset.validated_at AS "validatedAt", asset.validation_notes AS "validationNotes",
                 link.conditions_snapshot AS conditions,
                 link.required_by_product AS "requiredByProduct",
-                link.is_active AS "isActive"
+                link.is_active AS "isActive", link.linked_at AS "linkedAt",
+                link.archived_at AS "archivedAt", link.archive_reason AS "archiveReason"
          FROM loan_collateral link
          JOIN collateral_assets asset
            ON asset.tenant_id=link.tenant_id
@@ -161,6 +181,7 @@ export const getLoanGuarantees: RequestHandler = async (req, res, next) => {
                 document.document_type AS "documentType",
                 document.title, document.version,
                 document.is_active AS "isActive",
+                document.archived_at AS "archivedAt", document.archive_reason AS "archiveReason",
                 document.created_at AS "createdAt",
                 file.original_name AS "originalName",
                 file.mime_type AS "mimeType",
@@ -199,6 +220,91 @@ export const getLoanGuarantees: RequestHandler = async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+};
+
+const relatedPageSize = 25;
+
+export const getGuaranteeOptions: RequestHandler = async (req, res, next) => {
+  try {
+    const auth = authOf(req);
+    const loanId = uuid.parse(req.params.loanId);
+    const { kind, search, page } = guaranteeOptionsSchema.parse(req.query);
+    const { table, links, key, label, detail } = guaranteeEntities[kind];
+    const response = await repository.withTenant(auth.tenantId, async client => {
+      const loan = await loanForActor(client, req, loanId);
+      if (!loan) return null;
+      const result = await client.query(
+        `SELECT entity.id, ${label} AS label, ${detail} AS detail, entity.validation_status AS "validationStatus"
+         FROM ${table} entity JOIN clients customer ON customer.tenant_id=entity.tenant_id AND customer.id=entity.client_id
+         WHERE entity.tenant_id=$1 AND entity.client_id=$2 AND entity.is_active
+           AND ${entityReadScope(links, key, true)}
+           AND NOT EXISTS (SELECT 1 FROM ${links} existing
+             WHERE existing.tenant_id=$1 AND existing.loan_id=$5 AND existing.${key}=entity.id)
+           AND ($6='' OR strpos(lower(concat_ws(' ', ${label}, ${detail})), lower($6))>0)
+         ORDER BY lower(${label}), entity.id LIMIT $7 OFFSET $8`,
+        [auth.tenantId, loan.clientId, assignedPortfolioOnly(req), auth.userId, loanId, search,
+          relatedPageSize + 1, (page - 1) * relatedPageSize]
+      );
+      return { items: result.rows.slice(0, relatedPageSize), page, hasMore: result.rows.length > relatedPageSize };
+    }, { readOnlySnapshot: true });
+    if (!response) { res.status(404).json({ message: 'Préstamo no encontrado.' }); return; }
+    res.json(response);
+  } catch (error) { next(error); }
+};
+
+export const getGuaranteeObligations: RequestHandler = async (req, res, next) => {
+  try {
+    const auth = authOf(req);
+    const loanId = uuid.parse(req.params.loanId);
+    const { kind, targetId, page } = guaranteeObligationsSchema.parse(req.query);
+    const { links, key } = guaranteeEntities[kind];
+    const response = await repository.withTenant(auth.tenantId, async client => {
+      if (!await loanForActor(client, req, loanId)) return null;
+      const known = await client.query(
+        `SELECT 1 FROM ${links} WHERE tenant_id=$1 AND loan_id=$2 AND ${key}=$3`,
+        [auth.tenantId, loanId, targetId]
+      );
+      if (!known.rowCount) return null;
+      const result = await client.query(
+        `SELECT loan.id, loan.loan_number AS "loanNumber", loan.status AS status,
+                link.is_active AS "isActive", link.linked_at AS "linkedAt", link.archived_at AS "archivedAt"
+         FROM ${links} link
+         JOIN loans loan ON loan.tenant_id=link.tenant_id AND loan.id=link.loan_id
+         JOIN clients customer ON customer.tenant_id=loan.tenant_id AND customer.id=loan.client_id
+         WHERE link.tenant_id=$1 AND link.${key}=$2
+           AND ($3::boolean=false OR loan.assigned_to=$4)
+           AND ($5::boolean OR (customer.is_archived=false AND customer.is_anonymized=false))
+         ORDER BY link.is_active DESC, link.linked_at DESC, loan.id LIMIT $6 OFFSET $7`,
+        [auth.tenantId, targetId, assignedPortfolioOnly(req), auth.userId, canReadArchivedClients(auth.permissions),
+          relatedPageSize + 1, (page - 1) * relatedPageSize]
+      );
+      return { items: result.rows.slice(0, relatedPageSize), page, hasMore: result.rows.length > relatedPageSize };
+    }, { readOnlySnapshot: true });
+    if (!response) { res.status(404).json({ message: 'Vínculo de garantía no encontrado.' }); return; }
+    res.json(response);
+  } catch (error) { next(error); }
+};
+
+export const patchGuarantorContact: RequestHandler = async (req, res, next) => {
+  try {
+    const auth = authOf(req);
+    const id = uuid.parse(req.params.id);
+    const data = guarantorContactSchema.parse(req.body);
+    const updated = await repository.withTenant(auth.tenantId, async client => {
+      const current = await entityForActor(client, req, 'guarantors', id, true, true);
+      if (!current?.isActive || !await entityForActor(client, req, 'guarantors', id, true)) return false;
+      const result = await client.query(
+        `UPDATE guarantors SET phone=$3, email=$4, address=$5, occupation=$6, updated_at=CURRENT_TIMESTAMP
+         WHERE tenant_id=$1 AND id=$2
+           AND (phone, email, address, occupation) IS DISTINCT FROM ($3::text,$4::text,$5::text,$6::text)`,
+        [auth.tenantId, id, data.phone, data.email ?? null, data.address ?? null, data.occupation ?? null]
+      );
+      if (result.rowCount) await audit(client, auth.tenantId, auth.userId, 'GUARANTOR_CONTACT_UPDATED', 'guarantor', id, {});
+      return true;
+    });
+    if (!updated) { res.status(404).json({ message: 'Garante no encontrado.' }); return; }
+    res.json({ id });
+  } catch (error) { next(error); }
 };
 
 export const postGuarantor: RequestHandler = async (req, res, next) => {

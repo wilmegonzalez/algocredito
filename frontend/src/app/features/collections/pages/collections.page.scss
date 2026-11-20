@@ -1,4 +1,3 @@
-
     /*
       Buscar, filtrar y elegir vista en una fila propia, con los filtros
       llevándose el espacio sobrante. La misma disposición de Préstamos, Roles
@@ -50,6 +49,10 @@
     .collections-table tbody tr { transition: background .15s ease; }
     .collections-table tbody tr:hover, .collections-table tbody tr:focus-within { background: var(--bg-accent-surface); }
     .collections-table td.numeric, .collections-table th.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+    /* Importes y número de préstamo en una línea; el cliente conserva ancho legible. */
+    .collections-table td.numeric { white-space: nowrap; }
+    .collections-table td[data-label="Cliente"] { min-width: 190px; }
+    .collections-table td[data-label="Cliente"] .cell-copy small { overflow-wrap: normal; }
     .collections-table .row-link { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
     .collections-table .row-link:focus-visible { outline: 2px solid var(--border-accent-border); outline-offset: 3px; border-radius: 8px; }
     .cell-copy { display: grid; gap: 3px; min-width: 0; }
@@ -89,26 +92,6 @@
       .collections-grid { grid-template-columns: 1fr; }
       .card-facts { grid-template-columns: 1fr; }
       .page-size { justify-content: flex-start; }
-      /*
-        La tabla se apila en tarjetas de una columna. Dejarla desplazándose de
-        lado en el teléfono esconde el total vencido, que es justo el número
-        por el que se llama.
-      */
-      .collections-table.table-wrapper { overflow: visible; }
-      .collections-table .data-table,
-      .collections-table .data-table tbody,
-      .collections-table .data-table tr,
-      .collections-table .data-table td { display: block; min-width: 0; width: 100%; }
-      .collections-table .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-      .collections-table .data-table tbody { display: grid; gap: 10px; padding: 10px; }
-      .collections-table .data-table tbody tr { overflow: hidden; border: 1px solid var(--border-accent-border); border-radius: 13px; background: var(--bg-neutral-surface); }
-      .collections-table .data-table td { display: grid; grid-template-columns: minmax(96px, .8fr) minmax(0, 1.2fr); align-items: center; gap: 12px; padding: 10px 13px; border-bottom: 1px solid var(--border-neutral-subtle); text-align: right; }
-      .collections-table .data-table td:first-child { padding-top: 14px; text-align: left; }
-      .collections-table .data-table td:last-child { padding-bottom: 14px; border-bottom: 0; }
-      .collections-table .data-table td::before { content: attr(data-label); color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .08em; font-weight: 850; text-align: left; }
-      .collections-table .data-table td:first-child::before { display: none; }
-      .collections-table .data-table td.row-action { grid-template-columns: 1fr; text-align: left; }
-      .collections-table .data-table td.row-action::before { display: none; }
       .collection-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'dot copy open' 'dot amount amount' 'dot action action'; row-gap: 9px; }
       .collection-row .risk-dot { grid-area: dot; align-self: start; margin-top: 6px; }
       .collection-row .row-copy { grid-area: copy; }
@@ -123,4 +106,30 @@
 .daily-indicators>button,.daily-indicators>div { display:grid;gap:5px;text-align:left;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-neutral-surface);color:var(--text-neutral-strong) }
 .daily-indicators strong { font-size:22px }.daily-indicators small { color:var(--text-neutral-muted) }
 .collection-history-modal { max-width:760px;max-height:90vh;overflow:auto }.collection-history-modal .modal-actions{display:flex;gap:10px;flex-wrap:wrap;padding:16px}
-@media(max-width:760px){.daily-indicators{grid-template-columns:1fr}}
+/* Los indicadores que filtran se ven y responden como acciones. */
+.daily-indicators>button { cursor:pointer;font:inherit;transition:border-color .15s,background-color .15s }
+.daily-indicators>button:hover { border-color:var(--border-accent-border);background:var(--bg-accent-surface) }
+.daily-indicators>button:focus-visible { outline:2px solid var(--border-accent-border);outline-offset:2px }
+.daily-indicators>button[aria-pressed="true"] { border-color:var(--text-accent-strong);background:var(--bg-accent-surface) }
+@media(max-width:760px){
+  .daily-indicators{grid-template-columns:1fr;gap:8px}
+  .daily-indicators>button,.daily-indicators>div{grid-template-columns:auto 1fr;align-items:center;column-gap:12px;padding:10px 12px}
+  .daily-indicators strong{font-size:18px;grid-row:span 2}
+}
+.collections-table-host { container: collections-table / inline-size; min-width: 0; }
+/* Keep absolutely positioned accessible labels inside the scroll region. */
+.collections-table.table-wrapper { position: relative; max-width: 100%; overflow-x: auto; }
+.collections-table .data-table { min-width: 1060px; }
+.collections-table-hint { display: none; margin: 0 0 8px; color: var(--text-neutral-muted); font-size: .8125rem; }
+@container collections-table (width < 1060px) {
+  .collections-table-hint { display: block; }
+}
+.collections-table .data-table th { white-space: normal; line-height: 1.25; vertical-align: bottom; }
+.collections-table .data-table th, .collections-table .data-table td { padding-inline: 10px; }
+.collections-table .data-table th:first-child, .collections-table .data-table td:first-child { padding-left: 16px; }
+.collections-table .data-table th:last-child, .collections-table .data-table td:last-child { padding-right: 16px; }
+.collections-table td.row-action { white-space: nowrap; }
+.collections-table td.row-action .button { display: flex; width: 100%; justify-content: center; }
+.collections-table td.row-action .button + .button { margin: 6px 0 0; }
+.collections-table td.row-action { width: 1%; min-width: 128px; }
+.collections-table td[data-label="Próxima cuota"] { white-space: nowrap; }

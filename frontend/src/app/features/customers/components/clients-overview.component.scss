@@ -76,6 +76,7 @@
 .clients-table tbody tr { transition: background .15s ease; }
 .clients-table tbody tr:hover, .clients-table tbody tr:focus-within { background: var(--bg-accent-surface); }
 .clients-table td.numeric, .clients-table th.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.clients-table td.numeric, .clients-table td[data-label="Contacto"] .contact { white-space: nowrap; }
 
 /* Lista: una línea por cliente, para recorrer muchos deprisa. */
 .clients-list { padding: 7px; display: grid; gap: 2px; }
@@ -135,4 +136,9 @@
   .client-row .row-copy { grid-area: copy; }
   .client-row .row-amount { grid-area: amount; justify-items: start; text-align: left; }
   .client-row .approval-status { grid-area: approval; }
+}
+/* Las acciones de la fila quedan siempre a la vista aunque la tabla se desplace en horizontal. */
+@media (min-width: 701px) {
+  .clients-table td.row-action-cell, .clients-table thead th:last-child { position: sticky; right: 0; z-index: 1; background: var(--bg-neutral-surface); box-shadow: -10px 0 12px -12px rgba(0,0,0,.25); }
+  .clients-table tbody tr:hover td.row-action-cell, .clients-table tbody tr:focus-within td.row-action-cell { background: var(--bg-accent-surface); }
 }

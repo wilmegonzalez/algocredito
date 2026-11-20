@@ -229,19 +229,20 @@
       } @else {
         <div class="notification-list">
           @for (item of items; track item.id) {
-            <button type="button" class="notification-item" [class.unread]="!item.readAt"
+            <button type="button" class="notification-item" [class.unread]="!item.readAt" [class.restricted]="item.restricted"
               (click)="open(item)" [disabled]="openingId === item.id">
-              <span class="event-icon" [class.action]="item.category === 'ACTION'" [class.system]="item.category === 'SYSTEM'"><lucide-icon [img]="icons.Bell" [size]="17" /></span>
+              <span class="event-icon" [class.action]="item.category === 'ACTION' && !item.restricted" [class.system]="item.category === 'SYSTEM'"><lucide-icon [img]="icons.Bell" [size]="17" /></span>
               <span class="notification-copy">
+                @if (item.category === 'ACTION' && !item.restricted) { <em class="notification-kind">Requiere tu acción</em> }
                 <strong>{{ item.title }}</strong>
                 <small>{{ item.body }}</small>
                 <time>{{ item.createdAt | appDate:'mediumDateTime' }}</time>
               </span>
               @if (!item.readAt) { <span class="unread-dot" aria-label="No leída"></span> }
-              <lucide-icon [img]="icons.ExternalLink" [size]="15" />
+              @if (!item.restricted) { <lucide-icon [img]="icons.ExternalLink" [size]="15" /> }
             </button>
           } @empty {
-            <div class="empty"><span><lucide-icon [img]="icons.CheckCheck" [size]="23" /></span><strong>Estás al día</strong><p>No hay notificaciones para mostrar.</p></div>
+            <div class="empty"><span><lucide-icon [img]="icons.CheckCheck" [size]="23" /></span><strong>{{ emptyCopy.title }}</strong><p>{{ emptyCopy.body }}</p></div>
           }
         </div>
         @if (totalPages > 1) {

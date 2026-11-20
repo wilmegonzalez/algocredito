@@ -14,6 +14,11 @@ export async function audits(
     auditType?: string;
     custodianUserId?: string;
     operationalDate?: string;
+    from?: string;
+    to?: string;
+    /** Sin página se conserva la lista completa de siempre. */
+    limit?: number;
+    offset?: number;
   }
 ) {
   const result = await client.query(
@@ -47,7 +52,8 @@ export async function audits(
        supervisor.name AS "requestedBy",
        audit.declared_by AS "declaredByUserId",
        audit.resolved_by AS "resolvedByUserId",
-       audit.difference_id AS "differenceId"
+       audit.difference_id AS "differenceId",
+       count(*) OVER()::int AS "totalCount"
      FROM cash_audits AS audit
      JOIN branches AS branch
        ON branch.tenant_id = audit.tenant_id AND branch.id = audit.branch_id
@@ -62,11 +68,15 @@ export async function audits(
        AND ($4::varchar IS NULL OR audit.audit_type = $4)
        AND ($5::uuid IS NULL OR audit.custodian_user_id = $5)
        AND ($6::date IS NULL OR audit.operational_date = $6::date)
-     ORDER BY audit.started_at DESC`,
+       AND ($7::date IS NULL OR audit.operational_date >= $7::date)
+       AND ($8::date IS NULL OR audit.operational_date <= $8::date)
+     ORDER BY audit.started_at DESC, audit.id
+     LIMIT $9 OFFSET $10`,
     [
       input.tenantId, input.branchId, input.status ?? null,
       input.auditType ?? null, input.custodianUserId ?? null,
-      input.operationalDate ?? null
+      input.operationalDate ?? null, input.from ?? null, input.to ?? null,
+      input.limit ?? null, input.offset ?? 0
     ]
   );
   return result.rows;

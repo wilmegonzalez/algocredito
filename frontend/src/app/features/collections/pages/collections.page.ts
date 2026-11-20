@@ -1,5 +1,5 @@
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription } from 'rxjs';
+import { ListStateService, pickListState } from '../../../shared/services/list-state.service';
 import { CollectionHistoryComponent } from '../components/collection-history.component';
 import { QuantityPipe } from '../../../shared/format/format.pipes';
 import { CommonModule } from '@angular/common';
@@ -18,9 +18,10 @@ import {
   LucideTable2 as Table2,
   LucideX as X
 } from '@lucide/angular';
-import { debounceTime, distinctUntilChanged, finalize, Subject } from 'rxjs';
+import { debounceTime, finalize, Subject, type Subscription } from 'rxjs';
 import { formatMoney } from '../../../shared/utils/currency';
 import { IconComponent } from '../../../shared/ui/icon.component';
+import { AccessibleTablesDirective } from '../../../shared/ui/accessible-tables.directive';
 import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
 import { GeolocationCaptureComponent } from '../../geolocation/components/geolocation-capture.component';
 import type { CollectionHistory, DailyCollectionSummary, DelinquencyItem } from '../models/collections.models';
@@ -57,6 +58,7 @@ import {
     RouterLink,
     IconComponent,
     AccessibleDialogDirective,
+    AccessibleTablesDirective,
     GeolocationCaptureComponent,
     PaginationBarComponent
   ],
@@ -79,6 +81,7 @@ export class CollectionsPage implements OnInit {
     CollectionListView, typeof LayoutGrid | typeof Table2 | typeof Rows3
   > = { CARDS: LayoutGrid, TABLE: Table2, COMPACT: Rows3 };
   readonly pageSizes = COLLECTION_PAGE_SIZES;
+  private readonly listState = inject(ListStateService);
   readonly filters = [
     { value: '', label: 'Todos' },
     { value: 'TODAY', label: 'Vencen hoy' },
@@ -140,7 +143,15 @@ export class CollectionsPage implements OnInit {
     // enseñaría un instante la lista entera.
     const pedido = this.route.snapshot.queryParamMap.get('filtro') ?? '';
     const traducido: string | undefined = this.filtrosPorNombre[pedido];
+    const buscarPedido = this.route.snapshot.queryParamMap.get('buscar') ?? '';
     if (traducido) this.status = traducido;
+    else if (!buscarPedido) {
+      // Sin filtro pedido por la URL, volver de una ficha conserva la vista.
+      const saved = pickListState({ status: '', search: '', page: 1 }, this.listState.restore('collections'));
+      if (this.filters.some(option => option.value === saved.status)) this.status = saved.status;
+      this.search = saved.search;
+      this.page = Math.max(1, Math.trunc(saved.page));
+    }
     this.listView = readCollectionListView(this.leerPreferencia(
       COLLECTION_LIST_VIEW_STORAGE_KEY
     ));
@@ -154,9 +165,9 @@ export class CollectionsPage implements OnInit {
      */
     this.searchTerm.pipe(
       debounceTime(300),
-      distinctUntilChanged(),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe((term) => {
+      if (term === this.search) return;
       this.search = term;
       this.page = 1;
       this.load();
@@ -191,6 +202,7 @@ export class CollectionsPage implements OnInit {
   }
 
   resetFilters(): void {
+    this.searchTerm.next('');
     this.search = '';
     this.status = '';
     this.page = 1;
@@ -226,6 +238,7 @@ export class CollectionsPage implements OnInit {
     this.portfolioRequest?.unsubscribe();
     this.loading = true;
     this.error = '';
+    this.listState.remember('collections', { status: this.status, search: this.search, page: this.page });
     this.portfolioRequest = this.collectionsApi.delinquencyPortfolio(
       this.status, this.page, this.pageSize, this.search.trim()
     ).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {

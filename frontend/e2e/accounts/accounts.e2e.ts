@@ -171,15 +171,17 @@ test('160–171: producto, declaración, aprobación, número, firma, conflictos
   // colores del tema (también en oscuro), no el estilo nativo.
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    const search = page.locator('.accounts-filters input'), status = page.locator('.accounts-filters select');
+    // Buscar comparte fila con el último selector en todos los anchos.
+    const search = page.locator('.accounts-filters input'), status = page.locator('#accounts-activity');
     const button = page.locator('.accounts-filters').getByRole('button', { name: 'Buscar', exact: true });
     await expect(button).toBeVisible();
     const [s1, b1] = [await status.boundingBox(), await button.boundingBox()];
-    expect(Math.abs((s1!.y + s1!.height / 2) - (b1!.y + b1!.height / 2)), `Buscar alineado con el estado (${scheme})`).toBeLessThan(6);
+    expect(Math.abs((s1!.y + s1!.height / 2) - (b1!.y + b1!.height / 2)), `Buscar alineado con los filtros (${scheme})`).toBeLessThan(6);
     const colors = await page.evaluate(() => {
       const of = (selector: string) => getComputedStyle(document.querySelector(selector)!);
-      return { input: of('.accounts-filters input').backgroundColor, select: of('.accounts-filters select').backgroundColor,
-        text: of('.accounts-filters select').color, inputText: of('.accounts-filters input').color };
+      // El campo de búsqueda pinta su fondo en el contenedor con icono (.search-box).
+      return { input: of('.accounts-filters .search-box').backgroundColor, select: of('#accounts-status').backgroundColor,
+        text: of('#accounts-status').color, inputText: of('.accounts-filters input').color };
     });
     expect(colors.select, `selector con el fondo del tema (${scheme})`).toBe(colors.input);
     expect(colors.text).toBe(colors.inputText);

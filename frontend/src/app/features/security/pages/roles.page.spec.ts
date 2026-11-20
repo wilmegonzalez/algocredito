@@ -79,6 +79,13 @@ async function montar(): Promise<ComponentFixture<RolesPage>> {
         useValue: {
           roles: jasmine.createSpy('roles').and.returnValue(of({ roles: ROLES, permissionCatalog: CATALOGO })),
           users: jasmine.createSpy('users').and.returnValue(of(MEMBERS)),
+          rolePeople: jasmine.createSpy('rolePeople').and.callFake((role, group, _status, search) => {
+            const assigned = MEMBERS.filter(member => member.roles?.some(item => item.roleId === role));
+            const items = (group === 'AVAILABLE' ? MEMBERS : assigned)
+              .filter(member => member.email.includes(search));
+            return of({ items, total: items.length, page: 1, pageSize: 25,
+              counts: { ASSIGNED: assigned.length, AVAILABLE: MEMBERS.length - assigned.length, UNAVAILABLE: 0 } });
+          }),
           updateMember: jasmine.createSpy('updateMember').and.returnValue(of(MEMBERS[0])),
           changeMemberRole: jasmine.createSpy('changeMemberRole').and.returnValue(of(MEMBERS[0]))
         }
@@ -158,11 +165,13 @@ describe('roles y permisos', () => {
   it('permite iniciar la asignación del rol desde la propia sección', async () => {
     const fixture = await montar();
     pulsar(fixture, '.role-stats button', '2 usuarios');
-    expect(apiOf().users).toHaveBeenCalled();
+    expect(apiOf().rolePeople).toHaveBeenCalledWith('rol-1', 'MEMBERS', 'ALL', '', 1);
+    expect(apiOf().users).not.toHaveBeenCalled();
     expect(fixture.componentInstance.detailRole?.name).toBe('Administrador');
     expect(texto(fixture)).toContain('Usuarios asignados');
     const panel = fixture.debugElement.query(By.directive(RoleMembershipsComponent)).componentInstance as RoleMembershipsComponent;
-    expect(panel.availableMembers.map(m => m.id)).toContain('membership-1');
+    panel.openPicker();
+    expect(panel.candidates.map(m => m.id)).toContain('membership-1');
     fixture.componentInstance.membershipsChanged({members: MEMBERS, roles: ROLES.map(r => r.id === 'rol-1' ? {...r,userCount:3} : r)});
     expect(fixture.componentInstance.roles.find(r => r.id === 'rol-1')?.userCount).toBe(3);
     expect(apiOf().updateMember).not.toHaveBeenCalled();
@@ -186,8 +195,10 @@ describe('roles y permisos', () => {
     panel.search = 'ana@';
     // Miembro asignado a Auditor: el buscador de la relación usa la misma identidad.
     panel.role = { ...ROLES[1], id: 'existing-extra' };
+    await panel.loadPage(1);
     expect(panel.assignedMembers.map(item => item.id)).toEqual(['membership-1']);
     panel.search = 'no existe';
+    await panel.loadPage(1);
     expect(panel.assignedMembers).toEqual([]);
   });
 

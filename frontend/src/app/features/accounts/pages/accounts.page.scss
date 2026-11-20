@@ -4,20 +4,29 @@
 .accounts-tabs { margin-bottom: 18px; }
 .count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 99px; background: var(--bg-warning-subtle); color: var(--text-warning-strong); font-size: 10px; }
 /*
- * Filtros en una sola fila: búsqueda que crece, estado y Buscar al final (el
- * botón ya no cae debajo). Campos con los mismos tokens que los formularios,
- * así el selector respeta el tema oscuro en lugar del estilo nativo.
+ * Filtros en su propia banda bajo el encabezado: búsqueda que crece, estado y
+ * actividad del mismo ancho, Buscar alineado a la misma altura. Campos con los
+ * tokens de formularios, así el selector respeta el tema oscuro.
  */
-.accounts-filters { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: center; margin-left: auto; padding: 10px 0;
-  min-width: 0; flex: 0 1 560px; }
-.accounts-filters :is(input, select) { height: 38px; min-width: 0; padding: 0 12px; border: 1px solid var(--border-neutral-border);
+.accounts-filters { display: grid; grid-template-columns: minmax(220px, 1fr) repeat(2, minmax(160px, 200px)) auto;
+  gap: 10px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--bg-neutral-subtle, transparent); }
+.accounts-filters .search-box { width: auto; max-width: none; height: 42px; }
+.accounts-filters .search-box input { width: 100%; border: 0; background: transparent; color: var(--text); outline: 0; }
+.accounts-filters select { height: 42px; min-height: 42px; min-width: 0; padding: 0 36px 0 12px; border: 1px solid var(--border-neutral-border);
   border-radius: var(--ui-radius-control, 10px); background-color: var(--bg-neutral-surface); color: var(--text); color-scheme: inherit; }
-.accounts-filters select { padding-inline-end: 36px; }
-.accounts-filters :is(input, select):focus { border-color: var(--border-accent-muted); box-shadow: var(--ui-focus-ring, 0 0 0 3px rgba(64, 182, 112, .1)); outline: 0; }
-.accounts-filters input { flex: 1 1 220px; }
-.accounts-filters select { flex: 0 1 190px; }
-.accounts-filters .button { flex: 0 0 auto; }
+.accounts-filters select:focus { border-color: var(--border-accent-muted); box-shadow: var(--ui-focus-ring, 0 0 0 3px rgba(64, 182, 112, .1)); outline: 0; }
+.accounts-filters .button { height: 42px; }
 .accounts-filters option { background-color: var(--bg-neutral-surface); color: var(--text); }
+/* Tableta: búsqueda arriba y los dos selectores con Buscar en una fila. Móvil: Buscar junto a la actividad. */
+@media (max-width: 900px) {
+  .accounts-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .accounts-filters .search-box { grid-column: 1 / -1; }
+  .accounts-filters :is(.search-box, select, .button) { height: 44px; min-height: 44px; }
+}
+@media (max-width: 560px) {
+  .accounts-filters { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 14px; }
+  .accounts-filters #accounts-status { grid-column: 1 / -1; }
+}
 /* Reporte de saldos: totales por moneda del resultado filtrado, sin sumar monedas. */
 .accounts-totals { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 14px 20px; }
 .accounts-totals div { display: grid; gap: 2px; min-width: 0; flex: 0 1 280px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 11px; background: var(--bg-neutral-surface); }
@@ -74,9 +83,6 @@
   .terms-grid { grid-template-columns: 1fr; }
   .term-pair-fields { grid-template-columns: 1fr; }
   .type-list li { flex-wrap: wrap; }
-  .accounts-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; flex-basis: 100%; margin-left: 0; }
-  .accounts-filters :is(input, select) { grid-column: 1 / -1; }
-  .accounts-filters :is(select, .button) { width: 100%; }
   .accounts-totals { padding-inline: 14px; }
   .accounts-totals div { flex-basis: 100%; }
 }

@@ -6,6 +6,9 @@ import * as controller from './guarantees.controller.js';
 export const guaranteesRouter = Router();
 
 guaranteesRouter.get('/loans/:loanId/guarantees', allowPermission('guarantees.view'), controller.getLoanGuarantees);
+guaranteesRouter.get('/loans/:loanId/guarantees/options', allowPermission('guarantees.view'), allowPermission('guarantees.create'), controller.getGuaranteeOptions);
+guaranteesRouter.get('/loans/:loanId/guarantees/obligations', allowPermission('guarantees.view'), controller.getGuaranteeObligations);
+guaranteesRouter.patch('/guarantors/:id/contact', allowPermission('guarantees.view'), allowPermission('guarantees.create'), controller.patchGuarantorContact);
 guaranteesRouter.post('/clients/:clientId/guarantors', allowPermission('guarantees.create'), controller.postGuarantor);
 guaranteesRouter.post('/loans/:loanId/guarantors/:guarantorId', allowPermission('guarantees.create'), controller.postLoanGuarantor);
 guaranteesRouter.post('/clients/:clientId/collateral', allowPermission('guarantees.create'), controller.postCollateral);

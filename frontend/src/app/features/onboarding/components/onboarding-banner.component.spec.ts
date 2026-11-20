@@ -33,4 +33,18 @@ describe('OnboardingBannerComponent', () => {
     expect(f.nativeElement.textContent).toContain('Volver a primeros pasos');
   });
 
+  for (const scenario of ['completed', 'in-progress'] as const)
+    it(`al navegar, ${scenario === 'completed' ? 'una guía finalizada no se vuelve a consultar' : 'una guía en curso se sigue consultando'}`, async () => {
+      const changed = new Subject<void>();
+      const status = jasmine.createSpy().and.returnValue(of({ progress: { completedAt: scenario === 'completed' ? '2026-10-15T12:00:00Z' : null } }));
+      TestBed.configureTestingModule({ imports: [OnboardingBannerComponent], providers: [provideRouter([{ path: '**', children: [] }]),
+        { provide: SessionService, useValue: { session: signal({ organization: { id: 't1' }, user: { id: 'u1' }, deployment: { deploymentMode: 'CLOUD' } }), hasPermission: () => true } },
+        { provide: OnboardingApiService, useValue: { status, changed } }] });
+      const f = TestBed.createComponent(OnboardingBannerComponent); f.detectChanges(); await f.whenStable();
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/clientes'); await router.navigateByUrl('/prestamos');
+      expect(status).toHaveBeenCalledTimes(scenario === 'completed' ? 1 : 3);
+      changed.next();
+      expect(status).toHaveBeenCalledTimes(scenario === 'completed' ? 2 : 4);
+    });
 });

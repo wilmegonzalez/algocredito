@@ -77,8 +77,18 @@ test('existing data, persistent resume, optional steps and completion on real au
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.screenshot({ path: `${screenshots}/${info.project.name}-settings-dark.png`, fullPage: true });
   await page.emulateMedia({ colorScheme: 'light' });
+  // Saltar al resumen desde la lista de pasos: sin revisar Preferencias no se
+  // ofrece finalizar, y el aviso lleva al paso que falta.
+  await page.getByRole('navigation', { name: 'Pasos de configuración' }).getByRole('button', { name: /Todo a tu alcance/ }).click();
+  await expect(heading).toHaveText('Todo a tu alcance');
+  await expect(page.getByRole('button', { name: 'Finalizar guía', exact: true })).toBeDisabled();
+  const pendingSteps = page.locator('.pending-steps');
+  await expect(pendingSteps).toContainText('Antes de finalizar');
+  await pendingSteps.getByRole('button', { name: 'Preferencias iniciales', exact: true }).click();
+  await expect(heading).toHaveText('Preferencias iniciales');
   await page.getByRole('button', { name: 'Hacerlo después', exact: true }).click();
   await expect(heading).toHaveText('Todo a tu alcance');
+  await expect(page.locator('.pending-steps')).toHaveCount(0);
   await expect(page.getByText('Opcional · para después', { exact: true })).toHaveCount(2);
   await page.getByRole('button', { name: 'Finalizar guía', exact: true }).click();
   await expect(heading).toHaveText('Tu guía está completada');
@@ -87,5 +97,15 @@ test('existing data, persistent resume, optional steps and completion on real au
   await expect(heading).toHaveText('Tu guía está completada');
   await page.goto(`${ready.uiOrigin}/inicio`);
   await expect(page.getByRole('link', { name: 'Continuar configuración', exact: true })).toHaveCount(0);
+  // Una guía finalizada no se vuelve a consultar en cada pantalla.
+  await page.waitForLoadState('networkidle');
+  let guideReads = 0;
+  page.on('request', request => { if (request.method() === 'GET' && new URL(request.url()).pathname === '/api/onboarding') guideReads++; });
+  for (const path of ['/perfil', '/inicio', '/perfil']) {
+    await page.evaluate(p => { history.pushState(null, '', p); dispatchEvent(new PopStateEvent('popstate')); }, path);
+    await expect(page).toHaveURL(new RegExp(path.replace('/', '\\/') + '$'));
+  }
+  await page.waitForLoadState('networkidle');
+  expect(guideReads).toBe(0);
   expect(writes.filter(path => /^\/api\/(branches|users|subscription)/.test(path))).toEqual([]);
 });

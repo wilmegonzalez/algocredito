@@ -9,7 +9,7 @@
   </app-empty-state>
 } @else {
   <app-page-header
-    [eyebrow]="'REPORTES' + (data ? ' · ' + data.report.title : '')"
+    eyebrow="REPORTES"
     [title]="definition?.title ?? 'Cargando reporte…'"
     [description]="definition?.description ?? ''"
   >
@@ -29,9 +29,10 @@
         <button
           class="button secondary"
           type="button"
-          [disabled]="!!exporting || loading || !rows.length"
+          [disabled]="!canExportCurrentResult"
           (click)="export(format === 'pdf' ? 'pdf' : 'xlsx')"
-          [title]="!rows.length ? 'No hay filas que exportar' : 'Exporta el reporte completo, no solo esta página'"
+          [title]="!rows.length ? 'No hay filas que exportar' : 'Exporta todas las filas con los filtros aplicados, no solo esta página'"
+          [attr.aria-label]="'Exportar ' + format.toUpperCase() + ' con los filtros aplicados'"
         >
           <lucide-icon
             [img]="format === 'pdf' ? icons.FileText : icons.FileSpreadsheet"
@@ -48,37 +49,42 @@
     pantalla antes de que se vea un solo dato, y la mayoría de las consultas
     salen con el período por defecto que ya trae el servidor.
   -->
-  @if (definition && appliedCount >= 0) {
+  @if (definition) {
     <section class="surface report-filters">
       <button
         class="filters-toggle"
         type="button"
+        aria-controls="report-filters-body"
         [attr.aria-expanded]="filtersOpen"
         (click)="filtersOpen = !filtersOpen"
       >
         <lucide-icon [img]="icons.SlidersHorizontal" [size]="16" />
         <span>Filtros</span>
-        @if (appliedCount) { <em>{{ appliedCount }}</em> }
-        @if (data) {
-          <small>{{ data.period.from }} — {{ data.period.to }}</small>
+        @if (appliedCount) { <em [attr.aria-label]="appliedCount + ' filtros aplicados'">{{ appliedCount }}</em> }
+        @if (data && shows('dates')) {
+          <small>Período: {{ periodLabel }}</small>
         }
       </button>
 
       @if (filtersOpen) {
-        <div class="filters-body">
+        <form class="filters-body" id="report-filters-body" (ngSubmit)="applyFilters()">
           <div class="form-grid">
             @if (shows('dates')) {
               <label>Desde
-                <input type="date" name="from" [(ngModel)]="filters.from">
+                <input type="date" name="from" [(ngModel)]="draft.from"
+                  [max]="draft.to || null">
               </label>
               <label>Hasta
-                <input type="date" name="to" [(ngModel)]="filters.to">
+                <input type="date" name="to" [(ngModel)]="draft.to"
+                  [min]="draft.from || null"
+                  [attr.aria-invalid]="draftDateError ? 'true' : null"
+                  [attr.aria-describedby]="draftDateError ? 'report-date-error' : null">
               </label>
             }
             @if (shows('branch') && data?.options?.branches?.length) {
               <label>Sucursal
-                <select name="branchId" [(ngModel)]="filters.branchId">
-                  <option value="">Todas</option>
+                <select name="branchId" [(ngModel)]="draft.branchId">
+                  <option value="">Todas las autorizadas</option>
                   @for (branch of data.options.branches; track branch.id) {
                     <option [value]="branch.id">{{ branch.name }}</option>
                   }
@@ -87,7 +93,7 @@
             }
             @if (shows('product') && data?.options?.products?.length) {
               <label>Producto
-                <select name="productId" [(ngModel)]="filters.productId">
+                <select name="productId" [(ngModel)]="draft.productId">
                   <option value="">Todos</option>
                   @for (product of data.options.products; track product.id) {
                     <option [value]="product.id">{{ product.name }}</option>
@@ -95,11 +101,11 @@
                 </select>
               </label>
             }
-            @if (shows('status')) {
-              <label>Estado
-                <select name="status" [(ngModel)]="filters.status">
+            @if (shows('status') && statusOptions.length) {
+              <label>{{ statusFilterLabel }}
+                <select name="status" [(ngModel)]="draft.status">
                   <option value="">Todos</option>
-                  @for (status of data?.options?.statuses ?? []; track status) {
+                  @for (status of statusOptions; track status) {
                     <option [value]="status">{{ label(status) }}</option>
                   }
                 </select>
@@ -107,7 +113,7 @@
             }
             @if (shows('user') && data?.options?.users?.length) {
               <label>Cobrador o usuario
-                <select name="userId" [(ngModel)]="filters.userId">
+                <select name="userId" [(ngModel)]="draft.userId">
                   <option value="">Todos</option>
                   @for (user of data.options.users; track user.id) {
                     <option [value]="user.id">{{ user.name }}</option>
@@ -116,35 +122,111 @@
               </label>
             }
           </div>
+          @if (canFindClients) {
+            <div class="form-grid">
+              <label>Buscar cliente
+                <input type="search" name="reportClientSearch" maxlength="120" [ngModel]="clientSearch"
+                  (ngModelChange)="updateClientSearch($event)"
+                  (keydown.enter)="$event.preventDefault(); findClients()">
+              </label>
+              <button class="button secondary" type="button" (click)="findClients()"
+                [disabled]="clientLoading || clientSearch.trim().length < 2">Buscar cliente</button>
+              @if (clientOptions.length) {
+                <label>Coincidencias de clientes
+                  <select name="reportClientOption" [ngModel]="draft.clientId" (ngModelChange)="chooseClient($event)">
+                    <option value="">Seleccionar cliente</option>
+                    @for (client of clientOptions; track client.id) {
+                      <option [value]="client.id">{{ client.name }}</option>
+                    }
+                  </select>
+                </label>
+              }
+              @if (clientPage > 1 || moreClients) {
+                <div>
+                  <button class="button secondary" type="button" [disabled]="clientLoading || clientPage === 1"
+                    (click)="findClients(clientPage - 1)">Clientes anteriores</button>
+                  <button class="button secondary" type="button" [disabled]="clientLoading || !moreClients"
+                    (click)="findClients(clientPage + 1)">Más clientes</button>
+                </div>
+              }
+            </div>
+            @if (draft.clientId) {
+              <p>Cliente seleccionado {{ draftClientName || (draft.clientId === filters.clientId ? selectedClientName : '') }}
+                <button class="button secondary" type="button" (click)="chooseClient('')">Quitar cliente</button>
+              </p>
+            }
+            @if (clientLoading || clientError) {
+              <p role="status">{{ clientError || 'Buscando clientes…' }}</p>
+            } @else if (clientSearched && !clientOptions.length) {
+              <p role="status">No se encontraron clientes con esta búsqueda.</p>
+            }
+          }
+          @if (draftDateError) {
+            <p class="field-error" id="report-date-error" role="alert">{{ draftDateError }}</p>
+          }
           <div class="filters-actions">
             <button class="button secondary" type="button" (click)="clearFilters()">
               Limpiar
             </button>
-            <button class="button primary" type="button" (click)="applyFilters()">
+            <button class="button primary" type="submit" [disabled]="!!draftDateError">
               Aplicar filtros
             </button>
           </div>
-        </div>
+        </form>
       }
     </section>
   }
 
-  @if (shows('search')) {
-    <label class="search-box report-search">
-      <lucide-icon [img]="icons.Search" [size]="16" />
-      <input
-        name="reportRowSearch"
-        [ngModel]="filters.search"
-        (ngModelChange)="updateSearch($event)"
-        placeholder="Buscar dentro del reporte…"
-        aria-label="Buscar dentro del reporte"
-      >
-    </label>
-  }
+  <div class="report-toolbar">
+    @if (shows('search')) {
+      <label class="search-box report-search">
+        <lucide-icon [img]="icons.Search" [size]="16" />
+        <input
+          name="reportRowSearch"
+          type="search"
+          maxlength="120"
+          [ngModel]="searchText"
+          (ngModelChange)="updateSearch($event)"
+          placeholder="Buscar dentro del reporte…"
+          aria-label="Buscar dentro del reporte"
+        >
+      </label>
+    }
+    @if (chips.length) {
+      <ul class="filter-chips" aria-label="Filtros aplicados">
+        @for (chip of chips; track chip.field) {
+          <li>
+            <span>{{ chip.label }}</span>
+            <button type="button" (click)="removeFilter(chip.field)"
+              [attr.aria-label]="'Quitar filtro ' + chip.label">
+              <lucide-icon [img]="icons.X" [size]="14" />
+            </button>
+          </li>
+        }
+      </ul>
+    }
+    @if (data && rows.length) {
+      <label class="page-size">Filas por página
+        <select name="pageSize" [ngModel]="filters.pageSize"
+          (ngModelChange)="changePageSize(+$event)">
+          @for (size of pageSizes; track size) {
+            <option [ngValue]="size">{{ size }}</option>
+          }
+        </select>
+      </label>
+    }
+  </div>
+
+  <p class="visually-hidden" role="status" aria-live="polite">{{ resultAnnouncement }}</p>
 
   @if (loadError) {
     <div class="load-error">
-      <span>{{ loadError }}</span>
+      <span>
+        {{ loadError }}
+        @if (rows.length) {
+          Se muestran los resultados de la última consulta correcta.
+        }
+      </span>
       <button class="button secondary" type="button" (click)="load()">Reintentar</button>
     </div>
   }
@@ -153,8 +235,8 @@
     El resumen antes que la tabla: responde de un vistazo, y quien solo
     necesitaba la cifra no baja a leer trescientas filas.
   -->
-  @if (summary.length && !loading) {
-    <div class="kpi-grid">
+  @if (summary.length) {
+    <div class="kpi-grid" [class.refreshing]="loading">
       @for (item of summary; track item.label) {
         <article class="kpi-card">
           <small>{{ item.label }}</small>
@@ -164,8 +246,8 @@
     </div>
   }
 
-  @if (loading) {
-    <section class="surface">
+  @if (loading && !rows.length) {
+    <section class="surface" aria-busy="true">
       <div class="surface-body table-skeleton">
         @for (row of [1,2,3,4,5,6,7,8]; track row) {
           <div class="skeleton-row"></div>
@@ -173,13 +255,21 @@
       </div>
     </section>
   } @else if (rows.length) {
-    <section class="surface">
+    <section class="surface report-results" [class.refreshing]="loading" [attr.aria-busy]="loading">
       <div class="table-wrap">
         <table class="data-table">
+          <caption class="visually-hidden">{{ definition?.title }}</caption>
           <thead>
             <tr>
               @for (column of columns; track column.key) {
-                <th [class.numeric]="alignRight(column)">{{ column.label }}</th>
+                <th scope="col" [class.numeric]="alignRight(column)" [attr.aria-sort]="columnSort(column)">
+                  @if (column.sortable) {
+                    <button type="button" class="button ghost small report-sort" (click)="sortBy(column)" [disabled]="loading"
+                      [attr.aria-label]="'Ordenar por ' + column.label">
+                      {{ column.label }} <span aria-hidden="true">{{ columnSort(column) === 'ascending' ? '↑' : columnSort(column) === 'descending' ? '↓' : '↕' }}</span>
+                    </button>
+                  } @else { {{ column.label }} }
+                </th>
               }
             </tr>
           </thead>
@@ -190,6 +280,8 @@
                   <td [class.numeric]="alignRight(column)">
                     @if (isStatus(column)) {
                       <app-status-badge [value]="statusOf(row, column)" />
+                    } @else if (link(row, column); as route) {
+                      <a class="row-link" [routerLink]="route">{{ cell(row, column) }}</a>
                     } @else {
                       {{ cell(row, column) }}
                     }
@@ -206,14 +298,15 @@
           [totalPages]="data.pagination.totalPages"
           [total]="data.pagination.total"
           noun="filas"
+          [pageSize]="data.pagination.pageSize"
           (pageChange)="goToPage($event)"
         />
       }
     </section>
-  } @else if (!loadError) {
+  } @else if (!loadError && !loading) {
     <app-empty-state
-      title="Sin resultados en este período"
-      message="Ajusta las fechas o quita algún filtro para ampliar la consulta."
+      [title]="appliedCount ? 'Sin resultados con estos filtros' : 'Sin resultados en este período'"
+      [message]="appliedCount ? 'Quita algún filtro o amplía las fechas para ver más registros.' : 'Ajusta las fechas para ampliar la consulta.'"
       [icon]="icons.ChartNoAxesCombined"
       tone="NEUTRAL"
       note="El reporte funciona: simplemente no hay registros que cumplan lo que pediste."

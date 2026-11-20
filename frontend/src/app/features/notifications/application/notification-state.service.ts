@@ -24,7 +24,7 @@ import { SessionService } from '../../../core/session.service';
 import { NotificationsApiService } from '../data-access/notifications-api.service';
 
 type NotificationSyncMessage =
-  | { type: 'COUNT'; count: number }
+  | { type: 'COUNT'; count: number; action?: number }
   | { type: 'REFRESH' };
 
 @Injectable({ providedIn: 'root' })
@@ -74,19 +74,20 @@ export class NotificationStateService {
   }
 
   setFromServer(count: number, actionCount?: number): void {
-    this.setCount(count, true);
-    if (typeof actionCount === 'number') this.actionState.set(Math.max(0, Math.trunc(actionCount)));
+    this.setCount(count, true, actionCount);
   }
 
   markOneRead(wasUnread: boolean, requiredAction = false): void {
     if (!wasUnread) return;
-    this.setCount(Math.max(0, this.unreadState() - 1), true);
-    if (requiredAction) this.actionState.set(Math.max(0, this.actionState() - 1));
+    this.setCount(
+      Math.max(0, this.unreadState() - 1),
+      true,
+      requiredAction ? this.actionState() - 1 : undefined
+    );
   }
 
   markAllRead(): void {
-    this.setCount(0, true);
-    this.actionState.set(0);
+    this.setCount(0, true, 0);
   }
 
   private restart(identity: string): void {
@@ -105,7 +106,7 @@ export class NotificationStateService {
         event: MessageEvent<NotificationSyncMessage>
       ) => {
         if (event.data?.type === 'COUNT') {
-          this.setCount(event.data.count, false);
+          this.setCount(event.data.count, false, event.data.action);
         } else if (event.data?.type === 'REFRESH' && document.visibilityState === 'visible' && this.isPollingLeader()) {
           this.refreshRequests.next();
         }
@@ -141,8 +142,7 @@ export class NotificationStateService {
       ).subscribe((response) => {
         this.zone.run(() => {
           this.onlineState.set(true);
-          this.setCount(response.unreadCount, true);
-          this.actionState.set(Math.max(0, Math.trunc(response.actionCount ?? 0)));
+          this.setCount(response.unreadCount, true, response.actionCount ?? 0);
         });
       }));
     });
@@ -171,13 +171,23 @@ export class NotificationStateService {
     }
   }
 
-  private setCount(count: number, broadcast: boolean): void {
+  /**
+   * Ambos contadores viajan juntos a las demás pestañas: si solo viajara el de
+   * no leídas, otra pestaña seguiría pidiendo acción por algo ya atendido.
+   */
+  private setCount(count: number, broadcast: boolean, action?: number): void {
     const normalized = Math.max(0, Math.trunc(Number(count) || 0));
     this.unreadState.set(normalized);
+    if (typeof action === 'number') {
+      this.actionState.set(Math.min(normalized, Math.max(0, Math.trunc(action) || 0)));
+    } else if (this.actionState() > normalized) {
+      this.actionState.set(normalized);
+    }
     if (broadcast) {
       this.channel?.postMessage({
         type: 'COUNT',
-        count: normalized
+        count: normalized,
+        action: this.actionState()
       } satisfies NotificationSyncMessage);
     }
   }

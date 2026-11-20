@@ -93,28 +93,32 @@
   <section class="surface" role="tabpanel" aria-labelledby="accounts-tab-accounts">
     <div class="surface-header">
       <div><h2>{{ term('account.plural') }}</h2><p>{{ accounts?.total ?? 0 }} en total</p></div>
-      <form class="accounts-filters" (ngSubmit)="applyFilters()">
-        <label class="visually-hidden" for="accounts-search">Buscar</label>
-        <input id="accounts-search" name="search" [(ngModel)]="filters.search" placeholder="Número o titular" maxlength="60" />
-        <label class="visually-hidden" for="accounts-status">Estado</label>
-        <select id="accounts-status" name="status" [(ngModel)]="filters.status" (ngModelChange)="applyFilters()">
-          <option value="">Todos los estados</option>
-          @for (status of statuses; track status) { <option [value]="status">{{ statusLabels[status] }}</option> }
-        </select>
-        <label class="visually-hidden" for="accounts-activity">Inactividad</label>
-        <select id="accounts-activity" name="activity" [(ngModel)]="filters.activity" (ngModelChange)="applyFilters()">
-          <option value="">Toda actividad</option>
-          <option value="DORMANT">{{ activityLabels.DORMANT }}</option>
-          <option value="APPROACHING">{{ activityLabels.APPROACHING }}</option>
-          <option value="ACTIVE">{{ activityLabels.ACTIVE }}</option>
-        </select>
-        <button type="submit" class="button secondary small">Buscar</button>
-        @if (canExportAccounts) {
-          <button type="button" class="button secondary small" data-testid="accounts-export" (click)="exportAccounts()"
-            [disabled]="exporting || !accounts?.total">{{ exporting ? 'Exportando…' : 'Exportar CSV' }}</button>
-        }
-      </form>
+      @if (canExportAccounts) {
+        <button type="button" class="button secondary small" data-testid="accounts-export" (click)="exportAccounts()"
+          [disabled]="exporting || !accounts?.total">{{ exporting ? 'Exportando…' : 'Exportar CSV' }}</button>
+      }
     </div>
+    <!-- Filtros en su propia banda: búsqueda que crece, dos selectores del mismo ancho y Buscar alineado. -->
+    <form class="accounts-filters" role="search" aria-label="Filtrar cuentas" (ngSubmit)="applyFilters()">
+      <label class="search-box accounts-search" for="accounts-search">
+        <lucide-icon [img]="icons.Search" [size]="16" aria-hidden="true" />
+        <span class="visually-hidden">Buscar</span>
+        <input id="accounts-search" name="search" [(ngModel)]="filters.search" placeholder="Número o titular" maxlength="60" />
+      </label>
+      <label class="visually-hidden" for="accounts-status">Estado</label>
+      <select id="accounts-status" name="status" [(ngModel)]="filters.status" (ngModelChange)="applyFilters()">
+        <option value="">Todos los estados</option>
+        @for (status of statuses; track status) { <option [value]="status">{{ statusLabels[status] }}</option> }
+      </select>
+      <label class="visually-hidden" for="accounts-activity">Inactividad</label>
+      <select id="accounts-activity" name="activity" [(ngModel)]="filters.activity" (ngModelChange)="applyFilters()">
+        <option value="">Toda actividad</option>
+        <option value="DORMANT">{{ activityLabels.DORMANT }}</option>
+        <option value="APPROACHING">{{ activityLabels.APPROACHING }}</option>
+        <option value="ACTIVE">{{ activityLabels.ACTIVE }}</option>
+      </select>
+      <button type="submit" class="button secondary small">Buscar</button>
+    </form>
     @if (exportError) { <p class="form-error accounts-export-error" role="alert">{{ exportError }}</p> }
     @if (totals.length) {
       <dl class="accounts-totals" data-testid="accounts-totals" aria-label="Totales del resultado">

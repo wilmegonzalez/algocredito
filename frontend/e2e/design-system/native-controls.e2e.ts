@@ -162,9 +162,11 @@ test('selectores, calendarios y acciones en todas las pantallas', async ({ page 
         const input = dates.first();
         await input.evaluate((element) => element.scrollIntoView({ block: 'center' }));
         const box = (await input.boundingBox())!;
-        await page.mouse.click(box.x + box.width - 14, box.y + box.height / 2);
+        // Un clic en el texto del campo (no solo en el icono) abre el calendario.
+        const point = [box.x + Math.min(24, box.width / 3), box.y + box.height / 2] as const;
+        await page.mouse.click(point[0], point[1]);
         const calendar = page.locator('app-date-panel');
-        const hit = await page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return el ? `${el.tagName}.${el.className}` : 'nada'; }, [box.x + box.width - 14, box.y + box.height / 2]);
+        const hit = await page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return el ? `${el.tagName}.${el.className}` : 'nada'; }, point);
         await expect(calendar, `${path} a ${viewport.width}px; bajo el clic: ${hit}; caja ${JSON.stringify(box)}`).toBeVisible();
         await assertPanelInViewport(page, calendar);
         if (viewport.width === 1440 && openedDates === 0) await page.screenshot({ path: resolve(output, 'date-1440.png') });

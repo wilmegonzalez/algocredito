@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { guarantorSchema, collateralSchema } from '../src/modules/guarantees/guarantees.schemas.js';
+import { guarantorSchema, collateralSchema, guarantorContactSchema } from '../src/modules/guarantees/guarantees.schemas.js';
 import { loanGuarantorCreatePayload, loanGuarantorLinkPayload } from '../../frontend/src/app/features/loans/domain/loan-operations-page.logic.js';
 
 test('formulario existente separa persona y vínculo, satisfaciendo el DTO estricto',()=>{
@@ -12,13 +12,23 @@ test('formulario existente separa persona y vínculo, satisfaciendo el DTO estri
   assert.equal(form.relationshipToClient,'Familiar');
 });
 
+test('pasaporte y contacto usan el contrato vigente, sin edición de identidad por contacto', () => {
+  const form = { firstName: 'Garante', lastName: 'Sintético', documentType: 'PASSPORT' as const,
+    documentNumber: 'PASS-DEMO', issuingCountry: 'do', phone: '8095550101',
+    email: 'sintetico@example.test', relationshipToClient: 'Familiar', monthlyIncome: 0 };
+  assert.equal(guarantorSchema.parse(loanGuarantorCreatePayload(form)).issuingCountry, 'DO');
+  assert.equal(guarantorSchema.safeParse(loanGuarantorCreatePayload({ ...form, issuingCountry: '' })).success, false);
+  assert.equal(guarantorContactSchema.safeParse({ phone: form.phone, email: form.email }).success, true);
+  assert.equal(guarantorContactSchema.safeParse({ phone: form.phone, documentNumber: 'OTRO' }).success, false);
+});
+
 test('valor declarado preserva centavos, acepta cero y rechaza precisión que PostgreSQL redondearía',()=>{
   const data={assetType:'VEHICLE',description:'Bien sintético',ownerName:'Persona sintética'};
   for(const estimatedValue of [0,0.01,100.29,999999999]) assert.equal(collateralSchema.safeParse({...data,estimatedValue}).success,true);
   for(const estimatedValue of [-1,100.001,999999999.999,Infinity,NaN]) assert.equal(collateralSchema.safeParse({...data,estimatedValue}).success,false);
 });
 
-test('HTTP real: las doce rutas canónicas exigen el permiso existente en backend',async()=>{
+test('HTTP real: las rutas de garantías exigen el permiso existente en backend',async()=>{
   const {default:express}=await import('express');
   const {once}=await import('node:events');
   const {randomUUID}=await import('node:crypto');
@@ -30,7 +40,8 @@ test('HTTP real: las doce rutas canónicas exigen el permiso existente en backen
   try {
     await once(server,'listening');const address=server.address();assert.ok(address && typeof address!=='string');
     const id=randomUUID();
-    const routes=[['GET',`/loans/${id}/guarantees`],['POST',`/clients/${id}/guarantors`],
+    const routes=[['GET',`/loans/${id}/guarantees`],['GET',`/loans/${id}/guarantees/options`],
+      ['GET',`/loans/${id}/guarantees/obligations`],['PATCH',`/guarantors/${id}/contact`],['POST',`/clients/${id}/guarantors`],
       ['POST',`/loans/${id}/guarantors/${id}`],['POST',`/clients/${id}/collateral`],['POST',`/loans/${id}/collateral/${id}`],
       ['POST',`/guarantors/${id}/validate`],['POST',`/collateral/${id}/validate`],['POST','/guarantee-documents'],
       ['GET',`/guarantee-documents/${id}/content`],['POST',`/guarantee-documents/${id}/archive`],

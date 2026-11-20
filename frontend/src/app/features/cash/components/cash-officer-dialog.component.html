@@ -18,14 +18,11 @@
           <input type="text" name="currency" [ngModel]="branchCurrency" readonly disabled>
           <small>La define la sucursal, no se elige por usuario.</small>
         </label>
-        <label class="full">Oficial de caja *
-          <select name="officerUserId" [(ngModel)]="draft.officerUserId" required>
-            <option value="">Selecciona un usuario</option>
-            @for (member of teamMembers; track member.userId) {
-              <option [value]="member.userId">{{ member.name }} · {{ member.roleName }}</option>
-            }
-          </select>
-        </label>
+        <div class="full member-picker-field">
+          <span class="field-label" aria-hidden="true">Oficial de caja *</span>
+          <app-member-picker name="officerUserId" label="Oficial de caja" placeholder="Selecciona un usuario" [showRole]="true"
+            [(ngModel)]="draft.officerUserId" required />
+        </div>
         <label class="full">Motivo *
           <textarea name="reason" [(ngModel)]="draft.reason" required minlength="3" maxlength="1000" rows="2" placeholder="Habilitación inicial del oficial de la bóveda"></textarea>
         </label>

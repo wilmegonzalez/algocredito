@@ -10,8 +10,8 @@
 .members-toolbar label { flex: 1; }
 .members-toolbar > span { font-size: 12px; color: var(--text-neutral-muted); white-space: nowrap; padding-bottom: 12px; }
 .memberships label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; min-width: 0; }
-.membership-row { display: flex; align-items: center; gap: 16px; padding: 14px 0; min-width: 0; }
-.membership-row + .membership-row { border-top: 1px solid var(--border); }
+.membership-list .membership-row { display: flex; align-items: center; gap: 16px; padding: 14px 0; min-width: 0; }
+.membership-row + .membership-list .membership-row { border-top: 1px solid var(--border); }
 .member-copy { display: grid; gap: 4px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .member-copy strong { font-size: 13px; color: var(--text-neutral-strong); line-height: 1.4; }
 .member-copy small { font-size: 12px; color: var(--text-neutral-muted); line-height: 1.4; }
@@ -49,7 +49,7 @@ button:disabled { cursor: not-allowed; }
 [data-members-heading]:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: 4px; border-radius: 4px; }
 @media(max-width:600px) {
  .membership-heading { flex-wrap: wrap; gap: 12px; }
- .membership-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+ .membership-list .membership-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
  .membership-row > .member-state { grid-column: 1; justify-content: start; grid-row: 2; }
  .membership-row > app-row-actions-menu { grid-row: 1; grid-column: 2; }
  .membership-add { align-items: stretch; flex-direction: column; }
@@ -59,4 +59,27 @@ button:disabled { cursor: not-allowed; }
  .picker-actions { width: 100%; }
  .picker-actions .button { flex: 1; }
  .picker-close { flex-basis: 44px; width: 44px; height: 44px; }
+}
+
+.members-toolbar label:last-of-type { flex: 0 0 auto; }
+.membership-result, .member-selection { padding: 10px 12px; border-radius: 8px; background: var(--bg-accent-subtle); }
+.membership-result { color: var(--text-accent-strong); }
+.member-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.member-selection span { flex: 1 0 130px; font-size: 12px; }
+.membership-empty .button { justify-self: center; }
+.members-table-scroll { overflow-x: auto; }
+.members-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: start; }
+.members-table :is(th, td) { padding: 8px; text-align: start; vertical-align: middle; }
+.members-table thead { color: var(--text-neutral-muted); }
+.members-table tbody tr { border-top: 1px solid var(--border); }
+.members-table tbody tr.selected { background: var(--bg-accent-subtle); }
+.members-table .member-state { justify-content: start; }
+.members-table .member-select { text-align: center; }
+.member-select input, .candidate input { width: 24px; height: 24px; margin: 0; }
+@media(max-width:600px) {
+  .members-toolbar { flex-wrap: wrap; gap: 8px; }
+  .members-toolbar label:first-child { flex-basis: 100%; }
+  .members-toolbar > span { padding-bottom: 8px; }
+  .members-table { min-width: 440px; }
+  .members-table .member-state { display: flex; }
 }

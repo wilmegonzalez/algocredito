@@ -1,6 +1,6 @@
 import { AppDatePipe } from '../../../shared/format/format.pipes';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
-import { compactAmount, quantity } from '../../../shared/format/number-format';
+import { quantity } from '../../../shared/format/number-format';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { finalize, Subscription } from 'rxjs';
@@ -8,7 +8,7 @@ import { Router, RouterLink } from '@angular/router';
 import {
   LucideBanknote as Banknote, LucideCircleAlert as CircleAlert,
   LucideLandmark as Landmark, LucideTrendingUp as TrendingUp,
-  LucideUsers as Users, LucideCalendarDays as CalendarDays, LucideChevronRight as ChevronRight,
+  LucideUsers as Users, LucideChevronRight as ChevronRight,
   LucideWallet as Wallet, LucideSettings2 as Settings2, LucideArrowUp as ArrowUp,
   LucideArrowDown as ArrowDown, LucideEye as Eye, LucideEyeOff as EyeOff,
   LucideClipboardCheck as ClipboardCheck, LucideHandshake as Handshake,
@@ -63,7 +63,7 @@ export class DashboardPage implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
   readonly icons = {
-    Banknote, CircleAlert, Landmark, TrendingUp, Users, CalendarDays, ChevronRight,
+    Banknote, CircleAlert, Landmark, TrendingUp, Users, ChevronRight,
     Wallet, Settings2, ArrowUp, ArrowDown, Eye, EyeOff, ClipboardCheck, Handshake,
     ListTodo, ReceiptText, Vault
   };
@@ -75,6 +75,8 @@ export class DashboardPage implements OnInit, OnDestroy {
   private reads = new Subscription();
   home: HomeData | null = null;
   data: DashboardData | null = null;
+  collectionMonths: 3 | 6 = 6;
+  monthlyCollectionScale = 0;
   /**
    * Trabajo que espera acción para la función General. Se carga aparte del
    * resto del panorama: si una consulta pesada tarda, lo urgente ya está en
@@ -89,8 +91,6 @@ export class DashboardPage implements OnInit, OnDestroy {
   get greeting(): string { return greeting(this.session.session()?.organization?.timezone); }
   get currency(): string { return this.session.session()?.organization?.currency ?? 'DOP'; }
   get functionCode(): HomeFunctionCode { return this.home?.functionCode ?? 'GENERAL'; }
-  get maxCollection(): number { return Math.max(...(this.data?.monthlyCollections ?? []).map((item) => item.amount), 1); }
-  get collectionTotal(): number { return (this.data?.monthlyCollections ?? []).reduce((sum, item) => sum + item.amount, 0); }
 
   /** «Buenos días, María · CJ-000027». */
   get title(): string {
@@ -120,7 +120,7 @@ export class DashboardPage implements OnInit, OnDestroy {
     } else if (home.identity.branchName) {
       parts.push(home.identity.branchName);
     }
-    parts.push(home.functionCode === 'GENERAL' ? 'Así se mueve tu operación hoy.' : `Fecha operativa ${this.dateLabel(home.operationalDate)}`);
+    parts.push(`Fecha operativa ${this.dateLabel(home.operationalDate)}`);
     return parts.join(' · ');
   }
 
@@ -163,6 +163,13 @@ export class DashboardPage implements OnInit, OnDestroy {
 
   /** Solo la función General necesita el resumen y el centro de tareas. */
   private loadGeneral(): void {
+    this.loadPendingWork();
+    this.loadMetrics();
+  }
+
+  loadPendingWork(): void {
+    if (this.home?.functionCode !== 'GENERAL') return;
+    this.pendingError = '';
     this.reads.add(this.operationsApi.pendingWork().subscribe({
       next: (work) => {
         this.pendingWork = work;
@@ -173,7 +180,11 @@ export class DashboardPage implements OnInit, OnDestroy {
         this.cdr.detectChanges();
       }
     }));
-    if (!this.canSeeGeneralNumbers) return;
+  }
+
+  loadMetrics(): void {
+    if (this.home?.functionCode !== 'GENERAL' || !this.canSeeGeneralNumbers || this.metricsLoading) return;
+    this.metricsError = '';
     this.metricsLoading = true;
     this.reads.add(this.dashboardApi.dashboard().pipe(finalize(() => {
       this.metricsLoading = false;
@@ -181,6 +192,7 @@ export class DashboardPage implements OnInit, OnDestroy {
     })).subscribe({
       next: (data) => {
         this.data = data;
+        this.monthlyCollectionScale = Math.max(0, ...data.monthlyCollections.map(month => month.amount));
         this.cdr.detectChanges();
       },
       error: (error) => { this.metricsError = apiErrorMessage(error, 'Inténtalo nuevamente.'); }
@@ -196,6 +208,8 @@ export class DashboardPage implements OnInit, OnDestroy {
   get canSeeCollections(): boolean {
     return this.session.hasPermission('collections.view') || this.session.hasPermission('loans.view');
   }
+  get canOpenCollections(): boolean { return this.session.hasPermission('collections.view'); }
+  get canSeeClients(): boolean { return this.session.hasPermission('clients.view'); }
   get canSeePayments(): boolean { return this.session.hasPermission('payments.view'); }
 
   // --- Bloques ---------------------------------------------------------------
@@ -243,11 +257,9 @@ export class DashboardPage implements OnInit, OnDestroy {
     if (!values.length) return this.money(0);
     return values.map((item) => this.money(item.amount, item.currency)).join(' · ');
   }
-  hasAmount(values: CurrencyAmount[]): boolean {
-    return (values ?? []).some((item) => item.amount > 0);
+  collectionWidth(amount: number): number {
+    return this.monthlyCollectionScale > 0 ? amount / this.monthlyCollectionScale * 100 : 0;
   }
-  compact(value: number): string { return compactAmount(value); }
-  barHeight(value: number): number { return Math.max(2, (value / this.maxCollection) * 92); }
   progress(loan: DashboardRecentLoan): number | null {
     return loan.capitalRepayment?.state === 'AVAILABLE' ? loan.capitalRepayment.percentage : null;
   }

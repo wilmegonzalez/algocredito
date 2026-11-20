@@ -13,10 +13,11 @@
           <label>Frecuencia<select name="frequency" [(ngModel)]="editModel.frequency"><option value="WEEKLY">Semanal</option><option value="BIWEEKLY">Quincenal</option><option value="MONTHLY">Mensual</option></select></label>
           <label>Primera cuota<input type="date" name="firstPaymentDate" [(ngModel)]="editModel.firstPaymentDate" required></label>
           <label class="full">Propósito<input name="purpose" [(ngModel)]="editModel.purpose" maxlength="500"></label>
-          <label class="full">Garantías
+          <label class="full">Garantías declaradas
             <textarea name="guarantees" [(ngModel)]="editModel.guaranteesText"
-              maxlength="3000" placeholder="Una garantía por línea"></textarea>
+              maxlength="3000" placeholder="Una garantía por línea" aria-describedby="guarantee-declaration-help"></textarea>
           </label>
+          <small class="full" id="guarantee-declaration-help">Registra los vínculos y documentos desde «Operaciones y garantías» en la ficha del préstamo.</small>
         }
         @if (mode === 'SIGN') {
           <label>Firmado por<input name="signedByName" [(ngModel)]="signedByName" minlength="3" maxlength="180" required></label>

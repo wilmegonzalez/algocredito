@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import type { EnablementView } from './account-enablement.models';
 import { ApiClient } from '../../core/http/api-client';
 import type {
+  ComplianceSelfReviewPolicy,
   AccountOperation, AccountDeposit, AccountVoucher, DepositContext, DepositInput, DepositPage,
   AccountTransfer, TransferContext, TransferDestination, TransferInput, TransferPage, TransferReversal, TransferReversalPage,
   AutoDebitContext, AutoDebitExecutionPage, AutoDebitMandate, AutoDebitMandateDetail, AutoDebitMandateInput, AutoDebitMandatePage,
@@ -424,6 +425,7 @@ export interface ComplianceQueueItem {
 export interface ComplianceQueue {
   items: ComplianceQueueItem[]; total: number; page: number; pageSize: number;
   sort: ComplianceQueueSort; order: 'asc' | 'desc';
+  selfReviewPolicy?: ComplianceSelfReviewPolicy;
   /** Opciones de filtro del alcance de quien consulta. Los datos de asignación de revisor no existen. */
   filters: { preparers: Array<{ id: string; name: string }>; branches: Array<{ id: string; name: string }> };
 }

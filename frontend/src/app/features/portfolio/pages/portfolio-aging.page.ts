@@ -1,3 +1,4 @@
+import { MemberPickerComponent } from '../../security/components/member-picker.component';
 import { PaginationBarComponent } from '../../../shared/ui/pagination-bar.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { QuantityPipe } from '../../../shared/format/format.pipes';
@@ -50,19 +51,16 @@ import type {
   PortfolioAgingMetric,
   PortfolioAgingSummary
 } from '../models/portfolio.models';
-import type { TeamMember } from '../../security/models/security.models';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { LoansApiService } from '../../loans/data-access/loans-api.service';
 import { OrganizationApiService } from '../../organization/data-access/organization-api.service';
 import { PortfolioApiService } from '../data-access/portfolio-api.service';
-import { SecurityApiService } from '../../security/data-access/security-api.service';
 import {
   createEditablePortfolioBuckets,
   createPortfolioAgingFilters
 } from '../domain/portfolio-aging.factories';
 import {
-  activePortfolioCollectors,
   latestPortfolioAgingMigrations,
   latestPortfolioAgingRecovery,
   latestPortfolioAgingSeries,
@@ -92,7 +90,7 @@ export interface AgingNavigationItem {
 
 @Component({
   standalone: true,
-  imports: [PaginationBarComponent, EmptyStateComponent,  QuantityPipe,PageHeaderComponent, CommonModule, FormsModule, RouterLink, IconComponent],
+  imports: [MemberPickerComponent, PaginationBarComponent, EmptyStateComponent,  QuantityPipe,PageHeaderComponent, CommonModule, FormsModule, RouterLink, IconComponent],
   templateUrl: './portfolio-aging.page.html',
   styleUrl: './portfolio-aging.page.scss'
 })
@@ -100,7 +98,6 @@ export class PortfolioAgingPage implements OnInit {
   private readonly loansApi = inject(LoansApiService);
   private readonly organizationApi = inject(OrganizationApiService);
   private readonly portfolioApi = inject(PortfolioApiService);
-  private readonly securityApi = inject(SecurityApiService);
   private readonly session = inject(SessionService);
   private readonly toast = inject(ToastService);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -151,7 +148,6 @@ export class PortfolioAgingPage implements OnInit {
   summary: PortfolioAgingSummary | null = null;
   history: PortfolioAgingHistory | null = null;
   products: LoanProduct[] = [];
-  team: TeamMember[] = [];
   branches: Branch[] = [];
   loans: PortfolioAgingLoan[] = [];
   selectedCurrency = '';
@@ -175,9 +171,6 @@ export class PortfolioAgingPage implements OnInit {
   }
   get currencies(): string[] {
     return portfolioAgingCurrencies(this.summary);
-  }
-  get collectors(): TeamMember[] {
-    return activePortfolioCollectors(this.team);
   }
   get bucketMetrics(): PortfolioAgingMetric[] {
     return portfolioAgingBucketMetrics(this.summary, this.selectedCurrency);
@@ -239,7 +232,6 @@ export class PortfolioAgingPage implements OnInit {
     forkJoin({
       summary: this.portfolioApi.portfolioAgingSummary(),
       products: this.loansApi.loanProducts(false).pipe(catchError(() => of([]))),
-      team: this.securityApi.users().pipe(catchError(() => of([]))),
       branches: this.organizationApi.branches(false, 1, 100).pipe(catchError(() => of({
         items: [],
         pagination: { page: 1, limit: 100, total: 0, totalPages: 1 }
@@ -248,10 +240,9 @@ export class PortfolioAgingPage implements OnInit {
       this.loading = false;
       this.cdr.detectChanges();
     })).subscribe({
-      next: ({ summary, products, team, branches }) => {
+      next: ({ summary, products, branches }) => {
         this.summary = summary;
         this.products = products;
-        this.team = team;
         this.branches = branches.items;
         this.selectedCurrency = normalizeSelectedPortfolioCurrency(
           this.selectedCurrency,

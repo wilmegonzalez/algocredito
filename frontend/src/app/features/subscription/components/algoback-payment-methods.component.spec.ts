@@ -793,11 +793,12 @@ describe('AlgoBackPaymentMethodsComponent', () => {
       paymentMethod: { id: 31, brand: 'visa', last4: '1111', isDefault: true } });
     const page = mount().componentInstance;
     await page.open();
-    page.state = 'add'; page.cardNumber = '4111111111111111'; page.expiration = '12/29';
+    page.state = 'add'; page.cardNumber = '4111 1111 1111 1111'; page.expiration = '12/29';
     page.cvc = '123'; page.cardholderName = 'Persona Prueba';
     await page.submitCard();
     const sent = remote.addPaymentMethod.calls.mostRecent().args[0];
     expect(sent.cardNumber).toBe('4111111111111111'); expect(sent.cvc).toBe('123');
+    expect(sent.expiration).toBe('12/29');
     expect(api.paymentSession.calls.allArgs().flat().join(' ')).not.toContain('4111111111111111');
     expect(api.paymentSession.calls.allArgs().flat().join(' ')).not.toContain('123');
     expect(page.cardNumber).toBe(''); expect(page.cvc).toBe('');

@@ -32,7 +32,10 @@ export class NativeControlPopupService implements OnDestroy {
   private control: Control | null = null;
   private observer: MutationObserver | null = null;
   private touchStart: { x: number; y: number } | null = null;
+  /** El clic que sigue a cerrar con el icono no debe volver a abrir. */
+  private closedByMouseDown: EventTarget | null = null;
   private popups: typeof import('./native-control-overlay') | null = null;
+  private datePanel: import('./native-control-overlay').DatePanelHandle | null = null;
   /** Termina cuando el menú propio está listo; antes, el control usa el del sistema. */
   ready: Promise<void> = Promise.resolve();
 
@@ -48,6 +51,7 @@ export class NativeControlPopupService implements OnDestroy {
       this.document.addEventListener('mousedown', this.onMouseDown, options);
       this.document.addEventListener('click', this.onClick, options);
       this.document.addEventListener('keydown', this.onKeyDown, options);
+      this.document.addEventListener('focusin', this.onFocusIn, options);
       this.document.addEventListener('touchstart', this.onTouchStart, { capture: true, passive: true });
       this.document.addEventListener('touchend', this.onTouchEnd, { capture: true, passive: false });
     });
@@ -59,17 +63,22 @@ export class NativeControlPopupService implements OnDestroy {
     this.document.removeEventListener('mousedown', this.onMouseDown, options);
     this.document.removeEventListener('click', this.onClick, options);
     this.document.removeEventListener('keydown', this.onKeyDown, options);
+    this.document.removeEventListener('focusin', this.onFocusIn, options);
     this.document.removeEventListener('touchstart', this.onTouchStart, options);
     this.document.removeEventListener('touchend', this.onTouchEnd, options);
   }
 
   private readonly onMouseDown = (event: MouseEvent): void => {
+    this.closedByMouseDown = null;
     if (event.button !== 0 || !this.popups) return;
     const target = event.target;
     if (this.overlay && !this.overlay.hostElement.contains(target as Node)) {
       const sameControl = target === this.control;
+      // Dentro del texto de la fecha abierta se sigue escribiendo: el calendario no se cierra.
+      if (sameControl && isEnhanceableDate(target) && !this.inDateIcon(target, event.clientX)) return;
       this.close(sameControl);
       if (sameControl) {
+        this.closedByMouseDown = target;
         event.preventDefault();
         return;
       }
@@ -83,9 +92,32 @@ export class NativeControlPopupService implements OnDestroy {
     }
   };
 
-  /** Firefox abre su calendario con el clic, no con mousedown. */
+  /**
+   * Un clic en cualquier parte del campo de fecha abre el calendario, sin quitar
+   * el foco: se puede elegir el día o seguir escribiendo DD/MM/AAAA.
+   * Además evita el calendario propio de Firefox, que se abre con el clic.
+   */
   private readonly onClick = (event: MouseEvent): void => {
-    if (this.popups && isEnhanceableDate(event.target)) event.preventDefault();
+    const target = event.target;
+    if (!this.popups || !isEnhanceableDate(target)) return;
+    event.preventDefault();
+    const justClosed = this.closedByMouseDown === target;
+    this.closedByMouseDown = null;
+    if (!justClosed && this.control !== target) this.open(target, false);
+  };
+
+  /** Salir del campo con Tab, o enfocar otra cosa, cierra el calendario abierto con el ratón. */
+  private readonly onFocusIn = (event: FocusEvent): void => {
+    if (!this.overlay || !this.control) return;
+    const target = event.target as Node;
+    if (target === this.control || this.overlay.hostElement.contains(target)) return;
+    // Safari no enfoca un botón al hacer clic: el foco pasa al contenedor
+    // enfocable más cercano, que en un diálogo es el propio diálogo, el que
+    // contiene el panel. Eso no es salir del calendario; cerrarlo aquí se
+    // comía el clic en «Hoy» o en un día. Un clic de verdad fuera lo cierra
+    // el manejador de `mousedown`.
+    if (target.contains(this.overlay.hostElement)) return;
+    this.zone.run(() => this.close(false));
   };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
@@ -98,10 +130,17 @@ export class NativeControlPopupService implements OnDestroy {
         this.open(target);
       }
     } else if (isEnhanceableDate(target)) {
-      if (DATE_OPEN_KEYS.has(event.key) || (event.altKey && event.key === 'ArrowDown')) {
+      const openHere = this.control === target && this.datePanel;
+      if (openHere && event.key === 'Escape') {
+        // Solo cierra el calendario: el modal que contiene el campo sigue abierto.
         event.preventDefault();
         event.stopPropagation();
-        this.open(target);
+        this.close(true);
+      } else if (DATE_OPEN_KEYS.has(event.key) || (event.altKey && event.key === 'ArrowDown')) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (openHere) this.zone.run(() => this.datePanel?.focusGrid());
+        else this.open(target);
       }
     }
   };
@@ -140,7 +179,7 @@ export class NativeControlPopupService implements OnDestroy {
     return rtl ? clientX - rect.left <= DATE_ICON_ZONE : rect.right - clientX <= DATE_ICON_ZONE;
   }
 
-  private open(control: Control): void {
+  private open(control: Control, focusPanel = true): void {
     const popups = this.popups;
     if (!popups) return;
     this.zone.run(() => {
@@ -153,9 +192,10 @@ export class NativeControlPopupService implements OnDestroy {
       if (control instanceof HTMLSelectElement) {
         this.observer = popups.attachSelectPanel(overlay, this.injector, this.zone, control, callbacks);
       } else {
-        popups.attachDatePanel(overlay, this.injector, control, callbacks);
+        this.datePanel = popups.attachDatePanel(overlay, this.injector, control, callbacks, focusPanel);
       }
       control.setAttribute('aria-expanded', 'true');
+      if (control instanceof HTMLInputElement) control.setAttribute('aria-haspopup', 'dialog');
       this.document.addEventListener('scroll', this.onScroll, { capture: true, passive: true });
     });
   }
@@ -171,6 +211,7 @@ export class NativeControlPopupService implements OnDestroy {
     this.control?.removeAttribute('aria-expanded');
     this.observer?.disconnect();
     this.observer = null;
+    this.datePanel = null;
     this.overlay = null;
     this.control = null;
     this.document.removeEventListener('scroll', this.onScroll, { capture: true });

@@ -34,6 +34,8 @@ export function createEmptyLoanGuarantorForm(): LoanGuarantorForm {
     firstName: '',
     lastName: '',
     documentNumber: '',
+    documentType: 'CEDULA',
+    issuingCountry: '',
     phone: '',
     monthlyIncome: 0,
     relationshipToClient: ''
@@ -103,13 +105,13 @@ export function loanGuaranteeTargets(
   guarantees: LoanGuarantees | null
 ): LoanGuaranteeTarget[] {
   return [
-    ...(guarantees?.guarantors || []).map((guarantor) => ({
+    ...(guarantees?.guarantors || []).filter(guarantor => guarantor.isActive !== false).map((guarantor) => ({
       value: `GUARANTOR:${guarantor.id}`,
       label: `Garante: ${guarantor.firstName} ${guarantor.lastName}`
     })),
-    ...(guarantees?.collateral || []).map((collateral) => ({
+    ...(guarantees?.collateral || []).filter(collateral => collateral.isActive !== false).map((collateral) => ({
       value: `COLLATERAL:${collateral.id}`,
-      label: `Bien: ${collateral.assetType}`
+      label: `Bien: ${collateral.assetType} · ${collateral.ownerName}`
     }))
   ];
 }
@@ -128,11 +130,11 @@ export function loanGuarantorCreatePayload(
     lastName: form.lastName,
     documentNumber: form.documentNumber,
     phone: form.phone,
-    documentType: 'CEDULA',
-    issuingCountry: null,
-    email: null,
-    address: null,
-    occupation: null,
+    documentType: form.documentType ?? 'CEDULA',
+    issuingCountry: form.issuingCountry?.trim().toUpperCase() || null,
+    email: form.email?.trim() || null,
+    address: form.address?.trim() || null,
+    occupation: form.occupation?.trim() || null,
     monthlyIncome: Number(form.monthlyIncome) || null
   };
 }
@@ -154,7 +156,7 @@ export function loanCollateralCreatePayload(
   return {
     ...form,
     estimatedValue: Number(form.estimatedValue),
-    guarantorId: null,
+    guarantorId: form.guarantorId || null,
     ...(location ? { location } : {})
   };
 }

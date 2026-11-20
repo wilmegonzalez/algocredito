@@ -83,6 +83,19 @@ export class OnboardingPage implements OnInit {
   get percent() { return this.requiredItems.length ? Math.round(this.requiredItems.filter(item => item.status === 'OK').length / this.requiredItems.length * 100) : 0; }
   get canContinue() { return this.step === 'COMPANY' ? this.data?.requirements.company : this.step === 'BRANCHES' ? this.data?.requirements.branches : true; }
   get optional() { return this.step === 'TEAM' || this.step === 'SETTINGS'; }
+  /**
+   * Pasos que el servidor exige antes de finalizar (misma regla que COMPLETE):
+   * los obligatorios revisados y los opcionales revisados u omitidos. Se puede
+   * llegar al resumen saltando pasos desde la lista; sin esto, «Finalizar»
+   * estaba activo y el servidor lo rechazaba.
+   */
+  get pendingSteps(): OnboardingStep[] {
+    return (['WELCOME', 'COMPANY', 'BRANCHES', 'TEAM', 'SETTINGS'] as const).filter(step => !this.reviewed(step));
+  }
+  get canComplete() {
+    const ready = this.data?.requirements;
+    return Boolean(ready?.company && ready.branches && ready.team) && this.pendingSteps.length === 0;
+  }
   get branchLimit() { return this.session.session()?.subscription?.entitlements?.limits.branches; }
   has(permission: string) { return this.session.hasPermission(permission); }
   reviewed(step: OnboardingStep) { return this.data?.progress?.reviewed.includes(step) || this.data?.progress?.skipped.some(item => item === step); }
@@ -90,17 +103,24 @@ export class OnboardingPage implements OnInit {
   ngOnInit() { this.load(); }
   @HostListener('window:focus')
   refreshOnReturn() { if (!this.busy) this.load(); }
+  /** Primera carga: se muestra el aviso de consulta. Al volver a la pestaña se actualiza sin vaciar la guía mientras llega la respuesta. */
+  refreshing = false;
   load() {
     if (this.busy || this.reading) return;
     this.reading = true;
-    this.loading = true;
+    if (this.data) this.refreshing = true;
+    else this.loading = true;
     this.error = '';
+    this.cdr.markForCheck();
     forkJoin({ guide: this.api.status(),
       accounts: this.has('accounts.view') ? this.accounts.availability().pipe(catchError(() => of(null))) : of(null),
       organization: this.has('organization.view') ? this.organization.organizationSettings().pipe(catchError(() => of(null))) : of(null),
       readiness: this.has('organization.view') ? this.readinessApi.setupStatus().pipe(catchError(() => of(null))) : of(null)
-    }).pipe(finalize(() => { this.reading = false; this.loading = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
-      .subscribe({ next: result => { this.data = result.guide; this.accountsAvailable = result.accounts?.commercial.available ?? null; this.organizationData = result.organization; this.readiness = result.readiness; }, error: err => { this.data = null; this.readiness = null; this.organizationData = null; this.accountsAvailable = null; this.error = apiErrorMessage(err, 'No pudimos consultar tu configuración.'); } });
+    }).pipe(finalize(() => { this.reading = false; this.loading = false; this.refreshing = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
+      .subscribe({ next: result => { this.data = result.guide; this.accountsAvailable = result.accounts?.commercial.available ?? null; this.organizationData = result.organization; this.readiness = result.readiness; }, error: err => {
+        // Una lectura fallida descarta lo anterior: no se avanza con datos viejos.
+        this.data = null; this.readiness = null; this.organizationData = null; this.accountsAvailable = null;
+        this.error = apiErrorMessage(err, 'No pudimos consultar tu configuración.'); } });
   }
   act(action: OnboardingCommand['action'], step?: OnboardingStep) {
     if(this.busy || this.loading)
@@ -111,6 +131,13 @@ export class OnboardingPage implements OnInit {
       .pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
       .subscribe({
         next: data => { this.data = data; this.cdr.detectChanges(); this.title?.nativeElement.focus(); }, error: err => {
+          // Otra ventana avanzó la guía: se trae lo guardado para que el siguiente clic no vuelva a chocar.
+          if ((err as { error?: { code?: string } })?.error?.code === 'ONBOARDING_CONFLICT') {
+            this.busy = false;
+            this.load();
+            this.error = 'La guía se actualizó en otra ventana. Te mostramos lo último guardado.';
+            return;
+          }
           this.error = apiErrorMessage(err, 'No pudimos guardar el avance. Vuelve a consultar antes de continuar.');
         }
       });

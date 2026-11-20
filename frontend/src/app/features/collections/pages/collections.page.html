@@ -13,8 +13,8 @@
       @else if (dailyError) { <p role="alert">{{ dailyError }} <button type="button" (click)="loadDaily()">Reintentar resumen</button></p> }
       @else if (daily) {
         <div class="daily-indicators">
-          <button type="button" (click)="setStatus('TODAY')"><strong>{{ daily.dueToday | quantity }}</strong><span>Cuotas que vencen hoy</span></button>
-          <button type="button" (click)="setStatus('OVERDUE')"><strong>{{ daily.clientsInArrears | quantity }}</strong><span>Clientes con atraso</span></button>
+          <button type="button" [attr.aria-pressed]="status === 'TODAY'" (click)="setStatus('TODAY')"><strong>{{ daily.dueToday | quantity }}</strong><span>Cuotas que vencen hoy</span></button>
+          <button type="button" [attr.aria-pressed]="status === 'OVERDUE'" (click)="setStatus('OVERDUE')"><strong>{{ daily.clientsInArrears | quantity }}</strong><span>Clientes con atraso</span></button>
           <div><strong>{{ daily.promises | quantity }}</strong><span>Promesas por revisar</span><small>Abiertas con fecha comprometida de hoy o anterior.</small></div>
         </div>
       }
@@ -65,18 +65,12 @@
       } @else {
         <div class="surface collections-list">@for (_ of [1,2,3,4]; track _){<div class="collection-row skeleton"></div>}</div>
       }
-    } @else if (items.length) {
+    } @else if (items.length && !error) {
       <p class="list-caption">
         {{ total | quantity }} préstamos en seguimiento · mayor atraso primero, luego vencimiento y número de préstamo
       </p>
       @if (status === 'TODAY') {
         <p>Estos préstamos tienen una cuota pendiente de hoy. La fecha de próxima cuota es la pendiente más antigua; los importes no se limitan exclusivamente a hoy.</p>
-      }
-      @if (error) {
-        <div class="load-error">
-          <span>{{ error }}</span>
-          <button class="button secondary" (click)="load()">Reintentar</button>
-        </div>
       }
       @switch (listView) {
 
@@ -129,6 +123,8 @@
         }
 
         @case ('TABLE') {
+          <div class="collections-table-host" appAccessibleTables>
+          <p class="collections-table-hint">Desplaza la tabla horizontalmente para ver todas las columnas. Usa Fichas si prefieres ver cada préstamo por separado.</p>
           <section class="surface table-wrapper collections-table">
             <table class="data-table">
               <caption class="visually-hidden">Cartera en seguimiento</caption>
@@ -142,7 +138,7 @@
                   <th scope="col" class="numeric">MORA Y CARGOS</th>
                   <th scope="col" class="numeric">TOTAL VENCIDO</th>
                   <th scope="col">PRÓXIMA CUOTA</th>
-                  <th scope="col"></th>
+                  <th scope="col"><span class="visually-hidden">Acciones</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -174,7 +170,7 @@
                       </span>
                     </td>
                     <td class="row-action">
-                      <button type="button" class="button secondary small" (click)="openHistory(item)">Historial y compromisos</button>
+                      <button type="button" class="button secondary small" (click)="openHistory(item)">Historial<span class="visually-hidden"> y compromisos</span></button>
                       @if (canCreate) {
                         <button class="button primary small" type="button" (click)="openAction(item)">
                           <lucide-icon [img]="icons.ClipboardPen" [size]="15" /> Gestionar
@@ -188,6 +184,7 @@
               </tbody>
             </table>
           </section>
+          </div>
           <app-pagination-bar
             [page]="page" [totalPages]="totalPages" [total]="total"
             [pageSize]="pageSize" noun="préstamos" (pageChange)="go($event)" />
@@ -245,7 +242,7 @@
         «no hay morosos» a una empresa que los tiene es una respuesta falsa, y
         en cobranza esa respuesta se traduce en llamadas que no se hacen.
       -->
-      <section class="surface empty-state load-failed">
+      <section class="surface empty-state load-failed" role="alert">
         <span class="empty-icon error"><lucide-icon [img]="icons.CircleAlert" [size]="25" /></span>
         <h3>No pudimos cargar la cartera</h3>
         <p>{{ error }}</p>

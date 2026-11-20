@@ -311,4 +311,48 @@ test('PostgreSQL: políticas de autorización — reportes de clientes y nómina
       as(['reports.view', 'employees.view'], { params: { reportCode: 'PAYROLL_BY_PERIOD' } })));
     assert.equal(payrollReport.status, 404, 'nómina por período exige payroll.view');
   });
+
+  await t.test('Filtro de estado: valores del servidor, aplicado, validado y descrito en el archivo', async () => {
+    const viewer = ['reports.view', 'loans.view', 'reports.export'];
+    const loans = await run(() => capture(reports.getDetailedReport,
+      as(viewer, { params: { reportCode: 'LOANS' }, query: { search: marker } })));
+    assert.equal(loans.status, 200);
+    assert.equal(loans.body.report.supportsStatus, true);
+    assert.equal(loans.body.report.statusFilter.label, 'Estado');
+    assert.ok(loans.body.report.statusFilter.values.includes('ACTIVE'));
+    assert.deepEqual(loans.body.options.statuses, loans.body.report.statusFilter.values);
+
+    const active = await run(() => capture(reports.getDetailedReport,
+      as(viewer, { params: { reportCode: 'LOANS' }, query: { search: marker, status: 'ACTIVE' } })));
+    assert.ok(active.body.rows.some((row: { loanNumber: string }) => row.loanNumber === `${marker}-LOAN`));
+    assert.equal(active.body.filters.status, 'ACTIVE');
+    const paid = await run(() => capture(reports.getDetailedReport,
+      as(viewer, { params: { reportCode: 'LOANS' }, query: { search: marker, status: 'PAID' } })));
+    assert.equal(paid.body.rows.length, 0, 'el estado se aplica a las filas');
+
+    const invalid = await run(() => capture(reports.getDetailedReport,
+      as(viewer, { params: { reportCode: 'LOANS' }, query: { status: 'VOIDED' } })));
+    assert.equal(invalid.status, 400);
+    assert.equal(invalid.body.code, 'REPORT_STATUS_INVALID');
+    const invalidFile = await run(() => capture(reports.exportDetailedReport,
+      as(viewer, { params: { reportCode: 'LOANS' }, query: { format: 'xlsx', status: 'VOIDED' } })));
+    assert.equal(invalidFile.status, 400, 'tampoco se exporta con un estado inválido');
+
+    const file = await run(() => capture(reports.exportDetailedReport,
+      as(viewer, { params: { reportCode: 'LOANS' }, query: { format: 'xlsx', search: marker, status: 'ACTIVE' } })));
+    assert.equal(file.status, 200);
+    const sheet = sheetOf(file.body);
+    assert.ok(sheet.includes(`${marker}-LOAN`));
+    assert.ok(sheet.includes('Estado: Activo'), 'el archivo dice qué estado se filtró, en palabras');
+
+    // «Clientes activos» ya filtra por ACTIVE: no ofrece un estado que no cambia nada
+    // y uno enviado se ignora, como el resto de filtros que el reporte no declara.
+    const activeClients = await run(() => capture(reports.getDetailedReport,
+      as(['reports.view', 'clients.view'], { params: { reportCode: 'ACTIVE_CLIENTS' }, query: { status: 'INACTIVE' } })));
+    assert.equal(activeClients.status, 200);
+    assert.equal(activeClients.body.report.supportsStatus, false);
+    assert.equal(activeClients.body.report.statusFilter, undefined);
+    assert.deepEqual(activeClients.body.options.statuses, []);
+    assert.equal(activeClients.body.filters.status, null);
+  });
 });

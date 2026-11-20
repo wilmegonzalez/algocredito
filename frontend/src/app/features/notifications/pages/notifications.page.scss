@@ -89,3 +89,6 @@
 .notification-toolbar { padding: 12px 20px 0; margin: 0; }
 .event-icon.action { background: var(--bg-warning-subtle); color: var(--text-warning-strong); }
 .event-icon.system { background: var(--bg-neutral-subtle); color: var(--text-neutral-muted); }
+/* Lo que pide acción se nombra; un aviso sin acceso se ve apagado, sin prometer un destino. */
+.notification-kind { color: var(--text-warning-strong); font: normal 700 10px var(--font-body); text-transform: uppercase; letter-spacing: .04em; }
+.notification-item.restricted .notification-copy strong, .notification-item.restricted .notification-copy small { color: var(--text-neutral-soft); }

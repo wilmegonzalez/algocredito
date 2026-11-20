@@ -24,6 +24,7 @@ import {
   cashAuditSignatureSchema
 } from './cash.schemas.js';
 import { assertCashModuleEnabled } from './cash-guards.js';
+import { listPage } from './cash-list-page.js';
 
 function controlled(
   status: number,
@@ -122,18 +123,20 @@ export async function listAudits(req: Request) {
   // siempre después de iniciados: nadie los conoce por anticipado.
   const onlyMine = !can(req, 'cash.audits.request')
     && !can(req, 'cash.audits.resolve');
-  const rows = await repository.cashAuditsRepository.withTenant(
+  return repository.cashAuditsRepository.withTenant(
     auth.tenantId,
-    (client) => repository.audits(client, {
+    (client) => listPage(data, (window) => repository.audits(client, {
       tenantId: auth.tenantId,
       branchId: data.branchId ?? context.branchId ?? null,
       status: data.status,
       auditType: data.auditType,
       custodianUserId: onlyMine ? auth.userId : data.custodianUserId,
-      operationalDate: data.operationalDate
-    })
+      operationalDate: data.operationalDate,
+      from: data.from,
+      to: data.to,
+      ...window
+    }), publicAudit)
   );
-  return rows.map(publicAudit);
 }
 
 export async function getAudit(req: Request) {
@@ -145,10 +148,20 @@ export async function getAudit(req: Request) {
       throw controlled(404, 'CASH_AUDIT_NOT_FOUND', 'Arqueo no encontrado.');
     }
     assertAuthorizedBranch(req, row.branch_id);
+    const participants = await repository.participants(client, auth.tenantId, auditId);
+    // El detalle sigue la regla del listado: quien no supervisa arqueos solo
+    // ve aquellos en los que custodia o participa. Ajeno = no existe.
+    if (
+      !can(req, 'cash.audits.request') && !can(req, 'cash.audits.resolve')
+      && row.custodian_user_id !== auth.userId
+      && !participants.some((participant: { userId: string }) => participant.userId === auth.userId)
+    ) {
+      throw controlled(404, 'CASH_AUDIT_NOT_FOUND', 'Arqueo no encontrado.');
+    }
     return {
       ...publicAudit(row),
       lines: await repository.lines(client, auth.tenantId, auditId),
-      participants: await repository.participants(client, auth.tenantId, auditId)
+      participants
     };
   });
 }

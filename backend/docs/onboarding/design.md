@@ -255,3 +255,26 @@ Una aprobación vigente permite completar este requisito sin habilitar Ahorro.
 Los accesos vuelven a `/configuracion/cuentas?seccion=habilitacion`, respetando
 permisos y explicando que la solicitud corresponde al propietario. La información
 del titular de suscripción está separada de la operadora de solo lectura.
+
+## Correcciones del asistente — 2026-11-19
+
+Se revisaron el registro Cloud (idempotente, con su job de AlgoBack y su
+sucursal principal), el asistente, la puesta en marcha y la guarda del
+servidor. Se conservan. Solo se corrigieron tres fallos de la interfaz:
+
+| Fallo | Corrección |
+|---|---|
+| Desde la lista de pasos se podía saltar al resumen y «Finalizar guía» quedaba activo; el servidor respondía 409 | Se desactiva con la misma regla de `COMPLETE` y el resumen lista los pasos pendientes con un botón a cada uno |
+| Al volver a la pestaña, la guía entera se cambiaba por «Consultando…» | Se actualiza sin vaciarla (`aria-busy`); una lectura fallida sigue descartando los datos anteriores |
+| Si otra ventana avanzaba la guía, el siguiente clic chocaba y había que pulsar «Volver a consultar» | Ante `ONBOARDING_CONFLICT` se trae lo guardado automáticamente |
+| El aviso consultaba `/api/onboarding` en cada navegación, aun con la guía finalizada o sin iniciar | Deja de consultar al navegar; vuelve a mirar al cambiar de sesión o cuando la guía guarda un avance |
+
+Sin cambios de backend, schema, permisos ni reglas. Unitarias: 5 nuevas (RED 4
+con el código anterior), frontend 1936/1936 y verify PASS. PostgreSQL de
+onboarding, registro y ciclo de autenticación 18/18 en clúster desechable. E2E
+ampliado (salto al resumen, paso pendiente, ninguna consulta tras finalizar):
+Chromium 3/3 y WebKit 3/3 en escritorio, tableta y móvil.
+
+Pendiente fuera de alcance: invitaciones de colaboradores por correo (sigue sin
+contrato); la guía no revisa a fondo la institución operadora ni la fiscalidad,
+que viven en sus pantallas.

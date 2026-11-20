@@ -63,14 +63,11 @@
         }
 
         @if (needsSubject) {
-          <label class="full">Persona *
-            <select name="subjectUserId" [(ngModel)]="draft.subjectUserId" required>
-              <option value="">Selecciona un usuario</option>
-              @for (member of teamMembers; track member.userId) {
-                <option [value]="member.userId">{{ member.name }} · {{ member.roleName }}</option>
-              }
-            </select>
-          </label>
+          <div class="full member-picker-field">
+            <span class="field-label" aria-hidden="true">Persona *</span>
+            <app-member-picker name="subjectUserId" label="Persona" placeholder="Selecciona un usuario" [showRole]="true"
+              [(ngModel)]="draft.subjectUserId" required />
+          </div>
         }
 
         <label>Moneda *

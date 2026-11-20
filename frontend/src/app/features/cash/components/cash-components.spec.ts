@@ -1,3 +1,5 @@
+import { of } from 'rxjs';
+import { SecurityApiService } from '../../security/data-access/security-api.service';
 import { TestBed } from '@angular/core/testing';
 import type { CashDeclarationLineForm } from '../domain/cash-page.types';
 import type {
@@ -8,6 +10,7 @@ import type {
 } from '../models/cash.models';
 import { CashActionDialogComponent } from './cash-action-dialog.component';
 import { CashDifferencesComponent } from './cash-differences.component';
+import { CashAuditsComponent } from './cash-audits.component';
 import { CashOpeningDialogComponent } from './cash-opening-dialog.component';
 import { CashOverviewComponent } from './cash-overview.component';
 import { CashSessionDetailDialogComponent } from './cash-session-detail-dialog.component';
@@ -60,6 +63,9 @@ describe('componentes presentacionales de caja', () => {
     expect(operationText).not.toContain('Cajas de las sucursales');
     expect(operationText).not.toContain('Jornadas e historial');
     fixture.componentRef.setInput('view', 'sessions');
+    // El historial llega aparte, paginado por el servidor.
+    fixture.componentRef.setInput('history', [cashSession()]);
+    fixture.componentRef.setInput('historyTotal', 1);
     fixture.detectChanges();
     const sessionText = fixture.nativeElement.textContent as string;
     expect(sessionText).toContain('CAJ-2026-000001');
@@ -113,8 +119,7 @@ describe('componentes presentacionales de caja', () => {
     fixture.componentRef.setInput('canClose', false);
     fixture.componentRef.setInput('isOwner', false);
     fixture.componentRef.setInput('currentUserId', 'user-1');
-    fixture.componentRef.setInput('statusFilter', '');
-    fixture.componentRef.setInput('originFilter', '');
+    fixture.componentRef.setInput('filters', {});
     fixture.componentInstance.explanationRequested.subscribe(explained);
 
     fixture.detectChanges();
@@ -147,8 +152,7 @@ describe('componentes presentacionales de caja', () => {
     fixture.componentRef.setInput('canClose', true);
     fixture.componentRef.setInput('isOwner', true);
     fixture.componentRef.setInput('currentUserId', 'owner-1');
-    fixture.componentRef.setInput('statusFilter', '');
-    fixture.componentRef.setInput('originFilter', '');
+    fixture.componentRef.setInput('filters', {});
     fixture.componentInstance.closureRequested.subscribe(closure);
 
     fixture.detectChanges();
@@ -184,15 +188,16 @@ describe('componentes presentacionales de caja', () => {
     fixture.componentRef.setInput('canOperateSessions', false);
     fixture.componentRef.setInput('canRequestTransfers', false);
     fixture.componentRef.setInput('canRequestAudits', false);
-    fixture.componentInstance.statusFilterChanged.subscribe(statusChanged);
+    fixture.componentInstance.historyFiltersChanged.subscribe(statusChanged);
     fixture.detectChanges();
+    await fixture.whenStable();
 
     const select = fixture.nativeElement.querySelector('.surface select') as HTMLSelectElement;
-    select.value = 'CLOSED';
+    select.value = select.options[Array.from(select.options).findIndex((option) => option.textContent?.trim() === 'Cerrada')].value;
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    expect(statusChanged).toHaveBeenCalledOnceWith('CLOSED');
+    expect(statusChanged).toHaveBeenCalledOnceWith({ status: 'CLOSED' });
   });
 
   it('muestra detalle y emite acciones sin ejecutar lógica financiera', async () => {
@@ -333,7 +338,14 @@ describe('componentes presentacionales de caja', () => {
   });
 
   it('no ofrece ni asigna una caja ocupada', async () => {
-    await TestBed.configureTestingModule({ imports: [CashCashierDialogComponent] })
+    await TestBed.configureTestingModule({
+      imports: [CashCashierDialogComponent],
+      providers: [{ provide: SecurityApiService, useValue: {
+        teamPage: () => of({ items: [], total: 0, page: 1, pageSize: 25,
+          counts: { ALL: 0, ACTIVE: 0, INACTIVE: 0, PENDING_PASSWORD: 0 } }),
+        memberByUserId: () => of([])
+      } }]
+    })
       .compileComponents();
     const fixture = TestBed.createComponent(CashCashierDialogComponent);
     fixture.componentRef.setInput('draft', {
@@ -343,7 +355,6 @@ describe('componentes presentacionales de caja', () => {
     fixture.componentRef.setInput('branches', [
       { id: 'branch-1', name: 'Principal', currency: 'DOP' }
     ]);
-    fixture.componentRef.setInput('teamMembers', []);
     fixture.componentRef.setInput('registers', [{
       ...cashRegister(), hasActiveCashierAssignment: true
     }]);
@@ -360,7 +371,14 @@ describe('componentes presentacionales de caja', () => {
   });
 
   it('preselecciona claramente la única caja disponible', async () => {
-    await TestBed.configureTestingModule({ imports: [CashCashierDialogComponent] })
+    await TestBed.configureTestingModule({
+      imports: [CashCashierDialogComponent],
+      providers: [{ provide: SecurityApiService, useValue: {
+        teamPage: () => of({ items: [], total: 0, page: 1, pageSize: 25,
+          counts: { ALL: 0, ACTIVE: 0, INACTIVE: 0, PENDING_PASSWORD: 0 } }),
+        memberByUserId: () => of([])
+      } }]
+    })
       .compileComponents();
     const fixture = TestBed.createComponent(CashCashierDialogComponent);
     const draft = {
@@ -371,7 +389,6 @@ describe('componentes presentacionales de caja', () => {
     fixture.componentRef.setInput('branches', [
       { id: 'branch-1', name: 'Principal', currency: 'DOP' }
     ]);
-    fixture.componentRef.setInput('teamMembers', []);
     fixture.componentRef.setInput('registers', [cashRegister()]);
     fixture.componentRef.setInput('saving', false);
     fixture.componentRef.setInput('error', '');
@@ -524,3 +541,57 @@ function cashDifference() {
     createdAt: '2026-08-01T10:00:00.000Z'
   };
 }
+
+describe('Historial de arqueos', () => {
+  const audit = {
+    id: 'a-1', auditCode: 'ARQ-1', auditType: 'VAULT', status: 'RESOLVED', result: 'OBSERVED',
+    branchId: 'b-1', branchName: 'Principal', vaultId: 'v-1', cashRegisterId: null, cashRegisterName: null,
+    cashSessionId: null, custodianUserId: 'o-1', custodianName: 'Oficial', currency: 'DOP',
+    operationalDate: '2026-11-19', startedAt: '2026-11-19T12:00:00Z', declaredAt: '2026-11-19T12:10:00Z',
+    resolvedAt: '2026-11-19T12:20:00Z', operationsLocked: false, expectedAmount: '20000.00',
+    declaredAmount: '18000.00', differenceAmount: '-2000.00', observations: null, evidenceUrls: [],
+    resolutionNotes: 'Faltan dos mil', requestedByUserId: 's-1', requestedBy: 'Supervisora',
+    declaredByUserId: 's-1', resolvedByUserId: 's-1', differenceId: 'd-1'
+  } as const;
+
+  async function render() {
+    await TestBed.configureTestingModule({ imports: [CashAuditsComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(CashAuditsComponent);
+    for (const [key, value] of Object.entries({
+      audits: [audit], loading: false, saving: false, canRequest: true, canResolve: true,
+      currentUserId: 's-1', filters: {}, total: 30, page: 1, pageSize: 25
+    })) fixture.componentRef.setInput(key, value);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('marca el faltante y no consulta con un rango invertido', async () => {
+    const fixture = await render();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.textContent).toContain('Faltante');
+    expect(element.querySelector('app-pagination-bar')).not.toBeNull();
+
+    const emitted: unknown[] = [];
+    fixture.componentInstance.filtersChanged.subscribe((value) => emitted.push(value));
+    fixture.componentInstance.draft = { from: '2026-11-19', to: '2026-11-01' };
+    fixture.componentInstance.applyFilters();
+    fixture.detectChanges();
+    expect(emitted).toEqual([]);
+    expect(element.querySelector('.range-error')?.textContent).toContain('anterior a la inicial');
+  });
+
+  it('muestra el conteo por denominación y las aceptaciones', async () => {
+    const fixture = await render();
+    fixture.componentRef.setInput('detail', {
+      audit,
+      lines: [{ denominationId: 'n-1', faceValue: '2000.00', currency: 'DOP', expectedQuantity: 10, declaredQuantity: 9, differenceQuantity: -1 }],
+      participants: [{ userId: 'o-1', name: 'Oficial', participantRole: 'CUSTODIAN', acceptedAt: null, acceptanceNote: null }]
+    });
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).querySelector('.audit-detail')?.textContent ?? '';
+    expect(text).toContain('Conteo por denominación');
+    expect(text).toContain('Custodio');
+    expect(text).toContain('Sin aceptación registrada');
+    expect(text).toContain('no modifica saldos');
+  });
+});

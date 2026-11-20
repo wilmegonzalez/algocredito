@@ -206,6 +206,36 @@ describe('DashboardPage', () => {
     expect(text(fixture)).not.toContain('120,000.00');
   });
 
+  it('separa los indicadores por permiso y enlaza al filtro canónico de atrasos', async () => {
+    const fixture = await mount(generalHome, ['collections.view']);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(text(fixture)).toContain('CUOTAS VENCIDAS');
+    expect(text(fixture)).not.toContain('CARTERA PENDIENTE');
+    expect(text(fixture)).not.toContain('COBRADO ESTE MES');
+    expect(text(fixture)).not.toContain('CLIENTES ACTIVOS');
+    expect(host.querySelector('.executive-metrics a')?.getAttribute('href')).toBe('/cobranza?filtro=vencidas');
+    expect(host.querySelector('.due-card')).toBeNull();
+  });
+
+  it('reintenta los indicadores sin recargar los pendientes ni el contexto', async () => {
+    const fixture = await mount(generalHome, ['payments.view']);
+    const api = TestBed.inject(DashboardApiService);
+    const metrics = spyOn(api, 'dashboard').and.returnValues(
+      throwError(() => ({ status: 503 })), of(dashboard)
+    );
+    const home = spyOn(api, 'home').and.callThrough();
+    const pending = spyOn(TestBed.inject(OperationsApiService), 'pendingWork').and.callThrough();
+    fixture.componentInstance.load();
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('No pudimos cargar los indicadores');
+    (fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(metrics).toHaveBeenCalledTimes(2);
+    expect(home).toHaveBeenCalledTimes(1);
+    expect(pending).toHaveBeenCalledTimes(1);
+    expect(text(fixture)).toContain('COBRADO ESTE MES');
+  });
+
   it('D14-03: un reload fallido no mantiene el inicio anterior como actual', async () => {
     const fixture = await mount(generalHome, ['loans.view']);
     spyOn(TestBed.inject(DashboardApiService), 'home').and.returnValue(throwError(() => ({ status: 403 })));

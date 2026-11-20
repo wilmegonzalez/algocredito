@@ -10,6 +10,7 @@ import { complianceProfileSchema, complianceReviewSchema } from '../accounts/acc
 import { assignedPortfolioOnly } from '../../shared/http/request-helpers.js';
 import { assertClientInScope, CLIENT_IN_PORTFOLIO_SQL } from './client-scope.js';
 import { assertAuthorizedBranch } from '../branches/branch-access.service.js';
+import { complianceSelfReviewPolicy } from './client-compliance-self-review.policy.js';
 
 /**
  * Perfil de cumplimiento del cliente (schema 160).
@@ -63,11 +64,13 @@ export async function complianceProfile(req: Request) {
       AND NOT user_client_conflicted_161(m.tenant_id,m.user_id,$3) ORDER BY u.name,u.id LIMIT 50`,
       [auth.tenantId,latest?.preparedBy??null,owner.rows[0].id,owner.rows[0].branchId]);
     const ownReview=(await client.query<{conflicted:boolean;declarationCurrent:boolean}>(`SELECT user_client_conflicted_161($1,$2,$3) AS conflicted,user_conflict_declaration_current_161($1,$2) AS "declarationCurrent"`,[auth.tenantId,auth.userId,owner.rows[0].id])).rows[0]!;
-    const reviewBlockReason=!hasPermission(auth,'clients.compliance.review') ? 'PERMISSION' : latest?.preparedBy===auth.userId ? 'PREPARER'
+    const isPreparer = latest?.preparedBy === auth.userId;
+    const reviewBlockReason=!hasPermission(auth,'clients.compliance.review') ? 'PERMISSION' : isPreparer ? 'PREPARER'
       : ownReview.conflicted ? 'CONFLICT_OR_BRANCH' : !ownReview.declarationCurrent ? 'DECLARATION' : null;
     return {
       clientId: owner.rows[0].id,clientName:owner.rows[0].clientName,
       defaults:{economicActivity:owner.rows[0].occupation??''},documents:documents.rows,reviewers:reviewers.rows,reviewBlockReason,
+      ...(isPreparer && !latest.decision ? { selfReviewPolicy: complianceSelfReviewPolicy } : {}),
       state: stateOf(latest, today),
       current: latest ?? null,
       history: history.rows,
@@ -129,6 +132,7 @@ export async function reviewComplianceProfile(req: Request) {
     if (!row) fail(404, 'CLIENT_COMPLIANCE_NOT_FOUND', 'Perfil de cumplimiento no encontrado.');
     if (row.reviewed) fail(409, 'CLIENT_COMPLIANCE_ALREADY_REVIEWED', 'Este perfil ya fue revisado.');
     if (row.version !== row.latest) fail(409, 'CLIENT_COMPLIANCE_SUPERSEDED', 'Existe una versión más reciente del perfil.');
+    // Policy metadata is advisory. Authorization continues to require independent review.
     if (row.prepared_by === auth.userId) fail(403, 'CLIENT_COMPLIANCE_SELF_REVIEW', 'Quien prepara el perfil no puede revisarlo.');
     const declaration = await client.query<{ current: boolean }>(
       'SELECT user_conflict_declaration_current_161($1,$2) AS current', [auth.tenantId, auth.userId]);
@@ -202,6 +206,7 @@ export async function complianceReviewQueue(req:Request){
    const preparers=await client.query<{id:string;name:string}>(`SELECT DISTINCT u.id,u.name ${from} WHERE ${base} ORDER BY u.name,u.id LIMIT 200`,scopeParams);
    const branches=await client.query<{id:string;name:string}>(`SELECT DISTINCT ${QUEUE_BRANCH_SQL} AS id,b.name ${from} WHERE ${base} AND ${QUEUE_BRANCH_SQL} IS NOT NULL ORDER BY b.name,${QUEUE_BRANCH_SQL} LIMIT 200`,scopeParams);
    return {items:rows.rows,total:count.rows[0]!.total,page:query.page,pageSize:query.pageSize,sort:query.sort,order:query.order,
+     selfReviewPolicy:complianceSelfReviewPolicy,
      filters:{preparers:preparers.rows,branches:branches.rows}};
  },{readOnlySnapshot:true});
 }

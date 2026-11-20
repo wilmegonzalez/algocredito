@@ -93,10 +93,14 @@
       <div class="chart-actions">
         <input class="chart-search" type="search" name="accountQuery" [(ngModel)]="accountQuery"
           placeholder="Buscar por código o nombre" aria-label="Buscar cuenta">
-        <button class="button secondary small" type="button" (click)="expandAllAccounts()">Expandir</button>
-        <button class="button secondary small" type="button" (click)="collapseAllAccounts()">Contraer</button>
+        <button class="button ghost small" type="button" (click)="expandAllAccounts()">
+          <lucide-icon [img]="icons.ChevronDown" [size]="14" aria-hidden="true" /> Expandir todo
+        </button>
+        <button class="button ghost small" type="button" (click)="collapseAllAccounts()">
+          <lucide-icon [img]="icons.ChevronRight" [size]="14" aria-hidden="true" /> Contraer todo
+        </button>
         @if (overview.mayManageAccounts) {
-          <button class="button secondary" type="button" appModuleWriteAccess="accounting"
+          <button class="button secondary small" type="button" appModuleWriteAccess="accounting"
             (click)="openAccountCreate()">
             <lucide-icon [img]="icons.Plus" [size]="16" /> Nueva cuenta
           </button>
@@ -119,7 +123,7 @@
                 <td class="chart-code">
                   <span class="chart-indent" [style.padding-left.rem]="row.depth * 1.25">
                     @if (row.hasChildren) {
-                      <button class="chart-toggle" type="button" (click)="toggleAccount(row)"
+                      <button class="chart-toggle" type="button" (click)="toggleAccount(row)" [attr.aria-expanded]="row.expanded"
                         [attr.aria-label]="(row.expanded ? 'Contraer ' : 'Expandir ') + row.account.code">
                         <lucide-icon [img]="row.expanded ? icons.ChevronDown : icons.ChevronRight" [size]="14" />
                       </button>
@@ -127,6 +131,9 @@
                       <span class="chart-toggle-spacer"></span>
                     }
                     <strong>{{ row.account.code }}</strong>
+                    @if (row.hasChildren && !row.expanded) {
+                      <span class="chart-hidden-count" [title]="hiddenAccounts(row) + ' cuentas dentro'">{{ hiddenAccounts(row) }}</span>
+                    }
                   </span>
                 </td>
                 <td>

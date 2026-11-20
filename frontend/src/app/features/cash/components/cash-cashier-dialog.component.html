@@ -31,14 +31,11 @@
             <div class="form-error" role="status">No hay cajas disponibles en esta sucursal</div>
           }
         </label>
-        <label class="full">Cajero *
-          <select name="cashierUserId" [(ngModel)]="draft.cashierUserId" required>
-            <option value="">Selecciona un usuario</option>
-            @for (member of teamMembers; track member.userId) {
-              <option [value]="member.userId">{{ member.name }} · {{ member.roleName }}</option>
-            }
-          </select>
-        </label>
+        <div class="full member-picker-field">
+          <span class="field-label" aria-hidden="true">Cajero *</span>
+          <app-member-picker name="cashierUserId" label="Cajero" placeholder="Selecciona un usuario" [showRole]="true"
+            [(ngModel)]="draft.cashierUserId" required />
+        </div>
         <label class="full">Motivo *
           <textarea name="reason" [(ngModel)]="draft.reason" required minlength="5" maxlength="1000" rows="2" placeholder="Motivo de la asignación de caja"></textarea>
         </label>

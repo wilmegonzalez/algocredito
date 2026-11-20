@@ -1,11 +1,12 @@
 import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { PortfolioApiService } from '../data-access/portfolio-api.service';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { PortfolioManagementPage } from './portfolio-management.page';
+import type { PortfolioAssignmentHistory } from '../models/portfolio.models';
 
 describe('PortfolioManagementPage', () => {
   const api = {
@@ -155,6 +156,34 @@ describe('PortfolioManagementPage', () => {
     expect(text).not.toContain('Asignar cartera');
     expect(text).not.toContain('Crear equipo, sucursal, ruta o campaña');
     expect(text).not.toContain('Exportar CSV');
+  });
+
+  it('conserva solo el historial solicitado más recientemente al cambiar el estado', () => {
+    const fixture = TestBed.createComponent(PortfolioManagementPage);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const older = new Subject<PortfolioAssignmentHistory>();
+    const current = new Subject<PortfolioAssignmentHistory>();
+    const emptyHistory = { items: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 1 } };
+    api.portfolioAssignmentHistory.and.returnValues(older, current);
+    try {
+      page.historyStatus = 'ACTIVE';
+      page.loadHistory(3);
+      page.historyStatus = 'ENDED';
+      page.loadHistory(1);
+
+      expect(older.observed).toBeFalse();
+      expect(page.historyLoading).toBeTrue();
+      const result = { ...emptyHistory, pagination: { ...emptyHistory.pagination, total: 2 } };
+      current.next(result);
+      current.complete();
+      older.next({ ...emptyHistory, pagination: { ...emptyHistory.pagination, page: 3 } });
+      older.complete();
+      expect(page.history).toEqual(result);
+      expect(page.historyLoading).toBeFalse();
+    } finally {
+      api.portfolioAssignmentHistory.and.returnValue(of(emptyHistory));
+    }
   });
   it('mantiene cerrados los grupos avanzados y no consulta al marcar o limpiar criterios',()=>{
     const fixture=TestBed.createComponent(PortfolioManagementPage);fixture.detectChanges();const page=fixture.componentInstance;

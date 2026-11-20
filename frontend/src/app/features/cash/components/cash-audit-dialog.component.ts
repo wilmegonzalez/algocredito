@@ -1,3 +1,4 @@
+import { MemberPickerComponent } from '../../security/components/member-picker.component';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -6,7 +7,6 @@ import { IconComponent } from '../../../shared/ui/icon.component';
 import { CASH_AUDIT_TYPES, cashAuditTypeLabel } from '../domain/cash-page.logic';
 import type { CashAuditRequestForm } from '../domain/cash-page.types';
 import type { BranchContextResponse } from '../../organization/models/organization.models';
-import type { TeamMember } from '../../security/models/security.models';
 import type { CashRegister } from '../models/cash.models';
 
 /**
@@ -17,14 +17,13 @@ import type { CashRegister } from '../models/cash.models';
 @Component({
   selector: 'app-cash-audit-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent],
+  imports: [MemberPickerComponent, CommonModule, FormsModule, IconComponent],
   templateUrl: './cash-audit-dialog.component.html',
   styleUrls: ['./cash-form-dialogs.scss']
 })
 export class CashAuditDialogComponent {
   @Input({ required: true }) draft!: CashAuditRequestForm;
   @Input({ required: true }) branchContext: BranchContextResponse | null = null;
-  @Input({ required: true }) teamMembers: readonly TeamMember[] = [];
   @Input({ required: true }) registers: readonly CashRegister[] = [];
   @Input({ required: true }) saving = false;
   @Input({ required: true }) mfaEnabled = false;

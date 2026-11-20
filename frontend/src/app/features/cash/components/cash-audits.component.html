@@ -19,18 +19,41 @@
     <app-api-error class="form-error-block" [error]="error" />
   }
 
-  <div class="audits-filters">
+  <form class="history-filters" (ngSubmit)="applyFilters()" aria-label="Filtros de arqueos">
     <label>
       <span>Estado</span>
-      <select [ngModel]="statusFilter" (ngModelChange)="statusFilterChanged.emit($event)">
-        <option value="">Todos</option>
+      <select name="auditStatus" [(ngModel)]="draft.status" (ngModelChange)="applyFilters()">
+        <option [ngValue]="undefined">Todos</option>
         <option value="OPEN">En conteo</option>
         <option value="DECLARED">Conteo declarado</option>
         <option value="RESOLVED">Resueltos</option>
         <option value="CANCELLED">Cancelados</option>
       </select>
     </label>
-  </div>
+    <label>
+      <span>Objetivo</span>
+      <select name="auditType" [(ngModel)]="draft.type" (ngModelChange)="applyFilters()">
+        <option [ngValue]="undefined">Todos</option>
+        <option value="CASHIER">Cajero</option>
+        <option value="OFFICER">Oficial de caja</option>
+        <option value="VAULT">Bóveda</option>
+      </select>
+    </label>
+    <label>
+      <span>Desde</span>
+      <input type="date" name="auditFrom" [(ngModel)]="draft.from" (change)="applyFilters()"
+        [attr.aria-invalid]="rangeError ? 'true' : null" aria-describedby="audit-range-error">
+    </label>
+    <label>
+      <span>Hasta</span>
+      <input type="date" name="auditTo" [(ngModel)]="draft.to" (change)="applyFilters()"
+        [attr.aria-invalid]="rangeError ? 'true' : null" aria-describedby="audit-range-error">
+    </label>
+    @if (hasFilters) {
+      <button class="button ghost small" type="button" (click)="clearFilters()">Limpiar filtros</button>
+    }
+    <p id="audit-range-error" class="range-error" role="alert">{{ rangeError }}</p>
+  </form>
 
   @if (loading) {
     <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
@@ -39,7 +62,7 @@
       <table class="data-table">
         <thead>
           <tr>
-            <th>CÓDIGO</th>
+            <th scope="col">CÓDIGO</th>
             <th>TIPO</th>
             <th>OBJETIVO</th>
             <th>ESPERADO</th>
@@ -61,10 +84,11 @@
                 {{ target(audit) }}
                 <small class="cell-subtle">{{ audit.branchName }}</small>
               </td>
-              <td class="amount">{{ audit.expectedAmount ?? '—' }}</td>
-              <td class="amount">{{ audit.declaredAmount ?? '—' }}</td>
-              <td class="amount" [class.mismatch]="audit.differenceAmount && audit.differenceAmount !== '0.00'">
-                {{ audit.differenceAmount ?? '—' }}
+              <td class="amount">{{ audit.expectedAmount === null ? '—' : (+audit.expectedAmount | money:audit.currency) }}</td>
+              <td class="amount">{{ audit.declaredAmount === null ? '—' : (+audit.declaredAmount | money:audit.currency) }}</td>
+              <td class="amount" [attr.data-tone]="differenceTone(audit)">
+                {{ audit.differenceAmount === null ? '—' : (+audit.differenceAmount | money:audit.currency) }}
+                <small class="cell-subtle">{{ differenceLabel(audit) }}</small>
               </td>
               <td>
                 <app-status-badge [value]="audit.status" />
@@ -78,6 +102,9 @@
                 }
               </td>
               <td class="row-actions">
+                <button class="button secondary small" type="button"
+                  [attr.aria-label]="'Ver detalle del arqueo ' + audit.auditCode"
+                  (click)="detailRequested.emit(audit)">Ver</button>
                 @if (canDeclare(audit)) {
                   <button class="button secondary small" type="button" [disabled]="saving"
                     (click)="countRequested.emit(audit)">Declarar conteo</button>
@@ -100,12 +127,95 @@
         </tbody>
       </table>
     </div>
+    <app-pagination-bar [page]="page" [totalPages]="totalPages" [total]="total"
+      [pageSize]="pageSize" noun="arqueos" (pageChange)="pageChange.emit($event)" />
   } @else {
     <div class="surface-body">
       <p class="empty-note">
         <lucide-icon [img]="icons.ClipboardCheck" [size]="16" />
-        No hay arqueos registrados.
+        {{ hasFilters ? 'Ningún arqueo coincide con los filtros.' : 'No hay arqueos registrados.' }}
       </p>
+    </div>
+  }
+
+  @if (detail) {
+    <div class="audit-detail" role="region" [attr.aria-label]="'Detalle del arqueo ' + detail.audit.auditCode">
+      <div class="detail-header">
+        <h3>{{ detail.audit.auditCode }} · {{ typeLabel(detail.audit.auditType) }} · {{ target(detail.audit) }}</h3>
+        <button class="button secondary small" type="button" (click)="detailClosed.emit()">
+          <lucide-icon [img]="icons.X" [size]="14" /> Cerrar
+        </button>
+      </div>
+      <dl class="detail-grid">
+        <div><dt>Fecha operativa</dt><dd>{{ detail.audit.operationalDate | appDate:'medium':true }}</dd></div>
+        <div><dt>Solicitado por</dt><dd>{{ detail.audit.requestedBy }}</dd></div>
+        <div><dt>Iniciado</dt><dd>{{ detail.audit.startedAt | appDate:'dateTime' }}</dd></div>
+        <div><dt>Conteo declarado</dt><dd>{{ detail.audit.declaredAt ? (detail.audit.declaredAt | appDate:'dateTime') : '—' }}</dd></div>
+        <div><dt>Resuelto</dt><dd>{{ detail.audit.resolvedAt ? (detail.audit.resolvedAt | appDate:'dateTime') : '—' }}</dd></div>
+        <div><dt>Resultado</dt><dd>{{ detail.audit.result ? resultLabel(detail.audit.result) : '—' }}</dd></div>
+        <div><dt>Esperado</dt><dd>{{ detail.audit.expectedAmount === null ? '—' : (+detail.audit.expectedAmount | money:detail.audit.currency) }}</dd></div>
+        <div><dt>Contado</dt><dd>{{ detail.audit.declaredAmount === null ? '—' : (+detail.audit.declaredAmount | money:detail.audit.currency) }}</dd></div>
+        <div><dt>Diferencia</dt><dd [attr.data-tone]="differenceTone(detail.audit)">
+          {{ detail.audit.differenceAmount === null ? '—' : (+detail.audit.differenceAmount | money:detail.audit.currency) }}
+          · {{ differenceLabel(detail.audit) }}</dd></div>
+      </dl>
+      @if (detail.audit.differenceId) {
+        <p class="detail-note">
+          La diferencia se envió a <strong>Sobrantes y faltantes</strong>, donde se explica, revisa y cierra.
+          El arqueo no modifica saldos ni registra asientos.
+        </p>
+      }
+      @if (detail.audit.observations) {
+        <p class="detail-note"><strong>Observaciones del conteo:</strong> {{ detail.audit.observations }}</p>
+      }
+      @if (detail.audit.resolutionNotes) {
+        <p class="detail-note"><strong>Resolución:</strong> {{ detail.audit.resolutionNotes }}</p>
+      }
+
+      @if (loadingDetail) {
+        <div class="skeleton" style="height:96px"></div>
+      } @else {
+        @if (detail.lines.length) {
+          <div class="table-wrap">
+            <table class="data-table">
+              <caption class="visually-hidden">Conteo por denominación</caption>
+              <thead>
+                <tr>
+                  <th scope="col">DENOMINACIÓN</th>
+                  <th scope="col">ESPERADO</th>
+                  <th scope="col">CONTADO</th>
+                  <th scope="col">DIFERENCIA</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of detail.lines; track line.denominationId) {
+                  <tr>
+                    <td>{{ +line.faceValue | money:line.currency }}</td>
+                    <td class="amount">{{ line.expectedQuantity }}</td>
+                    <td class="amount">{{ line.declaredQuantity }}</td>
+                    <td class="amount" [class.mismatch]="line.differenceQuantity !== 0">{{ line.differenceQuantity }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="empty-note">El conteo por denominación aparece cuando se declara.</p>
+        }
+
+        @if (detail.participants.length) {
+          <h4 class="detail-subtitle">Participantes y aceptaciones</h4>
+          <ul class="participant-list">
+            @for (participant of detail.participants; track participant.userId) {
+              <li>
+                <strong>{{ participant.name }}</strong> · {{ participantRoleLabel(participant.participantRole) }}
+                <span>{{ participant.acceptedAt ? 'Aceptó el ' + (participant.acceptedAt | appDate:'dateTime') : 'Sin aceptación registrada' }}</span>
+                @if (participant.acceptanceNote) { <p>{{ participant.acceptanceNote }}</p> }
+              </li>
+            }
+          </ul>
+        }
+      }
     </div>
   }
 

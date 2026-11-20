@@ -1,4 +1,5 @@
 import { SensitiveBrowserStateService } from '../../../core/sensitive-browser-state.service';
+import { ListStateService, pickListState } from '../../../shared/services/list-state.service';
 import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
 import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -23,6 +24,7 @@ import {
 } from '../components/clients-overview.component';
 import { CustomersApiService } from '../data-access/customers-api.service';
 import {
+  CLIENT_APPROVAL_FILTERS,
   CLIENT_PAGE_SIZE_STORAGE_KEY,
   readClientPageSize,
   type ClientApprovalFilter
@@ -100,6 +102,7 @@ export class ClientsPage implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
+  private readonly listState = inject(ListStateService);
   clients: Client[] = [];
   visible: Client[] = [];
   page = 1;
@@ -150,6 +153,16 @@ export class ClientsPage implements OnInit {
   model: ClientForm = createEmptyClientForm();
 
   ngOnInit(): void {
+    // Volver de una ficha conserva búsqueda, filtros y página.
+    const saved = pickListState(
+      { search: '', approval: '', includeArchived: false, page: 1 },
+      this.listState.restore('clients')
+    );
+    this.search = saved.search;
+    this.approval = CLIENT_APPROVAL_FILTERS.some(item => item.value === saved.approval)
+      ? saved.approval as ClientApprovalFilter : '';
+    this.includeArchived = saved.includeArchived;
+    this.page = Math.max(1, Math.trunc(saved.page));
     this.searchInput.pipe(
       debounceTime(350),
       takeUntilDestroyed(this.destroyRef)
@@ -229,6 +242,9 @@ export class ClientsPage implements OnInit {
   load(): void {
     this.loading = true;
     this.loadError = '';
+    this.listState.remember('clients', {
+      search: this.search, approval: this.approval, includeArchived: this.includeArchived, page: this.page
+    });
     this.customersApi.clients(
       this.search,
       this.includeArchived,

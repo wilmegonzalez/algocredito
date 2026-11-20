@@ -27,3 +27,6 @@
 /* Sin nada que pida acción, un punto discreto dice que hay novedades sin leer. */
 .notification-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--bg-accent-muted); }
 .preview-icon.action { background: var(--bg-warning-subtle); color: var(--text-warning-strong); }
+/* Lo que pide acción se nombra; un aviso sin acceso se ve apagado, sin prometer un destino. */
+.preview-kind { color: var(--text-warning-strong); font: normal 700 10px var(--font-body); text-transform: uppercase; letter-spacing: .04em; }
+.notification-preview > button.restricted strong, .notification-preview > button.restricted small { color: var(--text-neutral-soft); }

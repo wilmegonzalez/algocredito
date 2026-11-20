@@ -169,7 +169,7 @@ export class CashPage implements OnInit {
     switch (this.activeSection) {
       case 'operation': return this.overview.loading || this.overview.loadingSessions
         || this.overview.loadingCashiers || this.workflow.loadingOperationSnapshot;
-      case 'sessions': return this.overview.loadingSessions;
+      case 'sessions': return this.overview.loadingSessionHistory;
       case 'reconciliation': return this.overview.loadingAudits || this.overview.loadingDifferences;
       case 'cash': return this.vault.loading || this.overview.loadingTransfers;
       case 'administration': return this.overview.loadingReferenceData
@@ -248,7 +248,7 @@ export class CashPage implements OnInit {
         break;
       case 'sessions':
         this.overview.loadReferenceData();
-        this.overview.loadSessions();
+        this.overview.loadSessionHistory();
         break;
       case 'reconciliation':
         this.overview.loadReferenceData();
@@ -305,11 +305,12 @@ export class CashPage implements OnInit {
       case 'operation':
         this.overview.load();
         this.vault.loadPendingDeliveries();
-        this.loadedSections.add('sessions');
+        // El historial de Jornadas tiene su propia consulta paginada: se pide
+        // al entrar a esa sección, no se hereda de la operación.
         break;
       case 'sessions':
         this.overview.loadReferenceData();
-        this.overview.loadSessions();
+        this.overview.loadSessionHistory();
         break;
       case 'reconciliation':
         this.overview.loadReferenceData();

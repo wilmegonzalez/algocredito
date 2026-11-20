@@ -25,6 +25,10 @@ import type {
 import { StatusBadgeComponent, type StatusTone } from '../../../shared/ui/status-badge.component';
 import { RowActionsMenuComponent, type RowAction } from '../../../shared/ui/row-actions-menu.component';
 import { paymentMethodAvailability } from '../domain/payment-method-availability';
+import { cardDigits, cardEntryRules, cardExpirationError, editCardInput, formatCardExpiration, formatCardNumber } from '../domain/card-entry';
+
+type FormattedCardField = 'cardNumber' | 'expiration' | 'cvc';
+type CardField = FormattedCardField | 'cardholderName';
 
 type MaskedPaymentMethod = Pick<AlgoBackPaymentMethod,
   'id' | 'brand' | 'last4' | 'isDefault' | 'isActive'>;
@@ -105,6 +109,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
   expiration = '';
   cvc = '';
   cardholderName = '';
+  readonly cardFieldsTouched = new Set<CardField>();
 
   ngOnInit(): void {
     if (this.autoCheckPaymentMethods && this.canManagePaymentMethods) void this.precheckActivePaymentMethod();
@@ -356,7 +361,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     this.error = '';
     const generation = this.generation;
     const card = {
-      cardNumber: this.cardNumber.replace(/\s+/g, ''), expiration: this.expiration,
+      cardNumber: cardDigits(this.cardNumber), expiration: this.expiration,
       cvc: this.cvc, nombreTarjetahabiente: this.cardholderName.trim(),
       marcarPredeterminado: true,
       browserInfo: {
@@ -484,11 +489,43 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
     finally { if (this.isCurrentFlow(generation)) this.busy = false; this.safeDetectChanges(); }
   }
 
+  updateCardField(field: FormattedCardField, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const format = field === 'cardNumber' ? formatCardNumber
+      : field === 'expiration' ? formatCardExpiration
+      : (value: string) => cardDigits(value).slice(0, Math.max(...cardEntryRules(this.cardNumber).cvcLengths));
+    const edit = editCardInput(this[field], input.value, input.selectionStart ?? input.value.length,
+      (event as InputEvent).inputType, format);
+    this[field] = edit.value;
+    if (input.value !== edit.value) {
+      input.value = edit.value;
+      input.setSelectionRange(edit.position, edit.position);
+    }
+  }
+
+  private cardFieldError(field: CardField): string {
+    const { numberLengths, cvcLengths } = cardEntryRules(this.cardNumber);
+    switch (field) {
+      case 'cardNumber':
+        return numberLengths.includes(cardDigits(this.cardNumber).length) ? ''
+          : 'Comprueba el número completo de la tarjeta.';
+      case 'expiration':
+        return cardExpirationError(this.expiration);
+      case 'cvc':
+        return /^\d+$/.test(this.cvc) && cvcLengths.includes(this.cvc.length) ? ''
+          : `Escribe ${cvcLengths.join(' o ')} dígitos para el CVC.`;
+      case 'cardholderName':
+        return this.cardholderName.trim().length >= 2 ? '' : 'Escribe el nombre que figura en la tarjeta.';
+    }
+  }
+
+  visibleCardError(field: CardField): string {
+    return this.cardFieldsTouched.has(field) ? this.cardFieldError(field) : '';
+  }
+
   get validCardForm(): boolean {
-    return /^\d{12,19}$/.test(this.cardNumber.replace(/\s+/g, ''))
-      && /^(0[1-9]|1[0-2])\/\d{2}$/.test(this.expiration)
-      && /^\d{3,4}$/.test(this.cvc)
-      && this.cardholderName.trim().length >= 2;
+    return !this.cardFieldError('cardNumber') && !this.cardFieldError('expiration')
+      && !this.cardFieldError('cvc') && !this.cardFieldError('cardholderName');
   }
 
   private async startSession(
@@ -896,6 +933,7 @@ export class AlgoBackPaymentMethodsComponent implements OnInit, OnDestroy {
 
   private clearCardFields(): void {
     this.cardNumber = ''; this.expiration = ''; this.cvc = ''; this.cardholderName = '';
+    this.cardFieldsTouched.clear();
   }
 
   private safeDetectChanges(): void {

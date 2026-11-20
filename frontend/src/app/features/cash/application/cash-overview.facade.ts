@@ -2,7 +2,7 @@ import { inject, Injectable, Injector } from '@angular/core';
 import { IdempotencyKeysService } from '../../../shared/services/idempotency-keys.service';
 import { NOTES_MIN_LENGTH, REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import { finalize, forkJoin, of, Subject } from 'rxjs';
-import type { Observable } from 'rxjs';
+import type { Observable, Subscription } from 'rxjs';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { ConfirmationService } from '../../../core/confirmation.service';
@@ -11,8 +11,6 @@ import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { AuthApiService } from '../../auth/data-access/auth-api.service';
 import { OrganizationApiService } from '../../organization/data-access/organization-api.service';
 import type { BranchContextResponse } from '../../organization/models/organization.models';
-import { SecurityApiService } from '../../security/data-access/security-api.service';
-import type { TeamMember } from '../../security/models/security.models';
 import { CashApiService } from '../data-access/cash-api.service';
 import {
   activeCashRegisters,
@@ -68,6 +66,8 @@ import type {
   CashTransfer,
   CashTransferReceipt,
   CashAudit,
+  CashAuditView,
+  CashHistoryFilters,
   CashDifference,
   CashDifferenceClassification,
   CashDifferenceDetail,
@@ -92,7 +92,6 @@ export class CashOverviewFacade {
   private readonly cashApi = inject(CashApiService);
   private readonly keys = inject(IdempotencyKeysService);
   private readonly organizationApi = inject(OrganizationApiService);
-  private readonly securityApi = inject(SecurityApiService);
   private readonly session = inject(SessionService);
   private readonly toast = inject(ToastService);
   private readonly confirmation = inject(ConfirmationService);
@@ -111,7 +110,6 @@ export class CashOverviewFacade {
   cashierHistory: CashCashierAssignment[] = [];
   officers: CashOfficerAssignment[] = [];
   denominations: CashDenomination[] = [];
-  teamMembers: TeamMember[] = [];
   branchContext: BranchContextResponse | null = null;
   loading = false;
   loadingReferenceData = false;
@@ -122,6 +120,16 @@ export class CashOverviewFacade {
   error = '';
   modalError = '';
   statusFilter = '';
+  private sessionsRequest?: Subscription;
+  sessionHistory: CashSession[] = [];
+  sessionHistoryTotal = 0;
+  sessionHistoryPage = 1;
+  readonly sessionHistoryPageSize = 25;
+  sessionHistoryFilters: CashHistoryFilters = {};
+  loadingSessionHistory = false;
+  sessionHistoryError = '';
+  private sessionHistoryLoaded = false;
+  private sessionHistoryRequest?: Subscription;
   administrationBranchId = '';
   summaryDate = '';
   showOpening = false;
@@ -476,6 +484,16 @@ export class CashOverviewFacade {
   loadingAudits = false;
   auditsError = '';
   auditStatusFilter = '';
+  auditTypeFilter = '';
+  auditFrom = '';
+  auditTo = '';
+  auditPage = 1;
+  auditPageSize = 25;
+  auditTotal = 0;
+  auditDetail: CashAuditView | null = null;
+  loadingAuditDetail = false;
+  private auditsRequest?: Subscription;
+  private auditDetailRequest?: Subscription;
   showAuditRequest = false;
   auditRequestDraft: CashAuditRequestForm = createCashAuditRequestForm();
   countingAudit: CashAudit | null = null;
@@ -494,20 +512,77 @@ export class CashOverviewFacade {
       && (this.isOwner || this.session.hasPermission('cash.audits.resolve'));
   }
 
+  /**
+   * Una página del historial de arqueos. Cada consulta cancela la anterior:
+   * una respuesta tardía no pinta otro filtro.
+   */
   loadAudits(): void {
+    this.auditsRequest?.unsubscribe();
     this.loadingAudits = true;
     this.auditsError = '';
-    this.cashApi.cashAudits({
-      status: this.auditStatusFilter || undefined
+    this.auditsRequest = this.cashApi.cashAuditsPage({
+      page: this.auditPage,
+      pageSize: this.auditPageSize,
+      status: this.auditStatusFilter || undefined,
+      auditType: this.auditTypeFilter || undefined,
+      from: this.auditFrom || undefined,
+      to: this.auditTo || undefined
     }).pipe(finalize(() => {
       this.loadingAudits = false;
       this.notifyViewChange();
     })).subscribe({
-      next: (rows) => { this.audits = rows; },
+      next: (page) => {
+        this.audits = page.items;
+        this.auditTotal = page.total;
+        const lastPage = Math.max(1, Math.ceil(page.total / this.auditPageSize));
+        if (!page.items.length && this.auditPage > lastPage) {
+          this.auditPage = lastPage;
+          this.loadAudits();
+        }
+      },
       error: (error) => {
         this.auditsError = apiErrorMessage(error, 'No fue posible cargar los arqueos.');
       }
     });
+  }
+
+  applyAuditFilters(filters: CashHistoryFilters): void {
+    this.auditStatusFilter = filters.status ?? '';
+    this.auditTypeFilter = filters.type ?? '';
+    this.auditFrom = filters.from ?? '';
+    this.auditTo = filters.to ?? '';
+    this.auditPage = 1;
+    this.loadAudits();
+  }
+
+  setAuditPage(page: number): void {
+    this.auditPage = page;
+    this.loadAudits();
+  }
+
+  /** Detalle: conteo por denominación y firmas de los participantes. */
+  openAuditDetail(audit: CashAudit): void {
+    this.auditDetailRequest?.unsubscribe();
+    this.loadingAuditDetail = true;
+    this.auditDetail = { audit, lines: [], participants: [] };
+    this.auditDetailRequest = this.cashApi.cashAudit(audit.id).pipe(finalize(() => {
+      this.loadingAuditDetail = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: (detail) => {
+        this.auditDetail = { audit, lines: detail.lines, participants: detail.participants };
+      },
+      error: (error) => {
+        this.auditDetail = null;
+        this.auditsError = apiErrorMessage(error, 'No fue posible cargar el arqueo.');
+      }
+    });
+  }
+
+  closeAuditDetail(): void {
+    this.auditDetailRequest?.unsubscribe();
+    this.auditDetail = null;
+    this.notifyViewChange();
   }
 
   openAuditRequest(): void {
@@ -688,6 +763,13 @@ export class CashOverviewFacade {
   differencesError = '';
   differenceStatusFilter = '';
   differenceOriginFilter = '';
+  differenceTypeFilter = '';
+  differenceFrom = '';
+  differenceTo = '';
+  differencePage = 1;
+  differencePageSize = 25;
+  differenceTotal = 0;
+  private differencesRequest?: Subscription;
   differenceDetail: CashDifferenceDetail | null = null;
   loadingDifferenceDetail = false;
 
@@ -734,22 +816,51 @@ export class CashOverviewFacade {
   }
 
   loadDifferences(): void {
+    this.differencesRequest?.unsubscribe();
     this.loadingDifferences = true;
     this.differencesError = '';
-    this.cashApi.cashDifferences({
+    this.differencesRequest = this.cashApi.cashDifferencesPage({
+      page: this.differencePage,
+      pageSize: this.differencePageSize,
       status: this.differenceStatusFilter || undefined,
-      origin: this.differenceOriginFilter || undefined
+      origin: this.differenceOriginFilter || undefined,
+      differenceType: this.differenceTypeFilter || undefined,
+      from: this.differenceFrom || undefined,
+      to: this.differenceTo || undefined
     }).pipe(finalize(() => {
       this.loadingDifferences = false;
       this.notifyViewChange();
     })).subscribe({
-      next: (rows) => { this.differences = rows; },
+      next: (page) => {
+        this.differences = page.items;
+        this.differenceTotal = page.total;
+        const lastPage = Math.max(1, Math.ceil(page.total / this.differencePageSize));
+        if (!page.items.length && this.differencePage > lastPage) {
+          this.differencePage = lastPage;
+          this.loadDifferences();
+        }
+      },
       error: (error) => {
         this.differencesError = apiErrorMessage(
           error, 'No fue posible cargar los sobrantes y faltantes.'
         );
       }
     });
+  }
+
+  applyDifferenceFilters(filters: CashHistoryFilters): void {
+    this.differenceStatusFilter = filters.status ?? '';
+    this.differenceOriginFilter = filters.origin ?? '';
+    this.differenceTypeFilter = filters.type ?? '';
+    this.differenceFrom = filters.from ?? '';
+    this.differenceTo = filters.to ?? '';
+    this.differencePage = 1;
+    this.loadDifferences();
+  }
+
+  setDifferencePage(page: number): void {
+    this.differencePage = page;
+    this.loadDifferences();
   }
 
   openDifferenceDetail(difference: CashDifference): void {
@@ -1121,10 +1232,15 @@ export class CashOverviewFacade {
     });
   }
 
+  /**
+   * Jornadas recientes para la operación (la jornada activa de quien entra).
+   * Una consulta nueva cancela la anterior: antes, pedir otra mientras
+   * cargaba se descartaba en silencio y la pantalla quedaba desactualizada.
+   */
   loadSessions(): void {
-    if (this.loadingSessions) return;
+    this.sessionsRequest?.unsubscribe();
     this.loadingSessions = true;
-    this.cashApi.cashSessions({
+    this.sessionsRequest = this.cashApi.cashSessions({
       page: 1,
       limit: 50,
       status: this.statusFilter || undefined
@@ -1137,6 +1253,51 @@ export class CashOverviewFacade {
         this.error = apiErrorMessage(error, 'No pudimos cargar las jornadas.');
       }
     });
+    // Tras abrir, cerrar o reabrir una jornada el historial también cambia.
+    if (this.sessionHistoryLoaded) this.loadSessionHistory();
+  }
+
+  /** Historial de jornadas y cierres: paginado y filtrado en el servidor. */
+  loadSessionHistory(): void {
+    this.sessionHistoryRequest?.unsubscribe();
+    this.sessionHistoryLoaded = true;
+    this.loadingSessionHistory = true;
+    this.sessionHistoryError = '';
+    const filters = this.sessionHistoryFilters;
+    this.sessionHistoryRequest = this.cashApi.cashSessions({
+      page: this.sessionHistoryPage,
+      limit: this.sessionHistoryPageSize,
+      status: filters.status || undefined,
+      from: filters.from || undefined,
+      to: filters.to || undefined
+    }).pipe(finalize(() => {
+      this.loadingSessionHistory = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: (response) => {
+        this.sessionHistory = response.items;
+        this.sessionHistoryTotal = response.pagination.total;
+        const lastPage = Math.max(1, response.pagination.totalPages);
+        if (!response.items.length && this.sessionHistoryPage > lastPage) {
+          this.sessionHistoryPage = lastPage;
+          this.loadSessionHistory();
+        }
+      },
+      error: (error) => {
+        this.sessionHistoryError = apiErrorMessage(error, 'No pudimos cargar el historial de jornadas.');
+      }
+    });
+  }
+
+  applySessionHistoryFilters(filters: CashHistoryFilters): void {
+    this.sessionHistoryFilters = { ...filters };
+    this.sessionHistoryPage = 1;
+    this.loadSessionHistory();
+  }
+
+  setSessionHistoryPage(page: number): void {
+    this.sessionHistoryPage = page;
+    this.loadSessionHistory();
   }
 
   openOpening(): void {
@@ -1504,14 +1665,6 @@ export class CashOverviewFacade {
     );
     this.modalError = '';
     this.showCashierAssign = true;
-    if (!this.teamMembers.length) {
-      this.securityApi.users().subscribe({
-        next: (members) => {
-          this.teamMembers = members;
-          this.notifyViewChange();
-        }
-      });
-    }
   }
 
   saveCashierAssign(): void {
@@ -1642,14 +1795,6 @@ export class CashOverviewFacade {
     );
     this.modalError = '';
     this.showOfficerAssign = true;
-    if (!this.teamMembers.length) {
-      this.securityApi.users().subscribe({
-        next: (members) => {
-          this.teamMembers = members;
-          this.notifyViewChange();
-        }
-      });
-    }
   }
 
   saveOfficerAssign(): void {
@@ -1779,7 +1924,6 @@ export class CashOverviewFacade {
     );
     this.modalError = '';
     this.showLimitPolicy = true;
-    this.ensureTeamMembers();
   }
 
   saveLimitPolicy(): void {
@@ -1990,16 +2134,6 @@ export class CashOverviewFacade {
           error,
           'No fue posible cancelar la solicitud.'
         );
-      }
-    });
-  }
-
-  private ensureTeamMembers(): void {
-    if (this.teamMembers.length) return;
-    this.securityApi.users().subscribe({
-      next: (members) => {
-        this.teamMembers = members;
-        this.notifyViewChange();
       }
     });
   }

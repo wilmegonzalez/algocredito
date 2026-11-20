@@ -5,6 +5,11 @@ export type LoanGuarantorForm = {
   firstName: string;
   lastName: string;
   documentNumber: string;
+  documentType?: 'CEDULA' | 'PASSPORT' | 'OTHER';
+  issuingCountry?: string;
+  email?: string;
+  address?: string;
+  occupation?: string;
   phone: string;
   monthlyIncome: number;
   relationshipToClient: string;
@@ -16,6 +21,7 @@ export type LoanCollateralForm = {
   estimatedValue: number;
   ownerName: string;
   ownershipReference: string;
+  guarantorId?: string;
 };
 
 export type LoanPromiseForm = {
@@ -55,11 +61,11 @@ export type LoanGuarantorCreatePayload = Record<string, unknown> & {
   documentNumber: string;
   phone: string;
   monthlyIncome: number | null;
-  documentType: 'CEDULA';
-  issuingCountry: null;
-  email: null;
-  address: null;
-  occupation: null;
+  documentType: 'CEDULA' | 'PASSPORT' | 'OTHER';
+  issuingCountry: string | null;
+  email: string | null;
+  address: string | null;
+  occupation: string | null;
 };
 
 export type LoanGuarantorLinkPayload = Record<string, unknown> & {
@@ -74,7 +80,7 @@ export type LoanCollateralCreatePayload = Record<string, unknown> & {
   estimatedValue: number;
   ownerName: string;
   ownershipReference: string;
-  guarantorId: null;
+  guarantorId: string | null;
   location?: GeolocationCaptureDraft;
 };
 

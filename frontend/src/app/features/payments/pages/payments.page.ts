@@ -1,4 +1,5 @@
 import { ChangeDetectorRef, Component, DestroyRef, inject, Injector, OnInit } from '@angular/core';
+import { ListStateService, pickListState } from '../../../shared/services/list-state.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { NgForm } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -146,6 +147,7 @@ export class PaymentsPage implements OnInit {
   private readonly deviceId = this.resolveDeviceId();
   payments: Payment[] = [];
   loans: Loan[] = [];
+  private readonly listState = inject(ListStateService);
   page = 1;
   pageSize = readPaymentPageSize(leerPreferencia(PAYMENT_PAGE_SIZE_STORAGE_KEY));
   /** Confirmados, anulados o ambos. Viaja al servidor con cada consulta. */
@@ -281,7 +283,18 @@ export class PaymentsPage implements OnInit {
 
   ngOnInit(): void {
     this.search = this.route.snapshot.queryParamMap.get('search') ?? '';
-    if (this.operational.functionCode() === 'CASHIER' && !this.search) {
+    const saved = this.search ? null : this.listState.restore<{
+      search: string; status: string; mine: boolean; date: string; page: number;
+    }>('payments');
+    if (saved) {
+      // Volver de un recibo o de un préstamo conserva la consulta anterior.
+      const state = pickListState({ search: '', status: '', mine: false, date: '', page: 1 }, saved);
+      this.search = state.search;
+      this.statusFilter = (['', 'CONFIRMED', 'VOIDED'] as const).find(value => value === state.status) ?? '';
+      this.mine = state.mine;
+      this.dateFilter = /^\d{4}-\d{2}-\d{2}$/.test(state.date) ? state.date : '';
+      this.page = Math.max(1, Math.trunc(state.page));
+    } else if (this.operational.functionCode() === 'CASHIER' && !this.search) {
       this.mine = true;
       this.dateFilter = this.operationalToday;
     }
@@ -395,6 +408,9 @@ export class PaymentsPage implements OnInit {
   load(): void {
     this.loading = true;
     this.loadError = '';
+    this.listState.remember('payments', {
+      search: this.search, status: this.statusFilter, mine: this.mine, date: this.dateFilter, page: this.page
+    });
     this.paymentsApi.payments(
       this.search, this.page, this.pageSize, this.statusFilter, { date: this.dateFilter, mine: this.mine }
     ).pipe(

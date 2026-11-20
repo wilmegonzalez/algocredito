@@ -59,6 +59,11 @@
 .link:focus-visible { outline: 2px solid var(--border-accent-strong, var(--text-accent-strong)); outline-offset: 2px; }
 form { display: grid; gap: 12px; } form label { display: grid; gap: 6px; font-size: 12px; font-weight: 700; }
 form input:not([type=checkbox]) { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: inherit; }
+form input[aria-invalid="true"] { border-color: var(--border-danger-muted); }
+form input[name="cardNumber"] { font-variant-numeric: tabular-nums; }
+.card-field-error { color: var(--text-danger-strong); font-size: 12px; font-weight: 500; }
+.card-field { display: grid; gap: 6px; min-inline-size: 0; }
+.card-fields { align-items: start; }
 .submit-card { justify-self: end; }
 .card-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }.default-check { display: flex; grid-auto-flow: column; justify-content: start; align-items: center; }
 .three-ds-heading { display: flex; gap: 10px; align-items: flex-start; }.three-ds-heading span { display: grid; gap: 2px; }.three-ds-heading small { color: var(--muted); }

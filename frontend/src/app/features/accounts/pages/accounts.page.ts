@@ -1,4 +1,5 @@
 import {BankEvidenceComponent} from '../../documents/components/bank-evidence.component';
+import { ListStateService, pickListState } from '../../../shared/services/list-state.service';
 import {BankStatementReviewComponent} from '../components/bank-statement-review.component';
 import { OpeningNavigationService } from '../../../shared/services/opening-navigation.service';
 import { accountOpeningNavigation } from '../../../shared/utils/account-opening-navigation';
@@ -13,7 +14,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { debounceTime, finalize, forkJoin, of, Subject, type Subscription } from 'rxjs';
 import {
   LucideBadgeCheck as BadgeCheck, LucidePlus as Plus, LucideShieldCheck as ShieldCheck,
-  LucideInfo as Info, LucideWallet as Wallet, LucideX as X
+  LucideInfo as Info, LucideSearch as Search, LucideWallet as Wallet, LucideX as X
 } from '@lucide/angular';
 import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
 import { UnsavedChangesDirective } from '../../../shared/ui/unsaved-changes.directive';
@@ -105,7 +106,7 @@ export class AccountsPage implements OnInit {
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroy = inject(DestroyRef);
-  readonly icons = { BadgeCheck, Info, Plus, ShieldCheck, Wallet, X };
+  readonly icons = { BadgeCheck, Info, Plus, Search, ShieldCheck, Wallet, X };
   readonly statusLabels = ACCOUNT_STATUS_LABELS;
   readonly restrictionLabels = ACCOUNT_RESTRICTION_LABELS;
   readonly diligenceLabels = DILIGENCE_LABELS;
@@ -176,6 +177,7 @@ export class AccountsPage implements OnInit {
   readonly transferStatusLabels = TRANSFER_STATUS_LABELS;
   readonly reviewReasonLabels = TRANSFER_REVIEW_REASON_LABELS;
   products: AccountProduct[] = [];
+  private readonly listState = inject(ListStateService);
   filters = { status: '' as AccountStatus | '', activity: '' as AccountActivityState | '', search: '', page: 1 };
   readonly activityLabels = ACCOUNT_ACTIVITY_LABELS;
   loading = false; busy = false; error = '';
@@ -352,6 +354,16 @@ export class AccountsPage implements OnInit {
   term(key: string) { return this.terms[key] ?? this.termDefaults[key] ?? ''; }
 
   ngOnInit() {
+    if (!this.settingsMode) {
+      // Volver de una cuenta conserva búsqueda, estado, actividad y página; un estado pedido por la URL prevalece.
+      const saved = pickListState({ search: '', status: '', activity: '', page: 1 }, this.listState.restore('accounts'));
+      this.filters = {
+        search: saved.search.slice(0, 60),
+        status: (['PENDING_APPROVAL', 'ACTIVE', 'SUSPENDED', 'CLOSED', 'REJECTED'] as const).find(value => value === saved.status) ?? '',
+        activity: (['ACTIVE', 'APPROACHING', 'DORMANT'] as const).find(value => value === saved.activity) ?? '',
+        page: Math.max(1, Math.trunc(saved.page))
+      };
+    }
     this.requestSearchChanges.pipe(debounceTime(300), takeUntilDestroyed(this.destroy)).subscribe(() => { this.requestPage = 1; this.loadRequests(); });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(params => {
       const tab = params.get('pestana') as AccountsTab | null;
@@ -434,10 +446,15 @@ export class AccountsPage implements OnInit {
   private totalsRequest?: Subscription;
   loadAccounts(withTotals = true) {
     const filters = { status: this.filters.status, activity: this.filters.activity, search: this.filters.search.trim() };
+    this.listState.remember('accounts', { ...filters, page: this.filters.page });
     this.accountsRequest?.unsubscribe();
     this.accountsRequest = this.api.accounts({ ...filters, page: this.filters.page, pageSize: 25 })
       .pipe(finalize(() => this.cdr.markForCheck()), takeUntilDestroyed(this.destroy))
-      .subscribe({ next: list => this.accounts = list, error: e => this.error = apiErrorMessage(e, 'No pudimos consultar las cuentas.') });
+      .subscribe({ next: list => {
+        // Una página recordada que ya no existe (otro filtro, cuentas cerradas) vuelve a la primera.
+        if (!list.items.length && list.total > 0 && this.filters.page > 1) { this.filters.page = 1; this.loadAccounts(false); return; }
+        this.accounts = list;
+      }, error: e => this.error = apiErrorMessage(e, 'No pudimos consultar las cuentas.') });
     if (!withTotals) return;
     this.exportError = '';
     this.totalsRequest?.unsubscribe();

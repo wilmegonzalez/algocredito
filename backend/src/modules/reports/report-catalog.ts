@@ -35,18 +35,101 @@ export const REPORT_CODES = [
 ] as const;
 
 export type ReportCode = typeof REPORT_CODES[number];
+export interface ReportStatusFilter {
+  label: string;
+  values: readonly string[];
+}
+
+const LOAN_STATUSES = [
+  'DRAFT', 'PENDING_APPROVAL', 'APPROVED_PENDING_DOCUMENTS', 'READY_FOR_DISBURSEMENT',
+  'DISBURSED', 'ACTIVE', 'PAID', 'DEFAULTED', 'REJECTED', 'CANCELED'
+] as const;
+/** Préstamos con dinero fuera en algún momento: los únicos con cobros. */
+const DISBURSED_LOAN_STATUSES = ['DISBURSED', 'ACTIVE', 'PAID', 'DEFAULTED', 'CANCELED'] as const;
+const LIVE_STATUSES = ['DISBURSED', 'ACTIVE', 'DEFAULTED'] as const;
+const INSTALLMENT_STATUSES = ['PENDING', 'PARTIAL', 'PAID'] as const;
+const CLIENT_STATUSES = ['ACTIVE', 'INACTIVE'] as const;
+
+/** Nombre de cada estado en los archivos exportados (la pantalla usa el suyo). */
+export const STATUS_FILTER_LABELS: Readonly<Record<string, string>> = {
+  DRAFT: 'Borrador', PENDING_APPROVAL: 'Pendiente de aprobación',
+  APPROVED_PENDING_DOCUMENTS: 'Aprobado, faltan documentos',
+  READY_FOR_DISBURSEMENT: 'Listo para desembolso', DISBURSED: 'Desembolsado',
+  ACTIVE: 'Activo', INACTIVE: 'Inactivo', ARCHIVED: 'Archivado', PAID: 'Pagado',
+  DEFAULTED: 'En incumplimiento', REJECTED: 'Rechazado', CANCELED: 'Cancelado',
+  PENDING: 'Pendiente', PARTIAL: 'Pago parcial', READY_TO_APPLY: 'Listo para aplicar',
+  APPLIED: 'Aplicado', OPEN: 'Abierta', KEPT: 'Cumplida', BROKEN: 'Incumplida',
+  CONFIRMED: 'Confirmado', POSTED: 'Registrado', VOIDED: 'Anulado', REVERSED: 'Reversado'
+};
+
+/**
+ * Qué filtra «Estado» en cada reporte, tal como lo aplica su consulta en
+ * `reports.repository.ts` (`$5`): el estado del préstamo, de la cuota, de la
+ * promesa, del cliente, del desembolso, de la caja o del movimiento. Los
+ * valores son los que admite esa columna, acotados a los que el reporte puede
+ * devolver. Un reporte sin entrada no ofrece filtro de estado.
+ */
+const STATUS_FILTERS: Partial<Record<ReportCode, ReportStatusFilter>> = {
+  LOANS: { label: 'Estado', values: LOAN_STATUSES },
+  PORTFOLIO: { label: 'Estado', values: LIVE_STATUSES },
+  OVERDUE_LOANS: { label: 'Estado', values: LIVE_STATUSES },
+  ENDING_SOON: { label: 'Estado', values: LIVE_STATUSES },
+  INSTALLMENTS: { label: 'Estado de la cuota', values: INSTALLMENT_STATUSES },
+  COLLECTION_PROJECTION: { label: 'Estado de la cuota', values: INSTALLMENT_STATUSES },
+  LOAN_WORKOUTS: {
+    label: 'Estado',
+    values: ['PENDING_APPROVAL', 'APPROVED_PENDING_DOCUMENTS', 'READY_TO_APPLY', 'APPLIED', 'REJECTED', 'CANCELED']
+  },
+  COLLECTIONS_PERIOD: { label: 'Estado del préstamo', values: DISBURSED_LOAN_STATUSES },
+  PAYMENTS_RECEIVED: { label: 'Estado del préstamo', values: DISBURSED_LOAN_STATUSES },
+  PAYMENT_PROMISES: { label: 'Estado', values: ['OPEN', 'KEPT', 'BROKEN', 'CANCELED'] },
+  CLIENTS: { label: 'Estado', values: CLIENT_STATUSES },
+  DELINQUENT_CLIENTS: { label: 'Estado', values: CLIENT_STATUSES },
+  DISBURSEMENTS: { label: 'Estado', values: ['CONFIRMED', 'REVERSED'] },
+  CASH_REGISTERS: { label: 'Estado de la caja', values: ['ACTIVE', 'INACTIVE', 'ARCHIVED'] },
+  CASH_MOVEMENTS: { label: 'Estado', values: ['CONFIRMED', 'POSTED', 'VOIDED', 'REVERSED'] }
+};
+
 export type ReportColumnType = 'text' | 'integer' | 'money' | 'date' | 'status';
 
 export interface ReportColumn {
   key: string;
   label: string;
   type: ReportColumnType;
+  sortable?: boolean;
   /**
    * Dato personal: en un archivo exportado sale enmascarado sin
    * `sensitive.export`, igual que en el catálogo de exportaciones. La pantalla
    * lo muestra según los permisos de consulta de siempre.
    */
   sensitive?: boolean;
+}
+
+export const LOAN_REPORT_SORT = {
+  loanNumber: 'loan.loan_number',
+  clientName: 'btrim(client.first_name || \' \' || client.last_name)',
+  status: 'loan.status::text',
+  endDate: 'schedule.end_date',
+  completedDate: 'paid.completed_date'
+} as const;
+
+export const INSTALLMENT_REPORT_SORT = {
+  loanNumber: 'loan.loan_number',
+  clientName: LOAN_REPORT_SORT.clientName,
+  dueDate: 'installment.due_date',
+  installmentNumber: 'installment.installment_number',
+  status: 'installment.status::text'
+} as const;
+
+export function reportSortExpressions(code: ReportCode): Readonly<Record<string, string>> {
+  switch (code) {
+    case 'LOANS': case 'PORTFOLIO': case 'OVERDUE_LOANS': case 'ENDING_SOON': case 'COMPLETED_LOANS':
+      return LOAN_REPORT_SORT;
+    case 'INSTALLMENTS': case 'COLLECTION_PROJECTION':
+      return INSTALLMENT_REPORT_SORT;
+    default:
+      return {};
+  }
 }
 
 export interface ReportDefinition {
@@ -63,6 +146,12 @@ export interface ReportDefinition {
   supportsStatus: boolean;
   supportsUser: boolean;
   exportFormats: Array<'pdf' | 'xlsx'>;
+  /**
+   * El filtro de estado que la consulta aplica de verdad: su rótulo y los
+   * valores válidos. Solo existe donde la consulta filtra por estado; el resto
+   * de los reportes no lo ofrece (antes lo declaraban y lo ignoraban).
+   */
+  statusFilter?: ReportStatusFilter;
   requiredPermission?: string;
   requiredExportPermission?: string;
   requiresCashModule?: boolean;
@@ -113,7 +202,9 @@ function definition(
     supportsStatus: true,
     supportsUser: true,
     exportFormats: ['pdf', 'xlsx'],
-    ...value
+    ...value,
+    columns: value.columns.map(column => Object.hasOwn(reportSortExpressions(value.code), column.key)
+      ? { ...column, sortable: true } : column)
   };
 }
 
@@ -138,7 +229,7 @@ const payrollColumns: ReportColumn[] = [
   { key: 'netAmount', label: 'Neto', type: 'money' }
 ];
 
-export const REPORT_CATALOG: ReportDefinition[] = [
+const CATALOG_DEFINITIONS: ReportDefinition[] = [
   definition({ code: 'LOANS', category: 'LOANS', title: 'Reporte de préstamos', description: 'Préstamos, clientes, estado, saldo y mora.', icon: 'landmark', columns: loanColumns }),
   definition({ code: 'INSTALLMENTS', category: 'LOANS', title: 'Cuotas', description: 'Cronograma, vencimientos y saldos pendientes.', icon: 'calendar-check', columns: installmentColumns }),
   definition({ code: 'PORTFOLIO', category: 'LOANS', title: 'Cartera', description: 'Cartera activa y saldos vigentes.', icon: 'wallet-cards', columns: loanColumns, supportsDateRange: false }),
@@ -409,6 +500,14 @@ export const REPORT_CATALOG: ReportDefinition[] = [
     supportsProduct: false, supportsStatus: false
   })
 ];
+
+/** El catálogo publicado: `supportsStatus` solo donde la consulta filtra por estado. */
+export const REPORT_CATALOG: ReportDefinition[] = CATALOG_DEFINITIONS.map((report) => {
+  const statusFilter = STATUS_FILTERS[report.code];
+  return statusFilter
+    ? { ...report, supportsStatus: true, statusFilter }
+    : { ...report, supportsStatus: false };
+});
 
 export const REPORT_BY_CODE = new Map(
   REPORT_CATALOG.map((report) => [report.code, report])

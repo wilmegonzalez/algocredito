@@ -102,8 +102,9 @@
 .settings-grid dd { margin: 5px 0 0; color: var(--text-accent-deep); font-size: 14px; font-weight: 700; }
 .settings-note { margin: 10px 20px 18px; color: var(--text-neutral-muted); font-size: 12px; }
 .empty-note { color: var(--text-neutral-muted); }
-.chart-actions { display: grid; grid-template-columns: minmax(220px, 1fr) auto auto auto; align-items: center; gap: 8px; flex: 1 1 650px; min-width: 0; }
-.chart-search { width: 100%; min-width: 0; }
+.chart-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; flex: 1 1 560px; min-width: 0; }
+.chart-search { flex: 1 1 220px; width: auto; min-width: 0; }
+.chart-actions .button { white-space: nowrap; }
 .chart-table { min-width: 980px; }
 .chart-table td.row-actions { display: table-cell; white-space: nowrap; }
 .chart-table .row-actions .button { flex: 0 0 auto; }
@@ -112,8 +113,8 @@
 .chart-toggle {
   display: inline-grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -121,7 +122,12 @@
   color: var(--text-accent-deep);
   cursor: pointer;
 }
-.chart-toggle-spacer { display: inline-block; width: 22px; }
+.chart-toggle:hover { border-color: var(--border-accent-border); background: var(--bg-accent-surface); }
+.chart-toggle:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: 2px; }
+.chart-toggle-spacer { display: inline-block; width: 24px; }
+/* Cuántas cuentas hay dentro de un grupo plegado. */
+.chart-hidden-count { display: inline-grid; place-items: center; min-width: 22px; height: 18px; padding: 0 6px; border-radius: 99px;
+  background: var(--bg-accent-surface); color: var(--text-accent-strong); font-size: 11px; font-weight: 750; font-variant-numeric: tabular-nums; }
 .chart-table .chart-group td { font-weight: 700; }
 .chart-table .chart-inactive td { opacity: .6; }
 .chip {
@@ -139,7 +145,7 @@
 .row-actions .danger { color: var(--text-danger-muted); }
 
 @media (max-width: 700px) {
-  .chart-actions { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chart-actions { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .chart-search { grid-column: 1 / -1; }
   .chart-actions > :last-child { grid-column: 1 / -1; }
   .settings-grid { padding: 0 16px 4px; }
@@ -147,8 +153,7 @@
 
 @media (min-width: 701px) and (max-width: 1100px) {
   .accounting-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .chart-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; flex-basis: 100%; }
-  .chart-search { flex: 1 1 200px; width: auto; }
+  .chart-actions { flex-basis: 100%; }
 }
 
 @media (max-width: 480px) {

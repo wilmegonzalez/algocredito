@@ -874,8 +874,23 @@ export const cashAuditListSchema = z.object({
   status: z.preprocess(emptyToUndefined, z.enum(cashAuditStatuses).optional()),
   auditType: z.preprocess(emptyToUndefined, z.enum(cashAuditTypes).optional()),
   custodianUserId: z.preprocess(emptyToUndefined, uuid.optional()),
-  operationalDate: z.preprocess(emptyToUndefined, dateText.optional())
-}).strict();
+  operationalDate: z.preprocess(emptyToUndefined, dateText.optional()),
+  from: z.preprocess(emptyToUndefined, dateText.optional()),
+  to: z.preprocess(emptyToUndefined, dateText.optional()),
+  /** Paginación opcional: sin `page` la respuesta sigue siendo la lista completa. */
+  page: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(100000).optional()),
+  pageSize: z.preprocess(emptyToUndefined, z.coerce.number().int().refine(
+    (value) => [10, 25, 50, 100].includes(value), 'Tamaño de página no permitido.'
+  ).optional()),
+}).strict().superRefine((data, context) => {
+  if (data.from && data.to && data.from > data.to) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['to'],
+      message: 'La fecha final no puede ser anterior a la inicial.'
+    });
+  }
+});
 
 const cashDifferenceOrigins = [
   'CASHIER_CLOSURE', 'OFFICER_CLOSURE', 'VAULT_CLOSURE',
@@ -992,8 +1007,21 @@ export const cashDifferenceListSchema = z.object({
     z.enum(['SHORTAGE', 'OVERAGE']).optional()
   ),
   from: z.preprocess(emptyToUndefined, dateText.optional()),
-  to: z.preprocess(emptyToUndefined, dateText.optional())
-}).strict();
+  to: z.preprocess(emptyToUndefined, dateText.optional()),
+  /** Paginación opcional: sin `page` la respuesta sigue siendo la lista completa. */
+  page: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(100000).optional()),
+  pageSize: z.preprocess(emptyToUndefined, z.coerce.number().int().refine(
+    (value) => [10, 25, 50, 100].includes(value), 'Tamaño de página no permitido.'
+  ).optional()),
+}).strict().superRefine((data, context) => {
+  if (data.from && data.to && data.from > data.to) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['to'],
+      message: 'La fecha final no puede ser anterior a la inicial.'
+    });
+  }
+});
 
 export const cashDifferenceReportSchema = z.object({
   branchId: z.preprocess(emptyToUndefined, uuid.optional()),

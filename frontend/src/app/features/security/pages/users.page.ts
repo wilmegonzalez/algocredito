@@ -1,4 +1,5 @@
 import type { MembershipSnapshot } from '../components/role-memberships.component';
+import { ListStateService, pickListState } from '../../../shared/services/list-state.service';
 import { DraftStorageService } from '../../../shared/services/draft-storage.service';
 import { FormDraftSession } from '../../../shared/services/form-draft';
 import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
@@ -8,10 +9,12 @@ import { ApiErrorComponent } from '../../../shared/ui/api-error.component';
 import { AppDatePipe } from '../../../shared/format/format.pipes';
 import { CommonModule } from '@angular/common';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { finalize, forkJoin, map, of, switchMap, tap, type Observable } from 'rxjs';
+import { finalize, forkJoin, map, of, switchMap, tap, type Observable, type Subscription } from 'rxjs';
+import type { TeamRosterPage } from '../data-access/security-api.service';
+import { PaginationBarComponent } from '../../../shared/ui/pagination-bar.component';
 import {
   LucideArrowRightLeft as ArrowRightLeft,
   LucideCircleAlert as CircleAlert,
@@ -39,7 +42,6 @@ import {
   TEAM_LIST_VIEW_STORAGE_KEY,
   readTeamListView,
   teamCountLabel,
-  visibleTeamMembers,
   type TeamFilter,
   type TeamListView
 } from '../domain/users-page.list';
@@ -138,7 +140,7 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   standalone: true,
-  imports: [UnsavedChangesDirective, DraftBannerComponent, ApiErrorComponent, AppDatePipe, PageHeaderComponent, 
+  imports: [PaginationBarComponent, UnsavedChangesDirective, DraftBannerComponent, ApiErrorComponent, AppDatePipe, PageHeaderComponent,
     CommonModule,
     FormsModule,
     RouterLink,
@@ -155,7 +157,7 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
   templateUrl: './users.page.html',
   styleUrls: ['./users.page.scss', './users.page.modals.scss']
 })
-export class UsersPage implements OnInit {
+export class UsersPage implements OnInit, OnDestroy {
   private readonly organizationApi = inject(OrganizationApiService);
   private readonly securityApi = inject(SecurityApiService);
   private readonly route = inject(ActivatedRoute);
@@ -178,9 +180,23 @@ export class UsersPage implements OnInit {
   readonly operationalFunctions = (Object.keys(OPERATIONAL_FUNCTION_LABELS) as TeamOperationalFunction[]).map(value => ({value, label: OPERATIONAL_FUNCTION_LABELS[value]}));
 
   listView: TeamListView = 'TABLE';
+  private readonly listState = inject(ListStateService);
   teamFilter: TeamFilter = '';
   teamSearch = '';
+  /** Personas de la página vigente; búsqueda, filtro y orden los decide el servidor. */
   members: TeamMember[] = [];
+  readonly pageSizes = [10, 25, 50, 100] as const;
+  teamPage = 1;
+  teamPageSize = 25;
+  teamTotal = 0;
+  teamCounts: TeamRosterPage['counts'] = { ALL: 0, ACTIVE: 0, INACTIVE: 0, PENDING_PASSWORD: 0 };
+  /** Consulta de página en curso: la lista anterior se ve atenuada, no desaparece. */
+  paging = false;
+  private pageRequest?: Subscription;
+  private pageVersion = 0;
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  /** Candidatos a recibir la propiedad: se piden solo al abrir esa acción. */
+  private transferPool: TeamMember[] = [];
   roles: RoleDefinition[] = [];
   schedules: AccessSchedule[] = [];
   loading = true;
@@ -279,21 +295,33 @@ export class UsersPage implements OnInit {
 
   ngOnInit(): void {
     this.listView = readTeamListView(this.readStoredView());
+    // Lo recordado solo vale si sigue siendo una opción de esta pantalla: un
+    // filtro o tamaño desconocido vuelve al valor de partida.
+    const saved = pickListState({ search: '', filter: '', page: 1, pageSize: 25 }, this.listState.restore('users'));
+    this.teamSearch = saved.search.slice(0, 120);
+    this.teamFilter = TEAM_FILTERS.find(item => item.value === saved.filter)?.value ?? '';
+    this.teamPageSize = this.pageSizes.find(size => size === saved.pageSize) ?? 25;
+    this.teamPage = Number.isInteger(saved.page) && saved.page >= 1 ? saved.page : 1;
     this.load();
   }
 
-  /** Las personas que se ven: las que pasan el filtro y la búsqueda. */
+  ngOnDestroy(): void {
+    clearTimeout(this.searchTimer);
+    this.pageRequest?.unsubscribe();
+  }
+
+  /** Las personas que se ven: la página que devolvió el servidor. */
   get visibleMembers(): TeamMember[] {
-    return visibleTeamMembers({
-      members: this.members,
-      filter: this.teamFilter,
-      search: this.teamSearch
-    });
+    return this.members;
   }
 
   /** «1 persona de 4 en esta empresa» cuando hay un filtro puesto. */
   get countLabel(): string {
-    return teamCountLabel(this.visibleMembers.length, this.members.length);
+    return teamCountLabel(this.teamTotal, this.teamCounts.ALL);
+  }
+
+  get totalPages(): number {
+    return Math.max(1, Math.ceil(this.teamTotal / this.teamPageSize));
   }
 
   get hasFilters(): boolean {
@@ -309,11 +337,92 @@ export class UsersPage implements OnInit {
     if (this.loadError) this.load();
   }
 
-  setFilter(value: TeamFilter): void { this.teamFilter = value; }
+  setFilter(value: TeamFilter): void {
+    if (value === this.teamFilter) return;
+    this.teamFilter = value;
+    this.teamPage = 1;
+    this.loadPage();
+  }
+
+  /** Escribir no consulta en cada tecla: se espera a que la persona haga una pausa. */
+  setSearch(value: string): void {
+    this.teamSearch = value.slice(0, 120);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => {
+      this.teamPage = 1;
+      this.loadPage();
+    }, 300);
+  }
+
+  setPage(page: number): void {
+    if (page === this.teamPage || page < 1 || page > this.totalPages) return;
+    this.teamPage = page;
+    this.loadPage();
+  }
+
+  setPageSize(size: number): void {
+    const allowed = this.pageSizes.find(item => item === Number(size));
+    if (!allowed || allowed === this.teamPageSize) return;
+    this.teamPageSize = allowed;
+    this.teamPage = 1;
+    this.loadPage();
+  }
 
   resetFilters(): void {
+    clearTimeout(this.searchTimer);
     this.teamSearch = '';
     this.teamFilter = '';
+    this.teamPage = 1;
+    this.loadPage();
+  }
+
+  /** Volver de la ficha de una persona conserva búsqueda, filtro y página, solo en memoria de la sesión. */
+  private rememberTeamView(): void {
+    this.listState.remember('users', {
+      search: this.teamSearch, filter: this.teamFilter, page: this.teamPage, pageSize: this.teamPageSize
+    });
+  }
+
+  /**
+   * Pide la página vigente. Cada consulta lleva su número: una respuesta que
+   * llega después de otra más nueva no se pinta (filtro o página distintos).
+   */
+  private fetchPage(): Observable<{ version: number; page: TeamRosterPage }> {
+    clearTimeout(this.searchTimer);
+    const version = ++this.pageVersion;
+    return this.securityApi.teamPage({
+      page: this.teamPage, pageSize: this.teamPageSize, search: this.teamSearch, filter: this.teamFilter
+    }).pipe(map(page => ({ version, page })));
+  }
+
+  /** Devuelve false cuando la página pedida quedó fuera de rango y hay que releer. */
+  private applyPage({ version, page }: { version: number; page: TeamRosterPage }): boolean {
+    if (version !== this.pageVersion) return true;
+    this.members = page.items;
+    this.teamTotal = page.total;
+    this.teamCounts = page.counts;
+    // Una baja o un filtro más estricto pueden dejar vacía la página recordada:
+    // se va a la última que sí existe en vez de mostrar «no hay personas».
+    if (!page.items.length && page.total > 0 && this.teamPage > 1) {
+      this.teamPage = Math.max(1, Math.ceil(page.total / this.teamPageSize));
+      return false;
+    }
+    this.rememberTeamView();
+    return true;
+  }
+
+  /** Relee la página con los filtros vigentes, cancelando la consulta anterior. */
+  loadPage(): void {
+    this.pageRequest?.unsubscribe();
+    this.paging = true;
+    this.loadError = '';
+    this.cdr.markForCheck();
+    this.pageRequest = this.fetchPage().pipe(
+      finalize(() => { this.paging = false; this.cdr.markForCheck(); })
+    ).subscribe({
+      next: result => { if (!this.applyPage(result)) this.loadPage(); },
+      error: error => { this.loadError = apiErrorMessage(error, 'No pudimos cargar los usuarios.'); }
+    });
   }
 
   /*
@@ -388,7 +497,7 @@ export class UsersPage implements OnInit {
   get passwordHelp(): string { return passwordPolicyLabel(this.passwordPolicy); }
 
   get transferCandidates(): TeamMember[] {
-    return teamTransferCandidates(this.members);
+    return teamTransferCandidates(this.transferPool);
   }
 
   get activeSchedules(): AccessSchedule[] {
@@ -398,21 +507,22 @@ export class UsersPage implements OnInit {
   load(): void {
     this.loading = true;
     this.loadError = '';
+    this.pageRequest?.unsubscribe();
     const request = this.canManage
       ? forkJoin({
-        members: this.securityApi.users(),
+        members: this.fetchPage(),
         roles: this.securityApi.roles(),
         schedules: this.securityApi.accessSchedules()
       })
-      : forkJoin({ members: this.securityApi.users() });
-    request.pipe(
+      : forkJoin({ members: this.fetchPage() });
+    this.pageRequest = request.pipe(
       finalize(() => {
         this.loading = false;
         this.cdr.detectChanges();
       })
     ).subscribe({
       next: (result) => {
-        this.members = result.members;
+        if (!this.applyPage(result.members)) this.loadPage();
         if ('roles' in result) this.roles = (result.roles as RolesResponse).roles;
         if ('schedules' in result) this.schedules = result.schedules as AccessSchedule[];
         const requestedRoleId = this.route.snapshot.queryParamMap.get('roleId');
@@ -426,15 +536,28 @@ export class UsersPage implements OnInit {
           this.openForm();
           this.model.roleId = requestedRoleId;
         }
-        const selectedUserId = this.route.snapshot.queryParamMap.get('member');
-        const selected = this.members.find(
-          (member) => member.userId === selectedUserId
-        );
-        if (selected) this.openMemberProfile(selected);
+        this.openLinkedMember();
       },
       error: (error) => {
         this.loadError = apiErrorMessage(error, 'No pudimos cargar los usuarios.');
       }
+    });
+  }
+
+  /**
+   * `?member=<usuario>` abre su ficha aunque no esté en la página visible: se
+   * consulta a esa persona en el servidor, dentro de esta empresa.
+   */
+  private linkedMemberHandled = false;
+  private openLinkedMember(): void {
+    const userId = this.route.snapshot.queryParamMap.get('member');
+    if (!userId || this.linkedMemberHandled) return;
+    this.linkedMemberHandled = true;
+    const listed = this.members.find(member => member.userId === userId);
+    if (listed) { this.openMemberProfile(listed); return; }
+    this.securityApi.memberByUserId(userId).subscribe({
+      next: ([member]) => { if (member) { this.openMemberProfile(member); this.cdr.detectChanges(); } },
+      error: () => {}
     });
   }
 
@@ -545,7 +668,8 @@ export class UsersPage implements OnInit {
   }
 
   onMembershipsChanged(snapshot: MembershipSnapshot): void {
-    this.members = snapshot.members;
+    const updated = new Map(snapshot.members.map(member => [member.id, member]));
+    this.members = this.members.map(member => updated.get(member.id) ?? member);
     if (snapshot.roles.length) this.roles = snapshot.roles;
     if (this.profileMember) this.profileMember = this.members.find(m => m.id === this.profileMember?.id) ?? null;
   }
@@ -592,9 +716,9 @@ export class UsersPage implements OnInit {
         this.cdr.detectChanges();
       })
     ).subscribe({
-      next: (members) => {
+      next: (page) => {
         this.draft.completed();
-        this.members = members;
+        this.applyPage(page);
         this.showForm = false;
         this.toast.success('Acceso, sucursal, funciones y roles creados correctamente.');
       },
@@ -617,7 +741,7 @@ export class UsersPage implements OnInit {
    * su propia autoridad y validación; si una falla nunca se vuelve a crear la
    * cuenta ni se oculta el estado parcial.
    */
-  private configureCreatedMember(created: TeamMember): Observable<TeamMember[]> {
+  private configureCreatedMember(created: TeamMember): Observable<{ version: number; page: TeamRosterPage }> {
     const branch = this.availableBranches.find(
       (item) => item.id === this.model.primaryBranchId
     );
@@ -637,7 +761,7 @@ export class UsersPage implements OnInit {
           effectiveUntil: null,
           reason
         })),
-      switchMap(() => this.securityApi.users())
+      switchMap(() => this.fetchPage())
     );
   }
 
@@ -1313,13 +1437,15 @@ export class UsersPage implements OnInit {
    */
   private refreshMemberState(member: TeamMember): void {
     forkJoin({
-      members: this.securityApi.users(),
+      page: this.fetchPage(),
+      canonical: this.securityApi.memberById(member.id),
       profile: this.securityApi.businessOfficerProfile(member.userId)
     }).pipe(
       finalize(() => this.cdr.detectChanges())
     ).subscribe({
-      next: ({ members, profile }) => {
-        this.members = members;
+      next: ({ page, canonical, profile }) => {
+        this.applyPage(page);
+        const members = canonical;
         this.businessOfficerProfile = profile;
         this.businessOfficerDraft = { reason: '', effectiveFrom: '', effectiveUntil: '' };
         this.businessOfficerWithdrawalReason = '';
@@ -1498,8 +1624,8 @@ export class UsersPage implements OnInit {
         confirmLabel: 'Guardar función'});
       if (!confirmed) return;
       this.editError = '';
-      await new Promise<void>(resolve => this.applyOperationalTypeChange().pipe(switchMap(() => this.securityApi.users()), finalize(resolve)).subscribe({
-        next: members => { this.members = members; this.editingMember = null; this.toast.success('Función operativa actualizada. Sus roles no cambiaron.'); },
+      await new Promise<void>(resolve => this.applyOperationalTypeChange().pipe(switchMap(() => this.fetchPage()), finalize(resolve)).subscribe({
+        next: page => { this.applyPage(page); this.editingMember = null; this.toast.success('Función operativa actualizada. Sus roles no cambiaron.'); },
         error: error => { this.editError = apiErrorMessage(error, 'No pudimos cambiar la función operativa.'); }
       }));
     } finally { this.updating = false; this.cdr.markForCheck(); }
@@ -1568,14 +1694,14 @@ export class UsersPage implements OnInit {
       switchMap(() => this.applyOperationalTypeChange()),
       // No se pinta una respuesta intermedia: la tabla vuelve a leer la vista
       // completa ya consolidada de sucursal, roles y funciones operativas.
-      switchMap(() => this.securityApi.users()),
+      switchMap(() => this.fetchPage()),
       finalize(() => {
         this.updating = false;
         this.cdr.detectChanges();
       })
     ).subscribe({
-      next: (members) => {
-        this.members = members;
+      next: (page) => {
+        this.applyPage(page);
         this.editingMember = null;
         this.toast.success('Usuario, sucursal y funciones actualizados correctamente.');
       },
@@ -1590,6 +1716,13 @@ export class UsersPage implements OnInit {
     this.targetMembershipId = '';
     this.transferError = '';
     this.showTransfer = true;
+    // Acción excepcional del propietario: solo aquí se necesitan todas las
+    // personas activas, y solo mientras el diálogo está abierto.
+    this.transferPool = [];
+    this.securityApi.users().subscribe({
+      next: members => { this.transferPool = members; this.cdr.detectChanges(); },
+      error: error => { this.transferError = apiErrorMessage(error, 'No pudimos cargar los candidatos.'); this.cdr.detectChanges(); }
+    });
   }
 
   async transferOwnership(form: NgForm): Promise<void> {
@@ -1597,7 +1730,7 @@ export class UsersPage implements OnInit {
       form.control.markAllAsTouched();
       return;
     }
-    const target = this.members.find((member) => member.id === this.targetMembershipId);
+    const target = this.transferPool.find((member) => member.id === this.targetMembershipId);
     if (!target) return;
     const confirmed = await this.confirmation.ask({
       title: 'Transferencia definitiva de propiedad',

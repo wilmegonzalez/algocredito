@@ -176,3 +176,46 @@ export function clampToRange(value: string, min: string, max: string): string {
 export function browserToday(now = new Date()): string {
   return isoDate(now.getFullYear(), now.getMonth(), now.getDate());
 }
+
+/* ---------- Rangos «Desde/Hasta»: solo presentación; no añade restricciones. ---------- */
+
+export type DateRangeRole = 'start' | 'end';
+
+const RANGE_START = new Set(['desde', 'from', 'start', 'inicio', 'begin']);
+const RANGE_END = new Set(['hasta', 'to', 'until', 'end', 'fin', 'al']);
+
+function rangeWords(text: string): string[] {
+  return normalizeSearch(text.replace(/([a-z])([A-Z])/g, '$1 $2')).split(/[^a-z]+/).filter(Boolean);
+}
+
+/** Si el campo es el inicio o el fin de un rango, por su nombre o su etiqueta. */
+export function dateRangeRole(input: HTMLInputElement): DateRangeRole | null {
+  const words = [...rangeWords(input.name || ''), ...rangeWords(controlAccessibleName(input))];
+  const start = words.some((word) => RANGE_START.has(word));
+  const end = words.some((word) => RANGE_END.has(word));
+  return start === end ? null : start ? 'start' : 'end';
+}
+
+/**
+ * El otro extremo del rango: el campo de fecha contiguo, dentro del mismo grupo
+ * cercano (fila de filtros o formulario), con el papel opuesto.
+ */
+export function dateRangePartner(input: HTMLInputElement): { role: DateRangeRole; partner: HTMLInputElement } | null {
+  const role = dateRangeRole(input);
+  if (!role) return null;
+  let scope: HTMLElement | null = input.parentElement;
+  for (let depth = 0; scope && depth < 4; depth += 1, scope = scope.parentElement) {
+    const dates = Array.from(scope.querySelectorAll<HTMLInputElement>('input[type="date"]'));
+    if (dates.length < 2) continue;
+    const candidate = dates[dates.indexOf(input) + (role === 'start' ? 1 : -1)];
+    if (candidate && dateRangeRole(candidate) === (role === 'start' ? 'end' : 'start')) return { role, partner: candidate };
+    return null;
+  }
+  return null;
+}
+
+/** DD/MM/AAAA para mostrar; el valor del control sigue siendo AAAA-MM-DD. */
+export function displayDate(value: string): string {
+  const parts = parseIso(value);
+  return parts ? `${String(parts.day).padStart(2, '0')}/${String(parts.month + 1).padStart(2, '0')}/${String(parts.year).padStart(4, '0')}` : '';
+}

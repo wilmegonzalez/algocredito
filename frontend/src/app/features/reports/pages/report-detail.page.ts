@@ -1,4 +1,3 @@
-import { percent, quantity } from '../../../shared/format/number-format';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
@@ -10,14 +9,15 @@ import {
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, debounceTime, finalize } from 'rxjs';
+import { Subject, Subscription, combineLatest, debounceTime, map } from 'rxjs';
 import {
   LucideArrowLeft as ArrowLeft,
   LucideChartNoAxesCombined as ChartNoAxesCombined,
   LucideFileSpreadsheet as FileSpreadsheet,
   LucideFileText as FileText,
   LucideSearch as Search,
-  LucideSlidersHorizontal as SlidersHorizontal
+  LucideSlidersHorizontal as SlidersHorizontal,
+  LucideX as X
 } from '@lucide/angular';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
@@ -29,7 +29,8 @@ import { BrowserFileService } from '../../../shared/services/browser-file.servic
 import { RecentItemsService } from '../../../shared/services/recent-items.service';
 import { ToastService } from '../../../core/toast.service';
 import { BrandService } from '../../../core/brand.service';
-import { formatMoney } from '../../../shared/utils/currency';
+import { SessionService } from '../../../core/session.service';
+import { ListStateService } from '../../../shared/services/list-state.service';
 import { statusLabel } from '../../../shared/utils/ui-language';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { ReportsApiService } from '../data-access/reports-api.service';
@@ -48,6 +49,19 @@ import {
   reportSlug
 } from '../domain/reports-catalog.logic';
 import { reportIconFor } from '../domain/report-icons';
+import {
+  REPORT_PAGE_SIZES,
+  type ReportFilterChip,
+  calendarDate,
+  dateRangeError,
+  dropUnavailableFilters,
+  formatReportValue,
+  isNumericType,
+  relatedRoute,
+  reportFilterChips,
+  restoreReportFilters,
+  withoutFilter
+} from '../domain/report-detail.logic';
 
 /**
  * Un reporte, en su propia pantalla.
@@ -81,30 +95,53 @@ export class ReportDetailPage implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly brand = inject(BrandService);
+  private readonly session = inject(SessionService);
+  private readonly lists = inject(ListStateService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly icons = {
     ArrowLeft, ChartNoAxesCombined, FileSpreadsheet, FileText,
-    Search, SlidersHorizontal
+    Search, SlidersHorizontal, X
   };
+  readonly pageSizes = REPORT_PAGE_SIZES;
 
   code = '';
   data: DetailedReport | null = null;
   definition: ReportDefinition | null = null;
+  /**
+   * Lo que se consultó: tabla, resumen y exportación salen siempre de aquí.
+   * El panel edita `draft`; mientras no se aplique, el archivo exportado no
+   * puede llevar filtros distintos de los que se ven en pantalla.
+   */
   filters: DetailedReportFilters = emptyDetailedReportFilters();
+  draft: DetailedReportFilters = emptyDetailedReportFilters();
+  searchText = '';
   loading = true;
   loadError = '';
   notFound = false;
   exporting = '';
   filtersOpen = false;
-  private readonly searchInput = new Subject<string>();
+  clientSearch = '';
+  clientOptions: { id: string; name: string }[] = [];
+  clientPage = 1;
+  moreClients = false;
+  clientLoading = false;
+  clientSearched = false;
+  clientError = '';
+  draftClientName = '';
+  private readonly searchInput = new Subject<{ code: string; term: string }>();
+  private request?: Subscription;
+  private clientRequest?: Subscription;
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => this.request?.unsubscribe());
     this.searchInput.pipe(
       debounceTime(350),
       takeUntilDestroyed(this.destroyRef)
-    ).subscribe(() => {
-      this.filters.page = 1;
+    ).subscribe(({ code, term }) => {
+      if (code !== this.code || term === this.filters.search) return;
+      this.filters = { ...this.filters, search: term, page: 1 };
+      this.draft = { ...this.draft, search: this.filters.search };
       this.load();
     });
     /*
@@ -112,26 +149,14 @@ export class ReportDetailPage implements OnInit {
      * así `/reportes/inventado` enseña «no existe» sin llegar a pedirle al
      * servidor un código que no reconoce.
      */
-    this.reportsApi.catalog().subscribe({
-      next: (catalog) => {
-        const slug = this.route.snapshot.paramMap.get('code') ?? '';
-        const found = reportFromSlug(catalog.reports, slug);
-        if (!found) {
-          this.notFound = true;
-          this.loading = false;
-          this.cdr.detectChanges();
-          return;
-        }
-        this.definition = found;
-        this.code = found.code;
-        this.recents.visit({
-          kind: 'REPORT',
-          id: found.code,
-          label: found.title,
-          route: `/reportes/${reportSlug(found.code)}`
-        }, this.recentLease);
-        this.load();
-      },
+    // La misma pantalla sirve a todos los reportes: al ir de uno a otro
+    // (favoritos, recientes) Angular reutiliza el componente, así que el
+    // código se lee de cada cambio de dirección, no solo al iniciar.
+    combineLatest([
+      this.reportsApi.catalog(),
+      this.route.paramMap.pipe(map((params) => params.get('code') ?? ''))
+    ]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ([catalog, slug]) => this.open(reportFromSlug(catalog.reports, slug)),
       error: (error: unknown) => {
         this.loadError = apiErrorMessage(
           error, 'No pudimos cargar el reporte.'
@@ -142,81 +167,231 @@ export class ReportDetailPage implements OnInit {
     });
   }
 
+  private open(found: ReportDefinition | null): void {
+    this.request?.unsubscribe();
+    this.updateClientSearch('');
+    this.draftClientName = '';
+    this.data = null;
+    this.loadError = '';
+    this.filtersOpen = false;
+    if (!found) {
+      this.notFound = true;
+      this.definition = null;
+      this.code = '';
+      this.loading = false;
+      this.cdr.detectChanges();
+      return;
+    }
+    this.notFound = false;
+    this.definition = found;
+    this.code = found.code;
+    // Al volver de una ficha, el reporte aparece como se dejó (solo en
+    // memoria de esta sesión; nunca en la URL ni en el navegador).
+    const saved = this.lists.restore<DetailedReportFilters>(this.stateKey);
+    this.filters = restoreReportFilters(saved);
+    if (saved?.sortBy && found.columns.some(column => column.sortable && column.key === saved.sortBy)) {
+      this.filters.sortBy = saved.sortBy;
+      this.filters.sortDirection = saved.sortDirection === 'desc' ? 'desc' : 'asc';
+    }
+    this.draft = { ...this.filters };
+    this.searchText = this.filters.search;
+    this.recents.visit({
+      kind: 'REPORT',
+      id: found.code,
+      label: found.title,
+      route: `/reportes/${reportSlug(found.code)}`
+    }, this.recentLease);
+    this.load();
+  }
+
+  /**
+   * Consulta con los filtros aplicados. Una consulta nueva cancela la
+   * anterior: si la respuesta vieja llegara después, pintaría filas de otro
+   * filtro bajo los filtros nuevos.
+   */
   load(): void {
     if (!this.code) return;
+    this.request?.unsubscribe();
     this.loading = true;
     this.loadError = '';
-    this.reportsApi.detailedReport(this.code, this.filters).pipe(
-      finalize(() => {
-        this.loading = false;
-        this.cdr.detectChanges();
-      })
-    ).subscribe({
+    const filters = { ...this.filters };
+    this.request = this.reportsApi.detailedReport(this.code, filters).subscribe({
       next: (data) => {
         this.data = data;
         // El servidor manda sobre lo que el reporte admite y sobre si esta
         // persona puede exportarlo: se toma su versión, no la del catálogo.
         this.definition = data.report;
-        if (this.filters.page > data.pagination.totalPages) {
-          this.filters.page = data.pagination.totalPages;
+        const scoped = dropUnavailableFilters(this.filters, data.options);
+        if (scoped.changed) {
+          this.filters = { ...scoped.filters, page: 1 };
+          this.draft = { ...this.filters };
           this.load();
+          return;
         }
+        if (this.filters.page > data.pagination.totalPages) {
+          this.filters = { ...this.filters, page: data.pagination.totalPages };
+          this.load();
+          return;
+        }
+        this.lists.remember(this.stateKey, this.filters);
+        this.loading = false;
+        this.cdr.detectChanges();
       },
       error: (error: unknown) => {
         this.loadError = apiErrorMessage(
           error, 'No pudimos cargar el reporte.'
         );
+        this.loading = false;
+        this.cdr.detectChanges();
       }
     });
   }
 
+  get draftDateError(): string {
+    return dateRangeError(this.draft.from, this.draft.to);
+  }
+
   applyFilters(): void {
-    this.filters.page = 1;
+    if (this.draftDateError) return;
+    this.filters = { ...this.draft, search: this.filters.search, page: 1 };
     this.load();
   }
 
+  get canFindClients(): boolean {
+    return this.session.hasPermission('clients.view') && [
+      'LOANS', 'PORTFOLIO', 'OVERDUE_LOANS', 'ENDING_SOON', 'COMPLETED_LOANS',
+      'INSTALLMENTS', 'COLLECTION_PROJECTION'
+    ].includes(this.code);
+  }
+
+  get selectedClientName(): string {
+    return this.data?.options.clients?.find(client => client.id === this.draft.clientId)?.name ?? '';
+  }
+
+  updateClientSearch(value: string): void {
+    this.clientRequest?.unsubscribe();
+    this.clientSearch = value;
+    this.clientOptions = [];
+    this.clientPage = 1;
+    this.moreClients = false;
+    this.clientLoading = false;
+    this.clientSearched = false;
+    this.clientError = '';
+  }
+
+  findClients(page = 1): void {
+    const search = this.clientSearch.trim();
+    if (!this.canFindClients || search.length < 2 || page < 1) return;
+    this.clientRequest?.unsubscribe();
+    this.clientLoading = true;
+    this.clientSearched = false;
+    this.clientError = '';
+    this.clientOptions = [];
+    this.clientRequest = this.reportsApi.clientOptions(search, page)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: result => {
+          this.clientOptions = result.items;
+          this.clientPage = result.page;
+          this.moreClients = result.hasMore;
+          this.clientLoading = false;
+          this.clientSearched = true;
+          this.cdr.markForCheck();
+        },
+        error: error => {
+          this.clientLoading = false;
+          this.clientError = apiErrorMessage(error, 'No pudimos buscar clientes.');
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  chooseClient(id: string): void {
+    this.draft.clientId = id;
+    this.draftClientName = this.clientOptions.find(client => client.id === id)?.name ?? '';
+  }
+
+  sortBy(column: ReportColumn): void {
+    if (!column.sortable || this.loading) return;
+    const sortDirection = this.filters.sortBy === column.key && this.filters.sortDirection === 'asc' ? 'desc' : 'asc';
+    this.filters = { ...this.filters, sortBy: column.key, sortDirection, page: 1 };
+    this.draft = { ...this.draft, sortBy: column.key, sortDirection };
+    this.load();
+  }
+
+  columnSort(column: ReportColumn): 'ascending' | 'descending' | null {
+    if (this.loading || this.loadError || this.filters.sortBy !== column.key) return null;
+    return this.filters.sortDirection === 'desc' ? 'descending' : 'ascending';
+  }
+
   updateSearch(term: string): void {
-    this.filters.search = term;
-    this.searchInput.next(term);
+    this.searchText = term;
+    this.searchInput.next({ code: this.code, term: term.trim() });
   }
 
   clearFilters(): void {
     const { pageSize } = this.filters;
     this.filters = { ...emptyDetailedReportFilters(), pageSize };
+    this.draft = { ...this.filters };
+    this.updateSearch('');
+    this.draftClientName = '';
+    this.updateClientSearch('');
+    this.load();
+  }
+
+  removeFilter(field: ReportFilterChip['field']): void {
+    this.filters = withoutFilter(this.filters, field);
+    this.draft = { ...this.filters };
+    if (field === 'search') this.updateSearch('');
+    if (field === 'client') this.draftClientName = '';
+    this.load();
+  }
+
+  changePageSize(size: number): void {
+    if (!this.pageSizes.includes(size as never) || size === this.filters.pageSize) return;
+    this.filters = { ...this.filters, pageSize: size, page: 1 };
+    this.draft = { ...this.draft, pageSize: size };
     this.load();
   }
 
   goToPage(page: number): void {
     if (page < 1 || page === this.filters.page) return;
-    this.filters.page = page;
+    this.filters = { ...this.filters, page };
     this.load();
   }
 
+  get canExportCurrentResult(): boolean {
+    return Boolean(this.definition?.canExport && !this.exporting && !this.loading && !this.loadError && this.rows.length);
+  }
+
   export(format: 'pdf' | 'xlsx'): void {
-    if (!this.definition?.canExport || this.exporting) return;
+    if (!this.canExportCurrentResult) return;
     this.exporting = format;
-    this.reportsApi.exportDetailedReport(this.code, format, this.filters).pipe(
-      finalize(() => {
-        this.exporting = '';
-        this.cdr.detectChanges();
-      })
-    ).subscribe({
+    // Los mismos filtros que la tabla en pantalla, sin la página.
+    this.reportsApi.exportDetailedReport(this.code, format, { ...this.filters }).subscribe({
       next: (blob) => {
         const stamp = new Date().toISOString().slice(0, 10);
         this.browserFiles.download(
           blob,
           `${this.brand.fileSlug()}-${reportSlug(this.code)}-${stamp}.${format}`
         );
+        this.exporting = '';
+        this.cdr.detectChanges();
       },
       error: (error: unknown) => {
         this.toast.error(
           apiErrorMessage(error, 'No pudimos exportar el reporte.')
         );
+        this.exporting = '';
+        this.cdr.detectChanges();
       }
     });
   }
 
   // --- Presentación -------------------------------------------------------
+
+  private get stateKey(): string {
+    return `report.${this.code}`;
+  }
 
   get columns(): ReportColumn[] {
     return this.definition?.columns ?? [];
@@ -232,6 +407,32 @@ export class ReportDetailPage implements OnInit {
 
   get currency(): string {
     return this.data?.organization.currency ?? 'DOP';
+  }
+
+  get chips(): ReportFilterChip[] {
+    return this.definition
+      ? reportFilterChips(this.definition, this.filters, this.data?.options ?? null)
+      : [];
+  }
+
+  get periodLabel(): string {
+    return this.data ? `${calendarDate(this.data.period.from)} – ${calendarDate(this.data.period.to)}` : '';
+  }
+
+  /** Estados que el servidor ofrece; sin ellos el selector no filtraría nada. */
+  get statusOptions(): string[] {
+    return this.data?.options?.statuses ?? this.definition?.statusFilter?.values ?? [];
+  }
+
+  get statusFilterLabel(): string {
+    return this.definition?.statusFilter?.label ?? 'Estado';
+  }
+
+  /** Texto para lectores de pantalla tras cada consulta. */
+  get resultAnnouncement(): string {
+    if (this.loading || !this.data) return '';
+    const total = this.data.pagination.total;
+    return total === 1 ? '1 fila encontrada' : `${total.toLocaleString('es-DO')} filas encontradas`;
   }
 
   shows(field: string): boolean {
@@ -261,16 +462,14 @@ export class ReportDetailPage implements OnInit {
    * vistazo, que es para lo que sirve una tabla.
    */
   cell(row: Record<string, unknown>, column: ReportColumn): string {
-    const value = row[column.key];
-    if (value === null || value === undefined || value === '') return '—';
-    if (column.type === 'money') {
-      return formatMoney(Number(value), this.rowCurrency(row));
-    }
-    if (column.type === 'percent') return percent(Number(value));
-    // `number` es una cuenta —clientes, cuotas, gestiones—, no un importe:
-    // se agrupan los miles pero no se le ponen centavos.
-    if (column.type === 'number') return quantity(Number(value), 2);
-    return String(value);
+    return formatReportValue(row[column.key], column.type, this.rowCurrency(row));
+  }
+
+  link(row: Record<string, unknown>, column: ReportColumn): string[] | null {
+    return relatedRoute(row, column.key, {
+      loans: this.session.hasPermission('loans.view'),
+      clients: this.session.hasPermission('clients.view')
+    });
   }
 
   /** Una fila puede traer su propia moneda; si no, la de la empresa. */
@@ -280,13 +479,7 @@ export class ReportDetailPage implements OnInit {
   }
 
   summaryValue(item: ReportSummaryValue): string {
-    if (item.value === null || item.value === undefined) return '—';
-    if (item.type === 'money') {
-      return formatMoney(Number(item.value), item.currency ?? this.currency);
-    }
-    if (item.type === 'percent') return percent(Number(item.value));
-    if (item.type === 'number') return quantity(Number(item.value), 2);
-    return String(item.value);
+    return formatReportValue(item.value, item.type, item.currency ?? this.currency);
   }
 
   isStatus(column: ReportColumn): boolean {
@@ -301,9 +494,8 @@ export class ReportDetailPage implements OnInit {
     return statusLabel(status);
   }
 
-  /** `money` y `number` a la derecha: así las cifras se comparan en columna. */
+  /** Cifras a la derecha: así se comparan en columna. */
   alignRight(column: ReportColumn): boolean {
-    return column.type === 'money' || column.type === 'number'
-      || column.type === 'percent';
+    return isNumericType(column.type);
   }
 }

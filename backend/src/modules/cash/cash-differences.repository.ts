@@ -116,10 +116,13 @@ export async function differences(
     differenceType?: string;
     from?: string;
     to?: string;
+    /** Sin página se conserva la lista completa de siempre. */
+    limit?: number;
+    offset?: number;
   }
 ) {
   const result = await client.query(
-    `SELECT ${DIFFERENCE_COLUMNS}
+    `SELECT ${DIFFERENCE_COLUMNS}, count(*) OVER()::int AS "totalCount"
      ${DIFFERENCE_JOINS}
      WHERE difference.tenant_id = $1
        AND ($2::uuid IS NULL OR difference.branch_id = $2)
@@ -129,11 +132,12 @@ export async function differences(
        AND ($6::varchar IS NULL OR difference.difference_type = $6)
        AND ($7::date IS NULL OR difference.operational_date >= $7::date)
        AND ($8::date IS NULL OR difference.operational_date <= $8::date)
-     ORDER BY difference.operational_date DESC, difference.created_at DESC`,
+     ORDER BY difference.operational_date DESC, difference.created_at DESC, difference.id
+     LIMIT $9 OFFSET $10`,
     [
       input.tenantId, input.branchId, input.status ?? null, input.origin ?? null,
       input.responsibleUserId ?? null, input.differenceType ?? null,
-      input.from ?? null, input.to ?? null
+      input.from ?? null, input.to ?? null, input.limit ?? null, input.offset ?? 0
     ]
   );
   return result.rows;

@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import {
   LucideCheck as Check, LucideCheckCheck as CheckCheck, LucideInbox as Inbox
 } from '@lucide/angular';
@@ -196,6 +196,7 @@ export class WorkInboxPage implements OnInit {
   /** Por defecto, la cartera propia: es la pregunta más frecuente. */
   mine = true;
   completingId = '';
+  private request?: Subscription;
 
   get empty(): { title: string; body: string } {
     return emptyCopy(this.filter, this.mine);
@@ -227,9 +228,12 @@ export class WorkInboxPage implements OnInit {
   }
 
   load(): void {
+    // Cambiar de filtro o de alcance cancela la consulta anterior: una
+    // respuesta tardía no puede pintar otra lista ni mover el contador.
+    this.request?.unsubscribe();
     this.loading = true;
     this.error = '';
-    this.operationsApi.tasks({ filter: this.filter, mine: this.mine }).pipe(
+    this.request = this.operationsApi.tasks({ filter: this.filter, mine: this.mine }).pipe(
       finalize(() => {
         this.loading = false;
         this.cdr.detectChanges();
@@ -258,10 +262,18 @@ export class WorkInboxPage implements OnInit {
     ).subscribe({
       next: () => {
         this.toast.success('Tarea completada.');
+        this.badge.refreshNow();
         this.load();
       },
       error: (error: unknown) => {
         this.toast.error(apiErrorMessage(error, 'No pudimos completar la tarea.'));
+        // Otra persona u otra pestaña pudo cerrarla o retirarla: la lista
+        // vuelve a lo que dice el servidor para no ofrecer de nuevo la acción.
+        const status = (error as { status?: number } | null)?.status;
+        if (status === 404 || status === 409) {
+          this.badge.refreshNow();
+          this.load();
+        }
       }
     });
   }

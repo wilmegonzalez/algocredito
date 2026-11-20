@@ -1,3 +1,4 @@
+import { MemberPickerComponent } from '../../security/components/member-picker.component';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -16,7 +17,6 @@ import {
 } from '../domain/cash-page.logic';
 import type { CashLimitPolicyForm } from '../domain/cash-page.types';
 import type { BranchContextResponse } from '../../organization/models/organization.models';
-import type { TeamMember } from '../../security/models/security.models';
 import type { CashVault } from '../models/cash.models';
 
 /**
@@ -26,7 +26,7 @@ import type { CashVault } from '../models/cash.models';
 @Component({
   selector: 'app-cash-limit-policy-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent],
+  imports: [MemberPickerComponent, CommonModule, FormsModule, IconComponent],
   templateUrl: './cash-limit-policy-dialog.component.html',
   styleUrls: ['./cash-form-dialogs.scss']
 })
@@ -34,7 +34,6 @@ export class CashLimitPolicyDialogComponent {
   @Input({ required: true }) draft!: CashLimitPolicyForm;
   @Input({ required: true }) branchContext: BranchContextResponse | null = null;
   @Input({ required: true }) vaults: readonly CashVault[] = [];
-  @Input({ required: true }) teamMembers: readonly TeamMember[] = [];
   @Input({ required: true }) saving = false;
   @Input() error = '';
 

@@ -236,3 +236,40 @@ restringe el recorrido para diagnóstico y no se usa para certificar la matriz c
 
 **GO técnico local de los cambios compartidos probados.** **NO-GO para declarar cerrada la auditoría integral en
 todos los sistemas operativos/estados**: permanecen los pendientes de cobertura listados.
+
+## Calendario compartido: clic en el campo, escritura y rangos — 2026-11-19
+
+El calendario propio (`shared/ui/popup`, desde 2026-11-05) cubría los 96 campos `type="date"`, pero
+solo se abría con el icono (40 px) o F4/Espacio/Alt+↓: un clic en el texto no mostraba nada.
+
+- Un clic o toque en cualquier parte del campo abre el calendario. Con el ratón el foco se queda
+  en el campo para seguir escribiendo DD/MM/AAAA; lo escrito mueve el calendario. Alt+↓ entra en
+  los días; Escape cierra solo el calendario (no el modal); Tab o enfocar otra cosa lo cierra.
+- Botones de año anterior/siguiente además de mes y del año editable; «Hoy» y «Limpiar» siguen.
+- Fecha elegida en DD/MM/AAAA bajo la cuadrícula. El valor del control sigue siendo AAAA-MM-DD,
+  calculado con cadenas y `Date.UTC`: ni el calendario ni el cambio de año desplazan el día.
+- Rangos Desde/Hasta reconocidos por nombre o etiqueta (desde/from/start ↔ hasta/to/until/end) en
+  el mismo grupo: se resaltan los días intermedios y el otro extremo, y un «Hasta» vacío abre en el
+  mes del «Desde». Solo presentación: `min`, `max`, `required` y validaciones no cambian.
+- Campo con ancho mínimo de 9 rem para mostrar la fecha completa con el icono.
+- En reposo el campo muestra cursor de mano y realza el borde al pasar el ratón (se lee como
+  pulsable); con el foco vuelve el cursor de texto para escribir. Deshabilitado: no permitido.
+- «Hoy» (y cualquier día) dentro de un diálogo modal no hacía nada en Safari: Safari no enfoca el
+  botón pulsado y pasa el foco al diálogo, que contiene el panel; el calendario lo tomaba como
+  salida y se cerraba antes del clic. Ahora ignora el foco que va a un contenedor del panel; un
+  clic fuera lo sigue cerrando. Unitaria RED sin la corrección y 22/22 con ella; E2E del diálogo
+  «Cambiar función operativa» Chromium, WebKit y Firefox 3/3
+  (`playwright.date-dialog.config.ts`); calendario WebKit 3/3.
+
+Excluidos: `datetime-local` y `time` (sin calendario de fecha simple), campos deshabilitados o de
+solo lectura, el vencimiento de tarjeta `MM/AA` (texto con máscara) y lo marcado con
+`data-native-picker`. El orden del texto dentro del campo nativo lo decide el navegador según su
+idioma (en es-DO, DD/MM/AAAA); el calendario y su leyenda siempre usan DD/MM/AAAA.
+
+Pruebas: unitarias del calendario 21/21 (RED: 4 de las 5 nuevas fallan con el código anterior);
+frontend 1962/1962 y `npm run verify`. E2E `playwright.date-picker.config.ts` (es-DO,
+America/Santo_Domingo) en Auditoría a 1440, 768 y 375 px, Chromium 3/3 y WebKit 3/3: clic en el
+texto, escritura manual, fecha inexistente, año siguiente/anterior, cruce dic→ene, rango Hasta y
+valores enviados a la API sin desplazamiento. Recorrido de 42 pantallas × 3 anchos
+(`playwright.native-controls.config.ts`, ahora abre con clic en el texto): Chromium y WebKit 4/4,
+114 selectores y 18 calendarios, sin desbordes.

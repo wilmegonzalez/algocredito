@@ -781,7 +781,11 @@ describe('Cuentas de Clientes', () => {
       f.componentInstance.profileForm!.riskRating='HIGH';f.componentInstance.profileForm!.dueDiligenceLevel='STANDARD';expect(f.componentInstance.profileRequiresEnhanced).toBeTrue();f.componentInstance.saveProfile();expect(api.prepareCompliance).not.toHaveBeenCalled();
     });
     it('explica la ausencia de un revisor sin ofrecer aprobación propia',()=>{
-      permissions=['clients.compliance.view','clients.compliance.review'];api.compliance.and.returnValue(of(profile({reviewers:[],reviewBlockReason:'PREPARER'})));const f=mount();
+      permissions=['clients.compliance.view','clients.compliance.review'];api.compliance.and.returnValue(of(profile({
+        reviewers:[], reviewBlockReason:'PREPARER',
+        selfReviewPolicy:{policyVersion:1,status:'NO_APPROVED_PROCEDURE',available:false}
+      })));const f=mount();
+      expect(f.nativeElement.textContent).toContain('La autorrevisión no está habilitada para este procedimiento.');
       expect(f.nativeElement.textContent).toContain('No hay otra persona habilitada');expect(f.nativeElement.querySelector('[data-testid="compliance-approve"]')).toBeNull();expect(f.nativeElement.querySelector('a[href="/clientes/cumplimiento"]')).not.toBeNull();
       // Un usuario operativo no recibe instrucciones ni acceso para administrar usuarios.
       expect(f.nativeElement.querySelector('a[href="/usuarios"]')).toBeNull();expect(f.nativeElement.textContent).not.toContain('permiso de revisión');

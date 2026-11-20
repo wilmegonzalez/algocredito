@@ -55,9 +55,15 @@ export class ReportsApiService extends ApiClient {
   detailedReport(code: string, filters: Partial<DetailedReportFilters>) {
       return this.http.get<DetailedReport>(
         `${this.base}/reports/${code}`,
-        { params: this.optionalParams({ ...filters }) }
+        { params: this.optionalParams({ ...filters, clientOptions: 'selected' }) }
       );
     }
+
+  clientOptions(search: string, page: number) {
+    return this.http.get<{ items: { id: string; name: string }[]; page: number; hasMore: boolean }>(
+      `${this.base}/reports/client-options`, { params: { search, page } }
+    );
+  }
 
   /**
    * Exportación del reporte, resuelta en el servidor.

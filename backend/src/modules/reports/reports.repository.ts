@@ -3,7 +3,7 @@ import type { PoolClient } from 'pg';
 import { repository } from '../../core/database/repository.js';
 import type { ReportFilters } from './reports.schemas.js';
 import type { DetailedReportFilters } from './reports.schemas.js';
-import type { ReportCode } from './report-catalog.js';
+import { reportSortExpressions, type ReportCode } from './report-catalog.js';
 import {
   DISBURSED_LOAN_STATUSES, LIVE_LOAN_STATUSES_SQL, statusListSql
 } from '../../shared/loan-status.js';
@@ -76,11 +76,7 @@ export async function operationalContext(
  * (lo decide el servicio). Parámetros: $1 empresa, $2 lee archivados, $3 solo
  * cartera asignada, $4 usuario.
  */
-const CLIENT_OPTIONS_SQL = `COALESCE((
-    SELECT jsonb_agg(jsonb_build_object(
-      'id', option_client.id,
-      'name', btrim(option_client.first_name || ' ' || option_client.last_name)
-    ) ORDER BY option_client.first_name, option_client.last_name)
+const CLIENT_OPTION_SCOPE_SQL = `
     FROM clients option_client
     WHERE option_client.tenant_id = $1
       AND ($2::boolean OR (option_client.is_archived = false AND option_client.is_anonymized = false))
@@ -88,8 +84,16 @@ const CLIENT_OPTIONS_SQL = `COALESCE((
         SELECT 1 FROM loans option_loan
          WHERE option_loan.tenant_id = option_client.tenant_id
            AND option_loan.client_id = option_client.id
-           AND option_loan.assigned_to = $4::uuid))
+           AND option_loan.assigned_to = $4::uuid))`;
+const clientOptionsSql = (selectedOnly = false) => `COALESCE((
+    SELECT jsonb_agg(jsonb_build_object(
+      'id', option_client.id,
+      'name', btrim(option_client.first_name || ' ' || option_client.last_name)
+    ) ORDER BY option_client.first_name, option_client.last_name, option_client.id)
+    ${CLIENT_OPTION_SCOPE_SQL}
+    ${selectedOnly ? 'AND option_client.id = $5::uuid' : ''}
   ), '[]'::jsonb)`;
+const CLIENT_OPTIONS_SQL = clientOptionsSql();
 
 export type ClientOptionScope = {
   readArchivedClients: boolean;
@@ -99,6 +103,21 @@ export type ClientOptionScope = {
 
 function clientOptionParameters(scope: ClientOptionScope): unknown[] {
   return [scope.readArchivedClients, scope.assignedOnly, scope.userId];
+}
+
+export async function lookupReportClients(
+  client: PoolClient, tenantId: string, scope: ClientOptionScope, search: string, page: number
+) {
+  const limit = 25;
+  const result = await client.query<{ id: string; name: string }>(
+    `SELECT option_client.id, btrim(option_client.first_name || ' ' || option_client.last_name) AS name
+     ${CLIENT_OPTION_SCOPE_SQL}
+       AND strpos(lower(btrim(option_client.first_name || ' ' || option_client.last_name)), lower($5)) > 0
+     ORDER BY option_client.first_name, option_client.last_name, option_client.id
+     LIMIT $6 OFFSET $7`,
+    [tenantId, ...clientOptionParameters(scope), search, limit + 1, (page - 1) * limit]
+  );
+  return { items: result.rows.slice(0, limit), page, hasMore: result.rows.length > limit };
 }
 
 export async function reportData(
@@ -487,7 +506,7 @@ function detailedParameters(
   tenantId: string,
   filters: DetailedReportFilters,
   page: number,
-  pageSize: number
+  pageSize: number | null
 ): unknown[] {
   return [
     tenantId,
@@ -503,7 +522,7 @@ function detailedParameters(
     filters.operationalDate,
     filters.search ? `%${filters.search}%` : '',
     pageSize,
-    (page - 1) * pageSize,
+    (page - 1) * (pageSize ?? 0),
     filters.readArchivedClients ?? false
   ];
 }
@@ -714,7 +733,7 @@ async function runDetailedQuery(
 const loanReportBalance = `CASE WHEN loan.status IN (${statusListSql(DISBURSED_LOAN_STATUSES)})
   THEN GREATEST(loan.total_payable-COALESCE(paid.amount,0),0) ELSE 0 END`;
 
-function loanDetailQuery(code: ReportCode): string {
+function loanDetailQuery(code: ReportCode, sortPrefix: string): string {
   const extra = code === 'PORTFOLIO'
     ? `AND loan.status::text IN ('DISBURSED','ACTIVE','DEFAULTED')`
     : code === 'OVERDUE_LOANS'
@@ -772,12 +791,12 @@ function loanDetailQuery(code: ReportCode): string {
     WHERE ${detailedLoanScope('loan')} ${extra}
       AND ($12::text = '' OR loan.loan_number ILIKE $12
         OR btrim(client.first_name || ' ' || client.last_name) ILIKE $12)
-    ORDER BY COALESCE(schedule.next_due_date, schedule.end_date) NULLS LAST,
-      loan.loan_number
+    ORDER BY ${sortPrefix}COALESCE(schedule.next_due_date, schedule.end_date) NULLS LAST,
+      loan.loan_number, loan.id
     LIMIT $13 OFFSET $14`;
 }
 
-function installmentDetailQuery(projection = false): string {
+function installmentDetailQuery(projection: boolean, sortPrefix: string): string {
   return `SELECT installment.id AS "installmentId",
       installment.due_date::text AS "dueDate",
       installment.installment_number AS "installmentNumber",
@@ -802,7 +821,7 @@ function installmentDetailQuery(projection = false): string {
       AND installment.due_date BETWEEN $2::date AND $3::date
       AND ($12::text = '' OR loan.loan_number ILIKE $12
         OR btrim(client.first_name || ' ' || client.last_name) ILIKE $12)
-    ORDER BY installment.due_date, loan.loan_number, installment.installment_number
+    ORDER BY ${sortPrefix}installment.due_date, loan.loan_number, installment.installment_number, installment.id
     LIMIT $13 OFFSET $14`;
 }
 
@@ -1602,15 +1621,19 @@ export async function detailedReportData(
   filters: DetailedReportFilters,
   code: ReportCode,
   page: number,
-  pageSize: number
+  pageSize: number | null
 ): Promise<DetailedReportData> {
   const params = detailedParameters(tenantId, filters, page, pageSize);
+  const expressions = reportSortExpressions(code);
+  const sortPrefix = filters.sortBy && Object.hasOwn(expressions, filters.sortBy)
+    ? `${expressions[filters.sortBy]} ${filters.sortDirection === 'desc' ? 'DESC' : 'ASC'} NULLS LAST, `
+    : '';
   const payrollQuery = PAYROLL_REPORT_QUERIES[code];
   if (payrollQuery) {
     return runDetailedQuery(client, payrollQuery(), params);
   }
   const query = code === 'INSTALLMENTS' || code === 'COLLECTION_PROJECTION'
-    ? installmentDetailQuery(code === 'COLLECTION_PROJECTION')
+    ? installmentDetailQuery(code === 'COLLECTION_PROJECTION', sortPrefix)
     : code === 'AGING_BALANCE'
       ? agingDetailQuery()
       : code === 'COLLECTIONS_PERIOD' || code === 'PAYMENTS_RECEIVED'
@@ -1641,7 +1664,7 @@ export async function detailedReportData(
                             ? cashMovementsDetailQuery()
                       : code === 'OPERATIONAL_SUMMARY'
                         ? operationalSummaryQuery()
-                        : loanDetailQuery(code);
+                        : loanDetailQuery(code, sortPrefix);
   return runDetailedQuery(client, query, params);
 }
 
@@ -1652,6 +1675,7 @@ export async function detailedReportOptions(
     products?: boolean;
     users?: boolean;
     clients?: boolean;
+    clientId?: string;
     branches?: boolean;
   } = {},
   clientScope: ClientOptionScope = { readArchivedClients: false, assignedOnly: false, userId: null }
@@ -1665,7 +1689,12 @@ export async function detailedReportOptions(
     : `COALESCE((SELECT jsonb_agg(jsonb_build_object('id',user_account.id,'name',user_account.name) ORDER BY user_account.name)
         FROM memberships membership JOIN users user_account ON user_account.id=membership.user_id
         WHERE membership.tenant_id=$1 AND membership.is_active=true),'[]'::jsonb)`;
-  const clients = include.clients === false ? `'[]'::jsonb` : CLIENT_OPTIONS_SQL;
+  const includeClients = include.clients !== false && include.clientId !== '';
+  if (include.products === false && include.users === false && !includeClients && include.branches === false) {
+    return { products: [], users: [], clients: [], branches: [] };
+  }
+  const selectedOnly = include.clientId !== undefined;
+  const clients = includeClients ? clientOptionsSql(selectedOnly) : `'[]'::jsonb`;
   const branches = include.branches === false
     ? `'[]'::jsonb`
     : `COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'name',name) ORDER BY is_main DESC,name)
@@ -1677,7 +1706,9 @@ export async function detailedReportOptions(
       'clients',${clients},
       'branches',${branches}
     ) AS value`,
-    include.clients === false ? [tenantId] : [tenantId, ...clientOptionParameters(clientScope)]
+    includeClients
+      ? [tenantId, ...clientOptionParameters(clientScope), ...(selectedOnly ? [include.clientId] : [])]
+      : [tenantId]
   );
   return result.rows[0]?.value ?? { products: [], users: [], clients: [], branches: [] };
 }

@@ -181,4 +181,46 @@ describe('OnboardingPage', () => {
     expect(page.stepStatus('COMPANY')).toContain('institución operadora');
   });
 
+  it('desde el resumen no ofrece finalizar si quedan pasos sin revisar y lleva a cada uno', () => {
+    const state = initial();
+    state.progress = { ...state.progress!, step: 'SUMMARY', revision: 3, reviewed: ['WELCOME', 'COMPANY'] };
+    api.status.and.returnValue(of(state));
+    const f = mount();
+    const finish = Array.from(f.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(b => b.textContent?.includes('Finalizar guía'))!;
+    expect(finish.disabled).toBeTrue();
+    const pending = f.nativeElement.querySelector('.pending-steps') as HTMLElement;
+    expect(pending.textContent).toContain('Sucursales');
+    expect(pending.textContent).toContain('Tu equipo');
+    expect(pending.textContent).toContain('Preferencias iniciales');
+    api.update.and.returnValue(of(state));
+    (Array.from(pending.querySelectorAll('button')) as HTMLButtonElement[]).find(b => b.textContent?.includes('Sucursales'))!.click();
+    expect(api.update).toHaveBeenCalledWith({ action: 'GO', step: 'BRANCHES', revision: 3 });
+    // Con los obligatorios revisados y los opcionales omitidos sí se puede finalizar.
+    const done = initial(); done.progress = { ...state.progress!, reviewed: ['WELCOME', 'COMPANY', 'BRANCHES'], skipped: ['TEAM', 'SETTINGS'] };
+    api.status.and.returnValue(of(done));
+    f.componentInstance.load(); f.detectChanges();
+    expect(finish.disabled).toBeFalse();
+    expect(f.nativeElement.querySelector('.pending-steps')).toBeNull();
+  });
+  it('volver a la pestaña actualiza sin vaciar la guía', () => {
+    const f = mount();
+    const late = new Subject<OnboardingStatus>();
+    api.status.and.returnValue(late);
+    f.componentInstance.refreshOnReturn(); f.detectChanges();
+    expect(f.nativeElement.querySelector('.step-card')).not.toBeNull();
+    expect(f.nativeElement.textContent).not.toContain('Consultando la configuración guardada');
+    expect(f.nativeElement.querySelector('.step-card').getAttribute('aria-busy')).toBe('true');
+    late.next(initial()); late.complete(); f.detectChanges();
+    expect(f.nativeElement.querySelector('.step-card').getAttribute('aria-busy')).toBe('false');
+  });
+  it('si otra ventana avanzó la guía, trae lo guardado en lugar de pedir otra consulta manual', () => {
+    const f = mount();
+    const saved = initial(); saved.progress = { ...saved.progress!, step: 'BRANCHES', revision: 2, reviewed: ['WELCOME', 'COMPANY'] };
+    api.update.and.returnValue(throwError(() => ({ status: 409, error: { code: 'ONBOARDING_CONFLICT', message: 'x' } })));
+    api.status.and.returnValue(of(saved));
+    f.componentInstance.act('NEXT', 'WELCOME'); f.detectChanges();
+    expect(api.status).toHaveBeenCalledTimes(2);
+    expect(f.componentInstance.step).toBe('BRANCHES');
+    expect(f.nativeElement.textContent).toContain('se actualizó en otra ventana');
+  });
 });

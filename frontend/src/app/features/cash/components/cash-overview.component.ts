@@ -2,7 +2,8 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { AppDatePipe } from '../../../shared/format/format.pipes';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { PaginationBarComponent } from '../../../shared/ui/pagination-bar.component';
 import { FormsModule } from '@angular/forms';
 import {
   LucideBadgeDollarSign as BadgeDollarSign,
@@ -26,6 +27,7 @@ import type {
   CashFundDelivery,
   CashRegister,
   CashSession,
+  CashHistoryFilters,
   CashSessionDetail,
   CashSessionStatus
 } from '../models/cash.models';
@@ -39,11 +41,11 @@ import {
 @Component({
   selector: 'app-cash-overview',
   standalone: true,
-  imports: [EmptyStateComponent, AppDatePipe, StatusBadgeComponent, RowActionsMenuComponent, CommonModule, FormsModule, IconComponent],
+  imports: [EmptyStateComponent, AppDatePipe, StatusBadgeComponent, RowActionsMenuComponent, PaginationBarComponent, CommonModule, FormsModule, IconComponent],
   templateUrl: './cash-overview.component.html',
   styleUrl: './cash-overview.component.scss'
 })
-export class CashOverviewComponent {
+export class CashOverviewComponent implements OnChanges {
   @Input({ required: true }) view: 'operation' | 'sessions' | 'administration' = 'operation';
   @Input({ required: true }) isOwner = false;
   @Input({ required: true }) canManage = false;
@@ -69,6 +71,47 @@ export class CashOverviewComponent {
   /** Entregas del oficial que esperan el recuento de quien entra. */
   @Input() pendingDeliveries: readonly CashFundDelivery[] = [];
   @Input() operationalDate = '';
+  /** Historial de jornadas: una página del servidor con su total. */
+  @Input() history: readonly CashSession[] = [];
+  @Input() historyTotal = 0;
+  @Input() historyPage = 1;
+  @Input() historyPageSize = 25;
+  @Input() historyFilters: CashHistoryFilters = {};
+  @Input() loadingHistory = false;
+  @Input() historyError = '';
+  @Output() readonly historyFiltersChanged = new EventEmitter<CashHistoryFilters>();
+  @Output() readonly historyPageChange = new EventEmitter<number>();
+
+  historyDraft: CashHistoryFilters = {};
+  historyRangeError = '';
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['historyFilters']) this.historyDraft = { ...this.historyFilters };
+  }
+
+  get historyTotalPages(): number {
+    return Math.max(1, Math.ceil(this.historyTotal / this.historyPageSize));
+  }
+
+  get hasHistoryFilters(): boolean {
+    const f = this.historyFilters;
+    return Boolean(f.status || f.from || f.to);
+  }
+
+  applyHistoryFilters(): void {
+    const { from, to } = this.historyDraft;
+    this.historyRangeError = from && to && from > to
+      ? 'La fecha final no puede ser anterior a la inicial.'
+      : '';
+    if (this.historyRangeError) return;
+    this.historyFiltersChanged.emit({ ...this.historyDraft });
+  }
+
+  clearHistoryFilters(): void {
+    this.historyDraft = {};
+    this.historyRangeError = '';
+    this.historyFiltersChanged.emit({});
+  }
 
   @Output() readonly refreshRequested = new EventEmitter<void>();
   @Output() readonly openingRequested = new EventEmitter<void>();

@@ -48,7 +48,7 @@ test('compatibility roster preserves effective permissions from additional roles
     )
   );
   const compatibility = source.slice(
-    source.indexOf('const TEAM_MEMBER_COMPATIBILITY_QUERY'),
+    source.indexOf('const teamMemberCompatibilityQuery'),
     source.indexOf('const TEAM_SCHEMA_COMPATIBILITY_CODES')
   );
   assert.match(compatibility, /membership_roles AS permission_link/);

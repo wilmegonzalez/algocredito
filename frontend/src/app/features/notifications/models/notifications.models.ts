@@ -13,6 +13,8 @@ export interface AppNotification {
   resourceType?: string;
   resourceId?: string;
   metadata: Record<string, unknown>;
+  /** El servidor oculta el contenido si la persona ya no puede ver el recurso. */
+  restricted?: boolean;
   readAt?: string;
   createdAt: string;
 }
@@ -20,6 +22,7 @@ export interface AppNotification {
 export interface NotificationsResponse {
   items: AppNotification[];
   unreadCount: number;
+  actionCount?: number;
   pagination: {
     page: number;
     limit: number;

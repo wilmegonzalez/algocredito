@@ -68,9 +68,20 @@
     <section class="surface members-surface">
       <div class="surface-header">
         <div><h2>Asignación por usuario</h2><p>Sin asignación se utiliza automáticamente el horario predeterminado.</p></div>
+        <label class="search-box member-search">
+          <lucide-icon [img]="icons.Search" [size]="16" />
+          <input type="search" name="memberSearch" maxlength="120" autocomplete="off"
+            [ngModel]="memberSearch" (ngModelChange)="onMemberSearch($event)"
+            placeholder="Buscar por nombre, usuario o correo…"
+            aria-label="Buscar usuarios por nombre, usuario o correo">
+        </label>
       </div>
+      @if (membersError) {
+        <p class="members-error" role="alert">{{ membersError }}
+          <button class="button secondary" type="button" (click)="loadMembers()">Reintentar</button></p>
+      }
       @if (!loading) {
-        <div class="table-wrap">
+        <div class="table-wrap" [class.refreshing]="membersLoading" [attr.aria-busy]="membersLoading">
           <table class="data-table">
             <thead><tr><th>USUARIO</th><th>ROL</th><th>HORARIO EFECTIVO</th><th>EXCEPCIONES</th><th>BYPASS</th></tr></thead>
             <tbody>
@@ -132,6 +143,13 @@
             </tbody>
           </table>
         </div>
+        @if (!members.length && !membersLoading && !membersError) {
+          <p class="members-empty">{{ memberSearch.trim() ? 'Nadie coincide con la búsqueda.' : 'Todavía no hay usuarios.' }}</p>
+        }
+        @if (memberTotal > memberPageSize) {
+          <app-pagination-bar [page]="memberPage" [totalPages]="memberTotalPages" [total]="memberTotal"
+            [pageSize]="memberPageSize" noun="usuarios" (pageChange)="setMemberPage($event)" />
+        }
       }
     </section>
 

@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { DenominationsApiService } from '../../../shared/data-access/denominations-api.service';
 import { ApiClient } from '../../../core/http/api-client';
-import type { CashCashierAssignment, CashCustodyDetail, CashCustodyPolicy, CashDailySummary, CashDenomination, CashEffectiveLimits, CashFundDelivery, CashFundDeliveryDetail, CashLimitExceptionRequest, CashLimitPolicy, CashOfficerAssignment, CashOfficerCustody, CashOfficerProfile, CashPaymentMethod, CashRegister, CashSessionDetail, CashSessionSubmissionResult, CashAudit, CashAuditDetail, CashSessionsResponse, CashDifference, CashDifferenceDetail, CashDifferenceReport, CashDifferenceTolerancePolicy, CashTransfer, CashTransferDetail, CashTransferReceipt, CashVault, CashVaultDayDetail, CashVaultDayRequest, CashVaultDayResult, CashierCodeChange, CashierProfile, EligibleCashSessions } from '../models/cash.models';
+import type { CashCashierAssignment, CashCustodyDetail, CashCustodyPolicy, CashDailySummary, CashDenomination, CashEffectiveLimits, CashFundDelivery, CashFundDeliveryDetail, CashLimitExceptionRequest, CashLimitPolicy, CashOfficerAssignment, CashOfficerCustody, CashOfficerProfile, CashPaymentMethod, CashRegister, CashSessionDetail, CashSessionSubmissionResult, CashAudit, CashAuditDetail, CashListPage, CashSessionsResponse, CashDifference, CashDifferenceDetail, CashDifferenceReport, CashDifferenceTolerancePolicy, CashTransfer, CashTransferDetail, CashTransferReceipt, CashVault, CashVaultDayDetail, CashVaultDayRequest, CashVaultDayResult, CashierCodeChange, CashierProfile, EligibleCashSessions } from '../models/cash.models';
 
 export interface CashFundDeliveryConfirmationResult extends CashFundDelivery {
   matched: boolean;
@@ -558,8 +558,20 @@ export class CashApiService extends ApiClient {
       });
     }
 
+  /** Historial paginado: con `page` el servidor devuelve una página y su total. */
+  cashAuditsPage(filters: Record<string, string | number | null | undefined>) {
+      return this.http.get<CashListPage<CashAudit>>(`${this.base}/cash/audits`, {
+        params: this.optionalParams(filters)
+      });
+    }
+
+  /**
+   * Detalle del arqueo. Solo se usan el desglose y los participantes: el
+   * resumen viene del listado, que ya llega con nombres y en el formato de la
+   * pantalla.
+   */
   cashAudit(auditId: string) {
-      return this.http.get<CashAuditDetail>(`${this.base}/cash/audits/${auditId}`);
+      return this.http.get<Pick<CashAuditDetail, 'lines' | 'participants'>>(`${this.base}/cash/audits/${auditId}`);
     }
 
   /** Solicitar un arqueo abre un bloqueo operativo: exige reautenticación. */
@@ -608,6 +620,12 @@ export class CashApiService extends ApiClient {
 
   cashDifferences(filters: Record<string, string | null | undefined> = {}) {
       return this.http.get<CashDifference[]>(`${this.base}/cash/differences`, {
+        params: this.optionalParams(filters)
+      });
+    }
+
+  cashDifferencesPage(filters: Record<string, string | number | null | undefined>) {
+      return this.http.get<CashListPage<CashDifference>>(`${this.base}/cash/differences`, {
         params: this.optionalParams(filters)
       });
     }

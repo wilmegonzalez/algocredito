@@ -137,14 +137,11 @@
             }
           </select>
         </label>
-        <label>Cobrador
-          <select [(ngModel)]="filters.collectorId" (ngModelChange)="applyFilters()">
-            <option value="">Todos</option>
-            @for (member of collectors; track member.userId) {
-              <option [value]="member.userId">{{ member.name }}</option>
-            }
-          </select>
-        </label>
+        <div class="collector-filter">
+          <span aria-hidden="true">Cobrador</span>
+          <app-member-picker name="collectorId" label="Cobrador" placeholder="Todos" [showRole]="false"
+            [(ngModel)]="filters.collectorId" (ngModelChange)="applyFilters()" />
+        </div>
         <label>Estado de cobranza
           <select [(ngModel)]="filters.collectionStatus" (ngModelChange)="applyFilters()">
             <option value="">Todos</option>

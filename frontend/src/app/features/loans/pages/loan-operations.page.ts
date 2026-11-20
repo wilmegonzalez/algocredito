@@ -3,12 +3,13 @@ import { UnsavedChangesDirective } from '../../../shared/ui/unsaved-changes.dire
 import { IdempotencyKeysService } from '../../../shared/services/idempotency-keys.service';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
-import { AppDatePipe } from '../../../shared/format/format.pipes';
+import { AppDatePipe, QuantityPipe } from '../../../shared/format/format.pipes';
 import { LabelPipe } from '../../../shared/format/format.pipes';
 import { CommonModule } from '@angular/common';
 import { NOTES_MIN_LENGTH, SENSITIVE_REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import { AWAITING_OTHER_REVIEWER, selfReviewBlocked } from '../../../shared/utils/self-review';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
@@ -20,14 +21,15 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideUpload as Upload
 } from '@lucide/angular';
-import { finalize, firstValueFrom, forkJoin } from 'rxjs';
+import { catchError, finalize, firstValueFrom, forkJoin, of, switchMap, type Observable } from 'rxjs';
 import { AuthApiService } from '../../auth/data-access/auth-api.service';
 import { BrowserFileService } from '../../../shared/services/browser-file.service';
 import { formatMoney } from '../../../shared/utils/currency';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { GeolocationCaptureComponent } from '../../geolocation/components/geolocation-capture.component';
 import type { CollectionHistory } from '../../collections/models/collections.models';
-import type { LoanDetail, LoanDocument, LoanGuarantees, LoanInterestRateChange, LoanWorkout } from '../models/loans.models';
+import type { GuaranteeKind, GuaranteeOption, LoanDetail, LoanDocument, LoanGuarantees, LoanInterestRateChange, LoanWorkout } from '../models/loans.models';
+import { LoanGuaranteeRelatedComponent } from '../components/loan-guarantee-related.component';
 import type { GeolocationCaptureDraft } from '../../geolocation/models/geolocation.models';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
@@ -52,7 +54,6 @@ import {
   loanGuarantorLinkPayload,
   loanOperationCodeLabel,
   loanOperationErrorMessage,
-  loanOperationReason,
   loanOperationStatusLabel,
   loanPromisePayload,
   loanWorkoutPayload,
@@ -74,7 +75,9 @@ import type {
 
 @Component({
   standalone: true,
-  imports: [CollectionHistoryComponent, UnsavedChangesDirective, PageHeaderComponent, StatusBadgeComponent,  AppDatePipe, LabelPipe,CommonModule, FormsModule, RouterLink, IconComponent, GeolocationCaptureComponent],
+  imports: [CollectionHistoryComponent, UnsavedChangesDirective, PageHeaderComponent, StatusBadgeComponent,
+    AppDatePipe, QuantityPipe, LabelPipe, CommonModule, FormsModule, RouterLink, IconComponent,
+    GeolocationCaptureComponent, LoanGuaranteeRelatedComponent],
   templateUrl: './loan-operations.page.html',
   styleUrl: './loan-operations.page.scss'
 })
@@ -89,6 +92,7 @@ export class LoanOperationsPage implements OnInit {
   private readonly confirmation = inject(ConfirmationService);
   private readonly keys = inject(IdempotencyKeysService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroy = inject(DestroyRef);
   private readonly browserFiles = inject(BrowserFileService);
   readonly icons = {
     ArrowLeft, FileCheck2, History, Percent, RefreshCcw, ShieldCheck, Upload
@@ -96,6 +100,12 @@ export class LoanOperationsPage implements OnInit {
   readonly loanId = this.route.snapshot.paramMap.get('id')!;
   loan: LoanDetail | null = null;
   guarantees: LoanGuarantees | null = null;
+  guaranteeError = '';
+  guarantorSelection: GuaranteeOption | null = null;
+  collateralSelection: GuaranteeOption | null = null;
+  savedGuarantorId = '';
+  savedCollateralId = '';
+  contactEditor: { id: string; phone: string; email: string; address: string; occupation: string } | null = null;
   collections: CollectionHistory | null = null;
   workouts: LoanWorkout[] = [];
   rateChanges: LoanInterestRateChange[] = [];
@@ -115,10 +125,13 @@ export class LoanOperationsPage implements OnInit {
   documentType = 'IDENTITY_OR_OWNERSHIP';
   documentFile: File | null = null;
 
-  get canCreateGuarantees(): boolean { return this.session.hasPermission('guarantees.create'); }
+  get canViewGuarantees(): boolean { return this.session.hasPermission('guarantees.view'); }
+  get canCreateGuarantees(): boolean { return this.canViewGuarantees && this.session.hasPermission('guarantees.create'); }
   get canCaptureGeolocation(): boolean { return this.session.hasPermission('geolocation.capture'); }
   get canValidate(): boolean { return this.session.hasPermission('guarantees.validate'); }
   get canArchiveGuarantees(): boolean { return this.session.hasPermission('guarantees.archive'); }
+  get canViewCollections(): boolean { return this.session.hasPermission('collections.view'); }
+  get canViewWorkouts(): boolean { return this.session.hasPermission('workouts.view'); }
   get canCreateCollections(): boolean { return this.session.hasPermission('collections.create'); }
   get canCreateWorkout(): boolean { return this.session.hasPermission('workouts.create'); }
   get canApproveWorkout(): boolean { return this.session.hasPermission('workouts.approve'); }
@@ -149,19 +162,34 @@ export class LoanOperationsPage implements OnInit {
   get guaranteeTargets(): LoanGuaranteeTarget[] {
     return loanGuaranteeTargets(this.guarantees);
   }
+  guaranteeName(kind: GuaranteeKind, id: string): string {
+    if (kind === 'GUARANTOR') {
+      const person = this.guarantees?.guarantors.find(item => item.id === id);
+      return person ? `${person.firstName} ${person.lastName}` : 'Garante';
+    }
+    const asset = this.guarantees?.collateral.find(item => item.id === id);
+    return asset ? `${asset.assetType} · ${asset.ownerName}` : 'Bien';
+  }
+  get activeGuarantors() { return this.guarantees?.guarantors.filter(item => item.isActive) ?? []; }
 
   ngOnInit(): void { this.load(); }
 
   load(): void {
     this.loading = true;
     this.error = '';
+    this.guaranteeError = '';
     forkJoin({
       loan: this.loansApi.loanDetail(this.loanId),
-      guarantees: this.loansApi.loanGuarantees(this.loanId),
-      collections: this.collectionsApi.loanCollectionHistory(this.loanId),
-      workouts: this.loansApi.loanWorkouts(this.loanId),
+      guarantees: this.canViewGuarantees ? this.loansApi.loanGuarantees(this.loanId).pipe(
+        catchError(cause => {
+          this.guaranteeError = loanOperationErrorMessage(cause, 'No pudimos cargar las garantías.');
+          return of(null);
+        })
+      ) : of(null),
+      collections: this.canViewCollections ? this.collectionsApi.loanCollectionHistory(this.loanId) : of(null),
+      workouts: this.canViewWorkouts ? this.loansApi.loanWorkouts(this.loanId) : of([]),
       rateChanges: this.loansApi.interestRateChanges(this.loanId),
-      documents: this.loansApi.loanDocuments(this.loanId)
+      documents: this.session.hasPermission('loans.contracts.view') ? this.loansApi.loanDocuments(this.loanId) : of([])
     }).pipe(finalize(() => {
       this.loading = false;
       this.cdr.detectChanges();
@@ -175,8 +203,11 @@ export class LoanOperationsPage implements OnInit {
         this.documents = response.documents;
         this.rateChange = createRateChangeForm(response.loan);
         this.workout = createLoanWorkoutForm(response.loan);
-        if (!this.documentTarget && this.guaranteeTargets.length) {
-          this.documentTarget = this.guaranteeTargets[0].value;
+        if (!this.guaranteeTargets.some(target => target.value === this.documentTarget)) {
+          this.documentTarget = this.guaranteeTargets[0]?.value ?? '';
+        }
+        if (this.collateral.guarantorId && !this.activeGuarantors.some(item => item.id === this.collateral.guarantorId)) {
+          this.collateral.guarantorId = '';
         }
       },
       error: (error) => this.error = loanOperationErrorMessage(
@@ -187,137 +218,134 @@ export class LoanOperationsPage implements OnInit {
   }
 
   saveGuarantor(form: NgForm): void {
-    if (!this.loan || form.invalid || this.saving) { form.control.markAllAsTouched(); return; }
-    this.saving = true;
-    this.loansApi.createGuarantor(
-      this.loan.clientId,
-      loanGuarantorCreatePayload(this.guarantor)
-    ).subscribe({
-      next: ({ id }) => this.loansApi.linkLoanGuarantor(
-        this.loanId,
-        id,
-        loanGuarantorLinkPayload(this.guarantor)
-      ).pipe(finalize(() => this.finish())).subscribe({
-        next: () => { this.guarantor = createEmptyLoanGuarantorForm(); this.toast.success('Garante vinculado.'); this.load(); },
-        error: (error) => this.fail(error)
-      }),
-      error: (error) => { this.finish(); this.fail(error); }
+    if (!this.loan || !this.canCreateGuarantees || form.invalid || this.saving) {
+      form.control.markAllAsTouched();
+      return;
+    }
+    const existing = this.savedGuarantorId || this.guarantorSelection?.id;
+    const link = loanGuarantorLinkPayload(this.guarantor);
+    const record = existing ? of({ id: existing })
+      : this.loansApi.createGuarantor(this.loan.clientId, loanGuarantorCreatePayload(this.guarantor));
+    this.runGuaranteeAction(record.pipe(switchMap(({ id }) => {
+      if (!existing) this.savedGuarantorId = id;
+      return this.loansApi.linkLoanGuarantor(this.loanId, id, link);
+    })), 'Garante vinculado.', () => {
+      this.savedGuarantorId = '';
+      this.guarantorSelection = null;
+      this.guarantor = createEmptyLoanGuarantorForm();
     });
   }
 
   saveCollateral(form: NgForm): void {
-    if (!this.loan || form.invalid || this.saving) { form.control.markAllAsTouched(); return; }
-    this.saving = true;
-    this.loansApi.createCollateral(
-      this.loan.clientId,
-      loanCollateralCreatePayload(this.collateral, this.collateralLocation)
-    ).subscribe({
-      next: ({ id }) => this.loansApi.linkLoanCollateral(
-        this.loanId,
-        id,
-        loanCollateralLinkPayload()
-      ).pipe(finalize(() => this.finish())).subscribe({
-        next: () => {
-          this.collateral = createEmptyLoanCollateralForm();
-          this.collateralLocation = null;
-          this.toast.success('Bien vinculado.');
-          this.load();
-        },
-        error: (error) => this.fail(error)
-      }),
-      error: (error) => { this.finish(); this.fail(error); }
+    if (!this.loan || !this.canCreateGuarantees || form.invalid || this.saving) {
+      form.control.markAllAsTouched();
+      return;
+    }
+    const existing = this.savedCollateralId || this.collateralSelection?.id;
+    const record = existing ? of({ id: existing })
+      : this.loansApi.createCollateral(this.loan.clientId, loanCollateralCreatePayload(this.collateral, this.collateralLocation));
+    this.runGuaranteeAction(record.pipe(switchMap(({ id }) => {
+      if (!existing) this.savedCollateralId = id;
+      return this.loansApi.linkLoanCollateral(this.loanId, id, loanCollateralLinkPayload());
+    })), 'Bien vinculado.', () => {
+      this.savedCollateralId = '';
+      this.collateralSelection = null;
+      this.collateral = createEmptyLoanCollateralForm();
+      this.collateralLocation = null;
     });
   }
 
-  validateGuarantor(id: string, status: 'VALIDATED'|'REJECTED'): void {
-    this.loansApi.validateGuarantor(id, status, 'Validación realizada desde expediente del préstamo.')
-      .subscribe({ next: () => { this.toast.success('Validación registrada.'); this.load(); }, error: (error) => this.fail(error) });
+  editGuarantorContact(item: LoanGuarantees['guarantors'][number]): void {
+    this.contactEditor = { id: item.id, phone: item.phone, email: item.email ?? '',
+      address: item.address ?? '', occupation: item.occupation ?? '' };
   }
-  validateCollateral(id: string, status: 'VALIDATED'|'REJECTED'): void {
-    this.loansApi.validateCollateral(id, status, 'Validación realizada desde expediente del préstamo.')
-      .subscribe({ next: () => { this.toast.success('Validación registrada.'); this.load(); }, error: (error) => this.fail(error) });
+
+  saveGuarantorContact(form: NgForm): void {
+    if (!this.canCreateGuarantees || !this.contactEditor || form.invalid || this.saving) return;
+    const { id, phone, email, address, occupation } = this.contactEditor;
+    this.runGuaranteeAction(this.loansApi.updateGuarantorContact(id, {
+      phone, email: email.trim() || null, address, occupation
+    }), 'Contacto actualizado.', () => this.contactEditor = null);
   }
-  async archiveGuarantor(id: string): Promise<void> {
-    const confirmado = await this.confirmation.ask({
-      title: 'Confirmar archivado',
-      message: 'Se archivará el garante.',
-      detail: 'No se elimina: deja de contar para el expediente y para los '
-        + 'requisitos de desembolso, y sigue en el historial.',
-      confirmLabel: 'Archivar',
+
+  async validateGuarantee(kind: GuaranteeKind, id: string, status: 'VALIDATED' | 'REJECTED'): Promise<void> {
+    if (!this.canValidate || this.saving) return;
+    const note = await this.confirmation.askReason({
+      title: status === 'VALIDATED' ? 'Validar registro' : 'Rechazar registro',
+      message: 'La decisión se aplica al registro compartido y a los préstamos afectados según tu autorización.',
+      confirmLabel: status === 'VALIDATED' ? 'Validar' : 'Rechazar',
+      reason: { label: 'Nota de validación', minLength: NOTES_MIN_LENGTH, maxLength: 1000 },
+      tone: status === 'REJECTED' ? 'danger' : 'primary'
+    });
+    if (!note || this.destroy.destroyed || this.saving) return;
+    this.runGuaranteeAction(kind === 'GUARANTOR' ? this.loansApi.validateGuarantor(id, status, note)
+      : this.loansApi.validateCollateral(id, status, note), 'Validación registrada.');
+  }
+
+  async archiveGuarantee(kind: GuaranteeKind | 'DOCUMENT', id: string): Promise<void> {
+    if (!this.canArchiveGuarantees || this.saving) return;
+    const document = kind === 'DOCUMENT';
+    const reason = await this.confirmation.askReason({
+      title: document ? 'Archivar documento' : 'Desvincular del préstamo',
+      message: document ? 'El documento y sus versiones quedarán en el expediente.'
+        : 'El registro quedará disponible en el historial de este préstamo. Se conservarán sus demás vínculos.',
+      detail: document ? undefined : 'El vínculo dejará de contar para los requisitos vigentes del préstamo.',
+      confirmLabel: document ? 'Archivar' : 'Desvincular',
+      reason: { label: 'Motivo', minLength: SENSITIVE_REASON_MIN_LENGTH, maxLength: 1000 },
       tone: 'danger'
     });
-    if (!confirmado) return;
-    const reason = this.archiveReason();
-    if (!reason) return;
-    this.loansApi.archiveLoanGuarantor(id, reason).subscribe({
-      next: () => { this.toast.success('Vínculo archivado.'); this.load(); },
-      error: (error) => this.fail(error)
+    if (!reason || this.destroy.destroyed || this.saving) return;
+    const request = kind === 'GUARANTOR' ? this.loansApi.archiveLoanGuarantor(id, reason)
+      : kind === 'COLLATERAL' ? this.loansApi.archiveLoanCollateral(id, reason)
+      : this.loansApi.archiveGuaranteeDocument(id, reason);
+    this.runGuaranteeAction(request, document ? 'Documento archivado.' : 'Vínculo archivado.');
+  }
+
+  private runGuaranteeAction(request: Observable<unknown>, message: string, afterSuccess?: () => void): void {
+    this.saving = true;
+    this.guaranteeError = '';
+    request.pipe(takeUntilDestroyed(this.destroy), finalize(() => {
+      this.saving = false;
+      if (!this.destroy.destroyed) this.cdr.markForCheck();
+    })).subscribe({
+      next: () => {
+        afterSuccess?.();
+        this.toast.success(message);
+        this.load();
+      },
+      error: cause => this.guaranteeError = loanOperationErrorMessage(cause)
     });
   }
-  async archiveCollateral(id: string): Promise<void> {
-    const confirmado = await this.confirmation.ask({
-      title: 'Confirmar archivado',
-      message: 'Se archivará la garantía.',
-      detail: 'No se elimina: deja de contar para el expediente y para los '
-        + 'requisitos de desembolso, y sigue en el historial.',
-      confirmLabel: 'Archivar',
-      tone: 'danger'
-    });
-    if (!confirmado) return;
-    const reason = this.archiveReason();
-    if (!reason) return;
-    this.loansApi.archiveLoanCollateral(id, reason).subscribe({
-      next: () => { this.toast.success('Garantía archivada.'); this.load(); },
-      error: (error) => this.fail(error)
-    });
-  }
-  async archiveDocument(id: string): Promise<void> {
-    const confirmado = await this.confirmation.ask({
-      title: 'Confirmar archivado',
-      message: 'Se archivará el documento.',
-      detail: 'No se elimina: deja de contar para el expediente y para los '
-        + 'requisitos de desembolso, y sigue en el historial.',
-      confirmLabel: 'Archivar',
-      tone: 'danger'
-    });
-    if (!confirmado) return;
-    const reason = this.archiveReason();
-    if (!reason) return;
-    this.loansApi.archiveGuaranteeDocument(id, reason).subscribe({
-      next: () => { this.toast.success('Documento archivado con historial.'); this.load(); },
-      error: (error) => this.fail(error)
-    });
-  }
+
   pickFile(event: Event): void {
     this.documentFile = (event.target as HTMLInputElement).files?.[0] ?? null;
   }
   uploadDocument(): void {
-    if (!canUploadLoanGuaranteeDocument(
+    if (!this.canCreateGuarantees || this.saving || !canUploadLoanGuaranteeDocument(
       this.documentFile,
       this.documentTarget,
       this.documentTitle
     )) return;
     const documentFile = this.documentFile;
     if (!documentFile) return;
-    this.saving = true;
-    this.loansApi.uploadGuaranteeDocument(
+    this.runGuaranteeAction(this.loansApi.uploadGuaranteeDocument(
       documentFile,
       loanGuaranteeDocumentMetadata(
         this.documentTarget,
         this.documentType,
         this.documentTitle
       )
-    ).pipe(finalize(() => this.finish())).subscribe({
-      next: () => {
-        this.documentFile = null; this.documentTitle = '';
-        this.toast.success('Documento almacenado y versionado.'); this.load();
-      },
-      error: (error) => this.fail(error)
+    ), 'Documento almacenado y versionado.', () => {
+      this.documentFile = null;
+      this.documentTitle = '';
     });
   }
-  downloadGuaranteeDocument(id: string, name: string): void {
-    this.loansApi.guaranteeDocumentContent(id, true).subscribe({
-      next: (blob) => this.browserFiles.download(blob, name),
+  openGuaranteeDocument(id: string, name: string, download: boolean): void {
+    this.loansApi.guaranteeDocumentContent(id, download).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (blob) => {
+        if (download) this.browserFiles.download(blob, name);
+        else this.browserFiles.open(blob);
+      },
       error: (error) => this.fail(error)
     });
   }
@@ -494,10 +522,5 @@ export class LoanOperationsPage implements OnInit {
   private finish(): void { this.saving = false; this.cdr.detectChanges(); }
   private fail(error: unknown): void {
     this.toast.error(loanOperationErrorMessage(error));
-  }
-  private archiveReason(): string | null {
-    return loanOperationReason(
-      window.prompt('Motivo obligatorio del archivado:')
-    );
   }
 }

@@ -51,7 +51,74 @@
   padding: 0 26px 20px;
 }
 
-.report-search { width: 100%; max-width: 420px; margin: 0 0 14px; }
+.field-error { margin: 0 26px 12px; font-size: 12px; }
+
+/*
+  Búsqueda, filtros activos y tamaño de página en una banda: lo que se está
+  mirando se lee sin abrir el panel, y cada filtro se quita con un toque.
+*/
+.report-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin: 0 0 14px;
+}
+.report-search { flex: 1 1 260px; max-width: 420px; margin: 0; }
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.filter-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  padding: 0 4px 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-accent-subtle);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 100%;
+}
+.filter-chips span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.filter-chips button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+.filter-chips button:hover { background: var(--bg-neutral-surface); color: var(--text); }
+.filter-chips button:focus-visible { outline: 2px solid var(--border-accent-strong); outline-offset: 1px; }
+.page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.page-size select { width: auto; min-width: 72px; min-height: var(--ui-control-height, 42px); }
+
+/* Mientras llega la consulta nueva se deja ver la anterior, atenuada. */
+.refreshing { opacity: .55; transition: opacity .15s ease; }
+
+.row-link { color: var(--text-accent-muted); font-weight: 600; text-decoration: none; }
+.row-link:hover { text-decoration: underline; }
+.row-link:focus-visible { outline: 2px solid var(--border-accent-strong); outline-offset: 2px; border-radius: 3px; }
 
 /*
   Resumen antes que la tabla: responde de un vistazo y quien solo quería la
@@ -111,5 +178,9 @@
 
 @media (max-width: 700px) {
   .filters-toggle small { display: none; }
+  .report-search { flex-basis: 100%; max-width: none; }
+  .page-size { margin-left: 0; }
+  .page-size select, .filter-chips li { min-height: 44px; }
+  .filter-chips button { width: 36px; height: 36px; }
   .filters-actions { padding: 0 18px 18px; }
 }

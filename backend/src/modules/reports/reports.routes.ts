@@ -20,6 +20,11 @@ reportsRouter.get(
   controller.getReportCatalog
 );
 reportsRouter.get(
+  '/reports/client-options',
+  allowPermission('reports.view'),
+  controller.getReportClients
+);
+reportsRouter.get(
   '/reports/:reportCode/export',
   allowPermission('reports.export'),
   controller.exportDetailedReport

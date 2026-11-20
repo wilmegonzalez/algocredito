@@ -57,7 +57,7 @@ describe('TeamMemberProfileDialogComponent', () => {
     await TestBed.configureTestingModule({
       imports: [TeamMemberProfileDialogComponent],
       providers: [
-        {provide: SecurityApiService, useValue: {users: () => of([member]), roles: () => of({roles: []})}},
+        {provide: SecurityApiService, useValue: {memberById: () => of([member]), roles: () => of({roles: []})}},
         {provide: SessionService, useValue: {hasPermission: (p: string) => p === 'team.view', session: () => null}},
         {provide: ConfirmationService, useValue: {ask: async () => false}},
         {provide: ToastService, useValue: {success: () => undefined}}

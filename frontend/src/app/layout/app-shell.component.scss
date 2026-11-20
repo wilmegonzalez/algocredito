@@ -112,6 +112,14 @@
      * ancho (el chip recorta sus valores con puntos suspensivos y conserva el texto completo en title).
      */
     .topbar app-global-search { flex: 0 1 min(480px, 42vw); min-width: 200px; }
+    /*
+     * En escritorio la búsqueda cede espacio antes que el contexto: «Sucursal ·
+     * Fecha operativa» se truncaba a «SUC… Toda…» con espacio de sobra a la izquierda.
+     */
+    @media (min-width: 1360px) {
+      .topbar app-global-search { flex: 1 1 260px; max-width: 480px; }
+      .context-part { flex-shrink: 0; }
+    }
     .top-actions { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 0 1 auto; }
     .context-chip { display: flex; align-items: center; gap: 10px; flex: 0 1 auto; min-width: 0; overflow: hidden; min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-neutral-surface); color: var(--text-neutral-muted); }
     .context-chip lucide-icon { display: grid; place-items: center; flex: 0 0 auto; color: var(--text-accent-strong); }

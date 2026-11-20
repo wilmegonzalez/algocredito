@@ -1,8 +1,9 @@
 import { AppDatePipe } from '../../../shared/format/format.pipes';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { finalize, forkJoin } from 'rxjs';
+import { finalize, forkJoin, type Subscription } from 'rxjs';
+import { PaginationBarComponent } from '../../../shared/ui/pagination-bar.component';
 import {
   LucideCalendarClock as CalendarClock,
   LucideCheck as Check,
@@ -10,6 +11,7 @@ import {
   LucidePencil as Pencil,
   LucidePlus as Plus,
   LucidePower as Power,
+  LucideSearch as Search,
   LucideShieldCheck as ShieldCheck,
   LucideSparkles as Sparkles,
   LucideX as X
@@ -57,20 +59,29 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   standalone: true,
-  imports: [AppDatePipe, PageHeaderComponent, CommonModule, FormsModule, IconComponent, AccessibleDialogDirective],
+  imports: [PaginationBarComponent, AppDatePipe, PageHeaderComponent, CommonModule, FormsModule, IconComponent, AccessibleDialogDirective],
   templateUrl: './access-schedules.page.html',
   styleUrl: './access-schedules.page.scss'
 })
-export class AccessSchedulesPage implements OnInit {
+export class AccessSchedulesPage implements OnInit, OnDestroy {
   private readonly securityApi = inject(SecurityApiService);
   readonly session = inject(SessionService);
   private readonly confirmation = inject(ConfirmationService);
   private readonly toast = inject(ToastService);
   private readonly cdr = inject(ChangeDetectorRef);
-  readonly icons = { CalendarClock, Check, Clock3, Pencil, Plus, Power, ShieldCheck, Sparkles, X };
+  readonly icons = { CalendarClock, Check, Clock3, Pencil, Plus, Power, Search, ShieldCheck, Sparkles, X };
   readonly weekDays = ACCESS_SCHEDULE_WEEK_DAYS;
   schedules: AccessSchedule[] = [];
+  /** Página vigente de la asignación por usuario; se busca y pagina en el servidor. */
   members: TeamMember[] = [];
+  readonly memberPageSize = 25;
+  memberPage = 1;
+  memberTotal = 0;
+  memberSearch = '';
+  membersLoading = false;
+  membersError = '';
+  private membersRequest?: Subscription;
+  private memberSearchTimer?: ReturnType<typeof setTimeout>;
   loading = true;
   loadError = '';
   showScheduleModal = false;
@@ -98,22 +109,74 @@ export class AccessSchedulesPage implements OnInit {
   load(): void {
     this.loading = true;
     this.loadError = '';
+    this.membersRequest?.unsubscribe();
     forkJoin({
       schedules: this.securityApi.accessSchedules(),
-      members: this.securityApi.users()
+      members: this.membersQuery()
     }).pipe(finalize(() => {
       this.loading = false;
       this.cdr.detectChanges();
     })).subscribe({
       next: ({ schedules, members }) => {
         this.schedules = schedules;
-        this.members = members;
+        this.members = members.items;
+        this.memberTotal = members.total;
       },
       error: (error) => {
         this.loadError = accessScheduleApiErrorMessage(
           error,
           'No pudimos cargar los horarios.'
         );
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.memberSearchTimer);
+    this.membersRequest?.unsubscribe();
+  }
+
+  get memberTotalPages(): number { return Math.max(1, Math.ceil(this.memberTotal / this.memberPageSize)); }
+
+  private membersQuery() {
+    return this.securityApi.teamPage({
+      page: this.memberPage, pageSize: this.memberPageSize, search: this.memberSearch, filter: ''
+    });
+  }
+
+  onMemberSearch(value: string): void {
+    this.memberSearch = value.slice(0, 120);
+    clearTimeout(this.memberSearchTimer);
+    this.memberSearchTimer = setTimeout(() => { this.memberPage = 1; this.loadMembers(); }, 300);
+  }
+
+  setMemberPage(page: number): void {
+    if (page < 1 || page > this.memberTotalPages || page === this.memberPage) return;
+    this.memberPage = page;
+    this.loadMembers();
+  }
+
+  /** Cada consulta cancela la anterior: una respuesta tardía no pinta otra búsqueda. */
+  loadMembers(): void {
+    clearTimeout(this.memberSearchTimer);
+    this.membersRequest?.unsubscribe();
+    this.membersLoading = true;
+    this.membersError = '';
+    this.cdr.markForCheck();
+    this.membersRequest = this.membersQuery().pipe(finalize(() => {
+      this.membersLoading = false;
+      this.cdr.detectChanges();
+    })).subscribe({
+      next: page => {
+        this.members = page.items;
+        this.memberTotal = page.total;
+        if (!page.items.length && page.total > 0 && this.memberPage > 1) {
+          this.memberPage = this.memberTotalPages;
+          this.loadMembers();
+        }
+      },
+      error: error => {
+        this.membersError = accessScheduleApiErrorMessage(error, 'No pudimos cargar los usuarios.');
       }
     });
   }

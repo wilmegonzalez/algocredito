@@ -27,7 +27,7 @@
 } @else {
   @if (metricsError) {
     <app-empty-state compact tone="ATTENTION" title="No pudimos cargar los indicadores" [message]="metricsError">
-      <button class="button secondary small" type="button" (click)="load()">Intentar de nuevo</button>
+      <button class="button secondary small" type="button" (click)="loadMetrics()">Intentar de nuevo</button>
     </app-empty-state>
   }
 
@@ -91,7 +91,7 @@
           @if (functionCode === 'GENERAL') {
             @if (pendingError) {
               <app-empty-state compact tone="ATTENTION" title="No pudimos consultar los pendientes" [message]="pendingError">
-                <button class="button secondary small" type="button" (click)="load()">Intentar de nuevo</button>
+                <button class="button secondary small" type="button" (click)="loadPendingWork()">Intentar de nuevo</button>
               </app-empty-state>
             } @else {
               <app-pending-work-banner [work]="pendingWork" />
@@ -308,45 +308,65 @@
 
         <!-- ================= General: indicadores ================= -->
         @case ('metrics') {
-          @if (canSeeLoans) {
-            @if (data) {
-              <section class="metric-grid">
-                <article class="metric-card primary-metric">
-                  <div class="metric-top"><span>CARTERA PENDIENTE</span><i><lucide-icon [img]="icons.Landmark" [size]="19" /></i></div>
-                  <strong class="multi-money">{{ moneyBreakdown(data.metrics.portfolioByCurrency) }}</strong>
-                  <p><span><lucide-icon [img]="icons.TrendingUp" [size]="11" /> En seguimiento</span> en {{ data.metrics.activeLoans }} préstamos</p>
-                </article>
-                <article class="metric-card">
-                  <div class="metric-top"><span>COBRADO ESTE MES</span><i class="green"><lucide-icon [img]="icons.Banknote" [size]="19" /></i></div>
-                  <strong class="multi-money">{{ moneyBreakdown(data.metrics.collectedThisMonthByCurrency) }}</strong>
-                  <p><span class="muted">Mes en curso</span></p>
-                </article>
-                <article class="metric-card">
-                  <div class="metric-top"><span>CARTERA VENCIDA</span><i class="red"><lucide-icon [img]="icons.CircleAlert" [size]="19" /></i></div>
-                  <strong class="multi-money">{{ moneyBreakdown(data.metrics.overdueByCurrency) }}</strong>
-                  <p><span [class.negative]="hasAmount(data.metrics.overdueByCurrency)">{{ hasAmount(data.metrics.overdueByCurrency) ? 'Requiere atención' : 'Todo al día' }}</span></p>
-                </article>
-                <article class="metric-card">
-                  <div class="metric-top"><span>CLIENTES ACTIVOS</span><i class="blue"><lucide-icon [img]="icons.Users" [size]="19" /></i></div>
-                  <strong>{{ data.metrics.activeClients }}</strong>
-                  <p><span class="muted">{{ data.metrics.activeLoans }} préstamos activos</span></p>
-                </article>
-              </section>
-            } @else if (metricsLoading) {
-              <div class="metric-grid">
-                @for (_ of [1,2,3,4]; track _) { <div class="metric-card skeleton" style="height: 132px"></div> }
+          @if (data) {
+            <section class="executive-metrics" aria-labelledby="executive-title">
+              <div class="executive-heading">
+                <h2 id="executive-title">Resumen de cartera y cobros</h2>
+                <span>{{ data.operationalDate | appDate:'medium' }}</span>
               </div>
-            }
+              <div class="metric-grid executive-grid">
+                @if (canSeeLoans) {
+                  <article class="metric-card primary-metric">
+                    <div class="metric-top"><span>CARTERA PENDIENTE</span><i><lucide-icon [img]="icons.Landmark" [size]="17" /></i></div>
+                    <strong class="multi-money">{{ moneyBreakdown(data.metrics.portfolioByCurrency) }}</strong>
+                    <p>Saldo del calendario de {{ data.metrics.activeLoans }} préstamos activos</p>
+                    <a class="metric-link" routerLink="/prestamos">Ver préstamos <lucide-icon [img]="icons.ChevronRight" [size]="14" /></a>
+                  </article>
+                }
+                @if (canSeeCollections) {
+                  <article class="metric-card">
+                    <div class="metric-top"><span>CUOTAS VENCIDAS</span><i class="red"><lucide-icon [img]="icons.CircleAlert" [size]="17" /></i></div>
+                    <strong class="multi-money">{{ moneyBreakdown(data.metrics.overdueByCurrency) }}</strong>
+                    <p>Importe pendiente de cuotas anteriores a la fecha operativa</p>
+                    @if (canOpenCollections) {
+                      <a class="metric-link" routerLink="/cobranza" [queryParams]="{ filtro: 'vencidas' }">Ver atrasos <lucide-icon [img]="icons.ChevronRight" [size]="14" /></a>
+                    }
+                  </article>
+                }
+                @if (canSeePayments) {
+                  <article class="metric-card">
+                    <div class="metric-top"><span>COBRADO ESTE MES</span><i class="green"><lucide-icon [img]="icons.Banknote" [size]="17" /></i></div>
+                    <strong class="multi-money">{{ moneyBreakdown(data.metrics.collectedThisMonthByCurrency) }}</strong>
+                    <p>Pagos confirmados durante el mes operativo</p>
+                    <a class="metric-link" routerLink="/pagos">Ver registro de pagos <lucide-icon [img]="icons.ChevronRight" [size]="14" /></a>
+                  </article>
+                }
+                @if (canSeeClients) {
+                  <article class="metric-card">
+                    <div class="metric-top"><span>CLIENTES ACTIVOS</span><i class="blue"><lucide-icon [img]="icons.Users" [size]="17" /></i></div>
+                    <strong>{{ data.metrics.activeClients }}</strong>
+                    <p>Clientes activos en el alcance actual</p>
+                    <a class="metric-link" routerLink="/clientes">Ver directorio <lucide-icon [img]="icons.ChevronRight" [size]="14" /></a>
+                  </article>
+                }
+              </div>
+            </section>
+          } @else if (metricsLoading) {
+            <div class="metric-grid" role="status" aria-label="Cargando indicadores">
+              @for (_ of [1,2,3,4]; track _) { <div class="metric-card skeleton" style="height: 132px"></div> }
+            </div>
           }
         }
 
         <!-- ================= General: cobros próximos ================= -->
         @case ('due') {
-          @if (canSeeCollections && data) {
+          @if (canSeeClients && canSeeCollections && data) {
             <section class="surface due-card">
               <div class="surface-header">
-                <div><h2>Cobros próximos</h2><p>Vencidos y próximos 3 días</p></div>
-                <lucide-icon [img]="icons.CalendarDays" [size]="19" />
+                <div><h2>Agenda de cobros</h2><p>Hasta 6 cuotas vencidas, de hoy o de los próximos 3 días</p></div>
+                @if (canOpenCollections) {
+                  <a routerLink="/cobranza" [queryParams]="{ filtro: 'hoy' }">Vencen hoy <lucide-icon [img]="icons.ChevronRight" [size]="14" /></a>
+                }
               </div>
               <div class="due-list">
                 @for (item of data.dueToday; track item.id) {
@@ -358,7 +378,7 @@
                     <strong class="due-money">{{ money(item.amount, item.currency) }}</strong>
                   </div>
                 } @empty {
-                  <app-empty-state compact tone="POSITIVE" title="Todo al día" message="No hay cobros vencidos o próximos." />
+                  <app-empty-state compact title="Sin cuotas en esta ventana" message="No hay cuotas pendientes que mostrar en el alcance actual." />
                 }
               </div>
             </section>
@@ -370,7 +390,7 @@
           @if (canSeeLoans && data) {
             <section class="surface recent">
               <div class="surface-header">
-                <div><h2>Préstamos recientes</h2><p>Últimos movimientos de tu cartera</p></div>
+                <div><h2>Préstamos recientes</h2><p>Hasta 5 préstamos, por fecha de registro</p></div>
                 <a routerLink="/prestamos">Ver todos <lucide-icon [img]="icons.ChevronRight" [size]="14" /></a>
               </div>
               <!--
@@ -396,7 +416,7 @@
                     </a>
                   </li>
                 } @empty {
-                  <li><app-empty-state compact title="Aún no hay préstamos" message="Crea el primero para ver tu operación aquí." /></li>
+                  <li><app-empty-state compact title="Sin préstamos recientes" message="No hay registros visibles en el alcance actual." /></li>
                 }
               </ul>
               <div class="table-wrap recent-table">
@@ -425,7 +445,7 @@
                         </td>
                       </tr>
                     } @empty {
-                      <tr><td colspan="6"><app-empty-state compact title="Aún no hay préstamos" message="Crea el primero para ver tu operación aquí." /></td></tr>
+                      <tr><td colspan="6"><app-empty-state compact title="Sin préstamos recientes" message="No hay registros visibles en el alcance actual." /></td></tr>
                     }
                   </tbody>
                 </table>
@@ -437,23 +457,32 @@
         <!-- ================= General: tendencia ================= -->
         @case ('trend') {
           @if (canSeePayments && data) {
-            <section class="surface chart-card">
-              <div class="surface-header">
-                <div><h2>Cobros de los últimos 6 meses</h2><p>Ingresos recibidos en {{ data.monthlyCollectionsCurrency }}</p></div>
-                <span class="chart-total">{{ money(collectionTotal, data.monthlyCollectionsCurrency) }}</span>
-              </div>
-              <div class="chart-area">
-                <!-- Sin cobros no hay escala que leer: «1, 1, 0» confundía. Solo el cero. -->
-                <div class="y-labels"><span>{{ collectionTotal ? compact(maxCollection) : '' }}</span><span>{{ collectionTotal ? compact(maxCollection / 2) : '' }}</span><span>0</span></div>
-                <div class="bars">
-                  @for (item of data.monthlyCollections; track item.label) {
-                    <div class="bar-column" [title]="money(item.amount, data.monthlyCollectionsCurrency)">
-                      <div class="bar-track"><div class="bar" [style.height.%]="barHeight(item.amount)"></div></div>
-                      <span>{{ monthLabel(item.label) }}</span>
-                    </div>
-                  }
+            <section class="surface chart-card" aria-labelledby="collection-trend-title">
+              <div class="surface-header trend-header">
+                <div>
+                  <h2 id="collection-trend-title">Cobros por mes</h2>
+                  <p>Pagos confirmados en {{ data.monthlyCollectionsCurrency }}. El último mes está en curso.</p>
                 </div>
+                @if (monthlyCollectionScale > 0) {
+                  <div class="segmented-control" role="group" aria-label="Meses visibles">
+                    <button type="button" [class.active]="collectionMonths === 3" [attr.aria-pressed]="collectionMonths === 3" (click)="collectionMonths = 3">3 meses</button>
+                    <button type="button" [class.active]="collectionMonths === 6" [attr.aria-pressed]="collectionMonths === 6" (click)="collectionMonths = 6">6 meses</button>
+                  </div>
+                }
               </div>
+              @if (monthlyCollectionScale > 0) {
+                <ul class="collection-trend" aria-label="Importes mensuales">
+                  @for (item of data.monthlyCollections.slice(-collectionMonths); track item.label; let current = $last) {
+                    <li class="trend-row" [class.current-month]="current">
+                      <span class="trend-month">{{ monthLabel(item.label) }}@if (current) { <small>En curso</small> }</span>
+                      <span class="trend-track" aria-hidden="true"><span [style.width.%]="collectionWidth(item.amount)"></span></span>
+                      <strong>{{ money(item.amount, data.monthlyCollectionsCurrency) }}</strong>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <app-empty-state compact title="Sin cobros confirmados" message="No hay pagos confirmados en esta moneda en los últimos 6 meses." />
+              }
             </section>
           }
         }

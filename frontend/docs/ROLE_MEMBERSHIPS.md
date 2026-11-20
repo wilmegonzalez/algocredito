@@ -187,3 +187,119 @@ Los arneses crean/restauran/eliminan sus propios clústeres; no leen `.env` priv
 - No hay una decisión de negocio nueva pendiente para habilitar este circuito.
   Transferir propiedad y sustituir principales conservan sus procedimientos.
   Sin bloqueos demostrados dentro del alcance ejecutado.
+
+## Selección múltiple desde Roles — 2026-11-18
+
+El detalle de cada rol ya reutilizaba la lista de usuarios de la empresa, el
+catálogo de roles y las operaciones individuales de membresía. El selector
+ahora permite marcar varias personas y conserva la selección al cambiar la
+búsqueda. «Usuarios asignados» usa una tabla semántica, con usuario, correo,
+sucursal principal, estado y una señal para el rol principal. El filtro de
+estado se combina con la búsqueda. Se puede marcar a los miembros que admiten
+retirada o usar «Quitar del rol» en una fila. La ficha de Usuario sigue
+administrando cada rol individualmente.
+
+Cada lote pide una sola confirmación y envía los PUT o DELETE canónicos en
+serie. Cada relación conserva su propia transacción, auditoría y revocación de
+sesiones. Un lote puede aplicarse parcialmente. En ese caso se muestra el
+resultado de cada fallo y la selección pendiente, y se incorporan las filas
+confirmadas. Se vuelve a consultar el censo y el catálogo juntos tras los
+cambios para actualizar los contadores. Las rutas y sus contratos siguen
+siendo los de la sección de autorización.
+
+La administración de acceso sigue siendo institucional conforme a
+`team.view` y `team.manage`. Las sucursales son contexto y sus asignaciones
+siguen gobernadas por las reglas operativas existentes. Ni el lote ni el filtro
+cambian esas asignaciones. Los roles principales, la propiedad, las cuentas
+técnicas, la autoedición y la escalación siguen sujetos a las guardas del
+servidor. Cada intento revalida la autorización. La protección del principal y
+del propietario cubre la baja desde esta pantalla. La delegación efectiva y la
+segregación de funciones se siguen resolviendo en los controles vigentes.
+
+En este corte, la búsqueda y el filtro eran locales sobre el censo autorizado.
+La paginación se incorporó después, en la sección siguiente.
+
+Validación local con datos sintéticos:
+
+- Frontend `verify` y suite completa **1898/1898**.
+- PostgreSQL desechable con usuario runtime sin BYPASSRLS **52 PASS, 0 FAIL**.
+  Se omitió la prueba opcional de volumen del informe SoD. Se comprobaron
+  aislamiento, permisos insuficientes, escalación, principal y propietario,
+  concurrencia, reintentos, auditoría, rollback e invariantes de sucursal.
+- Altas y bajas bidireccionales y por lote **2/2 en Chromium, WebKit y Firefox**.
+  El lote verifica selección por teclado, filtro, contador sin recarga y
+  auditoría de alta y retirada con el actor, el miembro y el rol.
+- Regresión de diseño de Roles en WebKit **4/4**, con solo lectura, errores,
+  teclado, tamaños móviles, temas y zoom. Sin certificación formal WCAG.
+
+La primera prueba del filtro no localizó por su nombre exacto el control con
+etiqueta implícita. La etiqueta explícita permitió identificarlo por rol y
+nombre accesible en la ejecución final. Evidencia temporal en
+`/tmp/roles-members-{verify,unit-final,pg,e2e-final,design}.log`. Las suites de
+navegador usaron compilación temporal de desarrollo.
+
+## Paginación del servidor
+
+El detalle y el selector consultan páginas de 25. PostgreSQL aplica relación,
+estado, búsqueda y elegibilidad antes de recuperar las filas. El orden usa
+nombre e ID. Las selecciones explícitas se conservan al cambiar de página y los
+escritos siguen pasando por las operaciones transaccionales y auditadas de siempre.
+La ficha de usuario obtiene una sola membresía y actualiza su fila en el listado.
+
+Con 2.000 usuarios sintéticos, 2.003 filas y 2,86 MB de la consulta anterior
+pasaron a 25 filas y unos 36 KB por página. El listado general de Usuarios
+conserva su contrato y aún carga el censo para sus propias vistas.
+
+Validación local: Chromium, WebKit y Firefox 3/3 por motor, incluidos el lote,
+la selección entre páginas y los contadores. PostgreSQL con rol restringido
+25/25 en la batería compartida con Reportes, incluidas las regresiones de
+concurrencia, privilegios y auditoría de membresías.
+
+## Listado general de Usuarios paginado — 2026-11-19
+
+Antes, `/usuarios` descargaba el censo completo (`GET /users` sin parámetros) y filtraba en el
+navegador; cada fila evalúa permisos efectivos, Caja y cartera. Con 2.000 personas sintéticas:
+2,86 MB y ~758 ms de consulta. Ahora la pantalla pide `GET /users?page=&pageSize=&search=&filter=`
+(10/25/50/100, 25 por omisión) y recibe `{items,total,page,pageSize,counts}`: ~36 KB y ~14 ms.
+
+- Búsqueda (nombre, correo, usuario, rol principal o adicional, sucursal principal), filtros
+  Activos/Inactivos/Clave pendiente, conteos y orden (alta y desempate por ID) en PostgreSQL;
+  solo se hidratan con la fila canónica las personas de la página, con la misma proyección de
+  compatibilidad. `teamMembersByIds` es compartido con el detalle paginado de Roles.
+- Sin `page`, `GET /users` conserva su contrato (Caja, cartera, horarios lo siguen usando).
+  `?userId=` resuelve una persona dentro de la empresa para `/usuarios?member=`; otra empresa
+  devuelve lista vacía. Parámetros desconocidos o tamaños no permitidos en modo página: 400.
+- Búsqueda con pausa de 300 ms, consulta anterior cancelada y respuesta tardía descartada; la
+  página anterior queda atenuada mientras llega la nueva. Si la página recordada ya no existe
+  se va a la última. Búsqueda, filtro, página y tamaño se recuerdan con `ListStateService`
+  (memoria, por usuario/empresa/sesión) y se validan al restaurar; la URL no los lleva.
+- Altas, ediciones y cambios de función releen la página vigente; transferir la propiedad pide
+  los candidatos solo al abrir ese diálogo. Membresías desde Roles sin cambios.
+
+Pruebas: `postgres-list-scalability` 7/7 (2.000 usuarios, páginas disjuntas que cubren el censo,
+filtros, conteos, búsqueda, otra empresa, contrato HTTP); PostgreSQL de usuarios/roles/RBAC 48/48;
+unitarias de la página 22/22 (RED: 4 de las nuevas fallan con el código anterior); frontend
+1950/1950 y `npm run verify`; backend 1188 PASS/252 SKIP y build. E2E `playwright.users-roster.config.ts`
+Chromium y WebKit 4/4 (2.000 usuarios, búsqueda, filtro, tamaño, página, regreso con estado,
+`?member=`, 768 y 390 px); membresías de Roles 8/9: el fallo es Firefox por 429 del límite de
+autenticación del arnés tras nueve recorridos con la misma IP.
+
+### Caja, Cartera y Horarios sin el censo completo — 2026-11-19
+
+Los tres descargaban `GET /users` completo. Ahora usan la misma página del servidor:
+
+- **Caja** (asignar cajero u oficial, traspasos, arqueos, políticas de límite) y el filtro
+  **Cobrador** de Análisis de cartera usan `app-member-picker`
+  (`features/security/components/member-picker.component.ts`): búsqueda por nombre, usuario o
+  correo, páginas de 25 personas activas, «Anteriores/Más». Es un `ControlValueAccessor` cuyo
+  valor sigue siendo el `userId`, así que formularios, `required` y backend no cambian. Un valor
+  recuperado fuera de la página conserva su nombre (`?userId=`). Corrige además que los diálogos
+  de traspaso y arqueo quedaban sin personas si no se había abierto antes otro diálogo.
+- **Horarios de acceso**: la asignación por usuario busca y pagina en el servidor (25 por página).
+- Único consumidor restante del censo: «Transferir propiedad», solo del propietario y solo al
+  abrir el diálogo.
+
+Pruebas: unitarias del selector 4/4 y de Horarios 2/2; Caja/Cartera/Seguridad 280/280; frontend
+1956/1956 y `npm run verify`. E2E: Usuarios/Horarios/Cartera Chromium y WebKit 6/6 con 2.000
+usuarios (ninguna petición sin `page`); Caja (`cash158-ui-local`) Chromium 6/6 y WebKit 2/2,
+selector de cajero por páginas, sin escrituras. Sin cambios de backend en este paso.

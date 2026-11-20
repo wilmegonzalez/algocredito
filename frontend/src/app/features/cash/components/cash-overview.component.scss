@@ -110,3 +110,21 @@ select, input { width:100%; min-height:42px; padding:9px 11px; border:1px solid 
   .cash-equation .result { grid-column:1/-1; border-top:1px solid var(--border-neutral-subtle); }
   .opening-action { justify-self:stretch; }
 }
+
+.history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 0 20px 12px;
+
+  label { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 160px; max-width: 220px; }
+  label > span { font-size: 11px; font-weight: 850; color: var(--text-neutral-muted); }
+  select, input { width: 100%; }
+  .range-error { flex-basis: 100%; margin: 0; color: var(--text-danger-muted); font-size: 12px; }
+  .range-error:empty { display: none; }
+}
+
+@media (max-width: 640px) {
+  .history-filters label { max-width: none; flex-basis: calc(50% - 6px); }
+}

@@ -14,11 +14,11 @@
     <app-api-error class="form-error-block" [error]="error" />
   }
 
-  <div class="differences-filters">
+  <form class="history-filters" (ngSubmit)="applyFilters()" aria-label="Filtros de sobrantes y faltantes">
     <label>
       <span>Estado</span>
-      <select [ngModel]="statusFilter" (ngModelChange)="statusFilterChanged.emit($event)">
-        <option value="">Todos</option>
+      <select name="differenceStatus" [(ngModel)]="draft.status" (ngModelChange)="applyFilters()">
+        <option [ngValue]="undefined">Todos</option>
         <option value="PENDING_EXPLANATION">Pendiente de explicación</option>
         <option value="UNDER_REVIEW">En revisión</option>
         <option value="JUSTIFIED">Justificada</option>
@@ -30,17 +30,40 @@
     </label>
     <label>
       <span>Origen</span>
-      <select [ngModel]="originFilter" (ngModelChange)="originFilterChanged.emit($event)">
-        <option value="">Todos</option>
+      <select name="differenceOrigin" [(ngModel)]="draft.origin" (ngModelChange)="applyFilters()">
+        <option [ngValue]="undefined">Todos</option>
         <option value="CASHIER_CLOSURE">Cuadre del cajero</option>
         <option value="OFFICER_CLOSURE">Cuadre del oficial</option>
         <option value="VAULT_CLOSURE">Cierre de bóveda</option>
         <option value="SURPRISE_AUDIT">Arqueo sorpresa</option>
         <option value="CASH_TRANSFER">Transferencia de efectivo</option>
         <option value="DENOMINATION_COUNT">Conteo de denominaciones</option>
+        <option value="FUND_DELIVERY">Entrega de fondo</option>
       </select>
     </label>
-  </div>
+    <label>
+      <span>Tipo</span>
+      <select name="differenceType" [(ngModel)]="draft.type" (ngModelChange)="applyFilters()">
+        <option [ngValue]="undefined">Sobrantes y faltantes</option>
+        <option value="OVERAGE">Solo sobrantes</option>
+        <option value="SHORTAGE">Solo faltantes</option>
+      </select>
+    </label>
+    <label>
+      <span>Desde</span>
+      <input type="date" name="differenceFrom" [(ngModel)]="draft.from" (change)="applyFilters()"
+        [attr.aria-invalid]="rangeError ? 'true' : null" aria-describedby="difference-range-error">
+    </label>
+    <label>
+      <span>Hasta</span>
+      <input type="date" name="differenceTo" [(ngModel)]="draft.to" (change)="applyFilters()"
+        [attr.aria-invalid]="rangeError ? 'true' : null" aria-describedby="difference-range-error">
+    </label>
+    @if (hasFilters) {
+      <button class="button ghost small" type="button" (click)="clearFilters()">Limpiar filtros</button>
+    }
+    <p id="difference-range-error" class="range-error" role="alert">{{ rangeError }}</p>
+  </form>
 
   @if (loading) {
     <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
@@ -73,11 +96,11 @@
                 </small>
               </td>
               <td>{{ difference.responsibleName }}</td>
-              <td class="amount">{{ difference.expectedAmount }}</td>
-              <td class="amount">{{ difference.declaredAmount }}</td>
+              <td class="amount">{{ +difference.expectedAmount | money:difference.currency }}</td>
+              <td class="amount">{{ +difference.declaredAmount | money:difference.currency }}</td>
               <td class="amount" [attr.data-kind]="difference.differenceType">
-                {{ difference.differenceType === 'SHORTAGE' ? '−' : '+' }}{{ difference.amount }}
-                <small class="cell-subtle">{{ difference.currency }}</small>
+                {{ difference.differenceType === 'SHORTAGE' ? '−' : '+' }}{{ +difference.amount | money:difference.currency }}
+                <small class="cell-subtle">{{ difference.differenceType === 'SHORTAGE' ? 'Faltante' : 'Sobrante' }}</small>
               </td>
               <td>
                 <app-status-badge [value]="difference.status" />
@@ -106,11 +129,13 @@
         </tbody>
       </table>
     </div>
+    <app-pagination-bar [page]="page" [totalPages]="totalPages" [total]="total"
+      [pageSize]="pageSize" noun="expedientes" (pageChange)="pageChange.emit($event)" />
   } @else {
     <div class="surface-body">
       <p class="empty-note">
         <lucide-icon [img]="icons.Scale" [size]="16" />
-        No hay sobrantes ni faltantes registrados.
+        {{ hasFilters ? 'Ningún expediente coincide con los filtros.' : 'No hay sobrantes ni faltantes registrados.' }}
       </p>
     </div>
   }

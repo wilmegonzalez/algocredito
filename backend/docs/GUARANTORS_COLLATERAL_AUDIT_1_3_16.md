@@ -443,3 +443,33 @@ No rediseño general ni nuevos reportes sin requerimiento.
 ## VEREDICTO
 
 **GUARANTORS / COLLATERAL ASSESSED**
+
+## Seguimiento del expediente — 2026-11-19
+
+Se amplió el expediente existente con pasaporte y país emisor, contacto,
+selector de garantes y bienes del mismo cliente, préstamos respaldados bajo el
+alcance autorizado y fechas y motivos de validación o archivo. El alta cuyo
+vínculo falló se recupera sin repetir la creación confirmada. Un rol de
+consulta de garantías puede abrir la sección con independencia de los permisos
+de cobranza, reestructuración y contratos.
+
+| Endpoint adicional | Permisos y alcance |
+| --- | --- |
+| GET `/api/loans/:loanId/guarantees/options` | `guarantees.view` y `guarantees.create`. Mismo cliente y alcance de cartera/sucursal. Admite la recuperación de un alta propia sin vínculos desde un préstamo visible. |
+| GET `/api/loans/:loanId/guarantees/obligations` | `guarantees.view`. Exige un vínculo del registro con el préstamo visible de entrada y lista solo préstamos del alcance. |
+| PATCH `/api/guarantors/:id/contact` | `guarantees.view` y `guarantees.create`. Teléfono, correo, dirección y ocupación. Exige alcance sobre todos los vínculos activos y registra la actualización sin copiar los valores en auditoría. |
+
+Una sustitución operativa usa el vínculo del nuevo respaldo y la
+desvinculación confirmada del anterior como operaciones independientes.
+El archivo conserva el historial del vínculo. La valoración estimada se
+muestra con moneda sin especificar porque el bien carece de ese campo.
+Quedan por definir tasaciones, cambios de identidad o propiedad ya validadas,
+liberación jurídica y políticas posteriores a la aprobación. Se reutiliza el
+readiness actual sin cambios en aprobación, desembolso ni reglas financieras.
+
+Validación local con datos sintéticos. Frontend `verify` y 1962/1962 unitarias.
+Backend 1188 aprobadas, 0 fallos y 252 omisiones condicionales. PostgreSQL
+30/30 con rol real restringido. Chromium y WebKit 1/1 por motor con API y
+almacenamiento desechables. La primera ejecución PostgreSQL con el rol
+restringido necesitó el helper de limpieza por propietario del arnés,
+sin cambios de privilegios en la aplicación.

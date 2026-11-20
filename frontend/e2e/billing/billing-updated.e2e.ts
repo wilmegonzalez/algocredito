@@ -180,6 +180,67 @@ test('history: lazy tabs, remote pages and scoped server search',async()=>{
   await page.keyboard.press('Home');await expect(page.getByRole('tab',{name:'Plan y consumo',exact:true})).toHaveAttribute('aria-selected','true');
   update({historyRows:undefined});
 });
+test('Entrada de tarjeta: teclado, pegado, errores locales y tamaños de pantalla', async () => {
+  update({ cards: [], threeDs: undefined });
+  await billing();
+  await openCards();
+  const dialog = page.getByRole('dialog', { name: 'Métodos de pago' });
+  await dialog.getByRole('button', { name: 'Agregar tarjeta', exact: true }).click();
+  const number = dialog.getByLabel('Número de tarjeta', { exact: true });
+  const expiration = dialog.getByLabel('Expiración', { exact: true });
+  const cvc = dialog.getByLabel('CVC', { exact: true });
+  const verify = dialog.getByRole('button', { name: 'Verificar tarjeta', exact: true });
+  const countPosts = () => read().records.filter(record =>
+    record.method === 'POST' && record.path === '/pago-externo/metodos-pago').length;
+  const previousPosts = countPosts();
+  await expect(number).toBeEnabled();
+  await number.evaluate((element) => {
+    const input = element as HTMLInputElement;
+    input.value = '3782-822463 10005';
+    input.setSelectionRange(input.value.length, input.value.length);
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
+  });
+  await expect(number).toHaveValue('3782 822463 10005');
+  await expect(expiration).toBeEnabled();
+  await expiration.pressSequentially('0229');
+  await expect(expiration).toHaveValue('02/29');
+  await expiration.press('Backspace');
+  await expect(expiration).toHaveValue('02/2');
+  await expiration.fill('1399');
+  await cvc.fill('12a3');
+  await dialog.getByLabel('Nombre del tarjetahabiente').fill('Persona Prueba');
+  await expect(expiration).toHaveAttribute('aria-invalid', 'true');
+  await expect(expiration).toHaveAccessibleDescription('El mes debe estar entre 01 y 12.');
+  await expect(cvc).toHaveAccessibleDescription('Escribe 4 dígitos para el CVC.');
+  await expect(cvc).toHaveAttribute('type', 'password');
+  await expect(verify).toBeDisabled();
+  await expiration.fill('0100');
+  await cvc.fill('1234x5');
+  await expect(cvc).toHaveValue('1234');
+  await expect(expiration).toHaveAccessibleDescription('La tarjeta está vencida.');
+  await expect(verify).toBeDisabled();
+  await expiration.fill('12 / 2099');
+  await expect(expiration).toHaveValue('12/99');
+  await expect(verify).toBeEnabled();
+  await number.fill('4111111111111111');
+  await expect(cvc).toHaveAccessibleDescription('Escribe 3 dígitos para el CVC.');
+  await cvc.fill('1234');
+  await expect(cvc).toHaveValue('123');
+  await expect(verify).toBeEnabled();
+  const originalViewport = page.viewportSize();
+  try {
+    for (const width of [320, 390, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      const bounds = await number.boundingBox();
+      expect(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width).toBe(true);
+    }
+  } finally {
+    if (originalViewport) await page.setViewportSize(originalViewport);
+  }
+  expect(countPosts()).toBe(previousPosts);
+  await closeCards();
+});
+
 test('updated: method-only opens the pending bank challenge from continue, then confirms the actual card',async()=>{
   update({cards:[],threeDs:'pending',methodOnlyResponse:true,challengeOnContinue:true});await billing();await openCards();
   const charges=read().records.filter(r=>r.path.endsWith('/cobrar')).length;

@@ -1,7 +1,8 @@
 import { ApiErrorComponent } from '../../../shared/ui/api-error.component';
-import { AppDatePipe } from '../../../shared/format/format.pipes';
+import { AppDatePipe, MoneyPipe } from '../../../shared/format/format.pipes';
+import { PaginationBarComponent } from '../../../shared/ui/pagination-bar.component';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   LucideClipboardCheck as ClipboardCheck,
@@ -16,7 +17,7 @@ import {
   cashAuditStatusLabel,
   cashAuditTypeLabel
 } from '../domain/cash-page.logic';
-import type { CashAudit } from '../models/cash.models';
+import type { CashAudit, CashAuditView, CashHistoryFilters } from '../models/cash.models';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 
 /**
@@ -27,22 +28,30 @@ import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component'
 @Component({
   selector: 'app-cash-audits',
   standalone: true,
-  imports: [ApiErrorComponent, StatusBadgeComponent,  AppDatePipe,CommonModule, FormsModule, IconComponent],
+  imports: [ApiErrorComponent, StatusBadgeComponent, AppDatePipe, MoneyPipe, PaginationBarComponent, CommonModule, FormsModule, IconComponent],
   templateUrl: './cash-audits.component.html',
   styleUrl: './cash-audits.component.scss'
 })
-export class CashAuditsComponent {
+export class CashAuditsComponent implements OnChanges {
   @Input({ required: true }) audits: readonly CashAudit[] = [];
   @Input({ required: true }) loading = false;
   @Input({ required: true }) saving = false;
   @Input({ required: true }) canRequest = false;
   @Input({ required: true }) canResolve = false;
   @Input({ required: true }) currentUserId = '';
-  @Input({ required: true }) statusFilter = '';
+  @Input() filters: CashHistoryFilters = {};
+  @Input() page = 1;
+  @Input() pageSize = 25;
+  @Input() total = 0;
+  @Input() detail: CashAuditView | null = null;
+  @Input() loadingDetail = false;
   @Input() error = '';
 
   @Output() readonly requestCreationRequested = new EventEmitter<void>();
-  @Output() readonly statusFilterChanged = new EventEmitter<string>();
+  @Output() readonly filtersChanged = new EventEmitter<CashHistoryFilters>();
+  @Output() readonly pageChange = new EventEmitter<number>();
+  @Output() readonly detailRequested = new EventEmitter<CashAudit>();
+  @Output() readonly detailClosed = new EventEmitter<void>();
   @Output() readonly countRequested = new EventEmitter<CashAudit>();
   @Output() readonly resolutionRequested = new EventEmitter<CashAudit>();
   @Output() readonly signatureRequested = new EventEmitter<{
@@ -55,6 +64,55 @@ export class CashAuditsComponent {
 
   signingAudit: CashAudit | null = null;
   signatureNote = '';
+  /** Borrador de filtros: el rango se valida antes de consultar. */
+  draft: CashHistoryFilters = {};
+  rangeError = '';
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['filters']) this.draft = { ...this.filters };
+  }
+
+  get totalPages(): number {
+    return Math.max(1, Math.ceil(this.total / this.pageSize));
+  }
+
+  get hasFilters(): boolean {
+    return Boolean(this.filters.status || this.filters.type || this.filters.from || this.filters.to);
+  }
+
+  applyFilters(): void {
+    const { from, to } = this.draft;
+    this.rangeError = from && to && from > to
+      ? 'La fecha final no puede ser anterior a la inicial.'
+      : '';
+    if (this.rangeError) return;
+    this.filtersChanged.emit({ ...this.draft });
+  }
+
+  clearFilters(): void {
+    this.draft = {};
+    this.rangeError = '';
+    this.filtersChanged.emit({});
+  }
+
+  participantRoleLabel(role: string): string {
+    return ({ SUPERVISOR: 'Supervisor', CUSTODIAN: 'Custodio', WITNESS: 'Testigo' } as Record<string, string>)[role] ?? role;
+  }
+
+  differenceTone(audit: CashAudit): 'exact' | 'overage' | 'shortage' | null {
+    if (audit.differenceAmount === null || audit.differenceAmount === undefined) return null;
+    const value = Number(audit.differenceAmount);
+    if (value === 0) return 'exact';
+    return value > 0 ? 'overage' : 'shortage';
+  }
+
+  differenceLabel(audit: CashAudit): string {
+    const tone = this.differenceTone(audit);
+    if (tone === 'exact') return 'Cuadra';
+    if (tone === 'overage') return 'Sobrante';
+    if (tone === 'shortage') return 'Faltante';
+    return 'Sin conteo';
+  }
 
   typeLabel(type: string): string {
     return cashAuditTypeLabel(type);

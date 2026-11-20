@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import type { RequestHandler } from 'express';
+import { z } from 'zod';
 import {
   hasPermission
 } from '../../core/security/auth.middleware.js';
@@ -63,11 +64,58 @@ export const getMe: RequestHandler = async (req, res, next) => {
   }
 };
 
+const rolePeopleQuery = z.object({
+  roleId: uuid,
+  group: z.enum(['MEMBERS', 'AVAILABLE', 'ASSIGNED', 'UNAVAILABLE']).default('MEMBERS'),
+  status: z.enum(['ALL', 'ACTIVE', 'INACTIVE']).default('ALL'),
+  search: z.string().trim().max(120).default(''),
+  page: z.coerce.number().int().min(1).max(100000).default(1)
+}).strict();
+
+const rosterQuery = z.object({
+  filter: z.enum(['', 'ACTIVE', 'INACTIVE', 'PENDING_PASSWORD']).default(''),
+  search: z.string().trim().max(120).default(''),
+  page: z.coerce.number().int().min(1).max(100000),
+  pageSize: z.coerce.number().int().refine(size => [10, 25, 50, 100].includes(size)).default(25)
+}).strict();
+
+const memberLookupQuery = z.object({ membershipId: uuid.optional(), userId: uuid.optional() })
+  .refine(query => !(query.membershipId && query.userId), 'Usa membershipId o userId, no ambos.');
+
 export const getTeam: RequestHandler = async (req, res, next) => {
   try {
     const auth = authOf(req);
-    const members = await repository.withTenant(auth.tenantId, (client) =>
-      usersRepository.teamMembers(client, auth.tenantId));
+    if (req.query.roleId !== undefined) {
+      const query = rolePeopleQuery.parse(req.query);
+      if (query.group !== 'MEMBERS' && !hasPermission(auth, 'team.manage')) {
+        throw {status: 403, message: 'Necesitas permiso para administrar usuarios.'};
+      }
+      const listing = await repository.withTenant(auth.tenantId, async client => {
+        if (!(await usersRepository.rolesById(client, auth.tenantId, [query.roleId])).length) {
+          throw {status: 404, message: 'Rol no disponible.'};
+        }
+        return usersRepository.rolePeoplePage(client, auth.tenantId, query.roleId,
+          auth.membershipId, auth.permissions, query);
+      }, { readOnlySnapshot: true });
+      res.json(listing);
+      return;
+    }
+    if (req.query.page !== undefined) {
+      const query = rosterQuery.parse(req.query);
+      const listing = await repository.withTenant(auth.tenantId, client =>
+        usersRepository.teamRosterPage(client, auth.tenantId, query), { readOnlySnapshot: true });
+      res.json(listing);
+      return;
+    }
+    const lookup = memberLookupQuery.parse(req.query);
+    const members = await repository.withTenant(auth.tenantId, async (client) => {
+      // Enlace a la ficha por ID de usuario: se resuelve dentro de la empresa,
+      // sin descargar el censo; uno ajeno o inexistente devuelve una lista vacía.
+      const memberId = lookup.userId === undefined ? lookup.membershipId ?? null
+        : await usersRepository.membershipIdForUser(client, auth.tenantId, lookup.userId);
+      if (lookup.userId !== undefined && !memberId) return [];
+      return usersRepository.teamMembers(client, auth.tenantId, memberId);
+    });
     res.json(members);
   } catch (error) {
     next(error);

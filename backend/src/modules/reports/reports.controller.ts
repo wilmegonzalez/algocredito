@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import * as service from './reports.service.js';
+export const getReportClients: RequestHandler = (req, res, next) => service.getReportClients(req, res, next);
 
 export const getReports: RequestHandler = (req, res, next) =>
   service.getReports(req, res, next);

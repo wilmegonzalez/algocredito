@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
-import { EMPTY, Subscription, catchError, exhaustMap, filter, fromEvent, merge, throttleTime, timer } from 'rxjs';
+import { EMPTY, Subject, Subscription, catchError, exhaustMap, filter, fromEvent, merge, throttleTime, timer } from 'rxjs';
 import { SessionService } from '../../../core/session.service';
 import { OperationsApiService } from '../data-access/operations-api.service';
 
@@ -21,13 +21,17 @@ export class TasksBadgeService {
   private readonly actionableState = signal(0);
   private readonly urgentState = signal(0);
   private subscription?: Subscription;
+  private readonly manual = new Subject<void>();
   private identity = '';
 
   readonly actionable = this.actionableState.asReadonly();
   readonly urgent = this.urgentState.asReadonly();
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.stop());
+    this.destroyRef.onDestroy(() => {
+      this.stop();
+      this.manual.complete();
+    });
     effect(() => {
       const current = this.session.session();
       const identity = current && this.session.hasPermission('dashboard.view')
@@ -35,6 +39,14 @@ export class TasksBadgeService {
         : '';
       if (identity !== this.identity) this.restart(identity);
     });
+  }
+
+  /**
+   * Tras resolver algo: consulta ya, sin esperar el mínimo de un minuto que
+   * protege a la navegación. Una consulta en curso no se duplica.
+   */
+  refreshNow(): void {
+    this.manual.next();
   }
 
   /** Tras completar o resolver algo desde la propia pantalla. */
@@ -59,7 +71,7 @@ export class TasksBadgeService {
       filter(() => document.visibilityState === 'visible'),
       throttleTime(60_000, undefined, { leading: true, trailing: false })
     );
-    this.subscription = triggers.pipe(
+    this.subscription = merge(triggers, this.manual).pipe(
       exhaustMap(() => this.operationsApi.tasksSummary().pipe(catchError(() => EMPTY)))
     ).subscribe((summary) => this.set(summary.actionable, summary.urgent));
   }

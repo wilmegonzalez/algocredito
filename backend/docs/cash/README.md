@@ -96,3 +96,10 @@ documenta inventario, pruebas ejecutadas, correcciones compatibles y límites
 de la validación actual. [ADR-014](adr/ADR-014-replay-y-reconciliacion-operativa.md)
 refuerza replay, conciliación e inventario sin migración ni segundo motor.
 Resultado funcional local: **READY FOR P0-3**; no certifica producción.
+
+
+## Arqueos, diferencias e historial — 2026-11-19
+
+Historial paginado y filtrado de arqueos, diferencias y jornadas, detalle del
+arqueo por denominación y visibilidad del detalle por ID igual a la del
+listado. Sin migración ni cambios de dinero. [Detalle](AUDITS_HISTORY_2026-11-19.md).

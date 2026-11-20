@@ -15,7 +15,7 @@
    }</ol>
    <a routerLink="/inicio" class="leave-link">Ir al panel y continuar después</a>
   </nav>
-  <section class="step-card" aria-labelledby="onboarding-step-title" [attr.aria-busy]="busy">
+  <section class="step-card" aria-labelledby="onboarding-step-title" [attr.aria-busy]="busy || refreshing">
    <header><span class="eyebrow">PASO {{ index + 1 }} DE 6 @if(optional){ · OPCIONAL }</span><h2 #stepTitle id="onboarding-step-title" tabindex="-1">{{ completed ? 'Tu guía está completada' : labels[step] }}</h2></header>
    @switch (step) {
     @case ('WELCOME') {
@@ -65,6 +65,8 @@
      @if(!view.requirements.team){<p role="alert">Falta un propietario, usuario o rol activo. Solicita al propietario que revise los accesos; no se resuelve visitando esta guía.</p>}
      <p>{{ completed ? 'Tus avances quedaron guardados. Ya no te mostraremos el aviso de configuración pendiente.' : 'Este es el resumen de tu recorrido. Finalizar la guía no reemplaza los requisitos de operación de cada módulo.' }}</p>
      <ul class="summary-list">@for(item of steps.slice(0,5);track item){<li><strong>{{ labels[item] }}</strong><span>{{ stepStatus(item) }}</span></li>}</ul>
+     @if(!completed && pendingSteps.length){<div class="notice warning pending-steps" role="status"><p>Antes de finalizar, revisa {{ pendingSteps.length === 1 ? 'este paso' : 'estos pasos' }}. Los opcionales también puedes dejarlos para después.</p>
+      <div class="links">@for(item of pendingSteps;track item){<button type="button" class="button secondary small" [disabled]="busy" (click)="act('GO',item)">{{ labels[item] }}</button>}</div></div>}
      <div class="links">@if(has('dashboard.view')){<a class="button primary" routerLink="/inicio">Ir al panel principal</a>}<a class="button secondary" routerLink="/puesta-en-marcha" [queryParams]="returnParams">Ver requisitos pendientes</a>@if(has('clients.view')){<a class="button ghost" routerLink="/clientes" [queryParams]="returnParams">Comenzar con clientes</a>}</div>
     }
    }
@@ -73,7 +75,7 @@
     @if(!completed){<div class="next-actions">
      @if(optional){<button type="button" class="button secondary" [disabled]="busy" (click)="act('SKIP',step)">Hacerlo después</button>}
      @if(!view.progress){<button type="button" class="button primary" [disabled]="busy" (click)="act('START')">Comenzar la guía</button>}
-     @else if(step==='SUMMARY'){<button type="button" class="button primary" [disabled]="busy || !view.requirements.company || !view.requirements.branches || !view.requirements.team" (click)="act('COMPLETE')">Finalizar guía</button>}
+     @else if(step==='SUMMARY'){<button type="button" class="button primary" [disabled]="busy || !canComplete" (click)="act('COMPLETE')">Finalizar guía</button>}
      @else{<button type="button" class="button primary" [disabled]="busy || !canContinue" (click)="act('NEXT',step)">{{ busy ? 'Guardando…' : 'Guardar y continuar' }}</button>}
     </div>}
    </footer>

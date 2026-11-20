@@ -60,7 +60,8 @@
         <lucide-icon [img]="icons.Search" [size]="16" />
         <input
           name="teamSearch"
-          [(ngModel)]="teamSearch"
+          [ngModel]="teamSearch"
+          (ngModelChange)="setSearch($event)"
           placeholder="Buscar por nombre, correo, usuario, rol o sucursal…"
           aria-label="Buscar personas por nombre, correo, usuario, rol o sucursal"
         >
@@ -94,7 +95,17 @@
         <div class="surface team-list">@for (_ of [1,2,3,4,5]; track _){<div class="member-row skeleton"></div>}</div>
       }
     } @else if (visibleMembers.length) {
-      <p class="list-caption">{{ countLabel }}</p>
+      <div class="team-results" [class.refreshing]="paging" [attr.aria-busy]="paging">
+      <div class="list-caption-row">
+        <p class="list-caption" role="status" aria-live="polite">{{ countLabel }}</p>
+        <label class="page-size">
+          <span>Por página</span>
+          <select name="teamPageSize" [ngModel]="teamPageSize" (ngModelChange)="setPageSize($event)"
+            aria-label="Personas por página">
+            @for (size of pageSizes; track size) { <option [ngValue]="size">{{ size }}</option> }
+          </select>
+        </label>
+      </div>
       @if (loadError) {
         <div class="load-error">
           <span>{{ loadError }}</span>
@@ -381,6 +392,11 @@
           </section>
         }
       }
+      @if (teamTotal > teamPageSize) {
+        <app-pagination-bar [page]="teamPage" [totalPages]="totalPages" [total]="teamTotal"
+          [pageSize]="teamPageSize" noun="personas" (pageChange)="setPage($event)" />
+      }
+      </div>
     } @else if (loadError) {
       <!--
         Con la carga fallida se enseña el fallo, no el estado vacío: decirle

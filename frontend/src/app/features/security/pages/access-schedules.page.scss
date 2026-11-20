@@ -59,3 +59,11 @@
     .exception-form h3 { margin:0; color:var(--text-accent-strong); font-size:11px; }
     @media (max-width: 1024px) { .schedule-grid { grid-template-columns:1fr 1fr; } }
     @media (max-width: 700px) { .schedule-grid { grid-template-columns:1fr; } .compact-select { min-width:160px; } }
+
+/* Asignación por usuario paginada en el servidor. */
+.members-surface .surface-header { flex-wrap: wrap; gap: 12px; }
+.member-search { min-width: min(320px, 100%); }
+.table-wrap.refreshing { opacity: .55; transition: opacity .15s ease; }
+.members-error, .members-empty { margin: 12px 20px; color: var(--text-neutral-muted); }
+.members-error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--text-danger-muted); }
+@media (prefers-reduced-motion: reduce) { .table-wrap.refreshing { transition: none; } }

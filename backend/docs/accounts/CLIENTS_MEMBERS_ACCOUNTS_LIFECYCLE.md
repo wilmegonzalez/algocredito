@@ -1,5 +1,57 @@
 # Clientes, socios, cumplimiento y apertura de cuentas
 
+## Autorrevisión KYC — 2026-11-19
+
+El catálogo v1 devuelve `NO_APPROVED_PROCEDURE` en la bandeja y al preparador de
+la última versión pendiente. `administration` identifica los dos bloqueos
+vigentes: `NO_FORMAL_PROCEDURE` y `NO_DESIGNATED_AUTHORITY`. Aprobar y devolver
+requieren otra persona. El servicio conserva `CLIENT_COMPLIANCE_SELF_REVIEW` y
+PostgreSQL rechaza que el preparador figure como revisor. No hay comandos
+administrativos de escritura para esta excepción. El riesgo KYC y la lista
+informativa de revisores no autorizan.
+
+### Flujo administrativo diseñado, pendiente de autorización
+
+| Transición | Control requerido |
+| --- | --- |
+| Solicitar | El actor autorizado de la empresa identifica el procedimiento permitido y la versión de la política. Se registra la solicitud con justificación y empresa resuelta por sesión. La solicitud por sí sola carece de efecto. |
+| Aprobar | Una autoridad expresamente designada e independiente del Owner y del solicitante verifica la evidencia privada de aprobación formal. La autorización queda ligada a empresa, procedimiento, versión, fundamento, aprobador, fecha, vigencia, referencia y huella de la evidencia. |
+| Activar | Una operación administrativa autorizada revalida la aprobación, la versión y la evidencia, sin posibilidad de ampliar su alcance o vigencia. Un registro aprobado sin activar sigue bloqueado. |
+| Suspender | Una decisión autorizada detiene usos ulteriores y agrega un evento de suspensión con actor, fecha y motivo. Volver a habilitar requiere revalidación formal. |
+| Revocar | Una decisión autorizada agrega un evento terminal y bloquea usos ulteriores desde su confirmación. Se conserva el historial de autorizaciones y decisiones anteriores. |
+| Vencer | La vigencia se valida en cada decisión contra el reloj de PostgreSQL, incluso si no se ha ejecutado una tarea de mantenimiento. |
+
+La autorización se verificaría dentro de la transacción de la decisión. Para
+evitar carreras, la revisión y los cambios de autorización deben compartir la
+misma exclusión por empresa y procedimiento. También deben coordinarse los
+cambios que alteren la elegibilidad. Las guardas deben verificar al Owner
+efectivo, ausencia de otro revisor elegible, vigencia y estado bajo el mismo
+control. La decisión y su auditoría deben guardar justificación, fundamento y
+versión. Ninguna decisión ya registrada se reescribe al suspender o revocar.
+Los procedimientos no clasificados, AML, desembolsos, operaciones financieras
+sensibles y revisión independiente obligatoria quedan fuera.
+
+AlgoCrédito Admin es candidato a administrar el expediente y verificar
+evidencia, con su flujo de solicitudes, MFA, reautenticación y auditoría.
+Las autorizaciones firmadas actuales se limitan a `DEPOSIT_TAKING` y
+`CUSTOMER_BALANCE`. Sus firmantes y roles administrativos no son evidencia de
+una designación KYC. Antes de implementar escrituras se necesita el acto formal
+que identifica los procedimientos admisibles, quién puede aprobar, activar,
+suspender y revocar, y qué evidencia permite verificar esa designación y su
+vigencia. No se añadió un puente de escritura ni se cambió el schema.
+
+### Validación local
+
+`postgres-kyc-self-review.test.ts` 5/5 con PostgreSQL desechable y
+el rol real de ejecución. Cubre Owner único autorizado y con un revisor elegible,
+empleado, empresas distintas, intentos concurrentes, rechazo de autorizaciones
+enviadas por el usuario, rechazo SQL y auditoría de una revisión independiente.
+`frontend verify`, tipos backend y 72/72 unitarias focalizadas completados.
+E2E con base desechable y compilación de desarrollo: Chromium 9/9 y WebKit 3/3,
+incluida la lectura del estado por HTTP y la revisión por otra persona.
+La activación, la revocación y la expiración de autorizaciones reales quedan
+pendientes del flujo habilitable y no se pueden certificar con el catálogo v1.
+
 ## Corte vigente —2026-11-02
 
 **IMPLEMENTADO y probado en entornos desechables.** La numeración de socios y la

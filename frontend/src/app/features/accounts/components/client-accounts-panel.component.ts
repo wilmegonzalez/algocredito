@@ -124,8 +124,12 @@ export class ClientAccountsPanelComponent implements OnChanges {
         const none = 'No hay otra persona habilitada para revisarla por ahora; queda en espera.';
         if (c.reviewBlockReason === 'DECLARATION') return { ...out, text: 'Para poder revisarla debes tener vigente tu declaración de conflictos.', profileLink: true };
         if (c.reviewBlockReason === 'CONFLICT_OR_BRANCH') return { ...out, text: 'Por tu relación con el cliente o tu alcance de sucursales, debe revisarla otra persona.', reviewers };
-        if (this.canReviewCompliance && (!c.reviewBlockReason || c.reviewBlockReason === 'PREPARER'))
-          return { ...out, selfReview: true, reviewers, text: 'Preparaste esta versión: debe revisarla otra persona.' + (reviewers.length ? '' : ' ' + none) };
+        if (c.reviewBlockReason === 'PREPARER' || c.selfReviewPolicy || (this.canReviewCompliance && !c.reviewBlockReason)) {
+          const policyNotice = c.selfReviewPolicy?.status === 'NO_APPROVED_PROCEDURE'
+            ? ' La autorrevisión no está habilitada para este procedimiento. Hace falta una autorización formal e independiente.' : '';
+          return { ...out, selfReview: true, reviewers,
+            text: 'Preparaste esta versión: debe revisarla otra persona.' + policyNotice + (reviewers.length ? '' : ' ' + none) };
+        }
         if (reviewers.length) return { ...out, text: 'Puede revisarla:', reviewers };
         return { ...out, text: none };
       }

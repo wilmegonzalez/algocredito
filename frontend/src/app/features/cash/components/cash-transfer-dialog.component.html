@@ -47,25 +47,19 @@
         </label>
 
         @if (needsSender) {
-          <label class="full">Quién entrega *
-            <select name="senderUserId" [(ngModel)]="draft.senderUserId" required>
-              <option value="">Selecciona una persona</option>
-              @for (member of teamMembers; track member.userId) {
-                <option [value]="member.userId">{{ member.name }}</option>
-              }
-            </select>
-          </label>
+          <div class="full member-picker-field">
+            <span class="field-label" aria-hidden="true">Quién entrega *</span>
+            <app-member-picker name="senderUserId" label="Quién entrega" placeholder="Selecciona una persona" [showRole]="false"
+              [(ngModel)]="draft.senderUserId" required />
+          </div>
         }
 
         @if (needsReceiver) {
-          <label class="full">Quién recibe *
-            <select name="receiverUserId" [(ngModel)]="draft.receiverUserId" required>
-              <option value="">Selecciona una persona</option>
-              @for (member of teamMembers; track member.userId) {
-                <option [value]="member.userId">{{ member.name }}</option>
-              }
-            </select>
-          </label>
+          <div class="full member-picker-field">
+            <span class="field-label" aria-hidden="true">Quién recibe *</span>
+            <app-member-picker name="receiverUserId" label="Quién recibe" placeholder="Selecciona una persona" [showRole]="false"
+              [(ngModel)]="draft.receiverUserId" required />
+          </div>
         }
 
         @if (needsRegister) {

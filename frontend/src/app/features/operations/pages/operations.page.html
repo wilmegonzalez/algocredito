@@ -7,18 +7,20 @@
 @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
 
 <nav class="workspace-navigation operations-navigation" aria-label="Secciones del centro operativo" role="tablist">
-  @for (section of sections; track section.id) {
+  @for (section of sections; track section.id; let index = $index) {
     <button type="button" role="tab" [id]="'operations-tab-' + section.id"
-      [attr.aria-controls]="'operations-panel-' + section.id"
+      [attr.aria-controls]="activeSection === section.id ? 'operations-panel-' + section.id : null"
       [attr.aria-selected]="activeSection === section.id"
+      [attr.tabindex]="activeSection === section.id ? 0 : -1"
       [attr.data-workspace-section]="section.id"
-      [class.active]="activeSection === section.id" (click)="selectSection(section.id)">
+      [class.active]="activeSection === section.id" (click)="selectSection(section.id)" (keydown)="onTabKeydown($event, index)">
       <strong>{{ section.label }}</strong><small>{{ section.description }}</small>
     </button>
   }
 </nav>
 
-<section class="operations-workspace" role="tabpanel" [id]="'operations-panel-' + activeSection" [attr.aria-labelledby]="'operations-tab-' + activeSection">
+<section class="operations-workspace" role="tabpanel" tabindex="0" appAccessibleTables
+  [id]="'operations-panel-' + activeSection" [attr.aria-labelledby]="'operations-tab-' + activeSection">
   @if (activeSection === 'today') {
     <section class="today-summary">
       <article class="today-card primary">
@@ -29,20 +31,20 @@
       @if (canSeeReconciliation) {
         <article class="today-card">
           <span>FECHA OPERATIVA</span>
-          <strong>{{ day?.operationalDate || '—' }}</strong>
+          <strong>{{ day?.operationalDate | appDate:'medium':true }}</strong>
           <small>{{ day ? (dayIsClosed ? 'Cerrada. No admite nuevas operaciones.' : 'Abierta para operaciones confirmadas.') : 'Cargando estado…' }}</small>
         </article>
         <article class="today-card attention">
           <span>REQUIERE ATENCIÓN</span>
           <strong>{{ day?.blockers?.length ?? '—' }}</strong>
-          <small>{{ day?.blockers?.length ? 'Pendientes antes del cierre.' : 'Sin bloqueos de cierre.' }}</small>
+          <small>{{ !day ? 'Cargando estado…' : day.blockers.length ? 'Pendientes antes del cierre.' : 'Sin bloqueos de cierre.' }}</small>
         </article>
       }
     </section>
 
     <section class="surface">
       <div class="surface-header">
-        <div><h2><lucide-icon [img]="icons.ListChecks" [size]="18" /> Tus pendientes</h2><p>@if (work) { {{ work.total | quantity }} elementos para fecha operativa {{ work.operationalDate }} } @else { Cargando… }</p></div>
+        <div><h2><lucide-icon [img]="icons.ListChecks" [size]="18" /> Tus pendientes</h2><p>@if (work) { {{ work.total | quantity }} elementos para el {{ work.operationalDate | appDate:'medium':true }} } @else { Cargando… }</p></div>
       </div>
       @if (loadingWork) {
         <div class="surface-body"><div class="skeleton" style="height:180px"></div></div>
@@ -83,21 +85,61 @@
   }
 
   @if (activeSection === 'operational-day' && canSeeReconciliation) {
-    <section class="surface">
-      <div class="surface-header"><div><h2><lucide-icon [img]="icons.CalendarCheck" [size]="18" /> Fecha operativa</h2><p>@if (day) { {{ day.operationalDate }} · {{ dayIsClosed ? 'Cerrada' : 'Abierta' }} } @else { Cargando… }</p></div></div>
+    <section class="surface operational-day">
+      <div class="surface-header day-heading">
+        <div>
+          <h2><lucide-icon [img]="icons.CalendarCheck" [size]="18" /> Fecha operativa</h2>
+          @if (day) {
+            <time [attr.datetime]="day.operationalDate">{{ day.operationalDate | appDate:'long':true }}</time>
+          } @else { <p>Cargando…</p> }
+        </div>
+        @if (day) {
+          <app-status-badge [label]="dayIsClosed ? 'Cerrada' : 'Abierta'" [tone]="dayIsClosed ? 'NEUTRAL' : 'POSITIVE'" />
+        }
+      </div>
       @if (loadingDay) {
         <div class="surface-body"><div class="skeleton" style="height:210px"></div></div>
       } @else if (day) {
-        <dl class="day-facts"><div><dt>Pagos confirmados</dt><dd>{{ day.activity.confirmedPayments }}</dd></div><div><dt>Cobrado</dt><dd>@for (total of day.activity.collectedAmounts; track total.currency) { <span>{{ total.currency }} {{ total.amount }}</span> } @empty { <span>Sin cobros</span> }</dd></div><div><dt>Reversos</dt><dd>{{ day.activity.voidedPayments }}</dd></div><div><dt>Desembolsos</dt><dd>{{ day.activity.confirmedDisbursements }}</dd></div><div><dt>Jornadas de caja</dt><dd>{{ day.activity.cashSessions }}</dd></div></dl>
+        <dl class="day-facts day-activity" aria-label="Actividad de la fecha operativa">
+          <div><dt>Pagos confirmados</dt><dd>{{ day.activity.confirmedPayments | quantity }}</dd></div>
+          <div><dt>Cobros por moneda</dt><dd>@for (total of day.activity.collectedAmounts; track total.currency) { <span>{{ total.currency }} {{ total.amount }}</span> } @empty { <span>Sin cobros</span> }</dd></div>
+          <div><dt>Reversos</dt><dd>{{ day.activity.voidedPayments | quantity }}</dd></div>
+          <div><dt>Desembolsos</dt><dd>{{ day.activity.confirmedDisbursements | quantity }}</dd></div>
+          <div><dt>Jornadas de caja</dt><dd>{{ day.activity.cashSessions | quantity }}</dd></div>
+        </dl>
         @if (day.blockers.length) {
           <div class="blockers"><strong><lucide-icon [img]="icons.CircleAlert" [size]="15" /> Pendientes de esta fecha</strong><ul>@for (blocker of day.blockers; track blocker.code) { <li>{{ blocker.message }}</li> }</ul></div>
         }
         @if (dayIsClosed) {
-          <div class="day-closed"><p>Cerrada el {{ day.closure?.closedAt | appDate:'dateTime' }}.</p>@if (canReopenDay) { <label class="full">Motivo de reapertura *<textarea name="reopenReason" [(ngModel)]="reopenReason" rows="2" minlength="10" maxlength="1000" placeholder="Explica por qué hay que reabrir fecha"></textarea></label><button class="button secondary" type="button" (click)="reopenDay()" [disabled]="closing">{{ closing ? 'Reabriendo…' : 'Reabrir fecha' }}</button> }</div>
+          <div class="day-control day-closed">
+            <p>Cerrada el {{ day.closure?.closedAt | appDate:'dateTime' }}.</p>
+            @if (canReopenDay) {
+              <div class="day-field">
+                <label for="operations-reopen-reason">Motivo de reapertura *</label>
+                <textarea id="operations-reopen-reason" name="reopenReason" [(ngModel)]="reopenReason" rows="2"
+                  minlength="10" maxlength="1000" placeholder="Explica por qué hay que reabrir la fecha"></textarea>
+              </div>
+              <button class="button secondary" type="button" (click)="reopenDay()" [disabled]="closing">{{ closing ? 'Reabriendo…' : 'Reabrir fecha' }}</button>
+            }
+          </div>
         } @else if (canCloseDay) {
-          <div class="day-close"><label class="full">Observaciones<textarea name="closingNotes" [(ngModel)]="closingNotes" rows="2" maxlength="1000" placeholder="Opcional"></textarea></label>@if (day.blockers.length) { <label class="acknowledge"><input type="checkbox" name="acknowledgePending" [(ngModel)]="acknowledgePending"><span>Cerrar de todos modos, dejando constancia de pendientes.</span></label> }<button class="button primary" type="button" (click)="closeDay()" [disabled]="closing || (day.blockers.length > 0 && !acknowledgePending)">{{ closing ? 'Cerrando…' : 'Cerrar fecha operativa' }}</button></div>
+          <section class="day-control day-close" aria-labelledby="operations-close-heading">
+            <h3 id="operations-close-heading">Cierre de fecha operativa</h3>
+            <div class="day-field">
+              <label for="operations-closing-notes">Observaciones</label>
+              <textarea id="operations-closing-notes" name="closingNotes" [(ngModel)]="closingNotes" rows="3" maxlength="1000" placeholder="Opcional"></textarea>
+            </div>
+            @if (day.blockers.length) {
+              <label class="acknowledge">
+                <input type="checkbox" name="acknowledgePending" [(ngModel)]="acknowledgePending">
+                <span>Cerrar de todos modos, dejando constancia de pendientes.</span>
+              </label>
+            }
+            <button class="button danger" type="button" (click)="closeDay()"
+              [disabled]="closing || (day.blockers.length > 0 && !acknowledgePending)">{{ closing ? 'Cerrando…' : 'Cerrar fecha operativa' }}</button>
+          </section>
         }
-        <div class="surface-body">
+        <div class="surface-body closing-history">
           <button class="button secondary" type="button" (click)="loadClosingRounds()" [disabled]="loadingRounds">{{ loadingRounds ? 'Consultando…' : 'Ver rondas de cierre' }}</button>
           @if (roundsError) { <p role="alert">{{ roundsError }}</p> }
           @if (closingRounds) {

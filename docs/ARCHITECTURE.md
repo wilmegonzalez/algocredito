@@ -17,6 +17,19 @@ El PATCH anterior sigue soportando reemplazo explícito; la edición de otros da
 no reenvía adicionales. Sin nuevos permisos, tablas o cambios financieros.
 [Contrato, recorrido, evidencia y límites](../frontend/docs/ROLE_MEMBERSHIPS.md).
 
+En Roles, `GET /api/users?roleId=…` admite búsqueda, estado, grupo y página de 25
+usuarios con totales. Conserva el permiso de consulta institucional y exige
+`team.manage` para los grupos del selector. `membershipId` limita la proyección
+canónica a una fila para la ficha. GET sin parámetros mantiene su respuesta previa.
+
+## Consultas paginadas de Reportes —2026-11-19
+
+El visor de Reportes pide `clientOptions=selected` para recibir solo el cliente
+aplicado. `GET /api/reports/client-options` devuelve nombres e IDs, 25 por página
+con `hasMore`, bajo los permisos de reportes y clientes y su alcance vigente.
+Consulta y exportación detalladas aceptan `sortBy` y `sortDirection` para las
+columnas que el catálogo marca como ordenables. [Alcance](../frontend/docs/REPORTS_MODERNIZATION_2026-11-19.md#escalabilidad-de-consultas).
+
 ## Datos sensibles del navegador (R-03) —2026-11-06
 
 `SensitiveBrowserStateService` centraliza datos de trabajo en memoria de la pestaña,
@@ -42,7 +55,11 @@ manuales reservadas a `organization.manage`. Historia no renumerada.
 versiones sin decisión, busca por nombre y pagina20/máximo50 con RLS y clientes
 visibles. La consulta del perfil agrega defaults de ocupación, documentos según
 permiso, revisores y `reviewBlockReason`; comandos y autoridad de revisión siguen
-los existentes. La página `/clientes/cumplimiento` reutiliza ClientAccountsPanel,
+los existentes. El GET de la bandeja y el GET del perfil pendiente visto por
+su preparador incluyen `selfReviewPolicy` como información de solo lectura.
+`administration.status=BLOCKED` y sus motivos indican requisitos pendientes
+del catálogo, sin revelar datos de otras empresas. La página
+`/clientes/cumplimiento` reutiliza ClientAccountsPanel,
 no duplica decisiones ni perfiles. Detalle → Documentos respeta `seccion` sin
 exigir un borrador de apertura y permite volver a revisión; el borrador opcional
 mantiene la lista blanca de IDs/motivo/clave y nunca autoriza.
@@ -783,6 +800,14 @@ con el mismo orden persona→préstamo de la validación global. Readiness/worko
 existentes se reutilizan y permanecen sin cambios. El DTO personal excluye
 `relationshipToClient`, que pertenece exclusivamente al vínculo.
 [Contrato, gaps y evidencia](../backend/docs/GUARANTORS_COLLATERAL_AUDIT_1_3_16.md).
+
+El expediente consulta candidatos y préstamos respaldados en páginas de 25.
+El selector exige `guarantees.view` y `guarantees.create`, y muestra registros
+del mismo cliente dentro del alcance. También recupera un alta propia sin vínculo
+desde un préstamo autorizado. La consulta de obligaciones exige un vínculo en
+el expediente de entrada y filtra los demás préstamos por cartera y sucursal.
+El contacto del garante se actualiza con los permisos de consulta y creación,
+autorización sobre los préstamos activos afectados y auditoría sin valores personales.
 
 ## Collections: read model y autorización contextual (2026-10-07)
 

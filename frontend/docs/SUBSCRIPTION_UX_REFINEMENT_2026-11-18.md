@@ -63,3 +63,17 @@ idempotencia, autorizaciones, Billing Core, schema ni versión.
   La E2E «cancelación definitiva → recontratar» vuelve a cerrar el modal sin esperar.
   Unitarias +2 (componente y página, cuatro combinaciones); frontend 1889/1889; `verify`
   PASS; E2E contrato actualizado Chromium y WebKit móvil 19 PASS / 1 SKIP.
+
+## Entrada de tarjetas — 2026-11-19
+
+Expiración con máscara `MM/AA`, pegado, edición y validación hasta el fin del
+mes indicado. El número se agrupa visualmente y el CVC sigue enmascarado.
+La entrada aplica longitudes de Visa, Mastercard y American Express. Los
+prefijos sin identificación local conservan el rango anterior y la validación
+de AlgoBack. El envío directo mantiene número sin separadores, expiración
+`MM/AA` y CVC numérico. Los errores tienen una descripción accesible por campo.
+
+`npm run verify` y 1950/1950 unitarias. Reejecución focal 93/93. Contrato
+vigente 21/21 en Chromium y 21/21 en WebKit, con ACS simulado y CSP del
+arnés. PostgreSQL Billing 101/101 por ejecución. La suite legacy conserva
+el fallo T/V documentado. Sin cambios en transporte, sesión o lógica 3DS.

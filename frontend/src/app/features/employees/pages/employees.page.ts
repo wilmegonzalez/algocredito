@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { ListStateService, pickListState } from '../../../shared/services/list-state.service';
 import {
   ChangeDetectorRef, Component, DestroyRef, inject, OnInit
 } from '@angular/core';
@@ -61,6 +62,7 @@ export class EmployeesPage implements OnInit {
     { value: 'TERMINATED', label: 'Dados de baja' }
   ];
 
+  private readonly listState = inject(ListStateService);
   employees: Employee[] = [];
   search = '';
   status = 'ACTIVE';
@@ -92,6 +94,15 @@ export class EmployeesPage implements OnInit {
   }
   ngOnInit(): void {
     this.listView = readCollectionView(this.viewStorageKey);
+    // Volver de una ficha conserva búsqueda, filtros y página.
+    const saved = pickListState(
+      { search: '', status: 'ACTIVE', expiring: false, page: 1 },
+      this.listState.restore('employees')
+    );
+    this.search = saved.search;
+    if (this.statuses.some(option => option.value === saved.status)) this.status = saved.status;
+    this.expiringInDays = saved.expiring ? 30 : '';
+    this.page = Math.max(1, Math.trunc(saved.page));
     this.searchInput.pipe(
       debounceTime(350),
       takeUntilDestroyed(this.destroyRef)
@@ -105,6 +116,9 @@ export class EmployeesPage implements OnInit {
   load(): void {
     this.loading = true;
     this.loadError = '';
+    this.listState.remember('employees', {
+      search: this.search, status: this.status, expiring: this.expiringInDays !== '', page: this.page
+    });
     this.api.employees({
       q: this.search,
       status: this.status,

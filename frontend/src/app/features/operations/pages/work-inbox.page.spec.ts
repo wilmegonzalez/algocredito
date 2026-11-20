@@ -1,6 +1,6 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { WorkInboxPage } from './work-inbox.page';
 import { OperationsApiService } from '../data-access/operations-api.service';
 import { TasksBadgeService } from '../application/tasks-badge.service';
@@ -35,17 +35,19 @@ describe('WorkInboxPage (Mis tareas)', () => {
   let tasksSpy: jasmine.Spy;
   let completeSpy: jasmine.Spy;
   let badgeSet: jasmine.Spy;
+  let badgeRefresh: jasmine.Spy;
 
   async function mount(result: UnifiedTasks | Error = response()): Promise<ComponentFixture<WorkInboxPage>> {
     tasksSpy = jasmine.createSpy('tasks').and.callFake(() => result instanceof Error ? throwError(() => ({ status: 500 })) : of(result));
     completeSpy = jasmine.createSpy('completeAgendaTask').and.returnValue(of({}));
     badgeSet = jasmine.createSpy('set');
+    badgeRefresh = jasmine.createSpy('refreshNow');
     await TestBed.configureTestingModule({
       imports: [WorkInboxPage],
       providers: [
         provideRouter([]),
         { provide: OperationsApiService, useValue: { tasks: tasksSpy, completeAgendaTask: completeSpy } },
-        { provide: TasksBadgeService, useValue: { set: badgeSet, actionable: () => 0, urgent: () => 0 } },
+        { provide: TasksBadgeService, useValue: { set: badgeSet, refreshNow: badgeRefresh, actionable: () => 0, urgent: () => 0 } },
         { provide: ToastService, useValue: { success: () => undefined, error: () => undefined } }
       ]
     }).compileComponents();
@@ -107,6 +109,34 @@ describe('WorkInboxPage (Mis tareas)', () => {
     await fixture.whenStable();
     expect(completeSpy).toHaveBeenCalledOnceWith('t4');
     expect(tasksSpy).toHaveBeenCalledTimes(2);
+    expect(badgeRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('si otra persona ya la cerró, la lista vuelve a lo que dice el servidor', async () => {
+    const fixture = await mount();
+    completeSpy.and.returnValue(throwError(() => ({ status: 409, error: { message: 'La tarea ya no está pendiente.' } })));
+    fixture.componentInstance.complete(items[3]);
+    fixture.detectChanges();
+    expect(tasksSpy).toHaveBeenCalledTimes(2);
+    expect(badgeRefresh).toHaveBeenCalledTimes(1);
+    // Un fallo de red no recarga: puede reintentarse sin perder lo visible.
+    completeSpy.and.returnValue(throwError(() => ({ status: 0 })));
+    fixture.componentInstance.complete(items[3]);
+    expect(tasksSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('una respuesta tardía de otro filtro no reemplaza la lista vigente', async () => {
+    const fixture = await mount();
+    const late = new Subject<UnifiedTasks>();
+    tasksSpy.and.returnValues(late, of(response({ filter: 'OVERDUE', items: [items[1]] })));
+    fixture.componentInstance.setFilter('URGENT');
+    fixture.componentInstance.setFilter('OVERDUE');
+    expect(late.observed).toBeFalse();
+    late.next(response({ filter: 'URGENT', items: [items[0]] }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.tasks?.filter).toBe('OVERDUE');
+    expect(text(fixture)).toContain('Cierre de caja');
+    expect(text(fixture)).not.toContain('Juan Pérez');
   });
 
   it('el contador global se alinea con la lista cuando se mira todo el alcance', async () => {

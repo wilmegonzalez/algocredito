@@ -22,6 +22,7 @@ import {
   detailedReportExportQuerySchema,
   detailedReportQuerySchema,
   reportCodeParamSchema,
+  reportClientLookupSchema,
   reportExportQuerySchema,
   reportQuerySchema,
   type DetailedReportFilters,
@@ -30,6 +31,7 @@ import {
 import {
   REPORT_BY_CODE,
   REPORT_CATALOG,
+  STATUS_FILTER_LABELS,
   type ReportDefinition
 } from './report-catalog.js';
 import { hasPermission } from '../../core/security/auth.middleware.js';
@@ -215,24 +217,49 @@ export const getReportExport: RequestHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * El estado solo llega a la consulta si el reporte lo filtra de verdad y es
+ * uno de sus valores. Un estado que el reporte no admite se ignora, como el
+ * resto de los filtros que no declara; uno inventado para un reporte que sí
+ * filtra es un error, no un resultado vacío que parezca «no hay datos».
+ */
+function reportStatus(definition: ReportDefinition, status: string): string {
+  if (!status || !definition.statusFilter) return '';
+  if (!definition.statusFilter.values.includes(status)) {
+    throw {
+      status: 400,
+      code: 'REPORT_STATUS_INVALID',
+      message: 'Ese estado no es válido para este reporte.'
+    };
+  }
+  return status;
+}
+
 function detailedFilters(
   query: z.infer<typeof detailedReportQuerySchema> |
     z.infer<typeof detailedReportExportQuerySchema>,
   operationalDate: string,
-  req: Parameters<RequestHandler>[0]
+  req: Parameters<RequestHandler>[0],
+  definition: ReportDefinition
 ): DetailedReportFilters {
   const auth = authOf(req);
   if (query.branchId) assertAuthorizedBranch(req, query.branchId);
   assertClientFilterAllowed(auth, query.clientId);
+  if ((query.sortBy && !definition.columns.some(column => column.key === query.sortBy && column.sortable))
+    || (query.sortDirection && !query.sortBy)) {
+    throw { status: 400, code: 'REPORT_SORT_INVALID', message: 'Ese orden no está disponible para este reporte.' };
+  }
   return {
     from: query.from || firstDay(operationalDate),
     to: query.to || operationalDate,
     productId: query.productId,
-    status: query.status,
+    status: reportStatus(definition, query.status),
     userId: query.userId,
     clientId: query.clientId,
     branchId: query.branchId || selectedBranchId(req) || '',
     search: query.search,
+    sortBy: query.sortBy,
+    sortDirection: query.sortDirection,
     operationalDate,
     assignedOnly: assignedPortfolioOnly(req),
     currentUserId: auth.userId,
@@ -253,7 +280,8 @@ function appliedFilters(filters: DetailedReportFilters) {
 
 function exportFilterLabels(
   filters: DetailedReportFilters,
-  options: Awaited<ReturnType<typeof repository.detailedReportOptions>>
+  options: Awaited<ReturnType<typeof repository.detailedReportOptions>>,
+  definition: ReportDefinition
 ) {
   const nameOf = (items: Array<{ id: string; name: string }>, id: string) =>
     items.find((item) => item.id === id)?.name ?? id;
@@ -262,7 +290,8 @@ function exportFilterLabels(
       ? nameOf(options.branches, filters.branchId) : null,
     Producto: filters.productId
       ? nameOf(options.products, filters.productId) : null,
-    Estado: filters.status || null,
+    [definition.statusFilter?.label ?? 'Estado']: filters.status
+      ? STATUS_FILTER_LABELS[filters.status] ?? filters.status : null,
     'Cobrador o usuario': filters.userId
       ? nameOf(options.users, filters.userId) : null,
     Cliente: filters.clientId
@@ -296,6 +325,21 @@ export const getReportCatalog: RequestHandler = async (req, res, next) => {
   }
 };
 
+export const getReportClients: RequestHandler = async (req, res, next) => {
+  try {
+    const auth = authOf(req);
+    const { search, page } = reportClientLookupSchema.parse(req.query);
+    if (!canSeeClients(auth)) {
+      throw { status: 403, code: 'REPORT_CLIENTS_FORBIDDEN', message: 'No tienes permiso para consultar clientes.' };
+    }
+    const response = await repository.reportsRepository.withTenant(auth.tenantId, client =>
+      repository.lookupReportClients(client, auth.tenantId, clientOptionScope(req), search, page));
+    res.json(response);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getDetailedReport: RequestHandler = async (req, res, next) => {
   try {
     const auth = authOf(req);
@@ -309,7 +353,7 @@ export const getDetailedReport: RequestHandler = async (req, res, next) => {
         assertReportAvailable(
           auth, definition, organization.cashModuleEnabled === true
         );
-        const filters = detailedFilters(query, organization.operationalDate, req);
+        const filters = detailedFilters(query, organization.operationalDate, req, definition);
         const [data, options] = await Promise.all([
           repository.detailedReportData(
             client,
@@ -320,14 +364,15 @@ export const getDetailedReport: RequestHandler = async (req, res, next) => {
             query.pageSize
           ),
           repository.detailedReportOptions(client, auth.tenantId, {
-            products: auth.clientType !== 'mobile'
+            products: (auth.clientType !== 'mobile' && query.clientOptions !== 'selected')
               || definition.supportsProduct,
-            users: auth.clientType !== 'mobile'
+            users: (auth.clientType !== 'mobile' && query.clientOptions !== 'selected')
               || definition.supportsUser,
             // Mobile usa búsqueda server-side y no construye un dropdown
             // con todos los clientes del tenant. Sin `clients.view` no hay
             // lista de clientes (política 12.1).
             clients: auth.clientType !== 'mobile' && canSeeClients(auth),
+            clientId: query.clientOptions === 'selected' ? filters.clientId : undefined,
             // La respuesta usa las sucursales ya autorizadas del request.
             branches: false
           }, clientOptionScope(req))
@@ -351,6 +396,7 @@ export const getDetailedReport: RequestHandler = async (req, res, next) => {
           },
           options: {
             ...options,
+            statuses: [...(definition.statusFilter?.values ?? [])],
             branches: branchContextOf(req).branches.map((branch) => ({
               id: branch.id,
               name: branch.name
@@ -385,22 +431,21 @@ export const exportDetailedReport: RequestHandler = async (req, res, next) => {
             message: 'No tienes permiso para exportar este reporte.'
           };
         }
-        const filters = detailedFilters(query, organization.operationalDate, req);
-        const pageSize = 500;
-        const first = await repository.detailedReportData(
-          client, auth.tenantId, filters, reportCode, 1, pageSize
+        const filters = detailedFilters(query, organization.operationalDate, req, definition);
+        // La exportación siempre contiene el resultado completo. Una sola consulta
+        // conserva el orden y evita repetir filtros y ventanas para cada lote.
+        const data = await repository.detailedReportData(
+          client, auth.tenantId, filters, reportCode, 1, null
         );
         const options = await repository.detailedReportOptions(
-          client, auth.tenantId, { clients: canSeeClients(auth) }, clientOptionScope(req)
+          client, auth.tenantId, {
+            products: Boolean(filters.productId),
+            users: Boolean(filters.userId),
+            clients: canSeeClients(auth),
+            clientId: filters.clientId,
+            branches: Boolean(filters.branchId)
+          }, clientOptionScope(req)
         );
-        const fetched = [...first.rows];
-        for (let page = 2; fetched.length < first.total; page += 1) {
-          const nextPage = await repository.detailedReportData(
-            client, auth.tenantId, filters, reportCode, page, pageSize
-          );
-          if (!nextPage.rows.length) break;
-          fetched.push(...nextPage.rows);
-        }
         // Un archivo que sale de la aplicación no lleva datos personales
         // completos sin `sensitive.export`: la misma regla y máscara que el
         // catálogo de exportaciones (la pantalla no cambia).
@@ -410,8 +455,8 @@ export const exportDetailedReport: RequestHandler = async (req, res, next) => {
           .filter((column) => column.sensitive)
           .map((column) => column.key);
         const rows = sensitiveIncluded || !sensitiveKeys.length
-          ? fetched
-          : fetched.map((row) => ({
+          ? data.rows
+          : data.rows.map((row) => ({
             ...row,
             ...Object.fromEntries(sensitiveKeys.map((key) => [key, maskSensitive(row[key])]))
           }));
@@ -423,8 +468,8 @@ export const exportDetailedReport: RequestHandler = async (req, res, next) => {
             to: filters.to,
             operationalDate: filters.operationalDate
           },
-          filters: exportFilterLabels(filters, options),
-          summary: first.summary,
+          filters: exportFilterLabels(filters, options, definition),
+          summary: data.summary,
           rows
         };
         const buffer = query.format === 'pdf'
@@ -442,6 +487,7 @@ export const exportDetailedReport: RequestHandler = async (req, res, next) => {
             format: query.format.toUpperCase(),
             period: report.period,
             filters: appliedFilters(filters),
+            ...(filters.sortBy ? { sortBy: filters.sortBy, sortDirection: filters.sortDirection ?? 'asc' } : {}),
             rowCount: rows.length,
             sensitiveIncluded
           }

@@ -27,6 +27,7 @@ describe('Navegación de Caja y bóveda', () => {
             load: jasmine.createSpy('load'),
             loadReferenceData: jasmine.createSpy('loadReferenceData'),
             loadSessions: jasmine.createSpy('loadSessions'),
+            loadSessionHistory: jasmine.createSpy('loadSessionHistory'),
             loadReconciliation: jasmine.createSpy('loadReconciliation'),
             loadCashManagement: jasmine.createSpy('loadCashManagement'),
             loadAdministration: jasmine.createSpy('loadAdministration')

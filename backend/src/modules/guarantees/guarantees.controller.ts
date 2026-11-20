@@ -3,6 +3,12 @@ import * as service from './guarantees.service.js';
 
 export const getLoanGuarantees: RequestHandler = (req, res, next) =>
   service.getLoanGuarantees(req, res, next);
+export const getGuaranteeOptions: RequestHandler = (req, res, next) =>
+  service.getGuaranteeOptions(req, res, next);
+export const getGuaranteeObligations: RequestHandler = (req, res, next) =>
+  service.getGuaranteeObligations(req, res, next);
+export const patchGuarantorContact: RequestHandler = (req, res, next) =>
+  service.patchGuarantorContact(req, res, next);
 export const postGuarantor: RequestHandler = (req, res, next) =>
   service.postGuarantor(req, res, next);
 export const postLoanGuarantor: RequestHandler = (req, res, next) =>
