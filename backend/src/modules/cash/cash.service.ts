@@ -1080,6 +1080,10 @@ export async function submit(req: Request) {
     if (!['OPEN', 'REOPENED'].includes(session.status)) {
       throw controlled(409, 'CASH_SESSION_ALREADY_SUBMITTED', 'Esta jornada ya fue enviada.');
     }
+    await auditsService.assertNoAuditBlocksClosure(client, {
+      tenantId: auth.tenantId, closure: 'SESSION', branchId: session.branch_id,
+      cashRegisterId: session.cash_register_id, cashSessionId: sessionId
+    });
     const summary = await repository.sessionSummary(
       client, auth.tenantId, sessionId
     );
@@ -1425,6 +1429,10 @@ export async function close(req: Request) {
       client, auth.tenantId, sessionId, true
     );
     assertSessionVisible(req, session);
+    await auditsService.assertNoAuditBlocksClosure(client, {
+      tenantId: auth.tenantId, closure: 'SESSION', branchId: session.branch_id,
+      cashRegisterId: session.cash_register_id, cashSessionId: sessionId
+    });
     const pendingDelivery = await client.query(
       `SELECT count(*)::int AS count FROM cash_fund_deliveries
        WHERE tenant_id = $1 AND cash_session_id = $2 AND status = 'PENDING_CONFIRMATION'`,

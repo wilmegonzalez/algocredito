@@ -234,7 +234,7 @@ const envSchema = z.object({
   GOOGLE_PLAY_PUBSUB_AUDIENCE: z.string().trim().min(3).max(500).optional(),
   GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL: z.string().trim().email().optional(),
   /** Versión del esquema que esta release espera encontrar aplicada. */
-  EXPECTED_SCHEMA_VERSION: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(194),
+  EXPECTED_SCHEMA_VERSION: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(196),
   /** 189: días que un depósito por transferencia o cheque espera su confirmación antes de vencer sin efecto (D11). */
   ACCOUNT_BANK_DEPOSIT_PENDING_DAYS: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(90).default(30),
   /**

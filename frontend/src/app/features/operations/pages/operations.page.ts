@@ -4,6 +4,7 @@ import { LabelPipe } from '../../../shared/format/format.pipes';
 import {
   ChangeDetectorRef,
   Component,
+  ViewChild,
   DestroyRef,
   inject,
   OnInit
@@ -33,12 +34,12 @@ import type {
   OperationalAlert,
   OperationalDay,
   OperationalClosingRound,
-  PendingWork,
-  ReconciliationPage
+  PendingWork
 } from '../models/operations.models';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { AccessibleTablesDirective } from '../../../shared/ui/accessible-tables.directive';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
+import { ReconciliationExceptionsComponent } from '../components/reconciliation-exceptions.component';
 
 /**
  * Centro operativo: lo que queda por hacer, las inconsistencias financieras y
@@ -53,7 +54,7 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 @Component({
   standalone: true,
   imports: [QuantityPipe, AppDatePipe, LabelPipe, PageHeaderComponent, CommonModule, FormsModule,
-    IconComponent, AccessibleTablesDirective, StatusBadgeComponent],
+    IconComponent, AccessibleTablesDirective, StatusBadgeComponent, ReconciliationExceptionsComponent],
   templateUrl: './operations.page.html',
   styleUrl: './operations.page.scss'
 })
@@ -69,7 +70,7 @@ export class OperationsPage implements OnInit {
   readonly icons = { ListChecks, Scale, CalendarCheck, RefreshCw, CircleAlert };
 
   work: PendingWork | null = null;
-  findings: ReconciliationPage | null = null;
+  @ViewChild(ReconciliationExceptionsComponent) private exceptions?: ReconciliationExceptionsComponent;
   day: OperationalDay | null = null;
   closingRounds: OperationalClosingRound[] | null = null;
   loadingRounds = false;
@@ -84,7 +85,6 @@ export class OperationsPage implements OnInit {
   loadingDay = false;
   loadingJobs = false;
   loadingAlerts = false;
-  detecting = false;
   closing = false;
 
   severityFilter = '';
@@ -174,7 +174,7 @@ export class OperationsPage implements OnInit {
         this.loadWork();
         if (this.canSeeReconciliation) this.loadDay();
         break;
-      case 'reconciliation': this.loadFindings(); break;
+      case 'reconciliation': this.exceptions?.load(this.exceptions.currentPage); break;
       case 'operational-day': this.loadDay(); break;
       case 'supervision':
         this.loadAlerts();
@@ -195,7 +195,8 @@ export class OperationsPage implements OnInit {
           this.loadedSections.add('operational-day');
         }
         break;
-      case 'reconciliation': this.loadFindings(); break;
+      // Las excepciones se cargan solas al mostrarse.
+      case 'reconciliation': break;
       case 'operational-day': this.loadDay(); break;
       case 'supervision':
         this.loadAlerts();
@@ -225,6 +226,10 @@ export class OperationsPage implements OnInit {
     return this.session.hasPermission('reconciliation.run');
   }
 
+  get canReviewFindings(): boolean {
+    return this.session.hasPermission('reconciliation.review');
+  }
+
   get canCloseDay(): boolean {
     return this.day?.capabilities?.canClose === true;
   }
@@ -246,23 +251,6 @@ export class OperationsPage implements OnInit {
       next: (work) => { this.work = work; },
       error: (error) => {
         this.error = apiErrorMessage(error, 'No pudimos cargar tus pendientes.');
-      }
-    });
-  }
-
-  loadFindings(): void {
-    this.loadingFindings = true;
-    this.api.findings(
-      this.severityFilter ? { severity: this.severityFilter } : {}
-    ).pipe(finalize(() => {
-      this.loadingFindings = false;
-      this.cdr.detectChanges();
-    })).subscribe({
-      next: (page) => { this.findings = page; },
-      error: (error) => {
-        this.error = apiErrorMessage(
-          error, 'No pudimos cargar las inconsistencias.'
-        );
       }
     });
   }
@@ -304,31 +292,6 @@ export class OperationsPage implements OnInit {
         this.hasOlderRounds = rounds.length === 30;
       },
       error: error => { if (request === this.roundsRequest) this.roundsError = apiErrorMessage(error, 'No pudimos consultar las rondas de cierre.'); }
-    });
-  }
-
-  /** Detectar es de solo lectura: nunca corrige un importe confirmado. */
-  runDetection(): void {
-    if (this.detecting) return;
-    this.detecting = true;
-    this.api.runDetection().pipe(finalize(() => {
-      this.detecting = false;
-      this.cdr.detectChanges();
-    })).subscribe({
-      next: (result) => {
-        this.toast.success(
-          result.detected === 0
-            ? 'Sin inconsistencias: todo cuadra.'
-            : `${result.detected} inconsistencias detectadas.`
-        );
-        this.loadFindings();
-        this.loadWork();
-      },
-      error: (error) => {
-        this.toast.error(
-          apiErrorMessage(error, 'No pudimos ejecutar la detección.')
-        );
-      }
     });
   }
 
@@ -458,10 +421,6 @@ export class OperationsPage implements OnInit {
     const params = Object.fromEntries(new URLSearchParams(query ?? ''));
     this.router.navigate([path], { queryParams: params });
   }
-
-  findingLabel(findingType: string): string {
-    return FINDING_LABELS[findingType] ?? findingType;
-  }
 }
 
 type OperationsWorkspaceSection =
@@ -475,19 +434,4 @@ type OperationsWorkspaceNavigationItem = {
   label: string;
   description: string;
   visible: boolean;
-};
-
-/**
- * Nombres legibles de cada hallazgo. El backend devuelve el código estable;
- * la traducción vive aquí para que cambiarla no toque la lógica.
- */
-const FINDING_LABELS: Record<string, string> = {
-  PAYMENT_WITHOUT_ALLOCATION: 'Pago sin distribución',
-  ALLOCATION_SUM_MISMATCH: 'La distribución no suma el pago',
-  ALLOCATION_BREAKDOWN_MISMATCH: 'Las partes no suman su total',
-  PAYMENT_WITHOUT_RECEIPT: 'Pago sin recibo',
-  RECEIPT_WITHOUT_CONFIRMED_PAYMENT: 'Recibo sin pago confirmado',
-  SCHEDULE_TOTAL_MISMATCH: 'La amortización no cuadra',
-  INSTALLMENT_OVERPAID: 'Cuota cobrada de más',
-  DISBURSED_WITHOUT_CONFIRMATION: 'Préstamo activo sin desembolso confirmado'
 };

@@ -1,0 +1,16 @@
+:host { display: block; min-width: 0; }
+.simulation-panel {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid; gap: 10px; padding: 14px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--bg-neutral-surface);
+}
+header { display: flex; align-items: start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+h3, p, dl { margin: 0; }
+p, small, dt { color: var(--text-neutral-muted); font-size: .8rem; }
+.simulation-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 8px; }
+.simulation-figures div { padding: 10px; background: var(--bg-accent-subtle); border-radius: 8px; min-width: 0; }
+dd { margin: 4px 0 0; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+td small, th small { display: block; }
+/* El caption accesible queda contenido también cuando WebKit desplaza la tabla. */
+.table-wrap { position: relative; }
+.table-wrap:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: -2px; }

@@ -13,6 +13,7 @@ import * as denominationRepository from './cash-denomination.repository.js';
 import * as differencesService from './cash-differences.service.js';
 import { vaultDayCountSchema } from './cash.schemas.js';
 import { assertCashModuleEnabled } from './cash-guards.js';
+import * as auditsService from './cash-audits.service.js';
 
 /**
  * El día de la bóveda: se abre contando, se cierra contando, y lo declarado al
@@ -258,6 +259,12 @@ export async function closeVaultDay(req: Request) {
   }
   return repository.cashVaultDayRepository.withTenant(auth.tenantId, async (client) => {
     await assertCashModuleEnabled(client, auth.tenantId);
+    // Antes de bloquear la bóveda, como el arqueo: así nunca se esperan en
+    // orden inverso.
+    await auditsService.assertNoAuditBlocksClosure(client, {
+      tenantId: auth.tenantId, closure: 'VAULT_DAY',
+      branchId: data.branchId, currency: data.currency
+    });
     const vault = await lockedVault(client, req, data);
     const day = await repository.currentVaultDay(client, auth.tenantId, vault.id, true);
     if (!day) {

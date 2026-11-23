@@ -27,6 +27,12 @@ export async function purgeTenant(
               set_config('app.branch_ids', '', false)`,
       [tenantId]
     );
+    await client.query(
+      `SELECT set_config('app.credit_assessment_actor',
+                     coalesce((SELECT user_id::text FROM memberships WHERE tenant_id=$1 LIMIT 1), ''), true),
+              set_config('app.credit_assessment_portfolio','all',true)`,
+      [tenantId]
+    );
     // La empresa apunta a su política vigente y la política apunta a la
     // empresa: hay que soltar un extremo del ciclo antes de borrar nada.
     await client.query(

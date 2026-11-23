@@ -22,6 +22,7 @@ export interface LoanSimulationRequest {
  * pantalla no vuelve a calcular ninguna cifra.
  */
 export interface LoanSimulation {
+  assessmentCapture?: string;
   product: {
     id: string;
     name: string;

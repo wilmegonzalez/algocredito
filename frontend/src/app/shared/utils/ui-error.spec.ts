@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { apiErrorMessage, friendlyMessage, presentHttpError } from './ui-error';
+import { apiErrorMessage, apiErrorPresentation, friendlyMessage, presentHttpError } from './ui-error';
 
 describe('presentación de errores HTTP', () => {
   it('no expone detalles técnicos', () => {
@@ -99,5 +99,25 @@ describe('rate limit presentation', () => {
     expect(error.status).toBe(429);
     expect(error.headers.get('Retry-After')).toBe('43');
     expect(error.error.message).toBe('Demasiados intentos. Inténtalo nuevamente en 43 segundos.');
+  });
+
+  it('un cierre bloqueado por un arqueo nombra el arqueo y lleva a verlo', () => {
+    const body = {
+      code: 'CASH_AUDIT_BLOCKS_CLOSURE',
+      message: 'No se puede cerrar esta caja: el arqueo ARQ-2026-AB12 (de caja) está en conteo. Debe resolverse o cancelarse antes del cierre.',
+      details: { auditCode: 'ARQ-2026-AB12', auditType: 'CASHIER', auditStatus: 'OPEN' }
+    };
+    expect(friendlyMessage(409, body)).toContain('ARQ-2026-AB12');
+    const presentation = apiErrorPresentation({ error: body }, 'Error');
+    expect(presentation.title).toBe('Hay un arqueo en curso');
+    expect(presentation.message).toContain('ARQ-2026-AB12');
+    expect(presentation.items).toEqual([]);
+    expect(presentation.action).toEqual({ label: 'Ver arqueos', route: '/caja', query: { vista: 'reconciliation' } });
+    // La guarda de la base no conoce el arqueo: se usa el texto del catálogo.
+    expect(friendlyMessage(409, { code: 'CASH_AUDIT_BLOCKS_CLOSURE' }))
+      .toBe('Hay un arqueo en curso sobre esta caja, custodia o bóveda. Debe resolverse o cancelarse antes de cerrar.');
+    // Un texto técnico nunca pasa, aunque el código pida el del servidor.
+    expect(friendlyMessage(409, { code: 'CASH_AUDIT_BLOCKS_CLOSURE', message: 'duplicate key value violates constraint' }))
+      .not.toContain('constraint');
   });
 });

@@ -174,6 +174,10 @@ export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
   CASH_AUDIT_ALREADY_CLOSED: 'Este arqueo ya está resuelto o cancelado.',
   CASH_AUDIT_COUNT_IMMUTABLE: 'El conteo declarado del arqueo no se edita.',
   CASH_AUDIT_LINES_IMMUTABLE: 'Las líneas del arqueo no se editan.',
+  CASH_AUDIT_BLOCKS_CLOSURE: 'Hay un arqueo en curso sobre esta caja, custodia o bóveda. Finalízalo o cancélalo antes de cerrar.',
+  CASH_AUDIT_CLOSURE_KIND_INVALID: 'El tipo de cierre de Caja no es válido.',
+  CASH_AUDIT_CLOSURE_CONTRACT: 'No se pudo verificar la protección de cierres de Caja. Contacta al administrador.',
+  CASH_AUDIT_CLOSURE195_REQUIRES194: 'La protección de cierres de Caja requiere partir de la versión194 verificada.',
   CASH_DIFFERENCE_IMMUTABLE: 'La diferencia de caja no se edita: se resuelve por su flujo.',
   CASH_DIFFERENCE_ALREADY_CLOSED: 'Esta diferencia ya está cerrada.',
   CASH_DIFFERENCE_CANNOT_BE_DELETED: 'Una diferencia de caja no se borra.',
@@ -187,6 +191,7 @@ export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
   CASH_LEGACY_REGULARIZATION_IMMUTABLE: 'Una regularización de efectivo histórico no se edita.',
   CASH_LEGACY_REGULARIZATION_CANNOT_BE_DELETED: 'Una regularización de efectivo histórico no se borra.',
   // --- Préstamos y personas ----------------------------------------------------
+  LOAN_CREDIT_ASSESSMENT_IMMUTABLE: 'Las versiones guardadas de la evaluación crediticia son inmutables. Registra una versión nueva para actualizarla.',
   LOAN_DISBURSEMENT_CASH_MOVEMENT_MISSING: 'El desembolso en efectivo no tiene su salida de caja registrada.',
   LOAN_DISBURSEMENT_CASH_MOVEMENT_MISMATCH: 'La salida de caja no coincide con el desembolso.',
   // 140: cartera devengada, provisión y castigo.

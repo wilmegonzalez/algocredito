@@ -68,6 +68,10 @@ import {
   withPublicLateFee
 } from './late-fee.repository.js';
 import { getEffectiveEntitlements } from '../subscriptions/effective-entitlements.service.js';
+import { captureCreditScenario, creditAssessmentInput } from './credit-assessment-snapshot.js';
+import { recordCreditAssessment } from './credit-assessments.service.js';
+
+const loanWithAssessmentSchema = loanSchema.extend({ creditAssessment: creditAssessmentInput.optional() });
 
 /*
  * Por qué se encuentra un préstamo al cobrar: número, nombre o documento
@@ -108,7 +112,8 @@ export const postLoanSimulation: RequestHandler = async (req, res, next) => {
     const auth = authOf(req);
     const data = loanSimulationSchema.parse(req.body);
     const simulation = await repository.withTenant(auth.tenantId, async (client) => {
-      const policy = await policyFor(client, auth.tenantId);
+      const policyVersion = await currentTenantPolicy(client, auth.tenantId);
+      const policy = policyVersion.config;
       const productResult = await client.query(
         `SELECT id, name,
                 minimum_amount::float AS "minimumAmount",
@@ -120,7 +125,7 @@ export const postLoanSimulation: RequestHandler = async (req, res, next) => {
                 minimum_installments AS "minimumInstallments",
                 maximum_installments AS "maximumInstallments",
                 allowed_frequencies AS "allowedFrequencies",
-                grace_period_days AS "gracePeriodDays", charges
+                grace_period_days AS "gracePeriodDays", charges, version
          FROM loan_products
          WHERE tenant_id = $1 AND id = $2 AND is_active = true
          FOR SHARE`,
@@ -204,6 +209,7 @@ export const postLoanSimulation: RequestHandler = async (req, res, next) => {
       return {
         product: {
           id: product.id,
+          version: Number(product.version),
           name: product.name,
           annualInterestRate: Number(product.annualInterestRate),
           minimumInterestRate: product.minimumInterestRate === null
@@ -212,6 +218,8 @@ export const postLoanSimulation: RequestHandler = async (req, res, next) => {
             ? null : Number(product.maximumInterestRate),
           calculationMethod: product.calculationMethod
         },
+        policyVersionId: policyVersion.id,
+        policyHash: policyVersion.configHash,
         annualInterestRate: rateResolution.rate,
         interestRateSource: rateResolution.source,
         principal: data.principal,
@@ -257,7 +265,8 @@ export const postLoanSimulation: RequestHandler = async (req, res, next) => {
       res.status(response.status).json({ code: simulation.error, message: response.message });
       return;
     }
-    res.json(simulation);
+    const { policyVersionId: _version, policyHash: _hash, ...publicSimulation } = simulation;
+    res.json({ ...publicSimulation, assessmentCapture: captureCreditScenario(simulation, auth) });
   } catch (error) {
     next(error);
   }
@@ -784,7 +793,7 @@ export const postLoans: RequestHandler = async (req, res, next) => {
       });
       return;
     }
-    const data = loanSchema.parse(req.body);
+    const data = loanWithAssessmentSchema.parse(req.body);
     const branchId = operationalBranchId(req);
 
     const created = await repository.withTenant(auth.tenantId, async (client) => {
@@ -1162,6 +1171,9 @@ export const postLoans: RequestHandler = async (req, res, next) => {
           loan.id,
           auth.userId
         );
+      }
+      if (data.creditAssessment) {
+        await recordCreditAssessment(client, req, loan.id, data.creditAssessment);
       }
       const complete = await client.query(
         `SELECT l.id, l.loan_number AS "loanNumber", l.client_id AS "clientId",

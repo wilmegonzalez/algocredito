@@ -21,6 +21,9 @@ export interface ReconciliationFinding {
   severity: WorkItemSeverity;
   clientName: string | null;
   loanNumber: string | null;
+  loanId?: string | null;
+  paymentId?: string | null;
+  currency?: string | null;
   expectedAmount: string | null;
   foundAmount: string | null;
   differenceAmount: string | null;
@@ -29,6 +32,70 @@ export interface ReconciliationFinding {
   reviewStatus: string;
   reviewedByName: string | null;
   reviewNotes: string | null;
+}
+
+export interface FindingHistoryEntry {
+  id: string;
+  action: 'RECONCILIATION_FINDING_REVIEWED' | 'RECONCILIATION_FINDING_NOTED' | string;
+  createdAt: string;
+  actorName: string | null;
+  from: string | null;
+  to: string | null;
+  notes: string | null;
+  resolutionReference: string | null;
+}
+
+export interface FindingResolutionReference {
+  id: string;
+  kind: 'REVERSAL' | 'JOURNAL_ENTRY';
+  label: string;
+  at: string;
+}
+
+export interface FindingPayment {
+  id: string;
+  receiptNumber: string | null;
+  amount: string;
+  currency: string;
+  method: string;
+  status: string;
+  paymentDate: string;
+  operationalDate: string;
+  reference: string | null;
+  recordedBy: string;
+  voidedAt: string | null;
+}
+
+export interface ReconciliationFindingDetail extends ReconciliationFinding {
+  payment: FindingPayment | null;
+  history: FindingHistoryEntry[];
+  resolutionCandidates: FindingResolutionReference[];
+  resolution: FindingResolutionReference | null;
+}
+
+export interface DuplicatePaymentCandidate {
+  firstId: string;
+  secondId: string;
+  loanId: string;
+  loanNumber: string;
+  clientName: string | null;
+  amount: string;
+  currency: string;
+  method: string;
+  firstReceipt: string | null;
+  secondReceipt: string | null;
+  firstAt: string;
+  secondAt: string;
+  operationalDate: string;
+  firstRecordedBy: string;
+  secondRecordedBy: string;
+  sameReference: boolean;
+}
+
+export interface DuplicatePaymentPage {
+  items: DuplicatePaymentCandidate[];
+  windowMinutes: number;
+  pagination: { page: number; limit: number; total: number; totalPages: number };
 }
 
 export interface ReconciliationPage {

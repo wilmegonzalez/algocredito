@@ -1,6 +1,9 @@
 <section class="surface cash-vault-panel">
   <header class="surface-header">
-    <h2><lucide-icon [img]="icons.Vault" [size]="20" /> Bóveda y custodia</h2>
+    <div>
+      <h2><lucide-icon [img]="icons.Vault" [size]="20" /> Bóveda y custodia</h2>
+      <p>Consulta el efectivo por sucursal, las custodias y las entregas pendientes.</p>
+    </div>
   </header>
 
   @if (policy) {
@@ -24,7 +27,7 @@
           <div class="vault-info">
             <lucide-icon [img]="icons.Landmark" [size]="18" />
             <span class="vault-branch">{{ vault.branchName }}</span>
-            <span class="vault-balance">{{ money(vault.balance, vault.currency) }}</span>
+            <div class="vault-balance"><small>Saldo registrado</small><strong>{{ money(vault.balance, vault.currency) }}</strong></div>
           </div>
           <div class="vault-actions">
             @if (canManageVault) {
@@ -34,7 +37,7 @@
                 tiene que ser algo que alguien declaró haber visto.
               -->
               <button class="button secondary" type="button" [disabled]="saving" (click)="vaultDayRequested.emit({ vault, mode: 'OPEN' })">Abrir día</button>
-              <button class="button secondary" type="button" [disabled]="saving" (click)="vaultDayRequested.emit({ vault, mode: 'CLOSE' })">Cerrar día</button>
+              <button class="button danger secondary" type="button" [disabled]="saving" (click)="vaultDayRequested.emit({ vault, mode: 'CLOSE' })">Cerrar día</button>
               <button class="button secondary" type="button" [disabled]="saving" (click)="vaultFundRequested.emit({ vault, mode: 'FUND' })">Fondear</button>
               <button class="button secondary" type="button" [disabled]="saving" (click)="vaultFundRequested.emit({ vault, mode: 'WITHDRAW' })">Retirar</button>
             }
@@ -63,11 +66,11 @@
         <app-status-badge [value]="myCustodyDetail.custody.status" />
       </header>
       <dl class="custody-figures">
+        <div class="highlight"><dt>Fondo bajo mi custodia</dt><dd>{{ money(myCustodyDetail.available.remainingCash, myCustodyDetail.custody.currency) }}</dd></div>
         <div><dt>Asignado ({{ myCustodyDetail.custody.allocationPercent }}%)</dt><dd>{{ money(myCustodyDetail.custody.allocatedAmount, myCustodyDetail.custody.currency) }}</dd></div>
         <div><dt>Entregado/pendiente a cajeros</dt><dd>{{ money(myCustodyDetail.available.deliveredOrPending, myCustodyDetail.custody.currency) }}</dd></div>
         <div><dt>Pendiente de confirmación</dt><dd>{{ money(myCustodyDetail.available.pendingConfirmation, myCustodyDetail.custody.currency) }}</dd></div>
         <div><dt>Devuelto por cajeros</dt><dd>{{ money(myCustodyDetail.available.returnedByCashiers, myCustodyDetail.custody.currency) }}</dd></div>
-        <div class="highlight"><dt>Fondo bajo mi custodia</dt><dd>{{ money(myCustodyDetail.available.remainingCash, myCustodyDetail.custody.currency) }}</dd></div>
       </dl>
       <div class="custody-actions">
         @if (myCustodyDetail.custody.status === 'OPEN' || myCustodyDetail.custody.status === 'REOPENED') {

@@ -35,6 +35,11 @@ export interface Client {
   servicingBranchId?: string;
   servicingBranchName?: string;
   createdAt: string;
+  activeLoanCount?: number;
+  closedLoanCount?: number;
+  applicationCount?: number;
+  pendingInstallmentCount?: number;
+  overdueInstallmentCount?: number;
   loanCount: number;
   activeCreditByCurrency: CurrencyAmount[];
 }
@@ -129,4 +134,19 @@ export interface ClientAssignee {
   effectiveFrom: string;
   effectiveUntil: string | null;
   branches: { branchId: string; branchName: string; isPrimary: boolean }[];
+}
+
+export interface ClientGuaranteesPage {
+  page: number;
+  hasMore: boolean;
+  items: Array<{
+    id: string;
+    kind: 'GUARANTOR' | 'COLLATERAL';
+    matchesHolder: boolean;
+    label: string;
+    loanId: string;
+    loanNumber: string;
+    status: Loan['status'];
+    isActive: boolean;
+  }>;
 }

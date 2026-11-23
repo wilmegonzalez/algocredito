@@ -1,5 +1,54 @@
 # Estado actual — AlgoCrédito
 
+## WebApp consolidada y Admin compatible con principal196 — 2026-11-23
+
+**GO técnico local**. Caja, Arqueos y Bóveda conservan 195. Se integraron Pagos y
+Conciliación, Cliente 360° y Evaluación Crediticia histórica 196. Plataformas
+probadas juntas, con los esquemas 195→196 y Admin004. Sin cambios de versiones
+comerciales, Financial Core o Billing Core.
+[Validación, conflictos resueltos y límites](WEBAPP_SCHEMA196_INTEGRATION_2026-11-23.md).
+
+## Evaluación crediticia versionada — 2026-11-23
+
+Integrada desde `codex/evaluacion-crediticia`. El esquema local **196** agrega
+historial de evaluación de solo adición con autor, fecha, motivo, anexos,
+escenarios firmados e indicadores por moneda. El expediente presenta el
+resultado histórico y permite preparar una versión posterior. Instalación,
+compatibilidad de 56 rutas y restauración verificadas en bases desechables.
+Versión comercial 1.5.14. La consolidación conserva la dependencia de Caja 195.
+[Contrato, pruebas y límites](../frontend/docs/CREDIT_ASSESSMENT.md).
+
+## Pagos y conciliación: excepciones y duplicados — 2026-11-23
+
+**GO técnico local; no productivo.** La gestión de excepciones de conciliación ya tiene pantalla.
+- **Operaciones → Conciliación:** filtros, búsqueda, paginación, detalle con el cobro, historial
+  con autores, notas de investigación y decisiones con justificación.
+- **Resolver** exige citar un reverso o asiento real; la revisión tiene concurrencia optimista
+  (`FINDING_STALE`).
+- **Posibles cobros duplicados:** señal de solo lectura.
+- **Corregido:** nombre del cliente sin `clients.view`, moneda fija en RD$ y desborde móvil.
+- Sin migración, schema ni versión; no mueve dinero ni asientos.
+- **Pruebas:** PostgreSQL nueva 9/9 (RED 1/8), PostgreSQL completo 1702 PASS/0 FAIL/10 SKIP, backend 1188 PASS,
+  frontend 1975/1975 y `verify`; E2E Chromium 3/3 y WebKit 1/1.
+- Integrado desde `claude/pagos-conciliacion`, sin commit.
+[Detalle y pendientes](../backend/docs/RECONCILIATION_EXCEPTIONS_2026-11-23.md).
+
+## Caja: cierres bloqueados por arqueos activos — 2026-11-22
+
+**GO técnico local; no productivo.** Cuadre y cierre de jornada, cuadre y cierre de custodia y cierre del día
+de bóveda se rechazan (409 `CASH_AUDIT_BLOCKS_CLOSURE`, con el código del arqueo) mientras un arqueo en conteo
+o declarado cubre su caja, custodia o bóveda. Abrir el día y aprobar un cuadre siguen libres.
+- **Dónde:** comprobación en el servicio, disparadores en PostgreSQL contra SQL directo, y un candado por
+  sucursal compartido con la creación del arqueo contra carreras.
+- **Defecto previo corregido:** ningún arqueo podía cancelarse (`resolved_by` violaba el CHECK 061).
+- Fuente, baseline y `EXPECTED_SCHEMA_VERSION` **195**; 195 no aplicada a la base local (sigue en 194);
+  061–194 intactas. Sin cambios de saldos, asientos, diferencias ni movimientos.
+- **Pruebas:** PostgreSQL nueva 9/9 (RED 1/8 sin la comprobación del servicio), Caja + Financial E2E 177/177,
+  PostgreSQL completo 1702 PASS/0 FAIL/10 SKIP, backend 1188 PASS, frontend 1969/1969, compatibilidad 55 rutas
+  140–195; E2E Chromium 6/6 y WebKit 2/2.
+- **Aviso:** `verify:full` ejecutó también el `ng build` de producción local (sin despliegue).
+[Causa, alcance, archivos y pendientes](../backend/docs/cash/AUDIT_CLOSURE_GUARD_2026-11-22.md).
+
 ## Caja: arqueos, diferencias e historial — 2026-11-19
 
 **GO técnico local.** Se reutilizan arqueo por denominación, expedientes de sobrante/faltante con
@@ -7,8 +56,8 @@ revisión independiente y bloqueos de cierre existentes. Corregido: el detalle p
 diferencias era más abierto que el listado (un cajero leía arqueos ajenos de su sucursal; ahora 404).
 Historial paginado y filtrado en el servidor (arqueos, diferencias y jornadas), detalle del arqueo
 por denominación y participantes; el historial de jornadas ya no descarta un filtro mientras carga.
-Sin migración, schema, versión ni cambios de dinero o asientos. Pendiente de decisión: cerrar
-cuadre, jornada, custodia o día con un arqueo en curso. PostgreSQL de Caja 137/137 (nueva 5/5, RED
+Sin migración, schema, versión ni cambios de dinero o asientos. El cierre con un arqueo en curso,
+pendiente en este corte, quedó resuelto el 2026-11-22 (entrada siguiente). PostgreSQL de Caja 137/137 (nueva 5/5, RED
 sin la corrección), backend 1188 PASS, frontend 1966/1966 y verify; E2E Chromium 3/3 y WebKit 1/1.
 [Detalle, decisiones y pruebas](../backend/docs/cash/AUDITS_HISTORY_2026-11-19.md).
 
@@ -2958,7 +3007,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-11-19**
+**Última actualización: 2026-11-23**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -3796,7 +3845,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.14**.
+- Producto / objetivo estable: **1.5.15**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

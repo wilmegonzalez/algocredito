@@ -1,0 +1,123 @@
+<section class="assessment" aria-labelledby="credit-assessment-heading" appAccessibleTables>
+  <header>
+    <h3 id="credit-assessment-heading">Capacidad de pago</h3>
+    <p>Importes mensuales declarados para {{ client.firstName }} {{ client.lastName }}. Separa cada moneda y evita incluir las mismas obligaciones en los gastos.</p>
+  </header>
+
+  @if (canViewLoans) {
+    <div class="loan-reference">
+      <div>
+        <h4>Préstamos visibles del solicitante</h4>
+        <p>Consulta el estado y saldo registrados. Verifica sus cuotas en el expediente y declara la carga mensual correspondiente.</p>
+      </div>
+      @if (!obligations) {
+        <button class="button secondary small" type="button" [disabled]="loading" (click)="loadLoans()">{{ loading ? 'Consultando…' : 'Consultar préstamos' }}</button>
+      }
+    </div>
+    @if (loading) { <p role="status">Consultando préstamos…</p> }
+    @if (loadError) { <p role="alert">{{ loadError }}</p> }
+    @if (obligations; as results) {
+      @if (results.items.length) {
+        <div class="table-wrap">
+          <table class="data-table compact">
+            <caption class="visually-hidden">Préstamos visibles del solicitante</caption>
+            <thead><tr><th scope="col">Préstamo</th><th scope="col">Estado</th><th scope="col">Saldo registrado</th><th scope="col">Próxima cuota</th></tr></thead>
+            <tbody>
+              @for (loan of results.items; track loan.id) {
+                <tr>
+                  <th scope="row"><a [routerLink]="['/prestamos', loan.id]" target="_blank" rel="noopener">{{ loan.loanNumber }} <small>(nueva pestaña)</small></a></th>
+                  <td><app-status-badge [value]="loan.status" /></td>
+                  <td>{{ loan.disbursementDate ? (loan.balance | money:loan.currency) : '—' }}</td>
+                  <td>{{ loan.nextPaymentDate | appDate }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (results.pagination.totalPages > 1) {
+          <nav class="assessment-actions" aria-label="Páginas de préstamos">
+            <button class="button secondary small" type="button" [disabled]="loading || results.pagination.page <= 1" (click)="loadLoans(results.pagination.page - 1)">Anterior</button>
+            <span>Página {{ results.pagination.page }} de {{ results.pagination.totalPages }}</span>
+            <button class="button secondary small" type="button" [disabled]="loading || results.pagination.page >= results.pagination.totalPages" (click)="loadLoans(results.pagination.page + 1)">Siguiente</button>
+          </nav>
+        }
+      } @else {
+        <p>No hay préstamos visibles para el solicitante en tu ámbito.</p>
+      }
+    }
+  }
+
+  <fieldset>
+    <legend>Ingresos, gastos y obligaciones</legend>
+    <p>Usa el código de moneda de tres letras, como DOP o USD. Registra 0 si verificaste que el rubro no aplica.</p>
+    @for (row of entries; track row.id; let index = $index) {
+      <div class="entry">
+        <label>Rubro
+          <select [attr.aria-label]="'Rubro, partida ' + (index + 1)" [ngModel]="row.kind" [ngModelOptions]="fieldOptions" (ngModelChange)="row.kind = $event; updateTotals()">
+            <option value="income">Ingreso</option>
+            <option value="expenses">Gasto</option>
+            <option value="obligations">Obligación</option>
+          </select>
+        </label>
+        <label>Moneda
+          <input [attr.aria-label]="'Moneda, partida ' + (index + 1)" type="text" maxlength="3" spellcheck="false" [ngModel]="row.currency" [ngModelOptions]="fieldOptions" (ngModelChange)="row.currency = $event; updateTotals()">
+        </label>
+        <label>Importe mensual
+          <input [attr.aria-label]="'Importe mensual, partida ' + (index + 1)" type="number" inputmode="decimal" min="0" max="1000000000000" step="0.01" [ngModel]="row.amount" [ngModelOptions]="fieldOptions" (ngModelChange)="row.amount = $event; updateTotals()">
+        </label>
+        <button type="button" class="button ghost small" [attr.aria-label]="'Quitar partida ' + (index + 1)" (click)="removeEntry(row)">Quitar</button>
+      </div>
+    }
+    <button type="button" class="button secondary small" [disabled]="entries.length >= rowLimit" (click)="addEntry()">Agregar partida</button>
+  </fieldset>
+
+  @if (report.currencies.length) {
+    <div class="table-wrap">
+      <table class="data-table compact">
+        <caption class="visually-hidden">Disponibilidad mensual declarada por moneda</caption>
+        <thead><tr><th scope="col">Moneda</th><th scope="col">Ingresos</th><th scope="col">Gastos</th><th scope="col">Obligaciones</th><th scope="col">Disponible</th></tr></thead>
+        <tbody>
+          @for (item of report.currencies; track item.currency) {
+            <tr>
+              <th scope="row">{{ item.currency }}</th>
+              <td>{{ item.income === null ? 'Sin dato' : (item.income | money:item.currency) }}</td>
+              <td>{{ item.expenses === null ? 'Sin dato' : (item.expenses | money:item.currency) }}</td>
+              <td>{{ item.obligations === null ? 'Sin dato' : (item.obligations | money:item.currency) }}</td>
+              <td>{{ item.available === null ? 'Sin dato' : (item.available | money:item.currency) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  <p>Disponible = ingresos − gastos − obligaciones. Los importes conservan su moneda.</p>
+
+  <div class="review-fields">
+    <label>Fecha de revisión<input type="date" [(ngModel)]="reviewDate" [ngModelOptions]="fieldOptions"></label>
+    <label>Fuentes consultadas<input type="text" maxlength="500" placeholder="Ej. Constancia laboral y estados de cuenta" [(ngModel)]="sources" [ngModelOptions]="fieldOptions"></label>
+    <label class="review-notes">Observaciones y justificación<textarea rows="3" maxlength="1000" [(ngModel)]="observations" [ngModelOptions]="fieldOptions"></textarea></label>
+  </div>
+
+  <div class="assessment-result">
+    <h4>Impacto de la cuota propuesta</h4>
+    @if (comparison; as result) {
+      <p>Base {{ currentSimulation!.currency }} · mes con la mayor suma de cuotas del cronograma ({{ peak!.month }}).</p>
+      <dl>
+        <div><dt>Cuotas de ese mes</dt><dd>{{ peak!.amount | money:currentSimulation!.currency }}</dd></div>
+        <div><dt>Disponible después de cuotas</dt><dd>{{ result.remaining | money:currentSimulation!.currency }}</dd></div>
+        <div><dt>Cuotas propuestas / ingresos</dt><dd>{{ result.proposedRatio === null ? 'Sin ingreso positivo' : ((result.proposedRatio | quantity:2) + ' %') }}</dd></div>
+        <div><dt>(Obligaciones + cuotas propuestas) / ingresos</dt><dd>{{ result.combinedRatio === null ? 'Sin ingreso positivo' : ((result.combinedRatio | quantity:2) + ' %') }}</dd></div>
+      </dl>
+      @if (result.remaining < 0) {
+        <p class="notice warning" role="status">La disponibilidad declarada en {{ currentSimulation!.currency }} es insuficiente para cubrir las cuotas de ese mes.</p>
+      }
+      <button type="button" class="button secondary small" (click)="downloadReview()">Descargar evaluación</button>
+    } @else {
+      <p role="status">{{ comparisonBlock }}</p>
+    }
+  </div>
+
+  @if (!inExpedient) {
+    <p>Para conservar los datos en el expediente, activa «Guardar evaluación con la solicitud». La descarga TXT sigue disponible.</p>
+  }
+</section>

@@ -56,14 +56,16 @@ import { FavoriteToggleComponent } from '../../../shared/ui/favorite-toggle.comp
 import { RecentItemsService } from '../../../shared/services/recent-items.service';
 import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
 
+import { CreditAssessmentHistoryComponent } from '../components/credit-assessment-history.component';
+
 /** Pestañas del expediente y el valor que cada una lleva en `?vista=`. */
-export type LoanFileTab = 'resumen' | 'pagos' | 'cronograma' | 'documentos' | 'actividad' | 'administracion';
+export type LoanFileTab = 'resumen' | 'pagos' | 'cronograma' | 'evaluacion' | 'documentos' | 'actividad' | 'administracion';
 const TAB_BY_VIEW: Record<string, LoanFileTab> = {
   resumen: 'resumen', pagos: 'pagos', amortizacion: 'cronograma', cronograma: 'cronograma',
-  contrato: 'documentos', documentos: 'documentos', actividad: 'actividad', administracion: 'administracion'
+  evaluacion: 'evaluacion', contrato: 'documentos', documentos: 'documentos', actividad: 'actividad', administracion: 'administracion'
 };
 const VIEW_BY_TAB: Record<LoanFileTab, string> = {
-  resumen: 'resumen', pagos: 'pagos', cronograma: 'amortizacion', documentos: 'contrato',
+  resumen: 'resumen', pagos: 'pagos', cronograma: 'amortizacion', evaluacion: 'evaluacion', documentos: 'contrato',
   actividad: 'actividad', administracion: 'administracion'
 };
 export interface LoanFileTabItem { id: LoanFileTab; label: string; hint: string; count?: number; pending?: boolean; }
@@ -77,6 +79,7 @@ export interface LoanFileTabItem { id: LoanFileTab; label: string; hint: string;
     LoanHistoryComponent,
     LoanDocumentsComponent,
     LoanAuditComponent,
+    CreditAssessmentHistoryComponent,
     LoanActionDialogComponent,
     LoanArchiveDialogComponent, QuickActionsComponent,
     EntityTimelineComponent,
@@ -170,7 +173,8 @@ export class LoanDetailPage implements OnInit {
       { id: 'resumen', label: 'Resumen', hint: loan?.disbursementDate ? 'Condiciones pactadas' : 'Requisitos y condiciones' },
       { id: 'pagos', label: 'Pagos', hint: this.canViewAutoDebit ? 'Abonos, recibos y débitos' : 'Abonos y recibos',
         count: loan?.payments.length ?? 0 },
-      { id: 'cronograma', label: 'Cronograma', hint: 'Cuotas y amortización' }
+      { id: 'cronograma', label: 'Cronograma', hint: 'Cuotas y amortización' },
+      { id: 'evaluacion', label: 'Evaluación', hint: 'Capacidad de pago y versiones' }
     ];
     if (this.canViewContracts) {
       items.push({ id: 'documentos', label: 'Documentos',

@@ -103,3 +103,10 @@ Resultado funcional local: **READY FOR P0-3**; no certifica producción.
 Historial paginado y filtrado de arqueos, diferencias y jornadas, detalle del
 arqueo por denominación y visibilidad del detalle por ID igual a la del
 listado. Sin migración ni cambios de dinero. [Detalle](AUDITS_HISTORY_2026-11-19.md).
+
+## Cierres bloqueados por arqueos activos — 2026-11-22
+
+Cuadre y cierre de jornada, cuadre y cierre de custodia y cierre del día de
+bóveda se rechazan mientras un arqueo en conteo o declarado cubre su alcance,
+en el servicio y en PostgreSQL (195). Cancelar un arqueo vuelve a funcionar.
+Sin cambios de dinero, asientos ni diferencias. [Detalle](AUDIT_CLOSURE_GUARD_2026-11-22.md).

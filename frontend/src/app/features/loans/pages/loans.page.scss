@@ -97,6 +97,10 @@
     .load-failed p { max-width: 46ch; color: var(--text-neutral-muted); }
 
     .loan-modal { width: min(100%, 720px); }
+    /* El texto de las opciones no puede determinar el ancho de la rejilla del formulario en WebKit. */
+    .loan-modal .form-grid > label { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+    .loan-modal .form-grid > label > :is(input, select, textarea) { min-inline-size: 0; max-inline-size: 100%; }
+    .product-field { overflow: clip; overflow-clip-margin: 4px; }
     .client-field { display: grid; gap: 7px; }
     .client-field > label { font-weight: 700; color: var(--text-neutral-strong); }
     .client-picker { position: relative; }
@@ -119,10 +123,6 @@
     .server-date small { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .08em; font-weight: 800; }
     .server-date strong { color: var(--text-accent-strong); font-size: 11px; }
     .server-date span { color: var(--text-neutral-muted); font-size: 12px; line-height: 1.35; }
-    .estimate { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--inverse-surface); color: var(--inverse-text); border-radius: 12px; padding: 15px 17px; gap: 10px; }
-    .estimate span { display: grid; gap: 5px; }
-    .estimate small { color: var(--text-neutral-muted); font-size: 11px; letter-spacing: .08em; }
-    .estimate strong { color: var(--text-accent-border); font-size: 13px; }
     @media (max-width: 900px) {
       .view-switch { margin-left: 0; }
       /* En pantalla estrecha el rótulo sobra: el icono ya distingue las tres. */
@@ -130,7 +130,6 @@
     }
     @media (max-width: 700px) {
       .loan-grid { grid-template-columns: 1fr; }
-      .estimate { grid-template-columns: 1fr; }
       /*
         La tabla se apila en tarjetas de una columna. Dejarla desplazándose de
         lado en el teléfono esconde el saldo, que es lo que se viene a mirar.
@@ -166,3 +165,8 @@
       .selected-client > button { grid-column: 1 / -1; width: 100%; }
       .client-results { max-height: 240px; }
     }
+
+.assessment-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.assessment-controls > button { justify-self: start; }
+.review-persistence { display: grid; gap: 10px; }
+.review-persistence[hidden] { display: none; }

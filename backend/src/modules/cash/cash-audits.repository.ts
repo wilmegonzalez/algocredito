@@ -318,12 +318,14 @@ export async function cancelAudit(
   input: { tenantId: string; auditId: string; actorId: string }
 ) {
   const result = await client.query(
+    // resolved_by solo existe para un arqueo RESUELTO (CHECK 061): quien
+    // cancela queda en la bitácora CASH_AUDIT_CANCELLED, no en esta fila.
     `UPDATE cash_audits
-     SET status = 'CANCELLED', resolved_by = $3,
+     SET status = 'CANCELLED',
          operations_locked = false, lock_released_at = CURRENT_TIMESTAMP
      WHERE tenant_id = $1 AND id = $2 AND status = 'OPEN'
      RETURNING id, status, operations_locked AS "operationsLocked"`,
-    [input.tenantId, input.auditId, input.actorId]
+    [input.tenantId, input.auditId]
   );
   return result.rows[0];
 }
@@ -332,6 +334,48 @@ export async function cancelAudit(
  * Bloqueo activo sobre una caja, bóveda o custodio: mientras exista, ninguna
  * operación nueva puede tocar ese objetivo.
  */
+/**
+ * Candado de la sucursal compartido con los cierres de Caja (195). El arqueo
+ * lo toma exclusivo antes de bloquear caja o bóveda; un cierre en curso de esa
+ * sucursal termina antes de que el arqueo nazca, y viceversa.
+ */
+export async function lockScopeForAudit(
+  client: PoolClient, tenantId: string, branchId: string
+): Promise<void> {
+  await client.query(`SELECT cash_audit_scope_lock_195($1,$2,true)`, [tenantId, branchId]);
+}
+
+export type CashClosureKind = 'SESSION' | 'CUSTODY' | 'VAULT_DAY';
+
+/**
+ * Arqueo activo que impide un cierre. Toma el candado compartido de la
+ * sucursal: lo que responde sigue valiendo hasta el COMMIT del cierre.
+ */
+export async function closureBlocker(
+  client: PoolClient,
+  input: {
+    tenantId: string;
+    closure: CashClosureKind;
+    branchId: string;
+    currency?: string | null;
+    cashRegisterId?: string | null;
+    cashSessionId?: string | null;
+    vaultId?: string | null;
+    officerUserId?: string | null;
+  }
+): Promise<{ auditCode: string; auditType: string; status: string } | null> {
+  const result = await client.query(
+    `SELECT audit_code AS "auditCode", audit_type AS "auditType", status
+       FROM cash_audit_closure_blocker_195($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [
+      input.tenantId, input.closure, input.branchId, input.currency ?? null,
+      input.cashRegisterId ?? null, input.cashSessionId ?? null,
+      input.vaultId ?? null, input.officerUserId ?? null
+    ]
+  );
+  return result.rows[0] ?? null;
+}
+
 export async function lockActive(
   client: PoolClient,
   input: {

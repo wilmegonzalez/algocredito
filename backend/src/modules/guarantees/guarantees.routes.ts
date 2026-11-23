@@ -9,6 +9,8 @@ guaranteesRouter.get('/loans/:loanId/guarantees', allowPermission('guarantees.vi
 guaranteesRouter.get('/loans/:loanId/guarantees/options', allowPermission('guarantees.view'), allowPermission('guarantees.create'), controller.getGuaranteeOptions);
 guaranteesRouter.get('/loans/:loanId/guarantees/obligations', allowPermission('guarantees.view'), controller.getGuaranteeObligations);
 guaranteesRouter.patch('/guarantors/:id/contact', allowPermission('guarantees.view'), allowPermission('guarantees.create'), controller.patchGuarantorContact);
+guaranteesRouter.get('/clients/:clientId/guarantees', allowPermission('clients.view'),
+  allowPermission('guarantees.view'), allowPermission('loans.view'), controller.getClientGuarantees);
 guaranteesRouter.post('/clients/:clientId/guarantors', allowPermission('guarantees.create'), controller.postGuarantor);
 guaranteesRouter.post('/loans/:loanId/guarantors/:guarantorId', allowPermission('guarantees.create'), controller.postLoanGuarantor);
 guaranteesRouter.post('/clients/:clientId/collateral', allowPermission('guarantees.create'), controller.postCollateral);

@@ -15,6 +15,7 @@ export type ReconciliationFinding = {
   clientName: string | null;
   loanId: string | null;
   loanNumber: string | null;
+  currency: string | null;
   paymentId: string | null;
   expectedAmount: string | null;
   foundAmount: string | null;
@@ -133,17 +134,36 @@ export async function findings(
     severity: FindingSeverity | '';
     reviewStatus: string;
     findingType: string;
+    search: string;
+    canSeeClients: boolean;
     page: number;
     limit: number;
   } & FindingScope
 ): Promise<{ items: ReconciliationFinding[]; total: number }> {
+  /*
+   * La búsqueda cubre préstamo y recibo; el nombre del cliente solo para
+   * quien puede ver clientes (política 12.1), para que no se pueda adivinar
+   * un nombre buscando aunque no se muestre.
+   */
   const filters = `
     finding.tenant_id = $1
     AND ($2::uuid IS NULL OR finding.branch_id = $2::uuid)
     AND ($3::text = '' OR finding.severity = $3)
     AND ($4::text = '' OR finding.review_status = $4)
     AND ($5::text = '' OR finding.finding_type = $5)
-    AND ${findingScopeSql('finding', '$6', '$7', '$8')}`;
+    AND ${findingScopeSql('finding', '$6', '$7', '$8')}
+    AND ($9::text = '' OR EXISTS (
+      SELECT 1 FROM loans AS searched_loan
+       WHERE searched_loan.tenant_id = finding.tenant_id AND searched_loan.id = finding.loan_id
+         AND searched_loan.loan_number ILIKE '%' || $9 || '%')
+      OR EXISTS (
+      SELECT 1 FROM payments AS searched_payment
+       WHERE searched_payment.tenant_id = finding.tenant_id AND searched_payment.id = finding.payment_id
+         AND searched_payment.receipt_number ILIKE '%' || $9 || '%')
+      OR ($10::boolean AND EXISTS (
+      SELECT 1 FROM clients AS searched_client
+       WHERE searched_client.tenant_id = finding.tenant_id AND searched_client.id = finding.client_id
+         AND concat_ws(' ', searched_client.first_name, searched_client.last_name) ILIKE '%' || $9 || '%')))`;
   const params = [
     input.tenantId,
     input.branchId,
@@ -152,7 +172,9 @@ export async function findings(
     input.findingType,
     input.allowedBranchIds,
     input.assignedOnly,
-    input.userId
+    input.userId,
+    input.search,
+    input.canSeeClients
   ];
   const items = await client.query<ReconciliationFinding>(
     `SELECT finding.id,
@@ -160,12 +182,13 @@ export async function findings(
             finding.severity,
             finding.branch_id AS "branchId",
             finding.client_id AS "clientId",
-            NULLIF(btrim(
+            CASE WHEN $10::boolean THEN NULLIF(btrim(
               COALESCE(customer.first_name, '') || ' '
               || COALESCE(customer.last_name, '')
-            ), '') AS "clientName",
+            ), '') END AS "clientName",
             finding.loan_id AS "loanId",
             loan.loan_number AS "loanNumber",
+            loan.currency,
             finding.payment_id AS "paymentId",
             finding.expected_amount::text AS "expectedAmount",
             finding.found_amount::text AS "foundAmount",
@@ -191,7 +214,7 @@ export async function findings(
          WHEN 'CRITICAL' THEN 1 WHEN 'WARNING' THEN 2 ELSE 3
        END,
        finding.detected_at DESC
-     LIMIT $9 OFFSET $10`,
+     LIMIT $11 OFFSET $12`,
     [...params, input.limit, (input.page - 1) * input.limit]
   );
   const total = await client.query<{ total: number }>(
@@ -231,7 +254,8 @@ export async function findingById(
   // Fuera del alcance de quien consulta el hallazgo no existe para él.
   const result = await client.query(
     `SELECT finding.id, finding.finding_type AS "findingType", finding.severity,
-            finding.review_status AS "reviewStatus", finding.loan_id AS "loanId"
+            finding.review_status AS "reviewStatus", finding.loan_id AS "loanId",
+            finding.payment_id AS "paymentId", finding.branch_id AS "branchId"
      FROM financial_reconciliation_findings AS finding
      WHERE finding.tenant_id = $1 AND finding.id = $2
        AND ${findingScopeSql('finding', '$3', '$4', '$5')}
@@ -281,6 +305,224 @@ export async function reviewFinding(
     ]
   );
   return result.rows[0];
+}
+
+/** Una excepción por su id, con las mismas columnas que el listado. */
+export async function findingDetail(
+  client: PoolClient,
+  input: { tenantId: string; findingId: string; canSeeClients: boolean }
+): Promise<ReconciliationFinding & { resolutionReference: string | null }> {
+  const result = await client.query(
+    `SELECT finding.id, finding.finding_type AS "findingType", finding.severity,
+            finding.branch_id AS "branchId", finding.client_id AS "clientId",
+            CASE WHEN $3::boolean THEN NULLIF(btrim(
+              COALESCE(customer.first_name, '') || ' ' || COALESCE(customer.last_name, '')
+            ), '') END AS "clientName",
+            finding.loan_id AS "loanId", loan.loan_number AS "loanNumber", loan.currency,
+            finding.payment_id AS "paymentId",
+            finding.expected_amount::text AS "expectedAmount",
+            finding.found_amount::text AS "foundAmount",
+            finding.difference_amount::text AS "differenceAmount",
+            finding.detail, finding.detected_at AS "detectedAt",
+            finding.operational_date::text AS "operationalDate",
+            finding.review_status AS "reviewStatus",
+            finding.reviewed_by AS "reviewedBy", reviewer.name AS "reviewedByName",
+            finding.reviewed_at AS "reviewedAt", finding.review_notes AS "reviewNotes",
+            finding.resolution_reference AS "resolutionReference"
+       FROM financial_reconciliation_findings AS finding
+       LEFT JOIN clients AS customer
+         ON customer.tenant_id = finding.tenant_id AND customer.id = finding.client_id
+       LEFT JOIN loans AS loan ON loan.tenant_id = finding.tenant_id AND loan.id = finding.loan_id
+       LEFT JOIN users AS reviewer ON reviewer.id = finding.reviewed_by
+      WHERE finding.tenant_id = $1 AND finding.id = $2`,
+    [input.tenantId, input.findingId, input.canSeeClients]
+  );
+  return result.rows[0];
+}
+
+/** Lo que una excepción tiene detrás: el cobro, su préstamo y su recibo. */
+export async function findingPayment(client: PoolClient, tenantId: string, paymentId: string) {
+  const result = await client.query(
+    `SELECT payment.id, payment.receipt_number AS "receiptNumber",
+            payment.amount::text AS amount, payment.currency, payment.method,
+            payment.status, payment.payment_date AS "paymentDate",
+            payment.operational_date::text AS "operationalDate",
+            payment.reference, recorder.name AS "recordedBy",
+            payment.voided_at AS "voidedAt"
+       FROM payments AS payment
+       JOIN users AS recorder ON recorder.id = payment.recorded_by
+      WHERE payment.tenant_id = $1 AND payment.id = $2`,
+    [tenantId, paymentId]
+  );
+  return result.rows[0] ?? null;
+}
+
+/**
+ * Historial de la excepción: cada revisión y cada nota de investigación, con
+ * quién y cuándo. Sale de la bitácora, que es de solo añadir para la
+ * aplicación (147): no hay otra copia que pueda divergir.
+ */
+export async function findingHistory(client: PoolClient, tenantId: string, findingId: string) {
+  const result = await client.query(
+    `SELECT entry.id, entry.action, entry.created_at AS "createdAt",
+            actor.name AS "actorName", entry.metadata
+       FROM audit_logs AS entry
+       LEFT JOIN users AS actor ON actor.id = entry.user_id
+      WHERE entry.tenant_id = $1
+        AND entry.entity_type = 'reconciliation-finding'
+        AND entry.entity_id::text = $2::text
+      ORDER BY entry.created_at, entry.id`,
+    [tenantId, findingId]
+  );
+  return result.rows.map((row) => ({
+    id: row.id as string,
+    action: row.action as string,
+    createdAt: row.createdAt as string,
+    actorName: (row.actorName as string | null) ?? null,
+    from: (row.metadata?.from as string | undefined) ?? null,
+    to: (row.metadata?.to as string | undefined) ?? null,
+    notes: (row.metadata?.notes as string | undefined) ?? null,
+    resolutionReference: (row.metadata?.resolutionReference as string | undefined) ?? null
+  }));
+}
+
+export type ResolutionReference = { id: string; kind: 'REVERSAL' | 'JOURNAL_ENTRY'; label: string; at: string };
+
+/**
+ * Reversos que pueden explicar la excepción: los del propio cobro y los de
+ * los cobros y desembolsos de su préstamo. Solo lectura.
+ */
+export async function resolutionCandidates(
+  client: PoolClient,
+  tenantId: string,
+  input: { paymentId: string | null; loanId: string | null }
+): Promise<ResolutionReference[]> {
+  if (!input.paymentId && !input.loanId) return [];
+  const result = await client.query(
+    `SELECT reversal.id, reversal.operation_type AS "operationType",
+            reversal.compensating_reference AS "compensatingReference",
+            reversal.reversed_at AS "reversedAt",
+            payment.receipt_number AS "receiptNumber"
+       FROM financial_reversals AS reversal
+       LEFT JOIN payments AS payment
+         ON reversal.operation_type = 'PAYMENT'
+        AND payment.tenant_id = reversal.tenant_id AND payment.id = reversal.operation_id
+       LEFT JOIN loan_disbursements AS disbursement
+         ON reversal.operation_type = 'DISBURSEMENT'
+        AND disbursement.tenant_id = reversal.tenant_id AND disbursement.id = reversal.operation_id
+      WHERE reversal.tenant_id = $1
+        AND (reversal.operation_id = $2::uuid
+          OR ($3::uuid IS NOT NULL AND (payment.loan_id = $3::uuid OR disbursement.loan_id = $3::uuid)))
+      ORDER BY reversal.reversed_at DESC
+      LIMIT 50`,
+    [tenantId, input.paymentId, input.loanId]
+  );
+  return result.rows.map((row) => ({
+    id: row.id,
+    kind: 'REVERSAL' as const,
+    label: row.operationType === 'PAYMENT'
+      ? `Anulación del cobro ${row.receiptNumber ?? ''}`.trim()
+      : row.operationType === 'DISBURSEMENT' ? 'Reverso del desembolso' : 'Reverso',
+    at: row.reversedAt
+  }));
+}
+
+/**
+ * Una resolución cita un reverso o un asiento que existe en la empresa. Antes
+ * se aceptaba cualquier identificador: «resuelto» podía apuntar a nada.
+ */
+export async function resolutionReference(
+  client: PoolClient, tenantId: string, referenceId: string
+): Promise<ResolutionReference | null> {
+  const reversal = await client.query(
+    `SELECT reversal.id, reversal.operation_type AS "operationType", reversal.reversed_at AS at,
+            payment.receipt_number AS "receiptNumber"
+       FROM financial_reversals AS reversal
+       LEFT JOIN payments AS payment
+         ON reversal.operation_type = 'PAYMENT'
+        AND payment.tenant_id = reversal.tenant_id AND payment.id = reversal.operation_id
+      WHERE reversal.tenant_id = $1 AND reversal.id = $2`,
+    [tenantId, referenceId]
+  );
+  if (reversal.rowCount) {
+    const row = reversal.rows[0];
+    return {
+      id: row.id, kind: 'REVERSAL', at: row.at,
+      label: row.operationType === 'PAYMENT'
+        ? `Anulación del cobro ${row.receiptNumber ?? ''}`.trim()
+        : row.operationType === 'DISBURSEMENT' ? 'Reverso del desembolso' : 'Reverso'
+    };
+  }
+  const entry = await client.query(
+    `SELECT entry.id, entry.entry_number AS "entryNumber", entry.description, entry.created_at AS at
+       FROM accounting_journal_entries AS entry
+      WHERE entry.tenant_id = $1 AND entry.id = $2 AND entry.status IN ('POSTED', 'REVERSED')`,
+    [tenantId, referenceId]
+  );
+  if (entry.rowCount) {
+    const row = entry.rows[0];
+    return {
+      id: row.id, kind: 'JOURNAL_ENTRY', at: row.at,
+      label: row.entryNumber ? `Asiento ${row.entryNumber}` : 'Asiento contable'
+    };
+  }
+  return null;
+}
+
+/**
+ * Cobros que parecen el mismo registrado dos veces: mismo préstamo, importe,
+ * moneda y forma de pago, confirmados, con menos de `windowMinutes` entre uno
+ * y otro. Es una señal para investigar, no una conclusión: nada se anula
+ * aquí; la anulación sigue su flujo con su permiso y su motivo.
+ */
+export async function duplicatePaymentCandidates(
+  client: PoolClient,
+  input: {
+    tenantId: string; windowMinutes: number; from: string | null; to: string | null;
+    canSeeClients: boolean; page: number; limit: number;
+  } & FindingScope
+) {
+  const result = await client.query(
+    `WITH candidate AS (
+       SELECT first.id AS "firstId", second.id AS "secondId",
+              first.loan_id AS "loanId", first.amount::text AS amount, first.currency,
+              first.method, first.receipt_number AS "firstReceipt",
+              second.receipt_number AS "secondReceipt",
+              first.created_at AS "firstAt", second.created_at AS "secondAt",
+              first.operational_date::text AS "operationalDate",
+              first_recorder.name AS "firstRecordedBy", second_recorder.name AS "secondRecordedBy",
+              (first.reference IS NOT NULL AND first.reference = second.reference) AS "sameReference"
+         FROM payments AS first
+         JOIN payments AS second
+           ON second.tenant_id = first.tenant_id AND second.loan_id = first.loan_id
+          AND second.amount = first.amount AND second.currency = first.currency
+          AND second.method = first.method AND second.status = 'CONFIRMED'
+          AND second.created_at > first.created_at
+          AND second.created_at <= first.created_at + make_interval(mins => $2::int)
+         JOIN users AS first_recorder ON first_recorder.id = first.recorded_by
+         JOIN users AS second_recorder ON second_recorder.id = second.recorded_by
+        WHERE first.tenant_id = $1 AND first.status = 'CONFIRMED'
+          AND ($3::date IS NULL OR first.operational_date >= $3::date)
+          AND ($4::date IS NULL OR first.operational_date <= $4::date)
+     )
+     SELECT candidate.*, loan.loan_number AS "loanNumber",
+            CASE WHEN $8::boolean THEN concat_ws(' ', customer.first_name, customer.last_name) END AS "clientName",
+            count(*) OVER()::int AS "totalCount"
+       FROM candidate
+       JOIN loans AS loan ON loan.tenant_id = $1 AND loan.id = candidate."loanId"
+       JOIN clients AS customer ON customer.tenant_id = $1 AND customer.id = loan.client_id
+      WHERE (cardinality($5::uuid[]) = 0 OR loan.servicing_branch_id = ANY($5::uuid[]))
+        AND ($6::boolean = false OR loan.assigned_to = $7::uuid)
+      ORDER BY candidate."secondAt" DESC, candidate."secondId"
+      LIMIT $9 OFFSET $10`,
+    [
+      input.tenantId, input.windowMinutes, input.from, input.to,
+      input.allowedBranchIds, input.assignedOnly, input.userId, input.canSeeClients,
+      input.limit, (input.page - 1) * input.limit
+    ]
+  );
+  const total = result.rows[0]?.totalCount ?? 0;
+  return { items: result.rows.map(({ totalCount: _t, ...row }) => row), total };
 }
 
 // ---------------------------------------------------------------------------

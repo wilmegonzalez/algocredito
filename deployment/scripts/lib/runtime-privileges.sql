@@ -573,3 +573,8 @@ SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON bank_statement_imports,bank_st
 --191: manual recovery requests are append-only.
 SELECT format('REVOKE UPDATE,DELETE,TRUNCATE ON customer_account_autodebit_manual_retries FROM %I', :'app_role')
  WHERE to_regclass('public.customer_account_autodebit_manual_retries') IS NOT NULL \gexec
+
+-- Evaluaciones históricas: el runtime consulta y agrega versiones.
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.loan_credit_assessments FROM %I', :'app_role')
+ WHERE to_regclass('public.loan_credit_assessments') IS NOT NULL
+\gexec

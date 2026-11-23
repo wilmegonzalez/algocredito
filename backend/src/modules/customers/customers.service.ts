@@ -303,14 +303,14 @@ export const getClientById: RequestHandler = async (req, res, next) => {
                 servicing_branch.name AS "servicingBranchName",
                 creator.name AS "createdByName",
                 reviewer.name AS "reviewedByName",
-                (
+                CASE WHEN $6::boolean THEN (
                   SELECT COUNT(*)::int
                   FROM loans loan
                   WHERE loan.tenant_id = customer.tenant_id
                     AND loan.client_id = customer.id
                     AND ($3::boolean = false OR loan.assigned_to = $4)
-                ) AS "loanCount",
-                COALESCE((
+                ) ELSE 0 END AS "loanCount",
+                CASE WHEN $6::boolean THEN COALESCE((
                   SELECT jsonb_agg(
                     jsonb_build_object(
                       'currency', balances.currency,
@@ -327,22 +327,22 @@ export const getClientById: RequestHandler = async (req, res, next) => {
                       AND ($3::boolean = false OR loan.assigned_to = $4)
                     GROUP BY loan.currency
                   ) balances
-                ), '[]'::jsonb) AS "activeCreditByCurrency",
-                (
+                ), '[]'::jsonb) ELSE '[]'::jsonb END AS "activeCreditByCurrency",
+                CASE WHEN $6::boolean THEN (
                   SELECT COUNT(*)::int FROM loans loan
                   WHERE loan.tenant_id = customer.tenant_id
                     AND loan.client_id = customer.id
                     AND loan.status::text IN ('DISBURSED', 'ACTIVE', 'DEFAULTED')
                     AND ($3::boolean = false OR loan.assigned_to = $4)
-                ) AS "activeLoanCount",
-                (
+                ) ELSE 0 END AS "activeLoanCount",
+                CASE WHEN $6::boolean THEN (
                   SELECT COUNT(*)::int FROM loans loan
                   WHERE loan.tenant_id = customer.tenant_id
                     AND loan.client_id = customer.id
                     AND loan.status::text IN ('PAID', 'CANCELED', 'REJECTED')
                     AND ($3::boolean = false OR loan.assigned_to = $4)
-                ) AS "closedLoanCount",
-                (
+                ) ELSE 0 END AS "closedLoanCount",
+                CASE WHEN $6::boolean THEN (
                   SELECT COUNT(*)::int FROM loans loan
                   WHERE loan.tenant_id = customer.tenant_id
                     AND loan.client_id = customer.id
@@ -351,8 +351,8 @@ export const getClientById: RequestHandler = async (req, res, next) => {
                       'APPROVED_PENDING_DOCUMENTS', 'READY_FOR_DISBURSEMENT'
                     )
                     AND ($3::boolean = false OR loan.assigned_to = $4)
-                ) AS "applicationCount",
-                (
+                ) ELSE 0 END AS "applicationCount",
+                CASE WHEN $6::boolean THEN (
                   SELECT COUNT(*)::int
                   FROM installments installment
                   JOIN loans loan
@@ -363,8 +363,8 @@ export const getClientById: RequestHandler = async (req, res, next) => {
                     AND installment.is_active = true
                     AND installment.total_amount > installment.paid_amount
                     AND ($3::boolean = false OR loan.assigned_to = $4)
-                ) AS "pendingInstallmentCount",
-                (
+                ) ELSE 0 END AS "pendingInstallmentCount",
+                CASE WHEN $6::boolean THEN (
                   SELECT COUNT(*)::int
                   FROM installments installment
                   JOIN loans loan
@@ -379,8 +379,8 @@ export const getClientById: RequestHandler = async (req, res, next) => {
                     AND installment.due_date <
                       (CURRENT_TIMESTAMP AT TIME ZONE organization.timezone)::date
                     AND ($3::boolean = false OR loan.assigned_to = $4)
-                ) AS "overdueInstallmentCount",
-                (
+                ) ELSE 0 END AS "overdueInstallmentCount",
+                CASE WHEN $7::boolean THEN (
                   SELECT COUNT(*)::int
                   FROM payment_promises promise
                   JOIN loans loan
@@ -390,7 +390,7 @@ export const getClientById: RequestHandler = async (req, res, next) => {
                     AND loan.client_id = customer.id
                     AND promise.status = 'PENDING'
                     AND ($3::boolean = false OR loan.assigned_to = $4)
-                ) AS "openPromiseCount"
+                ) ELSE 0 END AS "openPromiseCount"
          FROM clients customer
          JOIN users creator ON creator.id = customer.created_by
          LEFT JOIN users reviewer ON reviewer.id = customer.reviewed_by
@@ -422,7 +422,9 @@ export const getClientById: RequestHandler = async (req, res, next) => {
           clientId,
           assignedOnly,
           auth.userId,
-          canManageLifecycle
+          canManageLifecycle,
+          hasPermission(auth, 'loans.view'),
+          hasPermission(auth, 'loans.view') && hasPermission(auth, 'collections.view')
         ]
       );
       return result.rows[0] ?? null;

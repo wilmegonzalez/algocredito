@@ -1,10 +1,13 @@
 import { HttpHeaders, HttpParams } from '@angular/common/http';
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '../../../core/http/api-client';
-import type { Client, ClientApprovalEvent, ClientAssignee, ClientIdentityDocument, ClientLifecycleEligibility, ClientLoansResponse, ClientsPage } from '../models/customers.models';
+import type { Client, ClientApprovalEvent, ClientAssignee, ClientIdentityDocument, ClientLifecycleEligibility, ClientGuaranteesPage, ClientsPage } from '../models/customers.models';
+import { LoansApiService } from '../../loans/data-access/loans-api.service';
 
 @Injectable({ providedIn: 'root' })
 export class CustomersApiService extends ApiClient {
+  private readonly loansApi = inject(LoansApiService);
+
   clients(
     search = '', includeArchived = false, approval = '', page = 1, limit = 25
   ) {
@@ -25,16 +28,12 @@ export class CustomersApiService extends ApiClient {
     }
 
   clientLoans(clientId: string, status = '', page = 1, limit = 20) {
-      return this.http.get<ClientLoansResponse>(
-        `${this.base}/clients/${clientId}/loans`,
-        {
-          params: new HttpParams()
-            .set('status', status)
-            .set('page', page)
-            .set('limit', limit)
-        }
-      );
-    }
+    return this.loansApi.clientLoans(clientId, status, page, limit);
+  }
+
+  clientGuarantees(clientId: string, page: number) {
+    return this.http.get<ClientGuaranteesPage>(`${this.base}/clients/${clientId}/guarantees`, { params: { page } });
+  }
 
   clientDocuments(clientId: string, includeHistory = true) {
       return this.http.get<ClientIdentityDocument[]>(

@@ -6,6 +6,7 @@ import type { LoansPage, LoanContractTemplate, AmortizationResponse, Amortizatio
   LoanSimulation,
   LoanSimulationRequest, GuaranteeKind, GuaranteeOption, GuaranteeObligation, GuaranteePage
 } from '../models/loans.models';
+import type { CreditAssessmentHeader, CreditAssessmentInput, CreditAssessmentVersion } from '../models/credit-assessment.models';
 import type { AuditResponse } from '../../../shared/models/audit.models';
 import { CatalogCacheService } from '../../../shared/services/catalog-cache.service';
 
@@ -22,6 +23,18 @@ export class LoansApiService extends ApiClient {
           .set('page', page)
           .set('limit', limit)
       });
+    }
+
+  clientLoans(clientId: string, status = '', page = 1, limit = 20) {
+      return this.http.get<LoansPage>(
+        `${this.base}/clients/${clientId}/loans`,
+        {
+          params: new HttpParams()
+            .set('status', status)
+            .set('page', page)
+            .set('limit', limit)
+        }
+      );
     }
 
   loanClientOptions(
@@ -129,6 +142,20 @@ export class LoansApiService extends ApiClient {
   simulateLoan(body: LoanSimulationRequest) {
       return this.http.post<LoanSimulation>(`${this.base}/loans/simulate`, body);
     }
+
+  creditAssessments(loanId: string, page = 1) {
+    return this.http.get<{ items: CreditAssessmentHeader[]; hasMore: boolean }>(
+      `${this.base}/loans/${loanId}/credit-assessments`, { params: { page } }
+    );
+  }
+
+  creditAssessment(loanId: string, version: number) {
+    return this.http.get<CreditAssessmentVersion>(`${this.base}/loans/${loanId}/credit-assessments/${version}`);
+  }
+
+  recordCreditAssessment(loanId: string, input: CreditAssessmentInput) {
+    return this.http.post<CreditAssessmentVersion>(`${this.base}/loans/${loanId}/credit-assessments`, input);
+  }
 
   createLoan(body: Record<string, unknown>) {
       return this.http.post<Loan & { schedule: unknown[] }>(`${this.base}/loans`, body);

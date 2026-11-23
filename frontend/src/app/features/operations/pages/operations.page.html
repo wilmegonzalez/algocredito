@@ -61,27 +61,13 @@
   }
 
   @if (activeSection === 'reconciliation' && canSeeReconciliation) {
-    <section class="surface">
-      <div class="surface-header">
-        <div><h2><lucide-icon [img]="icons.Scale" [size]="18" /> Conciliación financiera</h2><p>@if (findings) { {{ findings.summary.pending }} sin revisar · {{ findings.summary.critical }} críticas } @else { Cargando… }</p></div>
-        @if (canRunDetection) { <button class="button secondary" type="button" (click)="runDetection()" [disabled]="detecting">{{ detecting ? 'Analizando…' : 'Ejecutar detección' }}</button> }
-      </div>
-      <div class="filter-row">
-        <label>Severidad<select name="severity" [(ngModel)]="severityFilter" (change)="loadFindings()"><option value="">Todas</option><option value="CRITICAL">Crítica</option><option value="WARNING">Advertencia</option><option value="INFO">Informativa</option></select></label>
-        <p class="hint">Detectar no corrige importes confirmados. Correcciones requieren reverso o movimiento compensatorio.</p>
-      </div>
-      @if (loadingFindings) {
-        <div class="surface-body"><div class="skeleton" style="height:200px"></div></div>
-      } @else if (findings && findings.items.length) {
-        <div class="table-wrap"><table class="data-table"><thead><tr><th>HALLAZGO</th><th>SEVERIDAD</th><th>PRÉSTAMO</th><th>CLIENTE</th><th>DIFERENCIA</th><th>ESTADO</th></tr></thead><tbody>
-          @for (finding of findings.items; track finding.id) {
-            <tr><td><strong>{{ findingLabel(finding.findingType) }}</strong></td><td><span class="severity-pill" [attr.data-severity]="finding.severity">{{ finding.severity }}</span></td><td>{{ finding.loanNumber || '—' }}</td><td>{{ finding.clientName || '—' }}</td><td class="amount">{{ finding.differenceAmount ? ('RD$ ' + finding.differenceAmount) : '—' }}</td><td>{{ finding.reviewStatus }}</td></tr>
-          }
-        </tbody></table></div>
-      } @else {
-        <div class="surface-body empty"><p>Sin inconsistencias detectadas.</p></div>
-      }
-    </section>
+    <app-reconciliation-exceptions
+      [canRunDetection]="canRunDetection"
+      [canReview]="canReviewFindings"
+      [initialSeverity]="severityFilter"
+      (detected)="loadWork()"
+      (loadingChange)="loadingFindings = $event"
+    />
   }
 
   @if (activeSection === 'operational-day' && canSeeReconciliation) {

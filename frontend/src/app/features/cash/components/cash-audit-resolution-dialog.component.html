@@ -1,4 +1,4 @@
-<div class="modal-backdrop">
+<div class="modal-backdrop form-modal">
   <section class="modal compact" role="dialog" aria-modal="true"
     aria-labelledby="audit-resolution-title">
     <div class="modal-header">
@@ -9,26 +9,16 @@
           propio arqueo.
         </p>
       </div>
-      <button class="close-button" data-dialog-close type="button" (click)="dismissed.emit()"
+      <button class="close-button" data-dialog-close type="button" [disabled]="saving" (click)="dismissed.emit()"
         aria-label="Cerrar resolución"><lucide-icon [img]="icons.X" [size]="18" /></button>
     </div>
 
     <form #resolutionForm="ngForm" (ngSubmit)="submitted.emit()">
-      <div class="modal-body form-grid">
-        <dl class="full count-summary">
-          <div>
-            <dt>Esperado</dt>
-            <dd>{{ +(audit.expectedAmount ?? 0) | money:audit.currency }}</dd>
-          </div>
-          <div>
-            <dt>Declarado</dt>
-            <dd>{{ +(audit.declaredAmount ?? 0) | money:audit.currency }}</dd>
-          </div>
-          <div [class.mismatch]="hasDifference">
-            <dt>Diferencia</dt>
-            <dd>{{ +(audit.differenceAmount ?? 0) | money:audit.currency }}</dd>
-          </div>
-        </dl>
+      <div class="modal-body form-grid panel-body">
+        <app-cash-count-summary class="full" [currency]="audit.currency"
+          [expected]="audit.expectedAmount === null ? null : +audit.expectedAmount"
+          [counted]="audit.declaredAmount === null ? null : +audit.declaredAmount"
+          [difference]="audit.differenceAmount === null ? null : +audit.differenceAmount" />
 
         @if (hasDifference) {
           <p class="full form-warning">
@@ -73,7 +63,7 @@
       </div>
 
       <div class="modal-footer">
-        <button class="button secondary" type="button" (click)="dismissed.emit()">Cancelar</button>
+        <button class="button secondary" type="button" [disabled]="saving" (click)="dismissed.emit()">Cancelar</button>
         <button class="button primary" type="submit" [disabled]="!canSubmit">Resolver arqueo</button>
       </div>
     </form>

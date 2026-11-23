@@ -71,3 +71,19 @@
 /* Ver y descargar: mismo cuadro, mismo eje y sin los mínimos de botón global, para que queden alineados. */
 .doc-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; align-self: center; }
 .doc-actions button { box-sizing: border-box; width: 34px; height: 34px; min-width: 34px; min-height: 34px; padding: 0; margin: 0; flex: 0 0 34px; display: inline-grid; place-items: center; line-height: 1; }
+
+.client-finances { padding: 16px; border-bottom: 1px solid var(--border); }
+.client-finances h2 { margin: 0 0 12px; }
+.finance-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.finance-grid article {
+  min-width: 0; padding: 14px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--bg-neutral-subtle);
+}
+.finance-grid h3, .finance-grid h4 { margin: 0 0 8px; }
+.finance-grid dl { display: grid; gap: 5px; margin: 0 0 10px; }
+.finance-grid dl div { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.finance-grid dt { color: var(--text-neutral-muted); }
+.finance-grid dd { margin: 0; text-align: end; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.finance-grid p { margin: 4px 0 10px; }
+.client-note { margin-bottom: 12px; }
+.client-note p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -1,5 +1,46 @@
 # Testing — validación proporcional
 
+## Consolidación WebApp y Admin196 — 2026-11-23
+
+[Resultados sobre el mismo árbol y omisiones](WEBAPP_SCHEMA196_INTEGRATION_2026-11-23.md).
+Usar `LOCAL_UI_DEVELOPMENT=1` con el arnés desechable de Playwright.
+
+## Evaluación crediticia 196 — 2026-11-23
+
+[Pruebas focales y evidencia de compatibilidad](../frontend/docs/CREDIT_ASSESSMENT.md#validación-local).
+La ruta de alta y el expediente se probaron sobre el baseline 196 restaurado
+en PostgreSQL desechable.
+
+## Excepciones de conciliación —2026-11-23
+
+`backend/test/postgres-reconciliation-exceptions.test.ts` registra cobros reales con `postPayments`
+y anula uno con `postPaymentVoid`. Los hallazgos se insertan directamente, como en la prueba de
+RBAC. Los ZodError llegan sin traducir: el manejador global no se monta.
+
+E2E: `RECONCILIATION_UI_E2E=1 LOCAL_UI_DEVELOPMENT=1
+LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.reconciliation.config.ts bash deployment/tests/onboarding-local-e2e.test.sh`,
+con `UI_E2E_BROWSER=webkit` para WebKit. El seed da al tenant un plan sintético `ADVANCED`, porque
+la prueba gratuita no incluye escritura de conciliación.
+
+Si un clic falla en móvil con «otro elemento intercepta», mide `window.innerWidth`. Un elemento
+`position: absolute` dentro de una tabla con desplazamiento, sin contenedor posicionado, ensancha el
+viewport de diseño y desplaza las coordenadas.
+
+## Cierres con arqueos activos (195) —2026-11-22
+
+`backend/test/postgres-cash-audit-closure-guard.test.ts` recorre los cinco cierres por los servicios.
+Comprueba que libros, asientos y diferencias no cambian tras cada rechazo. La carrera usa dos conexiones y
+`pg_blocking_pids`: no la sustituyas por esperas fijas. El SQL directo se prueba con el rol de la
+aplicación dentro de `BEGIN`/`ROLLBACK`. Llamar a `blocked()` con una función, no con una promesa ya
+lanzada: si no, el rechazo queda sin manejar.
+
+E2E: `CASH158_UI_E2E=1 CASH_AUDITS_UI_E2E=1 LOCAL_UI_DEVELOPMENT=1
+LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.cash-audits.config.ts bash deployment/tests/onboarding-local-e2e.test.sh`,
+con `UI_E2E_BROWSER=webkit` para WebKit. El seed añade un arqueo de bóveda en curso. La bóveda está en
+«Bóveda y efectivo» (`/caja?grupo=boveda`), no en las pestañas de «Caja». Abrir el día exige
+observaciones de al menos 5 caracteres. `npm run verify:full` incluye el build de producción: si no está
+autorizado, usa `npm run verify` y `npm test`. [Resultados](../backend/docs/cash/AUDIT_CLOSURE_GUARD_2026-11-22.md#pruebas).
+
 ## Titulares distintos entre sucursales194 —2026-11-14
 
 PG completo1651PASS/0FAIL/10SKIP;transferencias focal27/27 (incluye concurrencia,

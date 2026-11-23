@@ -1,3 +1,4 @@
+import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
 import { MemberPickerComponent } from '../../security/components/member-picker.component';
 import { CommonModule } from '@angular/common';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
@@ -20,7 +21,7 @@ import type { CashRegister } from '../models/cash.models';
 @Component({
   selector: 'app-cash-transfer-dialog',
   standalone: true,
-  imports: [MemberPickerComponent, CommonModule, FormsModule, IconComponent],
+  imports: [AccessibleDialogDirective, MemberPickerComponent, CommonModule, FormsModule, IconComponent],
   templateUrl: './cash-transfer-dialog.component.html',
   styleUrls: ['./cash-form-dialogs.scss']
 })

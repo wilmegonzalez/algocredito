@@ -7,11 +7,11 @@ import { DraftBannerComponent } from '../../../shared/ui/draft-banner.component'
 import { ValidationFocusDirective } from '../../../shared/ui/validation-focus.directive';
 import { FormErrorSummaryComponent } from '../../../shared/ui/form-error-summary.component';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, debounceTime, distinctUntilChanged, finalize, of, Subject, switchMap, tap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, finalize, map, of, Subject, switchMap, timer } from 'rxjs';
 import {
   LucidePlus as Plus, LucideLandmark as Landmark, LucideX as X,
   LucideCalendarDays as CalendarDays, LucidePercent as Percent,
@@ -70,12 +70,15 @@ import {
   readLoanListView
 } from '../domain/loans-page.logic';
 import type { LoanForm } from '../domain/loans-page.types';
+import { LoanCreditAssessmentComponent } from '../components/loan-credit-assessment.component';
+import { LoanScenariosComponent } from '../components/loan-scenarios.component';
 
 @Component({
   standalone: true,
   imports: [UnsavedChangesDirective, DraftBannerComponent, ValidationFocusDirective, FormErrorSummaryComponent, 
     CommonModule, FormsModule, RouterLink, IconComponent, AccessibleDialogDirective,
-    InputFilterDirective, AmountInputDirective, PaginationBarComponent, StatusBadgeComponent
+    InputFilterDirective, AmountInputDirective, PaginationBarComponent, StatusBadgeComponent,
+    LoanCreditAssessmentComponent, LoanScenariosComponent
   ],
   templateUrl: './loans.page.html',
   styleUrl: './loans.page.scss'
@@ -129,16 +132,17 @@ export class LoansPage implements OnInit {
   totalPages = 1;
   total = 0;
   private readonly loanSearchInput = new Subject<string>();
-  /**
-   * La simulación la calcula el servidor (`POST /loans/simulate`) con el
-   * mismo motor del cronograma. Cada cambio del formulario la vuelve a
-   * pedir tras una pausa corta; una respuesta atrasada nunca pisa a una
-   * más nueva (`switchMap`).
-   */
   private readonly simulationRequests = new Subject<void>();
   simulation: LoanSimulation | null = null;
   simulationLoading = false;
   simulationError = '';
+  reviewOpen = false;
+  reviewStarted = false;
+  persistReview = false;
+  reviewReason = '';
+  private readonly assessment = viewChild(LoanCreditAssessmentComponent);
+  private readonly scenarios = viewChild(LoanScenariosComponent);
+
   products: LoanProduct[] = [];
   selectedProduct: LoanProduct | null = null;
   selectedClient: LoanClientOption | null = null;
@@ -173,28 +177,27 @@ export class LoansPage implements OnInit {
       this.fetchLoans();
     });
     this.simulationRequests.pipe(
-      debounceTime(350),
-      switchMap(() => {
-        const request = loanSimulationRequest(this.model, this.selectedProduct);
-        if (!request) {
-          this.simulation = null;
-          this.simulationError = '';
-          this.simulationLoading = false;
-          return of(null);
-        }
-        this.simulationLoading = true;
+      map(() => this.showForm
+        ? loanSimulationRequest(this.model, this.selectedProduct, this.canOverrideRate) : null),
+      distinctUntilChanged((previous, current) => JSON.stringify(previous) === JSON.stringify(current)),
+      switchMap((request) => {
+        this.simulation = null;
         this.simulationError = '';
-        return this.loansApi.simulateLoan(request).pipe(
+        this.simulationLoading = !!request;
+        if (!request) return of(null);
+        // Cancela el HTTP anterior al editar. El retardo pertenece a la nueva solicitud.
+        return timer(350).pipe(
+          switchMap(() => this.loansApi.simulateLoan(request)),
           catchError((error: unknown) => {
             this.simulationError = loanApiErrorMessage(error, 'No pudimos calcular la simulación.');
             return of(null);
-          }),
-          tap(() => { this.simulationLoading = false; })
+          })
         );
       }),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe((simulation) => {
       this.simulation = simulation;
+      this.simulationLoading = false;
       this.cdr.markForCheck();
     });
     // ------------------------------------------------------------------
@@ -341,6 +344,8 @@ export class LoansPage implements OnInit {
     this.operationalDate = '';
     this.error = '';
     this.showForm = true;
+    this.resetReview();
+    this.simulationRequests.next();
     const restoredProduct = this.model.productId;
     if (!this.products.length) {
       this.loansApi.loanProducts().subscribe({
@@ -364,9 +369,11 @@ export class LoansPage implements OnInit {
   }
   discardDraft(): void {
     this.draft.discard();
+    this.resetReview();
     this.model = this.newLoanForm();
     this.selectedClient = null;
     this.selectedProduct = null;
+    this.simulationRequests.next();
     if (this.products.length === 1) this.selectProduct(this.products[0].id);
   }
   async closeForm(): Promise<void> {
@@ -374,6 +381,8 @@ export class LoansPage implements OnInit {
     // Con cambios se pregunta; el borrador local se conserva para volver.
     if (!(await this.unsaved.confirmDiscard('lo que no esté en el borrador'))) return;
     this.showForm = false;
+    this.resetReview();
+    this.simulationRequests.next();
     this.error = '';
     this.clientPickerOpen = false;
     if (this.returnPath) {
@@ -394,12 +403,26 @@ export class LoansPage implements OnInit {
     this.clientSearchChanges.next(value.trim());
   }
   selectClient(client: LoanClientOption): void {
+    if (this.selectedClient?.id !== client.id) this.resetReview();
     this.selectedClient = client;
     this.model.clientId = client.id;
     this.clientPickerOpen = false;
     this.clientSearch = '';
   }
+  toggleReview(): void {
+    this.reviewOpen = !this.reviewOpen;
+    this.reviewStarted = true;
+  }
+
+  private resetReview(): void {
+    this.reviewOpen = false;
+    this.reviewStarted = false;
+    this.persistReview = false;
+    this.reviewReason = '';
+  }
+
   clearClient(): void {
+    this.resetReview();
     this.selectedClient = null;
     this.model.clientId = '';
     this.clientSearch = '';
@@ -476,17 +499,30 @@ export class LoansPage implements OnInit {
   async save(form: NgForm): Promise<void> {
     if (form.invalid || this.saving) { form.control.markAllAsTouched(); return; }
     const client = this.selectedClient;
+    const evaluation = this.persistReview ? this.assessment()?.draft() : null;
+    if (this.persistReview && (!evaluation || this.reviewReason.trim().length < 3)) {
+      this.error = 'Indica el motivo para guardar la evaluación con esta solicitud.';
+      this.reviewOpen = true;
+      return;
+    }
+    const assessment = evaluation ? {
+      ...evaluation, ...this.scenarios()?.recordedSelection(), reason: this.reviewReason.trim(),
+      expectedVersion: 0, idempotencyKey: crypto.randomUUID(), documentIds: []
+    } : null;
+    const simulation = this.simulation?.firstPaymentDate === this.model.firstPaymentDate ? this.simulation : null;
     const confirmed = await this.confirmation.ask({
       title: 'Confirmar nuevo préstamo',
       message: `Se registrará un préstamo para ${client ? `${client.firstName} ${client.lastName}` : 'el cliente seleccionado'}.`,
       detail: `${this.money(Number(this.model.principal))} de capital · ${this.model.installmentCount} cuotas ${this.frequencyLabel(this.model.frequency).toLowerCase()}es`
-        + (this.simulation ? ` · Total a cobrar ${this.money(this.simulation.summary.totalPayable)}` : ''),
+        + (simulation ? ` · Total estimado ${this.money(simulation.summary.totalPayable, simulation.currency)}` : ''),
       confirmLabel: 'Crear préstamo'
     });
     if (!confirmed) return;
 
     this.saving = true;
-    this.loansApi.createLoan(loanCreatePayload(this.model)).pipe(
+    this.loansApi.createLoan({
+      ...loanCreatePayload(this.model), ...(assessment ? { creditAssessment: assessment } : {})
+    }).pipe(
       finalize(() => {
         this.saving = false;
         this.cdr.detectChanges();
@@ -497,6 +533,8 @@ export class LoansPage implements OnInit {
         this.filterStatus = '';
         this.loans = loansAfterCreate(this.loans, created);
         this.showForm = false;
+        this.resetReview();
+        this.simulationRequests.next();
         this.toast.success('Solicitud creada; el cronograma iniciará al desembolsar.');
         if (this.returnPath) {
           const returnPath = this.returnPath;
@@ -572,7 +610,11 @@ export class LoansPage implements OnInit {
   }
   frequencyLabel(value: string): string { return loanFrequencyLabel(value); }
   initials(name: string): string { return loanBorrowerInitials(name); }
-  money(value: number, currency = this.session.session()?.organization.currency ?? 'DOP'): string {
+  get organizationCurrency(): string {
+    return this.session.session()?.organization.currency ?? 'DOP';
+  }
+
+  money(value: number, currency = this.organizationCurrency): string {
     return formatMoney(value, currency);
   }
   backdrop(event: MouseEvent): void {

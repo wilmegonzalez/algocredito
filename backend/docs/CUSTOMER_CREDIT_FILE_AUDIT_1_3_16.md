@@ -202,3 +202,32 @@ protección técnica. Los P0 existentes se ejecutan sin editar expectativas.
 
 No declara READY FOR PRODUCTION ni resuelve pendientes de release, restore,
 AlgoBack/3DS o hardware YubiKey de otras fases.
+
+## Expediente Cliente 360° — corte local
+
+La ficha se reorganizó en el worktree `codex/cliente-360`, a partir de
+`54b309fa` (1.5.14, esquema 194). El grupo de Crédito usa los saldos y
+conteos existentes por moneda y estado. Ahorro usa el resumen del titular
+existente y conserva el formato decimal exacto. La ficha enlaza a Pagos
+del préstamo y a Operaciones y garantías sin duplicar esos módulos.
+Cumplimiento conserva la revisión independiente y Documentos muestra
+la fecha de vencimiento registrada, cuando existe.
+
+Al abrir la ficha se consulta el cliente y, con autorización, el resumen
+de ahorro y las sucursales disponibles para traslado. Las listas y la
+historia se leen al abrir su pestaña. Cambiar de sección o filtro cancela
+solicitudes pendientes. Si una consulta secundaria falla, el expediente
+sigue disponible. Actividad reutiliza el historial disponible
+en su módulo e incluye las observaciones ya registradas del cliente.
+
+Pruebas locales en datos sintéticos. `verify` y tipos del backend aprobados.
+Frontend 1970/1970. PostgreSQL con rol de ejecución restringido 41/41
+(garantías, alcance, permisos de módulo y aislamiento). E2E Cliente 360°
+3/3 Chromium y 1/1 WebKit. E2E Apertura y KYC 3/3 WebKit. Los saldos en DOP
+y USD se comprobaron con respuestas simuladas en frontend. El navegador
+usó el escenario real desechable con un préstamo y sin cuentas.
+
+Una coincidencia de garante se basa en tipo, país y documento normalizado.
+Los bienes sin identidad vinculada se muestran por su relación registrada
+con el expediente. No se deduce la propiedad por nombre. El contrato
+vigente de historial conserva su límite y su aviso de truncado.

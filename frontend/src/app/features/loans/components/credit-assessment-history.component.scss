@@ -1,0 +1,36 @@
+:host { display: block; min-width: 0; }
+.assessment-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: clamp(12px, 3vw, 24px);
+}
+h2, h3, h4, h5, p, dl, ul { margin: 0; }
+p, dt { color: var(--text-neutral-muted); }
+.assessment-header, .assessment-actions, .version-toolbar, .scenario-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.assessment-header { justify-content: space-between; }
+.assessment-header > div { display: grid; gap: 5px; min-width: 0; }
+.assessment-editor, .editor-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.assessment-editor { padding: 0; }
+.editor-section { padding-block-start: 12px; border-block-start: 1px solid var(--border); }
+.review-facts, .simulation-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 8px; }
+.review-facts div, .scenario-history article { padding: 10px; border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
+dd { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+dt, .scenario-history p { font-size: .84rem; }
+.scenario-history { display: grid; gap: 8px; }
+.scenario-history article { display: grid; gap: 5px; }
+.scenario-history h5 span { color: var(--text-accent-strong); margin-inline-start: 8px; }
+.scenario-history ol { max-block-size: 16rem; overflow: auto; }
+.scenario-options { border: 1px solid var(--border); border-radius: 8px; margin: 0; padding: 10px; min-width: 0; }
+.scenario-options > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.scenario-options label { min-width: 0; }
+details summary { cursor: pointer; padding-block: 5px; }
+details code { overflow-wrap: anywhere; }
+.assessment-file .table-wrap { position: relative; }
+.version-toolbar label, .editor-section > label { min-width: 0; }
+.editor-section > a, .editor-section > button { justify-self: start; }

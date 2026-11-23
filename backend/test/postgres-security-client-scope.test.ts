@@ -22,6 +22,7 @@ test('PostgreSQL: rutas de cliente respetan la cartera asignada', { skip: !enabl
   const { pool, withTenant } = await import('../src/core/database/database.js');
   const { accountsRouter } = await import('../src/modules/accounts/accounts.routes.js');
   const { customersRouter } = await import('../src/modules/customers/customers.routes.js');
+  const { guaranteesRouter } = await import('../src/modules/guarantees/guarantees.routes.js');
   const { branchesRouter } = await import('../src/modules/branches/branches.routes.js');
   const { errorHandler } = await import('../src/core/http/error.middleware.js');
   const { runWithBranchContext } = await import('../src/core/database/branch-request-context.js');
@@ -74,8 +75,9 @@ test('PostgreSQL: rutas de cliente respetan la cartera asignada', { skip: !enabl
   } finally { setup.release(); }
 
   const base = ['clients.view', 'clients.compliance.view', 'clients.compliance.edit', 'clients.compliance.review',
-    'clients.archive', 'clients.anonymize', 'clients.purge', 'accounts.view', 'accounts.manage', 'loans.view'];
+    'clients.archive', 'clients.anonymize', 'clients.purge', 'accounts.view', 'accounts.manage', 'loans.view', 'guarantees.view'];
   const profiles: Record<string, { userId: string; role: 'OWNER' | 'CUSTOM'; permissions: string[] }> = {
+    clientOnly: { userId: f.officerId, role: 'CUSTOM', permissions: ['clients.view', 'guarantees.view', 'portfolio.assigned'] },
     limited: { userId: f.officerId, role: 'CUSTOM', permissions: [...base.filter((key) => !['clients.archive', 'clients.anonymize', 'clients.purge'].includes(key)), 'portfolio.assigned'] },
     limitedAdmin: { userId: f.officerId, role: 'CUSTOM', permissions: [...base, 'portfolio.assigned'] },
     full: { userId: f.officerId, role: 'CUSTOM', permissions: base.filter((key) => !['clients.archive', 'clients.anonymize', 'clients.purge'].includes(key)) }
@@ -87,7 +89,7 @@ test('PostgreSQL: rutas de cliente respetan la cartera asignada', { skip: !enabl
     Object.assign(req, { auth: { tenantId: f.tenantId, ...actor, roleCode: actor.role, roleName: actor.role, email: 'a@example.test' }, branchContext: f.branchContext });
     runWithBranchContext(f.branchContext, next);
   });
-  app.use(accountsRouter, customersRouter, branchesRouter);
+  app.use(accountsRouter, customersRouter, branchesRouter, guaranteesRouter);
   app.use(errorHandler);
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -113,6 +115,20 @@ test('PostgreSQL: rutas de cliente respetan la cartera asignada', { skip: !enabl
       }
       assert.equal((await call('limited', 'GET', `/loans/${ids.loanTheirs}/branch-history`)).status, 404);
       assert.equal((await call('limitedAdmin', 'GET', `/clients/${ids.clientTheirs}/lifecycle`)).status, 404);
+    });
+
+    await t.test('expediente sin permiso de préstamos no entrega cifras de crédito', async () => {
+      const path = `/clients/${ids.clientViaLoan}`;
+      const limited = await call('clientOnly', 'GET', path);
+      assert.equal(limited.status, 200);
+      assert.equal(JSON.parse(limited.text).loanCount, 0);
+      assert.deepEqual(JSON.parse(limited.text).activeCreditByCurrency, []);
+      const authorized = await call('limited', 'GET', path);
+      assert.equal(authorized.status, 200);
+      assert.equal(JSON.parse(authorized.text).loanCount, 1);
+      assert.equal((await call('clientOnly', 'GET', path + '/guarantees')).status, 403);
+      assert.equal((await call('limited', 'GET', `/clients/${ids.clientTheirs}/guarantees`)).status, 404);
+      assert.equal((await call('clientOnly', 'GET', `/accounts/summary?clientId=${ids.clientViaLoan}`)).status, 403);
     });
 
     await t.test('su cartera, directa o por un préstamo asignado, sigue accesible', async () => {

@@ -46,6 +46,7 @@ const relatedPage = {
 export const guaranteeOptionsSchema = z.object({
   ...relatedPage, search: z.string().trim().max(100).default('')
 }).strict();
+export const clientGuaranteesQuery = z.object({ page: relatedPage.page }).strict();
 export const guaranteeObligationsSchema = z.object({ ...relatedPage, targetId: uuid }).strict();
 
 export const guarantorLinkSchema = z.object({

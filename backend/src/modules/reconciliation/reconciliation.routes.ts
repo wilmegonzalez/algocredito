@@ -14,6 +14,22 @@ reconciliationRouter.post(
   allowPermission('reconciliation.run'),
   controller.postDetection
 );
+reconciliationRouter.get(
+  '/reconciliation/duplicate-payments',
+  allowPermission('reconciliation.view'),
+  controller.getDuplicatePayments
+);
+reconciliationRouter.get(
+  '/reconciliation/findings/:findingId',
+  allowPermission('reconciliation.view'),
+  controller.getFinding
+);
+// Investigar deja constancia sin cambiar estado ni importes.
+reconciliationRouter.post(
+  '/reconciliation/findings/:findingId/notes',
+  allowPermission('reconciliation.review'),
+  controller.postFindingNote
+);
 reconciliationRouter.post(
   '/reconciliation/findings/:findingId/review',
   allowPermission('reconciliation.review'),

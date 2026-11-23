@@ -24,7 +24,8 @@ export const findingListSchema = z.object({
   reviewStatus: z.enum([
     '', 'PENDING_REVIEW', 'UNDER_REVIEW', 'RESOLVED', 'ACCEPTED', 'FALSE_POSITIVE'
   ]).default(''),
-  findingType: z.string().trim().max(60).regex(/^[A-Z_]*$/).default('')
+  findingType: z.string().trim().max(60).regex(/^[A-Z_]*$/).default(''),
+  q: z.string().trim().max(80).default('')
 }).strict();
 
 /**
@@ -38,7 +39,14 @@ export const findingReviewSchema = z.object({
     'UNDER_REVIEW', 'RESOLVED', 'ACCEPTED', 'FALSE_POSITIVE'
   ]),
   notes: findingNotes,
-  resolutionReference: z.preprocess(emptyToUndefined, uuid.optional())
+  resolutionReference: z.preprocess(emptyToUndefined, uuid.optional()),
+  /**
+   * Estado que la persona vio al decidir. Si otra persona lo cambió entre
+   * tanto, se rechaza en vez de pisar su decisión. Opcional por compatibilidad.
+   */
+  expectedStatus: z.enum([
+    'PENDING_REVIEW', 'UNDER_REVIEW', 'RESOLVED', 'ACCEPTED', 'FALSE_POSITIVE'
+  ]).optional()
 }).strict().superRefine((data, context) => {
   if (data.reviewStatus === 'RESOLVED' && !data.resolutionReference) {
     context.addIssue({
@@ -78,3 +86,21 @@ export const dayHistorySchema = z.object({
   beforeRound: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).optional()
 }).strict().refine(value => value.beforeRound === undefined || (value.rounds && !!value.operationalDate),
   { message: 'El cursor de rondas requiere fecha operativa y consulta histórica.' });
+
+/** Nota de investigación: deja constancia sin cambiar el estado. */
+export const findingNoteSchema = z.object({
+  notes: findingNotes,
+  expectedStatus: z.enum([
+    'PENDING_REVIEW', 'UNDER_REVIEW', 'RESOLVED', 'ACCEPTED', 'FALSE_POSITIVE'
+  ]).optional()
+}).strict();
+
+export const duplicatePaymentsSchema = z.object({
+  page: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1),
+  limit: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(10).max(100).default(25),
+  windowMinutes: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(1440).default(30),
+  from: z.preprocess(emptyToUndefined, dateText.optional()),
+  to: z.preprocess(emptyToUndefined, dateText.optional())
+}).strict().refine((value) => !value.from || !value.to || value.from <= value.to, {
+  message: 'La fecha final no puede ser anterior a la inicial.', path: ['to']
+});

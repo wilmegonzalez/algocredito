@@ -1,0 +1,60 @@
+:host { display: block; min-width: 0; }
+:host([hidden]) { display: none; }
+.assessment {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-neutral-surface);
+}
+h3, h4, p, dl { margin: 0; }
+header, .loan-reference > div, .assessment-result { display: grid; gap: 6px; }
+p, dt { color: var(--text-neutral-muted); font-size: .8rem; }
+.loan-reference, .assessment-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+fieldset {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+legend { font-size: .88rem; font-weight: 700; padding-inline: 4px; }
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .64fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+label { min-width: 0; }
+.review-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
+.review-notes { grid-column: 1 / -1; }
+.assessment-result {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--bg-accent-subtle);
+}
+.assessment-result dl {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+}
+dd { margin: 4px 0 0; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+fieldset > button, .assessment-result > button { justify-self: start; }
+/* El caption accesible queda contenido también cuando WebKit desplaza la tabla. */
+.table-wrap { position: relative; }
+.table-wrap:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: -2px; }
+@media (max-width: 560px) {
+  .entry { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block-end: 8px; border-block-end: 1px solid var(--border); }
+  .entry > button { justify-self: end; }
+  .review-fields { grid-template-columns: minmax(0, 1fr); }
+}

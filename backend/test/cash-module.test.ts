@@ -6,7 +6,8 @@ import {
   cashDailySummarySchema,
   openCashSessionSchema,
   submitCashSessionSchema,
-  transferCashierSchema
+  transferCashierSchema,
+  vaultDayCountSchema
 } from '../src/modules/cash/cash.schemas.js';
 import { isPaymentSupportPath } from '../src/modules/cash/cash-module.middleware.js';
 
@@ -28,6 +29,18 @@ const methods = [
   'DIGITAL',
   'OTHER'
 ] as const;
+
+test('vault day accepts an omitted or blank observation and explains invalid notes in Spanish', () => {
+  const id = '8f14e45f-ceea-4f67-a3c9-0f5e0e1a7b11';
+  const input = { branchId: id, currency: 'DOP', lines: [], idempotencyKey: id };
+  for (const notes of [undefined, '', '   ']) {
+    assert.equal(vaultDayCountSchema.parse({ ...input, notes }).notes, '');
+  }
+  assert.equal(vaultDayCountSchema.parse({ ...input, notes: '  Conteo revisado  ' }).notes, 'Conteo revisado');
+  for (const [notes, message] of [['abc', /al menos 5 caracteres/], ['a'.repeat(1001), /1000 caracteres/]] as const) {
+    assert.throws(() => vaultDayCountSchema.parse({ ...input, notes }), message);
+  }
+});
 
 const validConfiguration = () => ({
   settings: {

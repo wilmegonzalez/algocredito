@@ -243,7 +243,7 @@
               <app-form-error-summary [items]="validation.errors" [root]="validation.root" />
               <app-draft-banner [age]="recoveredDraftAge" (discard)="discardDraft()" />
               <p class="full form-section-title"><span>1 · Producto y cliente</span><small>Qué se presta y a quién.</small></p>
-              <label class="full">Producto de préstamo *
+              <label class="full product-field">Producto de préstamo *
                 <select name="productId" [(ngModel)]="model.productId"
                   (ngModelChange)="selectProduct($event)" required>
                   <option value="">Selecciona producto</option>
@@ -390,22 +390,27 @@
               <p class="full form-section-title"><span>3 · Calendario y propósito</span><small>Cuándo empieza a pagar y para qué es el crédito.</small></p>
               <label>Primera cuota *<input name="firstPaymentDate" type="date" [(ngModel)]="model.firstPaymentDate" required></label>
               <label class="full">Propósito<textarea name="purpose" [(ngModel)]="model.purpose" placeholder="Capital de trabajo, compra de equipo…"></textarea></label>
-              @if (model.principal > 0 && model.installmentCount > 0) {
-                <div class="estimate full" aria-live="polite">
-                  @if (simulation) {
-                    <span><small>CUOTA</small><strong>{{ money(simulation.summary.regularInstallment) }}</strong></span>
-                    <span><small>INTERÉS TOTAL</small><strong>{{ money(simulation.summary.totalInterest) }}</strong></span>
-                    <span><small>TOTAL A COBRAR</small><strong>{{ money(simulation.summary.totalPayable) }}</strong></span>
-                    @if (simulation.summary.firstInstallment !== simulation.summary.regularInstallment) {
-                      <span><small>PRIMERA CUOTA</small><strong>{{ money(simulation.summary.firstInstallment) }}</strong></span>
-                    }
-                    @if (simulation.summary.totalCharges > 0) {
-                      <span><small>CARGOS</small><strong>{{ money(simulation.summary.totalCharges) }}</strong></span>
-                    }
-                  } @else if (simulationLoading) {
-                    <span><small>SIMULACIÓN</small><strong>Calculando…</strong></span>
-                  } @else if (simulationError) {
-                    <span class="full"><small>SIMULACIÓN</small><strong>{{ simulationError }}</strong></span>
+              <app-loan-scenarios class="full" [simulation]="simulation" [loading]="simulationLoading"
+                [error]="simulationError" [firstPaymentDate]="model.firstPaymentDate" />
+              @if (selectedClient; as applicant) {
+                <div class="full assessment-controls">
+                  <button class="button secondary" type="button" [attr.aria-expanded]="reviewOpen"
+                    [attr.aria-controls]="reviewStarted ? 'loan-credit-review' : null" (click)="toggleReview()">
+                    {{ reviewOpen ? 'Ocultar evaluación crediticia' : 'Evaluar capacidad de pago' }}
+                  </button>
+                  @if (reviewStarted) {
+                    <app-loan-credit-assessment id="loan-credit-review" [hidden]="!reviewOpen" [client]="applicant" [currency]="organizationCurrency"
+                      [simulation]="simulation" [firstPaymentDate]="model.firstPaymentDate" />
+                    <div class="review-persistence" [hidden]="!reviewOpen">
+                      <label class="check"><input type="checkbox" [(ngModel)]="persistReview"
+                        [ngModelOptions]="{ standalone: true }"> Guardar evaluación con la solicitud</label>
+                      @if (persistReview) {
+                        <label>Motivo de la evaluación
+                          <input [(ngModel)]="reviewReason" [ngModelOptions]="{ standalone: true }" maxlength="1000">
+                        </label>
+                        <p>El historial usa el escenario seleccionado en la comparación. La vista previa muestra la simulación abierta.</p>
+                      }
+                    </div>
                   }
                 </div>
               }

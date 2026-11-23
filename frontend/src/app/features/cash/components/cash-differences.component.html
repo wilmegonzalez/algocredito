@@ -2,11 +2,7 @@
   <div class="surface-header">
     <div>
       <h2>Sobrantes y faltantes</h2>
-      <p>
-        Cada diferencia abre un expediente con su origen, monto esperado, monto declarado y
-        desglose por denominación. Se resuelve explicando, decidiendo y cerrando con un registro
-        compensatorio: nunca editando ni borrando el movimiento que la originó.
-      </p>
+      <p>Consulta qué falta justificar, revisar o cerrar en cada expediente.</p>
     </div>
   </div>
 
@@ -70,13 +66,14 @@
   } @else if (differences.length) {
     <div class="table-wrap">
       <table class="data-table">
+        <caption class="visually-hidden">Historial de sobrantes y faltantes</caption>
         <thead>
           <tr>
             <th>FECHA</th>
             <th>ORIGEN</th>
             <th>RESPONSABLE</th>
             <th>ESPERADO</th>
-            <th>DECLARADO</th>
+            <th>CONTADO</th>
             <th>DIFERENCIA</th>
             <th>ESTADO</th>
             <th></th>
@@ -143,9 +140,9 @@
   @if (loadingDetail) {
     <div class="surface-body"><div class="skeleton" style="height:120px"></div></div>
   } @else if (detail) {
-    <div class="difference-detail">
+    <div class="difference-detail" role="region" aria-labelledby="cash-difference-detail-title">
       <div class="detail-header">
-        <h3>
+        <h3 id="cash-difference-detail-title">
           {{ originLabel(detail.origin) }} · {{ detail.operationalDate }}
         </h3>
         <button class="button secondary small" type="button" (click)="detailClosed.emit()">
@@ -153,7 +150,10 @@
         </button>
       </div>
 
+      <app-cash-count-summary [currency]="detail.currency" [expected]="+detail.expectedAmount"
+        [counted]="+detail.declaredAmount" [difference]="(detail.differenceType === 'SHORTAGE' ? -1 : 1) * +detail.amount" />
       <dl class="detail-grid">
+        <div><dt>Estado</dt><dd><app-status-badge [value]="detail.status" /></dd></div>
         <div>
           <dt>Responsable</dt>
           <dd>{{ detail.responsibleName }}</dd>
@@ -190,7 +190,7 @@
               <tr>
                 <th>DENOMINACIÓN</th>
                 <th>ESPERADO</th>
-                <th>DECLARADO</th>
+                <th>CONTADO</th>
                 <th>DIFERENCIA</th>
               </tr>
             </thead>
@@ -210,6 +210,7 @@
         </div>
       }
 
+      <h4>Historial de revisiones</h4>
       <ol class="difference-timeline">
         @for (event of detail.events; track event.createdAt) {
           <li>

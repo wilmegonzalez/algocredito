@@ -1,3 +1,4 @@
+import { CashCountSummaryComponent } from './cash-count-summary.component';
 import { ApiErrorComponent } from '../../../shared/ui/api-error.component';
 import { AppDatePipe, MoneyPipe } from '../../../shared/format/format.pipes';
 import { PaginationBarComponent } from '../../../shared/ui/pagination-bar.component';
@@ -28,7 +29,7 @@ import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component'
 @Component({
   selector: 'app-cash-audits',
   standalone: true,
-  imports: [ApiErrorComponent, StatusBadgeComponent, AppDatePipe, MoneyPipe, PaginationBarComponent, CommonModule, FormsModule, IconComponent],
+  imports: [CashCountSummaryComponent, ApiErrorComponent, StatusBadgeComponent, AppDatePipe, MoneyPipe, PaginationBarComponent, CommonModule, FormsModule, IconComponent],
   templateUrl: './cash-audits.component.html',
   styleUrl: './cash-audits.component.scss'
 })

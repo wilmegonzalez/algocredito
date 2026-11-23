@@ -2,14 +2,10 @@
   <div class="surface-header">
     <div>
       <h2>Arqueos sorpresa</h2>
-      <p>
-        Conteo físico de cajeros, oficiales y bóvedas sin cerrar la jornada. Mientras el arqueo
-        está en curso, la caja o bóveda queda bloqueada para operaciones nuevas. Las diferencias
-        se envían al flujo de sobrantes y faltantes; nunca se corrigen editando movimientos.
-      </p>
+      <p>Consulta el conteo, los participantes y las diferencias de cada arqueo.</p>
     </div>
     @if (canRequest) {
-      <button class="button secondary" type="button" (click)="requestCreationRequested.emit()">
+      <button class="button primary" type="button" (click)="requestCreationRequested.emit()">
         <lucide-icon [img]="icons.Plus" [size]="16" /> Iniciar arqueo
       </button>
     }
@@ -60,13 +56,14 @@
   } @else if (audits.length) {
     <div class="table-wrap">
       <table class="data-table">
+        <caption class="visually-hidden">Historial de arqueos</caption>
         <thead>
           <tr>
             <th scope="col">CÓDIGO</th>
             <th>TIPO</th>
             <th>OBJETIVO</th>
             <th>ESPERADO</th>
-            <th>DECLARADO</th>
+            <th>CONTADO</th>
             <th>DIFERENCIA</th>
             <th>ESTADO</th>
             <th></th>
@@ -146,6 +143,10 @@
           <lucide-icon [img]="icons.X" [size]="14" /> Cerrar
         </button>
       </div>
+      <app-cash-count-summary [currency]="detail.audit.currency"
+        [expected]="detail.audit.expectedAmount === null ? null : +detail.audit.expectedAmount"
+        [counted]="detail.audit.declaredAmount === null ? null : +detail.audit.declaredAmount"
+        [difference]="detail.audit.differenceAmount === null ? null : +detail.audit.differenceAmount" />
       <dl class="detail-grid">
         <div><dt>Fecha operativa</dt><dd>{{ detail.audit.operationalDate | appDate:'medium':true }}</dd></div>
         <div><dt>Solicitado por</dt><dd>{{ detail.audit.requestedBy }}</dd></div>
@@ -153,11 +154,6 @@
         <div><dt>Conteo declarado</dt><dd>{{ detail.audit.declaredAt ? (detail.audit.declaredAt | appDate:'dateTime') : '—' }}</dd></div>
         <div><dt>Resuelto</dt><dd>{{ detail.audit.resolvedAt ? (detail.audit.resolvedAt | appDate:'dateTime') : '—' }}</dd></div>
         <div><dt>Resultado</dt><dd>{{ detail.audit.result ? resultLabel(detail.audit.result) : '—' }}</dd></div>
-        <div><dt>Esperado</dt><dd>{{ detail.audit.expectedAmount === null ? '—' : (+detail.audit.expectedAmount | money:detail.audit.currency) }}</dd></div>
-        <div><dt>Contado</dt><dd>{{ detail.audit.declaredAmount === null ? '—' : (+detail.audit.declaredAmount | money:detail.audit.currency) }}</dd></div>
-        <div><dt>Diferencia</dt><dd [attr.data-tone]="differenceTone(detail.audit)">
-          {{ detail.audit.differenceAmount === null ? '—' : (+detail.audit.differenceAmount | money:detail.audit.currency) }}
-          · {{ differenceLabel(detail.audit) }}</dd></div>
       </dl>
       @if (detail.audit.differenceId) {
         <p class="detail-note">
@@ -208,7 +204,8 @@
           <ul class="participant-list">
             @for (participant of detail.participants; track participant.userId) {
               <li>
-                <strong>{{ participant.name }}</strong> · {{ participantRoleLabel(participant.participantRole) }}
+                <strong>{{ participant.name }}</strong>
+                <span>{{ participantRoleLabel(participant.participantRole) }}</span>
                 <span>{{ participant.acceptedAt ? 'Aceptó el ' + (participant.acceptedAt | appDate:'dateTime') : 'Sin aceptación registrada' }}</span>
                 @if (participant.acceptanceNote) { <p>{{ participant.acceptanceNote }}</p> }
               </li>

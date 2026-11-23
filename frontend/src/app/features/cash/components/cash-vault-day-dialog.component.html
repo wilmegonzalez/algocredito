@@ -1,4 +1,4 @@
-<div class="modal-backdrop top-layer">
+<div class="modal-backdrop top-layer form-modal">
   <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="vault-day-title">
     <div class="modal-header">
       <div>
@@ -8,10 +8,10 @@
           servidor compara contra su libro y abre un expediente si no coincide.
         </p>
       </div>
-      <button class="close-button" type="button" (click)="closed.emit()" aria-label="Cerrar conteo de bóveda"><lucide-icon [img]="icons.X" [size]="18" /></button>
+      <button class="close-button" type="button" [disabled]="saving" (click)="closed.emit()" aria-label="Cerrar conteo de bóveda"><lucide-icon [img]="icons.X" [size]="18" /></button>
     </div>
-    <form #vaultDayForm="ngForm" (ngSubmit)="submitted.emit(vaultDayForm)">
-      <div class="modal-body form-grid">
+    <form #vaultDayForm="ngForm" (ngSubmit)="!shortNote && !saving && submitted.emit(vaultDayForm)">
+      <div class="modal-body form-grid panel-body">
         @if (mode === 'CLOSE' && detail?.currentDay) {
           <div class="full form-note">
             Día abierto el {{ detail!.currentDay!.businessDate }}.
@@ -35,6 +35,7 @@
                       <input
                         type="number" min="0" step="1" inputmode="numeric"
                         name="den-{{ line.denominationId }}"
+                        [attr.aria-label]="'Cantidad contada de ' + money(line.faceValue)"
                         [(ngModel)]="line.declaredQuantity"
                       >
                     </td>
@@ -43,10 +44,6 @@
               </tbody>
             </table>
             </div>
-            <div class="denomination-total">
-              <span>Total contado</span>
-              <strong>{{ money(declaredTotal) }}</strong>
-            </div>
           } @else {
             <p class="form-note">
               La bóveda no tiene efectivo registrado todavía: no hay nada que
@@ -54,14 +51,17 @@
             </p>
           }
         </div>
-        <label class="full">Observaciones
-          <textarea name="notes" [(ngModel)]="draft.notes" maxlength="1000" rows="2" placeholder="Lo que convenga dejar dicho sobre este conteo"></textarea>
+        <app-cash-count-summary class="full" [currency]="draft.currency" [counted]="declaredTotal" [live]="true" />
+        <label class="full cash-note-field">Observaciones (opcional)
+          <textarea name="notes" [(ngModel)]="draft.notes" maxlength="1000" rows="2"
+            [attr.aria-invalid]="shortNote ? 'true' : null" aria-describedby="vault-day-notes-help"></textarea>
+          <small id="vault-day-notes-help" [class.invalid-note]="shortNote">Escribe al menos {{ notesMin }} caracteres o deja el campo vacío.</small>
         </label>
         @if (error) { <div class="form-error full">{{ error }}</div> }
       </div>
       <footer class="modal-footer">
-        <button class="button secondary" type="button" (click)="closed.emit()">Cancelar</button>
-        <button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Registrando…' : title }}</button>
+        <button class="button secondary" type="button" [disabled]="saving" (click)="closed.emit()">Cancelar</button>
+        <button class="button primary" type="submit" [disabled]="saving || shortNote">{{ saving ? 'Registrando…' : title }}</button>
       </footer>
     </form>
   </section>

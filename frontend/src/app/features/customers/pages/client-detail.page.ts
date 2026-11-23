@@ -3,10 +3,16 @@ import { ClientEmailPreferenceComponent } from '../../communications/components/
 import { ClientEditDialogComponent } from '../components/client-edit-dialog.component';
 import { CommonModule } from '@angular/common';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { forkJoin, finalize, of } from 'rxjs';
+import { finalize, type Observable, type Subscription } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { formatMoneyText } from '../../accounts/accounts.labels';
+import { AccessibleTablesDirective } from '../../../shared/ui/accessible-tables.directive';
+import { AccountsApi } from '../../accounts/accounts-api.service';
+import type { AccountsTotal } from '../../accounts/accounts.models';
+import { MoneyPipe } from '../../../shared/format/format.pipes';
 import {
   LucideArrowLeft as ArrowLeft,
   LucideDownload as Download,
@@ -24,7 +30,7 @@ import { EntityTimelineComponent } from '../../timeline/components/entity-timeli
 import { GeolocationCaptureComponent } from '../../geolocation/components/geolocation-capture.component';
 import { GeolocationViewerComponent } from '../../geolocation/components/geolocation-viewer.component';
 import type { Branch } from '../../organization/models/organization.models';
-import type { Client, ClientApprovalEvent, ClientIdentityDocument, ClientLoansResponse } from '../models/customers.models';
+import type { Client, ClientApprovalEvent, ClientGuaranteesPage, ClientIdentityDocument, ClientLoansResponse } from '../models/customers.models';
 import type {
   GeolocationCaptureDraft,
   GeolocationRecord,
@@ -38,7 +44,6 @@ import { GeolocationApiService } from '../../geolocation/data-access/geolocation
 import { OrganizationApiService } from '../../organization/data-access/organization-api.service';
 import {
   createClientLocationState,
-  createDisabledClientGeolocationResponse,
   createEmptyClientLoansResponse
 } from '../domain/client-detail.factories';
 import {
@@ -88,6 +93,7 @@ import { ClientAccountsPanelComponent } from '../../accounts/components/client-a
   imports: [
     ClientEmailPreferenceComponent,
     CommonModule,
+    MoneyPipe, AccessibleTablesDirective,
     ClientEditDialogComponent,
     FormsModule,
     RouterLink,
@@ -105,6 +111,18 @@ import { ClientAccountsPanelComponent } from '../../accounts/components/client-a
 export class ClientDetailPage implements OnInit {
   readonly openingNavigation=inject(OpeningNavigationService);
 
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly accountsApi = inject(AccountsApi);
+  private clientRequest?: Subscription;
+  private branchesRequest?: Subscription;
+  private sectionRequest?: Subscription;
+  private readonly loadedSections = new Set<ClientDetailTab>();
+  sectionLoading = false;
+  sectionError = '';
+  savings: AccountsTotal[] = [];
+  guarantees: ClientGuaranteesPage = { items: [], page: 1, hasMore: false };
+
+  readonly formatSavingsAmount = formatMoneyText;
   readonly reasonMin = REASON_MIN_LENGTH;
   private readonly customersApi = inject(CustomersApiService);
   private readonly geolocationApi = inject(GeolocationApiService);
@@ -147,15 +165,40 @@ export class ClientDetailPage implements OnInit {
   readonly openingReturn=this.openingNavigation.read()?.opening ?? null;
   get canReturnToOpening(){return this.openingReturn?.clientId===this.clientId;}
   ngOnInit(): void {
-    const section=this.route.snapshot.queryParamMap?.get('seccion');
-    if(section==='documents' && this.canViewDocuments)this.tab='documents';
-    if(section==='accounts' && this.canViewAccounts)this.tab='accounts';
-    if(this.canReturnToOpening && section==='approval')this.tab='approval';
-    // Al llegar a una sección concreta (p. ej. documentos desde cumplimiento) se muestra
-    // esa sección; sin esto queda debajo de la historia y parece que no hay nada.
-    this.revealSection=this.tab!=='general';
-    this.load();
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      const section = this.route.snapshot.queryParamMap?.get('seccion');
+      this.tab = section === 'documents' && this.canViewDocuments ? 'documents'
+        : section === 'accounts' && this.canViewAccounts ? 'accounts'
+        : section === 'approval' && this.canReturnToOpening ? 'approval' : 'general';
+      this.selectedFile = null;
+      this.editing = false;
+      this.loanStatus = '';
+      this.revealSection = this.tab !== 'general';
+      this.load();
+    });
   }
+
+  selectTab(tab: ClientDetailTab): void {
+    if (this.tab === tab) return;
+    this.sectionRequest?.unsubscribe();
+    this.sectionError = '';
+    this.tab = tab;
+    this.loadSection();
+  }
+
+  onTabKeydown(event: KeyboardEvent): void {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    const current = event.target as HTMLElement;
+    const tabs = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const index = tabs.indexOf(current as HTMLButtonElement);
+    if (index < 0) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+      : (index + tabs.length + (event.key === 'ArrowRight' ? 1 : -1)) % tabs.length;
+    tabs[next].focus();
+    tabs[next].click();
+  }
+
   private revealSection=false;
   private revealRequestedSection(): void {
     if(!this.revealSection || !this.client)return;
@@ -217,6 +260,11 @@ export class ClientDetailPage implements OnInit {
   }
   registered(value?: string): string { return value?.trim() || 'No registrado'; }
   get canCreateLoan(): boolean { return this.session.hasPermission('loans.create'); }
+  get canViewPayments(): boolean { return this.session.hasPermission('payments.view'); }
+  get canViewSavings(): boolean { return this.session.hasPermission('accounts.view'); }
+  get canViewGuarantees(): boolean {
+    return this.canViewLoans && this.session.hasPermission('guarantees.view');
+  }
   get canViewLoans(): boolean { return this.session.hasPermission('loans.view'); }
   get canViewDocuments(): boolean { return this.session.hasPermission('clients.documents.view'); }
   get canViewAccounts(): boolean {
@@ -240,6 +288,19 @@ export class ClientDetailPage implements OnInit {
   }
 
   load(): void {
+    this.clientRequest?.unsubscribe();
+    this.sectionRequest?.unsubscribe();
+    this.branchesRequest?.unsubscribe();
+    this.loadedSections.clear();
+    this.savings = [];
+    this.branches = [];
+    this.locations = [];
+    this.documents = [];
+    this.approvalHistory = [];
+    this.loans = createEmptyClientLoansResponse();
+    this.guarantees = { items: [], page: 1, hasMore: false };
+    this.sectionError = '';
+    this.client = null;
     if (!this.clientId) {
       this.loading = false;
       this.error = 'Identificador de cliente inválido.';
@@ -247,59 +308,72 @@ export class ClientDetailPage implements OnInit {
     }
     this.loading = true;
     this.error = '';
-    if (!this.canViewLoans && this.tab === 'loans') this.tab = 'approval';
-    forkJoin({
-      client: this.customersApi.client(this.clientId),
-      loans: this.canViewLoans
-        ? this.customersApi.clientLoans(this.clientId)
-        : of(createEmptyClientLoansResponse()),
-      documents: this.canViewDocuments
-        ? this.customersApi.clientDocuments(this.clientId, true)
-        : of<ClientIdentityDocument[]>([]),
-      approvalHistory: this.customersApi.clientApprovalHistory(this.clientId),
-      locations: this.canViewGeolocation
-        ? this.geolocationApi.geolocationRecords(
-          clientGeolocationRecordsQuery(this.clientId)
-        )
-        : of<GeolocationRecordsResponse>(
-          createDisabledClientGeolocationResponse()
-        ),
-      branches: this.canTransferBranch
-        ? this.organizationApi.branches(false, 1, 100)
-        : of({ items: [], pagination: { page: 1, limit: 100, total: 0, totalPages: 1 } })
-    }).pipe(finalize(() => {
-      this.loading = false;
-      this.cdr.detectChanges();
-      this.revealRequestedSection();
-    })).subscribe({
-      next: (response) => {
-        this.client = response.client;
-        this.rememberVisit(response.client);
-        this.loans = response.loans;
-        this.documents = response.documents;
-        this.approvalHistory = response.approvalHistory;
-        this.locations = response.locations.items;
-        this.geolocationMap = response.locations.map;
-        this.branches = activeClientBranches(response.branches.items);
+    this.clientRequest = this.customersApi.client(this.clientId).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { this.loading = false; this.cdr.markForCheck(); })
+    ).subscribe({
+      next: (client) => {
+        this.client = client;
+        this.rememberVisit(client);
+        this.loadSection();
+        this.revealRequestedSection();
+        if (this.canTransferBranch) {
+          this.branchesRequest = this.organizationApi.branches(false, 1, 100)
+            .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+              next: ({ items }) => { this.branches = activeClientBranches(items); this.cdr.markForCheck(); },
+              error: () => this.toast.error('No pudimos cargar las sucursales para el traslado.')
+            });
+        }
       },
-      error: (error) => {
-        this.error = clientDetailApiErrorMessage(
-          error,
-          'No pudimos cargar el expediente del cliente.'
-        );
-      }
+      error: (error) => { this.error = clientDetailApiErrorMessage(error, 'No pudimos cargar el expediente del cliente.'); }
+    });
+  }
+
+  loadSection(): void {
+    if (!this.client || this.loadedSections.has(this.tab)) return;
+    switch (this.tab) {
+      case 'general':
+        if (this.canViewSavings) this.readSection(this.accountsApi.accountsSummary({ clientId: this.client.id }),
+          ({ totals }) => { this.savings = totals; });
+        break;
+      case 'loans': this.loadLoans(1); break;
+      case 'documents': this.loadDocuments(); break;
+      case 'guarantees': this.loadGuarantees(1); break;
+      case 'approval':
+        this.readSection(this.customersApi.clientApprovalHistory(this.client.id), (history) => { this.approvalHistory = history; });
+        break;
+      case 'locations':
+        if (this.canViewGeolocation) this.readSection(this.geolocationApi.geolocationRecords(clientGeolocationRecordsQuery(this.client.id)),
+          ({ items, map }) => { this.locations = items; this.geolocationMap = map; });
+        break;
+    }
+  }
+
+  private readSection<T>(request: Observable<T>, apply: (response: T) => void): void {
+    this.sectionRequest?.unsubscribe();
+    const tab = this.tab;
+    this.loadedSections.delete(tab);
+    this.sectionLoading = true;
+    this.sectionError = '';
+    this.sectionRequest = request.pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { this.sectionLoading = false; this.cdr.markForCheck(); })
+    ).subscribe({
+      next: (response) => { apply(response); this.loadedSections.add(tab); },
+      error: (error) => { this.sectionError = clientDetailApiErrorMessage(error, 'No pudimos cargar esta sección.'); }
     });
   }
 
   loadLoans(page: number): void {
-    if (!this.canViewLoans) return;
-    this.customersApi.clientLoans(this.clientId, this.loanStatus, page).subscribe({
-      next: (loans) => { this.loans = loans; this.cdr.detectChanges(); },
-      error: (error) => this.toast.error(clientDetailApiErrorMessage(
-        error,
-        'No pudimos cargar los préstamos.'
-      ))
-    });
+    if (this.canViewLoans && this.tab === 'loans' && this.client) {
+      this.readSection(this.customersApi.clientLoans(this.client.id, this.loanStatus, page), (loans) => { this.loans = loans; });
+    }
+  }
+
+  loadGuarantees(page: number): void {
+    if (this.canViewGuarantees && this.tab === 'guarantees' && this.client) {
+      this.readSection(this.customersApi.clientGuarantees(this.client.id, page), (guarantees) => { this.guarantees = guarantees; });
+    }
   }
 
   async transferBranch(): Promise<void> {
@@ -345,14 +419,9 @@ export class ClientDetailPage implements OnInit {
   }
 
   loadDocuments(): void {
-    if (!this.canViewDocuments) return;
-    this.customersApi.clientDocuments(this.clientId, this.includeHistory).subscribe({
-      next: (documents) => { this.documents = documents; this.cdr.detectChanges(); },
-      error: (error) => this.toast.error(clientDetailApiErrorMessage(
-        error,
-        'No pudimos cargar los documentos.'
-      ))
-    });
+    if (this.canViewDocuments && this.tab === 'documents' && this.client) {
+      this.readSection(this.customersApi.clientDocuments(this.client.id, this.includeHistory), (documents) => { this.documents = documents; });
+    }
   }
 
   saveLocation(draft: GeolocationCaptureDraft): void {
@@ -443,6 +512,7 @@ export class ClientDetailPage implements OnInit {
       next: () => {
         this.toast.success('Documento guardado y auditado.');
         this.selectedFile = null;
+        this.loadedSections.delete('documents');
         this.loadDocuments();
       },
       error: (error) => this.toast.error(clientDetailApiErrorMessage(

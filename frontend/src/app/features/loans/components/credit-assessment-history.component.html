@@ -1,0 +1,253 @@
+<section class="surface assessment-file" aria-labelledby="assessment-file-title" appAccessibleTables>
+  <header class="assessment-header">
+    <div>
+      <h2 id="assessment-file-title">Evaluación crediticia</h2>
+      <p>Consulta los datos, fuentes y escenarios de cada versión guardada.</p>
+    </div>
+    @if (canEdit && !editing && current?.version === latest) {
+      <button class="button primary" type="button" (click)="start()">Nueva versión</button>
+    } @else if (canEdit && !editing && !latest && !reading && !error) {
+      <button class="button primary" type="button" (click)="start()">Registrar evaluación</button>
+    }
+  </header>
+  @if (error) {
+    <div class="notice warning" role="alert">{{ error }}
+      @if (!editing) {
+        <button class="button secondary small" type="button" (click)="load(1, latest || undefined)">Volver a consultar</button>
+      }
+    </div>
+  }
+  @if (confirmation) { <p class="notice success" role="status">{{ confirmation }}</p> }
+
+  @if (editing) {
+    <div class="assessment-editor modal-body">
+      <h3>{{ savedFrom ? 'Preparar versión ' + (savedFrom.version + 1) : 'Primera evaluación' }}</h3>
+      <label>Motivo de la evaluación
+        <input [(ngModel)]="reason" maxlength="1000" required>
+      </label>
+      <app-loan-credit-assessment [client]="client" [currency]="loan.currency" [inExpedient]="true"
+        [initial]="savedFrom?.snapshot ?? null" [simulation]="simulation"
+        [firstPaymentDate]="loan.firstPaymentDate || loan.plannedFirstPaymentDate" />
+      <section class="editor-section" aria-labelledby="editor-scenarios">
+        <h4 id="editor-scenarios">Escenarios para esta versión</h4>
+        @if (candidates.length) {
+          <fieldset class="scenario-options">
+            <legend>Escenario seleccionado</legend>
+            @for (item of candidates; track item; let index = $index) {
+              <div>
+                <label class="check">
+                  <input type="radio" name="assessment-scenario" [checked]="chosen === index" (change)="chosen = index">
+                  <span>{{ item.summary.principal | money:item.summary.currency }} · {{ item.summary.annualInterestRate }} % ·
+                    {{ item.summary.installmentCount }} cuotas · {{ frequencyLabel(item.summary.frequency) }} · {{ item.summary.operationalDate | appDate }}</span>
+                </label>
+                <button type="button" class="button ghost small" [attr.aria-label]="'Quitar escenario ' + (index + 1)"
+                  (click)="removeScenario(index)">Quitar</button>
+              </div>
+            }
+          </fieldset>
+        } @else {
+          <p>Puedes guardar la evaluación sin simulaciones.</p>
+        }
+        @if (canSimulate && candidates.length < 3) {
+          <details>
+            <summary>Simular otra alternativa</summary>
+            <div class="simulation-inputs">
+              <label>Monto<input type="number" min="1" inputmode="decimal" step="0.01"
+                [(ngModel)]="simulationTerms.principal" (ngModelChange)="invalidateSimulation()"></label>
+              <label>Tasa anual (%)<input type="number" min="0" max="500" step="0.01"
+                [(ngModel)]="simulationTerms.annualInterestRate" (ngModelChange)="invalidateSimulation()"></label>
+              <label>Cuotas<input type="number" min="1" max="520" step="1"
+                [(ngModel)]="simulationTerms.installmentCount" (ngModelChange)="invalidateSimulation()"></label>
+              <label>Frecuencia
+                <select [(ngModel)]="simulationTerms.frequency" (ngModelChange)="invalidateSimulation()">
+                  <option value="WEEKLY">Semanal</option><option value="BIWEEKLY">Quincenal</option><option value="MONTHLY">Mensual</option>
+                </select>
+              </label>
+            </div>
+            <button type="button" class="button secondary small" (click)="simulate()" [disabled]="simulating">
+              {{ simulating ? 'Calculando…' : 'Simular' }}
+            </button>
+            @if (simulationError) { <p role="alert" class="notice warning">{{ simulationError }}</p> }
+            @if (simulation; as result) {
+              <div class="scenario-preview" aria-live="polite">
+                <p>Primera cuota {{ result.summary.firstInstallment | money:result.currency }} ·
+                  Total {{ result.summary.totalPayable | money:result.currency }} · {{ result.firstPaymentDate | appDate }}</p>
+                <button type="button" class="button secondary small" [disabled]="!result.assessmentCapture" (click)="addScenario()">Añadir escenario</button>
+              </div>
+            }
+          </details>
+        }
+      </section>
+      @if (canViewDocuments) {
+        <section class="editor-section" aria-labelledby="assessment-support">
+          <h4 id="assessment-support">Anexos del expediente</h4>
+          @if (documentError) { <p class="notice warning" role="alert">{{ documentError }}</p> }
+          @for (document of documents; track document.id) {
+            <label class="check">
+              <input #pick type="checkbox" [checked]="documentIds.includes(document.id)"
+                [disabled]="!documentIds.includes(document.id) && documentIds.length >= 20"
+                (change)="toggleDocument(document.id, pick.checked)">
+              {{ document.title }} · v{{ document.version }}{{ document.isArchived ? ' · Archivado' : '' }}
+            </label>
+          } @empty {
+            <p>Los anexos se adjuntan desde la pestaña Documentos.</p>
+          }
+        </section>
+      }
+      <p>Al guardar, el expediente registra los indicadores del escenario seleccionado. La vista previa usa la simulación abierta.</p>
+      <div class="assessment-actions">
+        <button type="button" class="button secondary" [disabled]="saving" (click)="cancel()">Cancelar</button>
+        <button type="button" class="button primary" [disabled]="saving || reason.trim().length < 3" (click)="save()">
+          {{ saving ? 'Guardando…' : 'Guardar versión' }}
+        </button>
+      </div>
+    </div>
+  } @else {
+    @if (reading) { <p role="status">Consultando versiones…</p> }
+    @if (!items.length && !reading && !error) { <p>Todavía no hay evaluaciones en este préstamo.</p> }
+    @if (items.length) {
+      <div class="version-toolbar">
+        <label>Versión consultada
+          <select [ngModel]="current?.version ?? 0" (ngModelChange)="readVersion($event)" [disabled]="loadingDetail">
+            @if (!current) { <option [ngValue]="0" disabled>Elige una versión</option> }
+            @for (item of items; track item.version) {
+              <option [ngValue]="item.version">Versión {{ item.version }} · {{ item.recordedAt | date:'dd/MM/yyyy HH:mm' }}</option>
+            }
+          </select>
+        </label>
+        @if (page > 1 || hasMore) {
+          <nav class="assessment-actions" aria-label="Páginas del historial">
+            <button type="button" class="button secondary small" [disabled]="reading || page === 1" (click)="load(page - 1)">Anterior</button>
+            <span>Página {{ page }}</span>
+            <button type="button" class="button secondary small" [disabled]="reading || !hasMore" (click)="load(page + 1)">Siguiente</button>
+          </nav>
+        }
+        @if (latest && current?.version !== latest && !loadingDetail) {
+          <button type="button" class="button secondary small" (click)="load(1, latest)">Ir a la última versión</button>
+        }
+      </div>
+    }
+    @if (loadingDetail) { <p role="status">Abriendo versión…</p> }
+    @if (current; as version) {
+      @let snapshot = version.snapshot;
+      <section class="editor-section" aria-labelledby="recorded-assessment-title">
+        <header class="assessment-header">
+          <div>
+            <h3 id="recorded-assessment-title">Versión {{ version.version }}</h3>
+            <p>{{ version.authorName }} · {{ version.recordedAt | date:'dd/MM/yyyy HH:mm' }} · {{ statuses[version.status] }}</p>
+          </div>
+        </header>
+        <p>Instantánea histórica. Condiciones del préstamo al registrar, revisión {{ version.termsRevision }}.</p>
+        @if (version.termsRevision !== loan.termsRevision) {
+          <p class="notice warning">Las condiciones del préstamo cambiaron después de esta evaluación.</p>
+        }
+        <dl class="review-facts">
+          <div><dt>Motivo</dt><dd>{{ version.reason }}</dd></div>
+          <div><dt>Fecha de revisión declarada</dt><dd>{{ snapshot.reviewDate | appDate }}</dd></div>
+          <div><dt>Fuentes</dt><dd>{{ snapshot.sources || 'Sin fuentes registradas' }}</dd></div>
+          <div><dt>Observaciones</dt><dd>{{ snapshot.observations || 'Sin observaciones' }}</dd></div>
+        </dl>
+        @if (snapshot.indicators.budgets.length) {
+          <div class="table-wrap">
+            <table class="data-table compact">
+              <caption class="visually-hidden">Capacidad de pago registrada por moneda</caption>
+              <thead><tr><th>Moneda</th><th>Ingresos</th><th>Gastos</th><th>Obligaciones</th><th>Disponible</th></tr></thead>
+              <tbody>
+                @for (row of snapshot.indicators.budgets; track row.currency) {
+                  <tr>
+                    <th scope="row">{{ row.currency }}</th>
+                    <td>{{ row.income === null ? 'Sin dato' : (row.income | money:row.currency) }}</td>
+                    <td>{{ row.expenses === null ? 'Sin dato' : (row.expenses | money:row.currency) }}</td>
+                    <td>{{ row.obligations === null ? 'Sin dato' : (row.obligations | money:row.currency) }}</td>
+                    <td>{{ row.available === null ? 'Sin dato' : (row.available | money:row.currency) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <details>
+            <summary>Partidas declaradas</summary>
+            <ul>
+              @for (item of snapshot.entries; track $index) {
+                <li>{{ kinds[item.kind] }} · {{ item.currency }} · {{ item.amount === null ? 'Sin dato' : (item.amount | money:item.currency) }}</li>
+              }
+            </ul>
+          </details>
+        }
+        @if (snapshot.indicators.comparison; as stored) {
+          <dl class="review-facts">
+            <div><dt>Cuotas del mes de mayor carga · {{ stored.month }}</dt><dd>{{ stored.dueAmount | money:stored.currency }}</dd></div>
+            <div><dt>Disponible después de cuotas</dt><dd>{{ stored.remaining | money:stored.currency }}</dd></div>
+            <div><dt>Cuotas / ingresos</dt><dd>{{ stored.proposedRatio === null ? 'Sin ingreso positivo' : (stored.proposedRatio | quantity:2) + ' %' }}</dd></div>
+            <div><dt>(Obligaciones + cuotas) / ingresos</dt><dd>{{ stored.combinedRatio === null ? 'Sin ingreso positivo' : (stored.combinedRatio | quantity:2) + ' %' }}</dd></div>
+          </dl>
+        }
+        @if (snapshot.scenarios.length) {
+          <h4>Escenarios guardados</h4>
+          <div class="scenario-history">
+            @for (item of snapshot.scenarios; track $index; let index = $index) {
+              <article>
+                <h5>{{ index + 1 }}. {{ item.product.name }} @if (snapshot.selectedScenario === index) { <span>Seleccionado</span> }</h5>
+                <p>{{ item.principal | money:item.currency }} · {{ item.annualInterestRate }} % anual ·
+                  {{ item.installmentCount }} cuotas · {{ frequencyLabel(item.frequency) }}</p>
+                <p>Primera cuota {{ item.firstPaymentDate | appDate }} · {{ item.summary.firstInstallment | money:item.currency }}</p>
+                <p>Intereses {{ item.summary.totalInterest | money:item.currency }} · Cargos {{ item.summary.totalCharges | money:item.currency }} · Total {{ item.summary.totalPayable | money:item.currency }}</p>
+                <p>Simulado el {{ item.operationalDate | appDate }}</p>
+                <details>
+                  <summary>Fechas e importes del cronograma simulado</summary>
+                  <ol>
+                    @for (row of item.dueAmounts; track $index) {
+                      <li>{{ row[0] | appDate }} · {{ row[1] | money:item.currency }}</li>
+                    }
+                  </ol>
+                </details>
+              </article>
+            }
+          </div>
+        }
+        @if (canViewDocuments && snapshot.documents?.length) {
+          <h4>Documentación vinculada</h4>
+          <ul>
+            @for (doc of snapshot.documents; track doc.id) { <li>{{ doc.title }} · v{{ doc.version }}</li> }
+          </ul>
+          <a class="button secondary small" [routerLink]="[]" [queryParams]="{ vista: 'contrato' }" queryParamsHandling="merge">Abrir Documentos</a>
+        }
+        <details>
+          <summary>Huella SHA-256 de la instantánea</summary>
+          <code>{{ version.sha256 }}</code>
+        </details>
+      </section>
+      @if (latest > 1) {
+        <section class="editor-section" aria-labelledby="compare-reviews">
+          <h4 id="compare-reviews">Comparar versiones</h4>
+          <label>Comparar versión {{ version.version }} con
+            <select [ngModel]="compareVersion" (ngModelChange)="compare($event)">
+              <option [ngValue]="0">Elige otra versión de esta página</option>
+              @for (item of items; track item.version) {
+                @if (item.version !== version.version) { <option [ngValue]="item.version">Versión {{ item.version }}</option> }
+              }
+            </select>
+          </label>
+          @if (loadingComparison) { <p role="status">Consultando comparación…</p> }
+          @if (comparison; as past) {
+            <p>Versión {{ past.version }} · {{ statuses[past.status] }} · {{ past.reason }}</p>
+            <div class="table-wrap">
+              <table class="data-table compact">
+                <caption class="visually-hidden">Disponibilidad en las dos versiones</caption>
+                <thead><tr><th>Moneda</th><th>Disponible v{{ version.version }}</th><th>Disponible v{{ past.version }}</th></tr></thead>
+                <tbody>
+                  @for (currency of compareCurrencies(version, past); track currency) {
+                    <tr><th scope="row">{{ currency }}</th>
+                      <td>{{ available(version, currency) === null ? 'Sin dato' : (available(version, currency) | money:currency) }}</td>
+                      <td>{{ available(past, currency) === null ? 'Sin dato' : (available(past, currency) | money:currency) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+    }
+  }
+</section>

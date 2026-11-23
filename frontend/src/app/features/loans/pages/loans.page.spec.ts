@@ -1,11 +1,11 @@
-import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError, type Observable } from 'rxjs';
 import { LoansPage } from './loans.page';
 import { LoansApiService } from '../data-access/loans-api.service';
 import { SessionService } from '../../../core/session.service';
 import { LOAN_LIST_VIEW_STORAGE_KEY } from '../domain/loans-page.logic';
-import type { Loan } from '../models/loans.models';
+import type { Loan, LoanProduct, LoanSimulation, LoanSimulationRequest } from '../models/loans.models';
 
 /*
  * Las tres formas de ver la cartera.
@@ -40,7 +40,8 @@ let peticiones = 0;
 let fallaLaCarga = false;
 
 async function montar(
-  fallar = false
+  fallar = false,
+  simulateLoan: (request: LoanSimulationRequest) => Observable<LoanSimulation | null> = () => of(null)
 ): Promise<ComponentFixture<LoansPage>> {
   peticiones = 0;
   fallaLaCarga = fallar;
@@ -63,7 +64,7 @@ async function montar(
                 });
           },
           loanProducts: () => of([]),
-          simulateLoan: () => of(null),
+          simulateLoan,
           loanClientOptions: () => of({
             items: [], page: 1, pageSize: 15, hasMore: false
           })
@@ -109,6 +110,47 @@ describe('pantalla de préstamos', () => {
   });
 
   afterAll(() => localStorage.removeItem(LOAN_LIST_VIEW_STORAGE_KEY));
+
+  it('invalida enseguida la estimación y cancela la anterior si cambia el importe', async () => {
+    const requests: Array<{ params: LoanSimulationRequest; response: Subject<LoanSimulation> }> = [];
+    const fixture = await montar(false, params => {
+      const response = new Subject<LoanSimulation>();
+      requests.push({ params, response });
+      return response;
+    });
+    const page = fixture.componentInstance;
+    fakeAsync(() => {
+      page.openForm();
+      page.selectedProduct = { id: 'product', minimumInterestRate: null, maximumInterestRate: null } as LoanProduct;
+      Object.assign(page.model, { productId: 'product', principal: 12000, annualInterestRate: 24, installmentCount: 6 });
+      page.saveDraft();
+      tick(350);
+      expect(requests[0].params.principal).toBe(12000);
+      const first = { principal: 12000 } as LoanSimulation;
+      requests[0].response.next(first);
+      expect(page.simulation).toBe(first);
+
+      page.model.purpose = 'Propósito sin efecto en la simulación';
+      page.saveDraft();
+      tick(350);
+      expect(requests.length).toBe(1);
+      expect(page.simulation).toBe(first);
+
+      page.model.principal = 15000;
+      page.saveDraft();
+      expect(page.simulation).toBeNull();
+      expect(page.simulationLoading).toBeTrue();
+      requests[0].response.next(first);
+      expect(page.simulation).toBeNull();
+      tick(350);
+      expect(requests[1].params.principal).toBe(15000);
+      const last = { principal: 15000 } as LoanSimulation;
+      requests[1].response.next(last);
+      expect(page.simulation).toBe(last);
+      page.discardDraft();
+      expect(page.simulation).toBeNull();
+    })();
+  });
 
   it('empieza en fichas y la ficha entera abre el préstamo', async () => {
     const fixture = await montar();

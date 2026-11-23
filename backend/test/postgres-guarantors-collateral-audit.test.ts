@@ -70,6 +70,14 @@ test('garantes/garantías: privacidad, integridad y lifecycle existente en Postg
     const dVisible=(await invoke(service.postGuaranteeDocument,['*'],{},pdf,uploadHeaders(gVisible))).body.id;
     const dHidden=(await invoke(service.postGuaranteeDocument,['*'],{},pdf,uploadHeaders(gHidden))).body.id;
     const validation={status:'VALIDATED',notes:'Validación sintética explícita'};
+    await t.test('garantías del expediente: devuelve bienes y garantes vinculados dentro de cartera', async () => {
+      const own = await invoke(service.getClientGuarantees, scoped, { clientId: visible });
+      assert.equal(own.status, 200);
+      assert.deepEqual(new Set(own.body.items.map((item: { kind: string }) => item.kind)), new Set(['GUARANTOR', 'COLLATERAL']));
+      assert.ok(own.body.items.every((item: { loanId: string }) => item.loanId === loanVisible));
+      assert.equal((await invoke(service.getClientGuarantees, scoped, { clientId: hidden })).status, 404);
+    });
+
     await t.test('lista permitida contiene el garante, el bien y su documento',async()=>{
       const result=await invoke(service.getLoanGuarantees,scoped,{loanId:loanVisible});
       assert.equal(result.status,200); assert.equal(result.body.guarantors[0].id,gVisible);
@@ -275,6 +283,16 @@ test('garantes/garantías: privacidad, integridad y lifecycle existente en Postg
       assert.equal((await invoke(service.postLoanGuarantor,['*'],{loanId:loanVisible,guarantorId:gVisible},linkBody)).status,201);
       assert.equal((await db.query('SELECT status::text FROM loans WHERE id=$1',[loanVisible])).rows[0].status,'PAID');
     });
+    await t.test('distingue al garante que coincide por documento del expediente del prestatario', async () => {
+      const declared = await invoke(service.postGuarantor, ['*'], { clientId: visible }, guaBody('40200000012'));
+      assert.equal(declared.status, 201);
+      assert.equal((await invoke(service.postLoanGuarantor, ['*'], { loanId: loanVisible, guarantorId: declared.body.id }, linkBody)).status, 201);
+      const result = await invoke(service.getClientGuarantees, ['*'], { clientId: hidden });
+      assert.ok(result.body.items.some((row: { loanId: string; matchesHolder: boolean }) =>
+        row.loanId === loanVisible && row.matchesHolder));
+      assert.equal((await invoke(service.getClientGuarantees, scoped, { clientId: hidden })).status, 404);
+    });
+
     await t.test('cliente archivado no se descubre por la ruta de garantías sin permiso de lifecycle',async()=>{
       await db.query(`UPDATE clients SET is_archived=true,status='INACTIVE',approval_status='REJECTED',reviewed_by=$2,
         reviewed_at=CURRENT_TIMESTAMP,review_notes='Rechazo sintético',archived_at=CURRENT_TIMESTAMP,archived_by=$2,archive_reason='Archivo sintético' WHERE id=$1`,[visible,f.ownerId]);
@@ -283,6 +301,11 @@ test('garantes/garantías: privacidad, integridad y lifecycle existente en Postg
       assert.equal((await invoke(service.getLoanGuarantees,['*'],{loanId:loanVisible})).status,200);
     });
     const other=await seedCashTenant(db,{label:'guarantees-other'});fixtures.push(other);
+    await t.test('garantías del expediente: 404 para el cliente de otra empresa', async () => {
+      assert.equal((await withBranch(other, () => call(service.getClientGuarantees,
+        req(other, ['*'], { clientId: visible })))).status, 404);
+    });
+
     await t.test('otro tenant no consulta, valida, archiva ni vincula recursos',async()=>{
       for(const [handler,params,body] of [[service.getLoanGuarantees,{loanId:loanVisible},{}],
         [service.postGuarantorValidation,{id:gVisible},validation],[service.postCollateralValidation,{id:cVisible},validation],

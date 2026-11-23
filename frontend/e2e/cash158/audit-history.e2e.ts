@@ -58,7 +58,8 @@ test('Arqueos y diferencias: historial, filtros y detalle por denominación', as
   // Navegación dentro de la aplicación: recargar consumiría renovaciones de
   // sesión y el límite de autenticación del harness.
   await openCash(page);
-  await page.getByRole('tab', { name: /Conciliación/ }).click();
+  await page.getByRole('tab', { name: /Operación/ }).press('End');
+  await expect(page.getByRole('tab', { name: /Conciliación/ })).toBeFocused();
   const audits = page.locator('app-cash-audits');
   await expect(audits.getByText(codes.exact)).toBeVisible();
   await expect(audits.locator('tr', { hasText: codes.exact })).toContainText('Cuadra');
@@ -91,11 +92,16 @@ test('Arqueos y diferencias: historial, filtros y detalle por denominación', as
   // Detalle: conteo por denominación, participantes y destino de la diferencia.
   await audits.getByRole('button', { name: `Ver detalle del arqueo ${codes.shortage}` }).click();
   const detail = audits.getByRole('region', { name: `Detalle del arqueo ${codes.shortage}` });
-  await expect(detail).toContainText('Faltante');
+  const figures = detail.locator('app-cash-count-summary');
+  await expect(figures).toContainText('Esperado');
+  await expect(figures).toContainText('Total contado');
+  await expect(figures.locator('[data-kind="SHORTAGE"]')).toContainText('Faltante');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
   await expect(detail.getByRole('table')).toContainText('10');
   await expect(detail.getByRole('table')).toContainText('9');
   await expect(detail).toContainText('Custodio');
   await expect(detail).toContainText('no modifica saldos');
+  await detail.screenshot({ path: info.outputPath('detalle-de-arqueo.png') });
   await detail.getByRole('button', { name: 'Cerrar' }).click();
   await expect(detail).toHaveCount(0);
 

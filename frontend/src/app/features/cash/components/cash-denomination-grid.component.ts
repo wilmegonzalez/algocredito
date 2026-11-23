@@ -1,3 +1,4 @@
+import { CashCountSummaryComponent } from './cash-count-summary.component';
 import { LabelPipe } from '../../../shared/format/format.pipes';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
@@ -8,13 +9,14 @@ import { denominationLinesTotal, type CashDenominationEntry } from '../domain/ca
 @Component({
   selector: 'app-cash-denomination-grid',
   standalone: true,
-  imports: [ LabelPipe,CommonModule, FormsModule],
+  imports: [CashCountSummaryComponent,  LabelPipe,CommonModule, FormsModule],
   templateUrl: './cash-denomination-grid.component.html',
   styleUrl: './cash-denomination-grid.component.scss'
 })
 export class CashDenominationGridComponent {
   @Input({ required: true }) entries: CashDenominationEntry[] = [];
   @Input() currency = '';
+  @Input() showSummary = true;
   @Input() targetAmount: number | null = null;
   /**
    * Esperado según lo registrado. Con él la cuadrícula dice en vivo cuánto
@@ -27,12 +29,6 @@ export class CashDenominationGridComponent {
 
   get difference(): number {
     return this.expectedAmount === null ? 0 : Math.round((this.total - this.expectedAmount) * 100) / 100;
-  }
-
-  get differenceLabel(): string {
-    if (this.expectedAmount === null) return '';
-    if (this.difference === 0) return 'Cuadra';
-    return `${this.difference < 0 ? 'Faltante' : 'Sobrante'} ${this.money(Math.abs(this.difference), this.currency)}`;
   }
 
   quantityChanged(): void {

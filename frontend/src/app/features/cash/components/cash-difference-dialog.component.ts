@@ -1,3 +1,4 @@
+import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
 import { LabelPipe } from '../../../shared/format/format.pipes';
 import { MoneyPipe } from '../../../shared/format/format.pipes';
 import { CommonModule } from '@angular/common';
@@ -25,7 +26,7 @@ export type CashDifferenceDialogMode = 'EXPLAIN' | 'DECIDE' | 'CLOSE';
 @Component({
   selector: 'app-cash-difference-dialog',
   standalone: true,
-  imports: [ LabelPipe, MoneyPipe,CommonModule, FormsModule, IconComponent],
+  imports: [AccessibleDialogDirective,  LabelPipe, MoneyPipe,CommonModule, FormsModule, IconComponent],
   templateUrl: './cash-difference-dialog.component.html',
   styleUrls: ['./cash-form-dialogs.scss']
 })

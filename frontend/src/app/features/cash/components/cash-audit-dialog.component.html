@@ -1,4 +1,4 @@
-<div class="modal-backdrop">
+<div class="modal-backdrop form-modal">
   <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="audit-title">
     <div class="modal-header">
       <div>
@@ -8,12 +8,12 @@
           caja o bóveda queda bloqueada de inmediato. No cierra la jornada.
         </p>
       </div>
-      <button class="close-button" data-dialog-close type="button" (click)="dismissed.emit()"
+      <button class="close-button" data-dialog-close type="button" [disabled]="saving" (click)="dismissed.emit()"
         aria-label="Cerrar arqueo"><lucide-icon [img]="icons.X" [size]="18" /></button>
     </div>
 
     <form #auditForm="ngForm" (ngSubmit)="submitted.emit()">
-      <div class="modal-body form-grid">
+      <div class="modal-body form-grid panel-body">
         <label class="full">Tipo de arqueo *
           <select name="auditType" [(ngModel)]="draft.auditType" required
             (ngModelChange)="onTypeChange()">
@@ -78,7 +78,7 @@
       </div>
 
       <div class="modal-footer">
-        <button class="button secondary" type="button" (click)="dismissed.emit()">Cancelar</button>
+        <button class="button secondary" type="button" [disabled]="saving" (click)="dismissed.emit()">Cancelar</button>
         <button class="button primary" type="submit" [disabled]="!canSubmit">Iniciar arqueo</button>
       </div>
     </form>

@@ -89,6 +89,12 @@ export function friendlyMessage(
   const validationMessage = firstValidationMessage(body);
   if (validationMessage) return validationMessage;
 
+  const serverText = typeof body.message === 'string' ? body.message.trim() : '';
+  if (body.code && ERROR_CATALOG[body.code]?.useServerMessage
+      && serverText && !TECHNICAL_TEXT.test(serverText)) {
+    return serverText;
+  }
+
   if (body.code && CODE_MESSAGES[body.code]) {
     // Con pendientes concretos, el mensaje los enumera: «hay pendientes»
     // obliga a buscarlos; «1 entrega sin confirmar» dice qué hacer.

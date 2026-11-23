@@ -12,15 +12,17 @@
 
 @if (groupSections.length > 1) {
 <nav class="workspace-navigation" aria-label="Secciones de caja" role="tablist">
-  @for (section of groupSections; track section.id) {
+  @for (section of groupSections; track section.id; let index = $index) {
     <button
       type="button"
       role="tab"
       [id]="'cash-tab-' + section.id"
       [attr.aria-controls]="'cash-panel-' + section.id"
       [attr.aria-selected]="activeSection === section.id"
+      [attr.tabindex]="activeSection === section.id ? 0 : -1"
       [class.active]="activeSection === section.id"
       (click)="selectSection(section.id)"
+      (keydown)="onTabKeydown($event, index)"
     >
       <strong><lucide-icon [img]="section.icon" [size]="16" /> {{ section.label }}</strong>
       <small>{{ section.description }}</small>
@@ -31,6 +33,7 @@
 
 <section
   class="cash-workspace"
+  appAccessibleTables
   [attr.role]="groupSections.length > 1 ? 'tabpanel' : 'region'"
   [id]="'cash-panel-' + activeSection"
   [attr.aria-labelledby]="groupSections.length > 1 ? 'cash-tab-' + activeSection : null"

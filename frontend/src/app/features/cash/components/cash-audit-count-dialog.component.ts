@@ -1,11 +1,12 @@
+import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
 import { ApiErrorComponent } from '../../../shared/ui/api-error.component';
-import { roundMoney } from '../../../shared/format/number-format';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucideX as X } from '@lucide/angular';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { CashDenominationGridComponent } from './cash-denomination-grid.component';
+import { CashCountSummaryComponent } from './cash-count-summary.component';
 import type { CashDenominationEntry } from '../domain/cash-page.types';
 import type { CashAudit } from '../models/cash.models';
 
@@ -17,7 +18,7 @@ import type { CashAudit } from '../models/cash.models';
 @Component({
   selector: 'app-cash-audit-count-dialog',
   standalone: true,
-  imports: [ApiErrorComponent, CommonModule, FormsModule, IconComponent, CashDenominationGridComponent],
+  imports: [AccessibleDialogDirective, ApiErrorComponent, CommonModule, FormsModule, IconComponent, CashDenominationGridComponent, CashCountSummaryComponent],
   templateUrl: './cash-audit-count-dialog.component.html',
   styleUrls: ['./cash-form-dialogs.scss']
 })
@@ -33,14 +34,6 @@ export class CashAuditCountDialogComponent {
   @Output() readonly submitted = new EventEmitter<void>();
 
   readonly icons = { X };
-
-  get countedTotal(): number {
-    // Se suma primero y se redondea una vez: redondear cada denominación
-    // acumularía el error en vez de quitarlo.
-    return roundMoney(this.entries.reduce(
-      (total, entry) => total + entry.quantity * Number(entry.faceValue), 0
-    ));
-  }
 
   get canSubmit(): boolean {
     return !this.saving && this.entries.some((entry) => entry.quantity > 0);

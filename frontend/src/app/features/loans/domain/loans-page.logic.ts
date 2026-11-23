@@ -178,23 +178,27 @@ export function addLoanCalendarDays(date: string, days: number): string {
  * Lo que se pide al servidor para simular el alta, o `null` si todavía no
  * hay con qué: sin producto, capital o plazo no hay simulación.
  *
- * La tasa solo viaja cuando el producto deja elegirla; si no, el servidor
- * simula con la del producto, que es la que se aplicará.
+ * Si el producto admite elección o el actor puede pactar una excepción,
+ * se envía la tasa capturada para que el servidor la valide.
  */
 export function loanSimulationRequest(
   form: LoanForm,
-  product: Pick<LoanProduct, 'id' | 'minimumInterestRate' | 'maximumInterestRate'> | null
+  product: Pick<LoanProduct, 'id' | 'minimumInterestRate' | 'maximumInterestRate'> | null,
+  canOverrideRate = false
 ): LoanSimulationRequest | null {
   const principal = Number(form.principal);
   const installmentCount = Number(form.installmentCount);
-  if (!product || !form.productId || !(principal > 0) || !(installmentCount > 0)) return null;
+  if (!product || form.productId !== product.id || !Number.isFinite(principal) || principal <= 0
+      || !Number.isInteger(installmentCount) || installmentCount < 1) return null;
   const rate = Number(form.annualInterestRate);
   const chooseRate = product.minimumInterestRate !== null && product.minimumInterestRate !== undefined
     && product.maximumInterestRate !== null && product.maximumInterestRate !== undefined;
+  const sendRate = chooseRate || canOverrideRate;
+  if (sendRate && (!Number.isFinite(rate) || form.annualInterestRate == null || rate < 0 || rate > 500)) return null;
   return {
     productId: form.productId,
     principal,
-    ...(chooseRate && Number.isFinite(rate) && rate >= 0 ? { annualInterestRate: rate } : {}),
+    ...(sendRate ? { annualInterestRate: rate } : {}),
     installmentCount,
     frequency: form.frequency
   };

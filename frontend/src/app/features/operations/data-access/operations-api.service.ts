@@ -10,7 +10,9 @@ import type {
   ReconciliationPage,
   TaskFilter,
   TasksSummary,
-  UnifiedTasks
+  UnifiedTasks,
+  DuplicatePaymentPage,
+  ReconciliationFindingDetail
 } from '../models/operations.models';
 
 @Injectable({ providedIn: 'root' })
@@ -67,10 +69,30 @@ export class OperationsApiService {
     );
   }
 
+  finding(findingId: string) {
+    return this.http.get<ReconciliationFindingDetail>(
+      `${this.base}/reconciliation/findings/${findingId}`
+    );
+  }
+
+  /** Nota de investigación: no cambia el estado ni los importes. */
+  addFindingNote(findingId: string, body: { notes: string; expectedStatus?: string }) {
+    return this.http.post<{ id: string; reviewStatus: string }>(
+      `${this.base}/reconciliation/findings/${findingId}/notes`, body
+    );
+  }
+
+  duplicatePayments(params: Record<string, string>) {
+    return this.http.get<DuplicatePaymentPage>(
+      `${this.base}/reconciliation/duplicate-payments`, { params }
+    );
+  }
+
   reviewFinding(findingId: string, body: {
     reviewStatus: string;
     notes: string;
     resolutionReference?: string;
+    expectedStatus?: string;
   }) {
     return this.http.post(
       `${this.base}/reconciliation/findings/${findingId}/review`, body

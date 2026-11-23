@@ -1,5 +1,6 @@
 import type { CashDifference } from '../models/cash.models';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { AccessibleTablesDirective } from '../../../shared/ui/accessible-tables.directive';
 import {
   ChangeDetectorRef,
   Component,
@@ -76,6 +77,7 @@ import type {
   standalone: true,
   imports: [
     PageHeaderComponent,
+    AccessibleTablesDirective,
     IconComponent,
     CashOverviewComponent,
     CashCashiersComponent,
@@ -133,6 +135,22 @@ export class CashPage implements OnInit {
   get groupSections(): readonly CashWorkspaceNavigationItem[] {
     const group = this.activeGroup;
     return this.sections.filter((section) => group.sections.some((id) => id === section.id));
+  }
+
+  onTabKeydown(event: KeyboardEvent, index: number): void {
+    const sections = this.groupSections;
+    let next: number;
+    switch (event.key) {
+      case 'Home': next = 0; break;
+      case 'End': next = sections.length - 1; break;
+      case 'ArrowRight': next = (index + 1) % sections.length; break;
+      case 'ArrowLeft': next = (index + sections.length - 1) % sections.length; break;
+      default: return;
+    }
+    event.preventDefault();
+    const tabs = (event.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    tabs?.[next]?.focus();
+    this.selectSection(sections[next].id);
   }
 
   get sections(): readonly CashWorkspaceNavigationItem[] {

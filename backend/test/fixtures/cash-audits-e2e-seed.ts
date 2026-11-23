@@ -16,7 +16,7 @@ export async function seedCashAuditsUi(sql: PoolClient, input: {
     `SELECT id FROM currency_denominations WHERE currency=$1 AND face_value=2000.00`, [input.currency]
   )).rows[0].id as string;
   const suffix = randomUUID().slice(0, 4).toUpperCase();
-  const codes: Record<'exact' | 'overage' | 'shortage', string> = { exact: '', overage: '', shortage: '' };
+  const codes: Record<'exact' | 'overage' | 'shortage' | 'active', string> = { exact: '', overage: '', shortage: '', active: '' };
   for (const [kind, declared, result] of [
     ['exact', 10, 'APPROVED'], ['overage', 11, 'OBSERVED'], ['shortage', 9, 'ESCALATED']
   ] as const) {
@@ -57,5 +57,14 @@ export async function seedCashAuditsUi(sql: PoolClient, input: {
     });
     codes[kind] = auditCode;
   }
+  // Un arqueo de bóveda todavía en conteo: el cierre del día debe esperarlo.
+  const active = await audits.createAudit(sql, {
+    tenantId: input.tenantId, auditCode: `ARQ-E2E-ACTIVE-${suffix}`, auditType: 'VAULT', branchId: input.branchId,
+    vaultId: input.vaultId, cashRegisterId: null, cashSessionId: null,
+    custodianUserId: input.custodianId, currency: input.currency, operationalDate: input.today,
+    actorId: input.ownerId, idempotencyKey: randomUUID()
+  });
+  await audits.addParticipant(sql, { tenantId: input.tenantId, auditId: active.id, userId: input.ownerId, participantRole: 'SUPERVISOR' });
+  codes.active = active.auditCode;
   return codes;
 }

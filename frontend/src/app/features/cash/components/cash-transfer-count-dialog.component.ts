@@ -1,3 +1,4 @@
+import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
 import { ApiErrorComponent } from '../../../shared/ui/api-error.component';
 import { roundMoney } from '../../../shared/format/number-format';
 import { MoneyAmountPipe } from '../../../shared/format/format.pipes';
@@ -18,7 +19,7 @@ import type { CashTransfer } from '../models/cash.models';
 @Component({
   selector: 'app-cash-transfer-count-dialog',
   standalone: true,
-  imports: [ApiErrorComponent,  MoneyAmountPipe,CommonModule, FormsModule, IconComponent, CashDenominationGridComponent],
+  imports: [AccessibleDialogDirective, ApiErrorComponent,  MoneyAmountPipe,CommonModule, FormsModule, IconComponent, CashDenominationGridComponent],
   templateUrl: './cash-transfer-count-dialog.component.html',
   styleUrls: ['./cash-form-dialogs.scss']
 })

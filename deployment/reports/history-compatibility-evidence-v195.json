@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-22",
+  "target": 195,
+  "executed": [
+    "upgrade-001-current.test.sh",
+    "fresh-install.test.sh",
+    "migrate-empty-database.test.sh",
+    "migration-matrix.test.sh",
+    "backup-restore-runtime.test.sh",
+    "baseline-compatibility.test.sh"
+  ],
+  "history1": "PASS",
+  "history2": "PASS",
+  "freshInstall": "PASS",
+  "baselineMatrixRoutes": 55,
+  "upgrade194_195": "PASS",
+  "restore": "PASS",
+  "productBuilds": "FRONTEND ng build --configuration production executed locally by verify:full; no deploy"
+}

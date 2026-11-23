@@ -12,7 +12,9 @@ import {
   dayHistorySchema,
   dayQuerySchema,
   dayReopenSchema,
+  duplicatePaymentsSchema,
   findingListSchema,
+  findingNoteSchema,
   findingReviewSchema
 } from './reconciliation.schemas.js';
 
@@ -83,6 +85,8 @@ export async function listFindings(req: Request) {
           severity: query.severity,
           reviewStatus: query.reviewStatus,
           findingType: query.findingType,
+          search: query.q,
+          canSeeClients: canSeeClients(req),
           page: query.page,
           limit: query.limit,
           ...scope
@@ -118,12 +122,25 @@ export async function reviewFinding(req: Request) {
           404, 'FINDING_NOT_FOUND', 'El hallazgo no existe en esta empresa.'
         );
       }
+      assertExpectedStatus(finding.reviewStatus, data.expectedStatus);
       if (finding.reviewStatus === data.reviewStatus) {
         throw controlled(
           409,
           'FINDING_ALREADY_IN_STATE',
           'El hallazgo ya se encuentra en ese estado de revisión.'
         );
+      }
+      if (data.resolutionReference) {
+        const reference = await repository.resolutionReference(
+          client, auth.tenantId, data.resolutionReference
+        );
+        if (!reference) {
+          throw controlled(
+            422,
+            'FINDING_RESOLUTION_REFERENCE_NOT_FOUND',
+            'La referencia indicada no es un reverso ni un asiento de esta empresa.'
+          );
+        }
       }
       const updated = await repository.reviewFinding(client, {
         tenantId: auth.tenantId,
@@ -147,6 +164,103 @@ export async function reviewFinding(req: Request) {
       return updated;
     }
   );
+}
+
+/** Nombres de clientes solo con permiso de clientes (política 12.1). */
+function canSeeClients(req: Request): boolean {
+  return hasPermission(authOf(req), 'clients.view');
+}
+
+/**
+ * Concurrencia optimista: quien decide lo hace sobre el estado que vio. Si
+ * otra persona lo movió entre tanto, se rechaza sin escribir.
+ */
+function assertExpectedStatus(current: string, expected: string | undefined) {
+  if (expected && expected !== current) {
+    throw controlled(
+      409,
+      'FINDING_STALE',
+      'Otra persona cambió esta excepción mientras la revisabas. Vuelve a abrirla para ver su estado actual.',
+      { currentStatus: current }
+    );
+  }
+}
+
+async function scopedFinding(req: Request, client: PoolClient, lock: boolean) {
+  const auth = authOf(req);
+  const findingId = uuid.parse(req.params.findingId);
+  const finding = await repository.findingById(client, auth.tenantId, findingId, lock, findingScope(req));
+  if (!finding) {
+    throw controlled(404, 'FINDING_NOT_FOUND', 'El hallazgo no existe en esta empresa.');
+  }
+  return { finding, findingId };
+}
+
+/**
+ * Detalle de una excepción: el hallazgo, el cobro y su recibo, los reversos
+ * que podrían resolverla y su historial completo. Solo lectura.
+ */
+export async function getFinding(req: Request) {
+  const auth = authOf(req);
+  return repository.reconciliationRepository.withTenant(auth.tenantId, async (client) => {
+    const { findingId } = await scopedFinding(req, client, false);
+    const item = await repository.findingDetail(client, {
+      tenantId: auth.tenantId, findingId, canSeeClients: canSeeClients(req)
+    });
+    const [payment, history, candidates, reference] = await Promise.all([
+      item.paymentId && hasPermission(auth, 'payments.view')
+        ? repository.findingPayment(client, auth.tenantId, item.paymentId) : null,
+      repository.findingHistory(client, auth.tenantId, findingId),
+      repository.resolutionCandidates(client, auth.tenantId, { paymentId: item.paymentId, loanId: item.loanId }),
+      item.resolutionReference
+        ? repository.resolutionReference(client, auth.tenantId, item.resolutionReference) : null
+    ]);
+    return { ...item, payment, history, resolutionCandidates: candidates, resolution: reference };
+  });
+}
+
+/**
+ * Nota de investigación: quién investigó y qué encontró, sin cambiar el
+ * estado ni ningún importe. Queda en el historial de la excepción.
+ */
+export async function addFindingNote(req: Request) {
+  const auth = authOf(req);
+  const data = findingNoteSchema.parse(req.body);
+  return repository.reconciliationRepository.withTenant(auth.tenantId, async (client) => {
+    const { finding, findingId } = await scopedFinding(req, client, true);
+    assertExpectedStatus(finding.reviewStatus, data.expectedStatus);
+    await audit(
+      client, auth.tenantId, auth.userId, 'RECONCILIATION_FINDING_NOTED',
+      'reconciliation-finding', findingId,
+      { status: finding.reviewStatus, findingType: finding.findingType, notes: data.notes,
+        ...(finding.branchId ? { branchId: finding.branchId } : {}) }
+    );
+    return { id: findingId, reviewStatus: finding.reviewStatus };
+  });
+}
+
+/** Cobros que parecen duplicados, para investigarlos. Solo lectura. */
+export async function listDuplicatePayments(req: Request) {
+  const auth = authOf(req);
+  if (!hasPermission(auth, 'payments.view')) {
+    throw controlled(403, 'PERMISSION_DENIED', 'No tienes permiso para realizar esta acción.', { permissions: ['payments.view'] });
+  }
+  const query = duplicatePaymentsSchema.parse(req.query);
+  return repository.reconciliationRepository.withTenant(auth.tenantId, async (client) => {
+    const page = await repository.duplicatePaymentCandidates(client, {
+      tenantId: auth.tenantId, windowMinutes: query.windowMinutes,
+      from: query.from ?? null, to: query.to ?? null, canSeeClients: canSeeClients(req),
+      page: query.page, limit: query.limit, ...findingScope(req)
+    });
+    return {
+      items: page.items,
+      windowMinutes: query.windowMinutes,
+      pagination: {
+        page: query.page, limit: query.limit, total: page.total,
+        totalPages: Math.max(1, Math.ceil(page.total / query.limit))
+      }
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------

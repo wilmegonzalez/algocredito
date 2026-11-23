@@ -4,6 +4,7 @@ import {
   allowPermission
 } from '../../core/security/auth.middleware.js';
 import * as controller from './loans.controller.js';
+import * as creditAssessments from './credit-assessments.service.js';
 import * as interestRateChange from './interest-rate-change.service.js';
 import {
   getLoanAmortization,
@@ -39,6 +40,9 @@ loansRouter.get(
   allowPermission('loans.view'),
   getLoanAmortizationPdf
 );
+loansRouter.get('/loans/:id/credit-assessments', allowPermission('loans.view'), creditAssessments.listCreditAssessments);
+loansRouter.get('/loans/:id/credit-assessments/:version', allowPermission('loans.view'), creditAssessments.getCreditAssessment);
+loansRouter.post('/loans/:id/credit-assessments', allowPermission('loans.view'), allowPermission('loans.edit'), creditAssessments.postCreditAssessment);
 loansRouter.get('/loans/:id', allowPermission('loans.view'), controller.getLoansById);
 loansRouter.post('/loans', allowPermission('loans.create'), controller.postLoans);
 loansRouter.patch('/loans/:id', allowPermission('loans.edit'), controller.patchLoan);

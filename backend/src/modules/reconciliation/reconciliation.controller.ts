@@ -56,3 +56,27 @@ export const getOperationalDayHistory: RequestHandler = async (req, res, next) =
     next(error);
   }
 };
+
+export const getFinding: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await service.getFinding(req));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const postFindingNote: RequestHandler = async (req, res, next) => {
+  try {
+    res.status(201).json(await service.addFindingNote(req));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getDuplicatePayments: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await service.listDuplicatePayments(req));
+  } catch (error) {
+    next(error);
+  }
+};

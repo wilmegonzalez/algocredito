@@ -61,7 +61,7 @@ export class AccountsApi extends ApiClient {
     return this.http.get<AccountList>(`${this.base}/accounts`, { params: this.optionalParams({ ...filters }) });
   }
   /** Totales por moneda del mismo conjunto filtrado del listado (sin paginación). */
-  accountsSummary(filters: { status?: AccountStatus | ''; search?: string; activity?: AccountActivityState | '' } = {}) {
+  accountsSummary(filters: { clientId?: string; status?: AccountStatus | ''; search?: string; activity?: AccountActivityState | '' } = {}) {
     return this.http.get<AccountsSummary>(`${this.base}/accounts/summary`, { params: this.optionalParams({ ...filters }) });
   }
   /** Reporte de saldos en CSV: todo el resultado filtrado; el servidor rechaza un conjunto demasiado grande. */

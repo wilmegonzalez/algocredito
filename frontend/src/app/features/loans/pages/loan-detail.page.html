@@ -74,6 +74,9 @@
               [loanId]="loan.id"
               [currency]="loan.currency" />
           }
+          @case ('evaluacion') {
+            <app-credit-assessment-history [loan]="loan" />
+          }
           @case ('documentos') {
             <app-loan-documents
               [loanStatus]="loan.status"

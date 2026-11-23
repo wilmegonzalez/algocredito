@@ -1,27 +1,10 @@
+@use 'cash-history';
 .audits-surface { margin-top: 24px; }
-
-.history-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  padding: 0 20px 12px;
-
-  label { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 160px; max-width: 220px; }
-  label > span { font-size: 11px; font-weight: 850; color: var(--text-neutral-muted); }
-  select, input { width: 100%; }
-  .range-error { flex-basis: 100%; margin: 0; min-height: 0; color: var(--text-danger-muted); font-size: 12px; }
-  .range-error:empty { display: none; }
-}
-
-@media (max-width: 640px) {
-  .history-filters label { max-width: none; flex-basis: calc(50% - 6px); }
-}
 
 .row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .amount { text-align: right; font-variant-numeric: tabular-nums; }
 .amount.mismatch, [data-tone="shortage"] { color: var(--text-danger-muted); font-weight: 850; }
-[data-tone="overage"] { color: var(--text-accent-strong); font-weight: 850; }
+[data-tone="overage"] { color: var(--text-warning-strong); font-weight: 850; }
 .cell-subtle { display: block; color: var(--text-neutral-muted); }
 .locked-note { display: flex; align-items: center; gap: 4px; color: var(--text-warning-strong); }
 .empty-note { display: flex; align-items: center; gap: 8px; color: var(--text-neutral-muted); }
@@ -78,4 +61,15 @@
   li { margin-bottom: 6px; }
   li > span { display: block; color: var(--text-neutral-muted); font-size: 11px; }
   li > p { margin: 4px 0 0; }
+}
+
+.audit-detail app-cash-count-summary { margin-bottom: 16px; }
+.participant-list {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 8px; list-style: none; padding: 0;
+  li { margin: 0; min-width: 0; overflow-wrap: anywhere; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-neutral-surface); }
+}
+@media (max-width: 520px) {
+  .audit-detail, .signature-panel { margin-inline: 12px; padding: 12px; }
+  .detail-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
 }

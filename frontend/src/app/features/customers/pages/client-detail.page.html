@@ -45,13 +45,6 @@
       <app-quick-actions [actions]="quickActions"
         label="Acciones rápidas del cliente" />
 
-      <!--
-        Historia completa del cliente: sus pagos, gestiones, promesas,
-        decisiones de aprobación y cambios de responsable. El creador
-        original es otro dato y no cambia con las reasignaciones.
-      -->
-      <app-entity-timeline entityKind="CLIENT" [entityId]="client.id" />
-
       <section class="branch-context-card" aria-label="Sucursales del cliente">
         <div>
           <span>Sucursal de origen</span>
@@ -87,49 +80,156 @@
         }
       </section>
 
-      <nav class="workspace-navigation client-workspace-navigation" aria-label="Secciones del cliente" role="tablist">
+      <nav class="workspace-navigation client-workspace-navigation" aria-label="Secciones del cliente" role="tablist" (keydown)="onTabKeydown($event)">
         <button type="button" role="tab" id="client-tab-general" aria-controls="client-panel-general"
-          [attr.aria-selected]="tab === 'general'" [class.active]="tab === 'general'" (click)="tab = 'general'">
+          [attr.aria-selected]="tab === 'general'" [class.active]="tab === 'general'" [attr.tabindex]="tab === 'general' ? 0 : -1" (click)="selectTab('general')" >
           <strong>Información general</strong><small>Datos personales, contacto y domicilio</small>
         </button>
         @if (canViewLoans) {
         <button type="button" role="tab" id="client-tab-loans" aria-controls="client-panel-loans"
           data-workspace-section="loans" [attr.aria-selected]="tab === 'loans'"
-          [class.active]="tab === 'loans'" (click)="tab = 'loans'">
+          [class.active]="tab === 'loans'" [attr.tabindex]="tab === 'loans' ? 0 : -1" (click)="selectTab('loans')" >
           <strong>Préstamos</strong><small>Créditos, saldos y estados</small>
         </button>
         }
         @if (canViewDocuments) {
           <button type="button" role="tab" id="client-tab-documents" aria-controls="client-panel-documents"
             data-workspace-section="documents" [attr.aria-selected]="tab === 'documents'"
-            [class.active]="tab === 'documents'" (click)="tab = 'documents'">
+            [class.active]="tab === 'documents'" [attr.tabindex]="tab === 'documents' ? 0 : -1" (click)="selectTab('documents')" >
             <strong>Documentos</strong><small>Identidad y archivos vigentes</small>
           </button>
         }
         @if (canViewGeolocation) {
           <button type="button" role="tab" id="client-tab-locations" aria-controls="client-panel-locations"
             data-workspace-section="locations" [attr.aria-selected]="tab === 'locations'"
-            [class.active]="tab === 'locations'" (click)="tab = 'locations'">
+            [class.active]="tab === 'locations'" [attr.tabindex]="tab === 'locations' ? 0 : -1" (click)="selectTab('locations')" >
             <strong>Ubicaciones</strong><small>Direcciones y evidencias GPS</small>
           </button>
         }
         @if (canViewAccounts) {
           <button type="button" role="tab" id="client-tab-accounts" aria-controls="client-panel-accounts"
             data-workspace-section="accounts" [attr.aria-selected]="tab === 'accounts'"
-            [class.active]="tab === 'accounts'" (click)="tab = 'accounts'">
+            [class.active]="tab === 'accounts'" [attr.tabindex]="tab === 'accounts' ? 0 : -1" (click)="selectTab('accounts')" >
             <strong>Cuentas y cumplimiento</strong><small>Cuentas, afiliaciones y debida diligencia</small>
           </button>
         }
         <button type="button" role="tab" id="client-tab-approval" aria-controls="client-panel-approval"
           data-workspace-section="approval" [attr.aria-selected]="tab === 'approval'"
-          [class.active]="tab === 'approval'" (click)="tab = 'approval'">
+          [class.active]="tab === 'approval'" [attr.tabindex]="tab === 'approval' ? 0 : -1" (click)="selectTab('approval')" >
           <strong>Historial de aprobación</strong><small>Decisiones y trazabilidad</small>
         </button>
+        @if (canViewGuarantees) {
+          <button type="button" role="tab" id="client-tab-guarantees" aria-controls="client-panel-guarantees"
+            [attr.aria-selected]="tab === 'guarantees'" [attr.tabindex]="tab === 'guarantees' ? 0 : -1"
+            [class.active]="tab === 'guarantees'" (click)="selectTab('guarantees')">
+            <strong>Garantías</strong><small>Bienes y préstamos respaldados</small>
+          </button>
+        }
+        <button type="button" role="tab" id="client-tab-activity" aria-controls="client-panel-activity"
+          [attr.aria-selected]="tab === 'activity'" [attr.tabindex]="tab === 'activity' ? 0 : -1"
+          [class.active]="tab === 'activity'" (click)="selectTab('activity')">
+          <strong>Actividad</strong><small>Pagos, gestiones y eventos</small>
+        </button>
       </nav>
+      <div appAccessibleTables>
+
+      @if (sectionLoading) { <p class="notice info" role="status">Cargando esta sección…</p> }
+      @if (sectionError) {
+        <div class="notice warning" role="alert">{{ sectionError }}
+          <button type="button" class="button secondary small" (click)="loadSection()">Reintentar</button>
+        </div>
+      }
+
+      @if (tab === 'activity') {
+        <section role="tabpanel" id="client-panel-activity" aria-labelledby="client-tab-activity">
+          @if (client.notes) {
+            <section class="surface client-note">
+              <div class="surface-header"><h2>Observaciones del cliente</h2></div>
+              <p class="surface-body">{{ client.notes }}</p>
+            </section>
+          }
+          <app-entity-timeline entityKind="CLIENT" [entityId]="client.id" />
+        </section>
+      }
+
+      @if (canViewGuarantees && tab === 'guarantees') {
+        <section class="surface" role="tabpanel" id="client-panel-guarantees" aria-labelledby="client-tab-guarantees">
+          <div class="surface-header"><div><h2>Garantías del expediente</h2><p>Bienes y garantes registrados, y respaldos con el mismo documento de identidad del cliente.</p></div></div>
+          @if (guarantees.items.length) {
+            <div class="table-wrap">
+              <table class="data-table">
+                <caption class="visually-hidden">Vínculos de garantías del cliente</caption>
+                <thead><tr><th>RESPALDO</th><th>PRÉSTAMO</th><th>ESTADO DEL PRÉSTAMO</th><th>VÍNCULO</th></tr></thead>
+                <tbody>
+                  @for (item of guarantees.items; track item.kind + item.id) {
+                    <tr>
+                      <td><strong>{{ item.label }}</strong>
+                        <small>{{ item.kind === 'COLLATERAL' ? 'Bien vinculado'
+                          : item.matchesHolder ? 'Coincide con el documento del cliente' : 'Garante del préstamo' }}</small></td>
+                      <td><a [routerLink]="['/prestamos', item.loanId, 'operaciones']">{{ item.loanNumber }}</a></td>
+                      <td><app-status-badge [value]="item.status" /></td>
+                      <td>{{ item.isActive ? 'Vigente' : 'Histórico' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (guarantees.page > 1 || guarantees.hasMore) {
+              <div class="pager">
+                <button class="button secondary" type="button" [disabled]="sectionLoading || guarantees.page === 1"
+                  (click)="loadGuarantees(guarantees.page - 1)">Anterior</button>
+                <span>Página {{ guarantees.page }}</span>
+                <button class="button secondary" type="button" [disabled]="sectionLoading || !guarantees.hasMore"
+                  (click)="loadGuarantees(guarantees.page + 1)">Siguiente</button>
+              </div>
+            }
+          } @else if (!sectionLoading && !sectionError) {
+            <app-empty-state compact title="Sin garantías vinculadas" message="No hay vínculos de garantía visibles para este cliente." />
+          }
+        </section>
+      }
 
       @if (tab === 'general') {
         <section class="surface" role="tabpanel" id="client-panel-general" aria-labelledby="client-tab-general">
           <div class="surface-body client-email-preference"><app-client-email-preference [clientId]="client.id" [showToggle]="true" [canEdit]="canEditClient" /></div>
+          @if (canViewLoans || canViewSavings) {
+            <section class="client-finances" aria-labelledby="client-finances-title">
+              <h2 id="client-finances-title">Resumen financiero</h2>
+              <div class="finance-grid">
+                @if (canViewLoans) {
+                  <article>
+                    <h3>Crédito</h3>
+                    <dl>
+                      <div><dt>Préstamos vigentes o en mora</dt><dd>{{ client.activeLoanCount ?? '—' }}</dd></div>
+                      <div><dt>Solicitudes en trámite</dt><dd>{{ client.applicationCount ?? '—' }}</dd></div>
+                      <div><dt>Préstamos finalizados</dt><dd>{{ client.closedLoanCount ?? '—' }}</dd></div>
+                      <div><dt>Cuotas vencidas</dt><dd>{{ client.overdueInstallmentCount ?? '—' }}</dd></div>
+                    </dl>
+                    <h4>Saldo por moneda</h4>
+                    @for (balance of client.activeCreditByCurrency; track balance.currency) {
+                      <p><strong>{{ balance.amount | money:balance.currency }}</strong> <small>{{ balance.currency }}</small></p>
+                    } @empty { <p>Sin saldo de préstamos vigentes o en mora.</p> }
+                    <button class="button secondary small" type="button" (click)="selectTab('loans')">{{ canViewPayments ? "Ver préstamos y pagos" : "Ver préstamos" }}</button>
+                  </article>
+                }
+                @if (canViewSavings) {
+                  <article>
+                    <h3>Cuentas de ahorro</h3>
+                    @for (balance of savings; track balance.currency) {
+                      <dl>
+                        <div><dt>Saldo contable · {{ balance.currency }}</dt><dd>{{ formatSavingsAmount(balance.ledgerBalance) }}</dd></div>
+                        <div><dt>Saldo retenido · {{ balance.currency }}</dt><dd>{{ formatSavingsAmount(balance.heldBalance) }}</dd></div>
+                        <div><dt>Cuentas activas</dt><dd>{{ balance.activeAccounts }} de {{ balance.accounts }}</dd></div>
+                      </dl>
+                    } @empty {
+                      @if (!sectionLoading && !sectionError) { <p>Sin cuentas visibles para este cliente.</p> }
+                    }
+                    <button class="button secondary small" type="button" (click)="selectTab('accounts')">Ver cuentas</button>
+                  </article>
+                }
+              </div>
+            </section>
+          }
           <div class="surface-header"><div><h2>Información general</h2><p>Datos principales del cliente.</p></div>
             @if (canEditClient) { <button type="button" class="button secondary" (click)="openEdit()">Editar información</button> }
           </div>
@@ -186,6 +286,7 @@
               <option value="APPROVED_PENDING_DOCUMENTS">Aprobado · faltan documentos</option>
               <option value="READY_FOR_DISBURSEMENT">Listo para desembolso</option>
               <option value="DISBURSED">Desembolsado</option>
+              <option value="ACTIVE">Activo</option>
               <option value="PAID">Pagado</option>
               <option value="DEFAULTED">En mora</option>
               <option value="REJECTED">Rechazado</option>
@@ -205,7 +306,9 @@
                       <td>{{ date(loan.disbursementDate || loan.plannedFirstPaymentDate) }}</td>
                       <td>{{ date(loan.nextPaymentDate) }}</td>
                       <td><app-status-badge [value]="loan.status" /></td>
-                      <td><a class="icon-link" [routerLink]="['/prestamos', loan.id]" aria-label="Abrir préstamo"><lucide-icon [img]="icons.Eye" [size]="16" /></a></td>
+                      <td><a class="icon-link" [routerLink]="['/prestamos', loan.id]" [attr.aria-label]="'Abrir préstamo ' + loan.loanNumber"><lucide-icon [img]="icons.Eye" [size]="16" /></a>
+                        @if (canViewPayments) { <a [routerLink]="['/prestamos', loan.id]" [queryParams]="{ vista: 'pagos' }"
+                          [attr.aria-label]="'Pagos del préstamo ' + loan.loanNumber">Pagos</a> }</td>
                     </tr>
                   }
                 </tbody>
@@ -218,7 +321,7 @@
                 <button class="button secondary" [disabled]="loans.pagination.page >= loans.pagination.totalPages" (click)="loadLoans(loans.pagination.page + 1)">Siguiente</button>
               </div>
             }
-          } @else {
+          } @else if (!sectionLoading && !sectionError) {
             <app-empty-state compact title="Sin préstamos" message="Este cliente todavía no tiene préstamos en este estado." />
           }
         </section>
@@ -258,6 +361,7 @@
                     <strong>{{ document.side === 'FRONT' ? 'Anverso' : 'Reverso' }} · versión {{ document.version }}</strong>
                     <p>{{ document.originalName }} · {{ fileSize(document.byteSize) }}</p>
                     <small>{{ document.isActive ? 'Vigente' : 'Histórico' }} · cargado por {{ document.createdBy }} · {{ date(document.createdAt) }}</small>
+                    @if (document.expiresOn) { <small>Vencimiento: {{ date(document.expiresOn) }}</small> }
                   </div>
                   <div class="doc-actions">
                     <button (click)="openDocument(document)" title="Visualizar"><lucide-icon [img]="icons.Eye" [size]="15" /></button>
@@ -301,7 +405,7 @@
             <app-empty-state title="Sin transiciones registradas" message="Las decisiones futuras aparecerán aquí." compact />
           }
         </section>
-      } @else {
+      } @else if (canViewGeolocation && tab === 'locations') {
         <section class="surface" role="tabpanel" id="client-panel-locations" aria-labelledby="client-tab-locations">
           <div class="surface-header">
             <div>
@@ -371,6 +475,7 @@
           </div>
         </section>
       }
+      </div>
     }
 
 @if (editing && client) {

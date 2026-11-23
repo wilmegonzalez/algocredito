@@ -64,3 +64,26 @@
 .member-picker-field .field-label {
   color: var(--text-neutral-strong); font-size: .8125rem; font-weight: 750;
 }
+
+.cash-note-field { display: grid; gap: 6px; }
+.cash-note-field small { color: var(--text-neutral-muted); }
+.cash-note-field small.invalid-note { color: var(--text-danger-muted); }
+.form-modal input:focus-visible, .form-modal textarea:focus-visible {
+  outline: 2px solid var(--text-accent-strong); outline-offset: 2px;
+}
+@media (min-width: 701px) {
+  .modal-backdrop.form-modal > .modal.compact { width: min(100%, 650px); }
+}
+
+.audit-reference {
+  display: block; color: var(--text-neutral-muted); font-size: .75rem; font-weight: 700;
+  letter-spacing: .04em; margin: 4px 0 8px; overflow-wrap: anywhere;
+}
+.modal-footer.count-footer {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px;
+}
+.count-footer-actions { display: flex; gap: 8px; justify-content: end; }
+@media (max-width: 520px) {
+  .modal-footer.count-footer { grid-template-columns: minmax(0, 1fr); }
+  .count-footer-actions > button:last-child { flex: 1 1 auto; }
+}

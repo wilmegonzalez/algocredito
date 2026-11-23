@@ -10,7 +10,9 @@ export type ClientDetailTab =
   | 'documents'
   | 'locations'
   | 'approval'
-  | 'accounts';
+  | 'accounts'
+  | 'guarantees'
+  | 'activity';
 
 export type ClientDocumentSide = 'FRONT' | 'BACK';
 

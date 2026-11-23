@@ -1,3 +1,4 @@
+import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
 import { CommonModule } from '@angular/common';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
@@ -31,7 +32,7 @@ import type { CashLimitExceptionRequest } from '../models/cash.models';
 @Component({
   selector: 'app-cash-limit-exception-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent],
+  imports: [AccessibleDialogDirective, CommonModule, FormsModule, IconComponent],
   templateUrl: './cash-limit-exception-dialog.component.html',
   styleUrls: ['./cash-form-dialogs.scss']
 })

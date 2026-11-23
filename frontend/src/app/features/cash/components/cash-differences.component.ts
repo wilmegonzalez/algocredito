@@ -1,3 +1,4 @@
+import { CashCountSummaryComponent } from './cash-count-summary.component';
 import { ApiErrorComponent } from '../../../shared/ui/api-error.component';
 import { RowActionsMenuComponent, type RowAction } from '../../../shared/ui/row-actions-menu.component';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
@@ -41,7 +42,7 @@ export type CashDifferenceDecision =
 @Component({
   selector: 'app-cash-differences',
   standalone: true,
-  imports: [ApiErrorComponent, RowActionsMenuComponent, StatusBadgeComponent, AppDatePipe, MoneyPipe, PaginationBarComponent, CommonModule, FormsModule, IconComponent],
+  imports: [CashCountSummaryComponent, ApiErrorComponent, RowActionsMenuComponent, StatusBadgeComponent, AppDatePipe, MoneyPipe, PaginationBarComponent, CommonModule, FormsModule, IconComponent],
   templateUrl: './cash-differences.component.html',
   styleUrl: './cash-differences.component.scss'
 })

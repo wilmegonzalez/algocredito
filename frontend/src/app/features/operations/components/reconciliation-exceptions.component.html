@@ -1,0 +1,243 @@
+<section class="surface exceptions">
+  <div class="surface-header">
+    <div>
+      <h2>Conciliación financiera</h2>
+      <p>
+        @if (page) {
+          {{ page.summary.pending }} sin resolver · {{ page.summary.critical }} críticas
+        } @else { Cargando… }
+      </p>
+    </div>
+    @if (canRunDetection) {
+      <button class="button secondary" type="button" (click)="runDetection()" [disabled]="detecting">
+        {{ detecting ? 'Analizando…' : 'Ejecutar detección' }}
+      </button>
+    }
+  </div>
+
+  <div class="view-switch" role="tablist" aria-label="Vistas de conciliación">
+    <button type="button" role="tab" [attr.aria-selected]="view === 'findings'" [class.active]="view === 'findings'"
+      (click)="showView('findings')">Excepciones</button>
+    <button type="button" role="tab" [attr.aria-selected]="view === 'duplicates'" [class.active]="view === 'duplicates'"
+      (click)="showView('duplicates')">Posibles duplicados</button>
+  </div>
+
+  @if (view === 'findings') {
+    <form class="filter-row" (ngSubmit)="applyFilters()">
+      <label>Buscar
+        <input type="search" name="q" [(ngModel)]="filters.q" maxlength="80" placeholder="Préstamo, recibo o cliente">
+      </label>
+      <label>Estado
+        <select name="reviewStatus" [(ngModel)]="filters.reviewStatus" (change)="applyFilters()">
+          <option value="">Todos</option>
+          @for (status of ['PENDING_REVIEW', 'UNDER_REVIEW', 'RESOLVED', 'ACCEPTED', 'FALSE_POSITIVE']; track status) {
+            <option [value]="status">{{ statusLabels[status] }}</option>
+          }
+        </select>
+      </label>
+      <label>Severidad
+        <select name="severity" [(ngModel)]="filters.severity" (change)="applyFilters()">
+          <option value="">Todas</option>
+          <option value="CRITICAL">Crítica</option>
+          <option value="WARNING">Advertencia</option>
+          <option value="INFO">Informativa</option>
+        </select>
+      </label>
+      <label>Tipo
+        <select name="findingType" [(ngModel)]="filters.findingType" (change)="applyFilters()">
+          <option value="">Todos</option>
+          @for (type of findingTypes; track type) { <option [value]="type">{{ findingLabels[type] }}</option> }
+        </select>
+      </label>
+      <div class="filter-actions">
+        <button class="button secondary" type="submit">Buscar</button>
+        @if (hasFilters) { <button class="button ghost" type="button" (click)="clearFilters()">Limpiar filtros</button> }
+      </div>
+    </form>
+    <p class="hint">Revisar no corrige importes: una corrección se hace con un reverso o un movimiento compensatorio y se cita al resolver.</p>
+
+    @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
+
+    @if (loading && !page) {
+      <div class="surface-body"><div class="skeleton" style="height:200px"></div></div>
+    } @else if (page && page.items.length) {
+      <div class="table-wrap" [attr.aria-busy]="loading">
+        <table class="data-table">
+          <thead><tr>
+            <th>Excepción</th><th>Severidad</th><th>Préstamo</th><th>Cliente</th>
+            <th class="amount">Diferencia</th><th>Estado</th><th><span class="visually-hidden">Acciones</span></th>
+          </tr></thead>
+          <tbody>
+            @for (finding of page.items; track finding.id) {
+              <tr [class.selected]="isOpen(finding)">
+                <td><strong>{{ findingLabel(finding.findingType) }}</strong>
+                  <span class="muted">{{ finding.detectedAt | appDate:'short' }}</span></td>
+                <td><span class="severity-pill" [attr.data-severity]="finding.severity">{{ severityLabels[finding.severity] }}</span></td>
+                <td>{{ finding.loanNumber || '—' }}</td>
+                <td>{{ finding.clientName || '—' }}</td>
+                <td class="amount">{{ amount(finding.differenceAmount, finding.currency) }}</td>
+                <td><span class="status-pill" [attr.data-status]="finding.reviewStatus">{{ statusLabels[finding.reviewStatus] ?? finding.reviewStatus }}</span></td>
+                <td><button class="button ghost small" type="button" (click)="open(finding)"
+                  [attr.aria-label]="'Ver detalle de ' + findingLabel(finding.findingType) + (finding.loanNumber ? ' del préstamo ' + finding.loanNumber : '')">Ver</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination-bar [page]="page.pagination.page" [totalPages]="page.pagination.totalPages"
+        [total]="page.pagination.total" [pageSize]="pageSize" noun="excepciones" (pageChange)="load($event)" />
+    } @else if (page) {
+      <div class="surface-body empty"><p>{{ hasFilters ? 'Ninguna excepción coincide con los filtros.' : 'Sin inconsistencias detectadas.' }}</p></div>
+    }
+
+    @if (loadingDetail || selected || detailError) {
+      <section class="detail" role="region"
+        [attr.aria-label]="selected ? 'Detalle de la excepción ' + findingLabel(selected.findingType) : 'Detalle de la excepción'">
+        @if (loadingDetail) { <div class="skeleton" style="height:120px"></div> }
+        @if (detailError) { <div class="form-error" role="alert">{{ detailError }}</div> }
+        @if (selected; as finding) {
+          <header class="detail-header">
+            <div>
+              <h3>{{ findingLabel(finding.findingType) }}</h3>
+              <p>
+                <span class="status-pill" [attr.data-status]="finding.reviewStatus">{{ statusLabels[finding.reviewStatus] ?? finding.reviewStatus }}</span>
+                Detectada el {{ finding.detectedAt | appDate:'mediumDateTime' }} · fecha operativa {{ finding.operationalDate | appDate:'medium':true }}
+              </p>
+            </div>
+            <button class="button ghost" type="button" (click)="closeDetail()">Cerrar</button>
+          </header>
+
+          <dl class="facts">
+            <div><dt>Esperado</dt><dd>{{ amount(finding.expectedAmount, finding.currency) }}</dd></div>
+            <div><dt>Encontrado</dt><dd>{{ amount(finding.foundAmount, finding.currency) }}</dd></div>
+            <div><dt>Diferencia</dt><dd>{{ amount(finding.differenceAmount, finding.currency) }}</dd></div>
+            <div><dt>Préstamo</dt><dd>
+              @if (finding.loanId && finding.loanNumber) { <a [routerLink]="['/prestamos', finding.loanId]">{{ finding.loanNumber }}</a> } @else { — }
+            </dd></div>
+            <div><dt>Cliente</dt><dd>{{ finding.clientName || '—' }}</dd></div>
+          </dl>
+
+          @if (finding.payment; as payment) {
+            <div class="block">
+              <h4>Cobro relacionado</h4>
+              <dl class="facts">
+                <div><dt>Recibo</dt><dd>
+                  @if (payment.receiptNumber) { <a routerLink="/pagos" [queryParams]="{ search: payment.receiptNumber }">{{ payment.receiptNumber }}</a> } @else { Sin recibo }
+                </dd></div>
+                <div><dt>Importe</dt><dd>{{ amount(payment.amount, payment.currency) }}</dd></div>
+                <div><dt>Forma de pago</dt><dd>{{ payment.method | label }}</dd></div>
+                <div><dt>Estado</dt><dd>{{ payment.status === 'VOIDED' ? 'Anulado' : 'Confirmado' }}</dd></div>
+                <div><dt>Registrado por</dt><dd>{{ payment.recordedBy }}</dd></div>
+                <div><dt>Referencia</dt><dd>{{ payment.reference || '—' }}</dd></div>
+              </dl>
+            </div>
+          }
+
+          @if (finding.resolution; as resolution) {
+            <p class="resolution">Resuelta con: <strong>{{ resolution.label }}</strong> ({{ resolution.at | appDate:'short' }})</p>
+          }
+
+          <div class="block">
+            <h4>Historial</h4>
+            @if (finding.history.length) {
+              <ol class="timeline">
+                @for (entry of finding.history; track entry.id) {
+                  <li>
+                    <div class="timeline-head"><strong>{{ historyText(entry) }}</strong>
+                      <span class="muted">{{ entry.actorName || 'Usuario no disponible' }} · {{ entry.createdAt | appDate:'mediumDateTime' }}</span></div>
+                    @if (entry.notes) { <p>{{ entry.notes }}</p> }
+                  </li>
+                }
+              </ol>
+            } @else {
+              <p class="muted">Todavía nadie la ha revisado.</p>
+            }
+          </div>
+
+          @if (availableActions.length) {
+            <div class="actions" role="group" aria-label="Acciones sobre la excepción">
+              @for (option of availableActions; track option) {
+                <button class="button" type="button" [class.secondary]="option !== 'RESOLVED'" [class.primary]="option === 'RESOLVED'"
+                  [attr.aria-pressed]="action === option" (click)="startAction(option)">{{ actionLabels[option] }}</button>
+              }
+            </div>
+          }
+
+          @if (formError && !action) { <div class="form-error" role="alert">{{ formError }}</div> }
+
+          @if (action) {
+            <form class="action-form" (ngSubmit)="submitAction()">
+              @if (action === 'RESOLVED') {
+                @if (finding.resolutionCandidates.length) {
+                  <label>Reverso que la corrige
+                    <select name="resolutionReference" [(ngModel)]="resolutionReference" required>
+                      @for (candidate of finding.resolutionCandidates; track candidate.id) {
+                        <option [value]="candidate.id">{{ candidate.label }} · {{ candidate.at | appDate:'short' }}</option>
+                      }
+                    </select>
+                  </label>
+                } @else {
+                  <p class="form-note">No hay reversos de este préstamo. Para resolverla primero hay que anular o reversar la operación por su flujo; si la diferencia es correcta, acéptala.</p>
+                }
+              }
+              <label>{{ action === 'NOTE' ? 'Nota de investigación' : 'Justificación' }}
+                <textarea name="notes" [(ngModel)]="notes" rows="3" maxlength="1000" required
+                  placeholder="Qué se revisó y qué se encontró (mínimo 5 caracteres)"></textarea>
+              </label>
+              @if (formError) { <div class="form-error" role="alert">{{ formError }}</div> }
+              <div class="form-actions">
+                <button class="button ghost" type="button" (click)="closeAction()">Cancelar</button>
+                <button class="button primary" type="submit" [disabled]="!canSubmitAction">{{ saving ? 'Guardando…' : actionLabels[action] }}</button>
+              </div>
+            </form>
+          }
+        }
+      </section>
+    }
+  } @else {
+    <form class="filter-row" (ngSubmit)="loadDuplicates(1)">
+      <label>Ventana
+        <select name="windowMinutes" [(ngModel)]="duplicateFilters.windowMinutes" (change)="loadDuplicates(1)">
+          <option value="5">5 minutos</option>
+          <option value="30">30 minutos</option>
+          <option value="120">2 horas</option>
+          <option value="1440">24 horas</option>
+        </select>
+      </label>
+      <label>Desde<input type="date" name="from" [(ngModel)]="duplicateFilters.from" [attr.aria-invalid]="duplicateRangeInvalid"></label>
+      <label>Hasta<input type="date" name="to" [(ngModel)]="duplicateFilters.to"></label>
+      <div class="filter-actions"><button class="button secondary" type="submit" [disabled]="duplicateRangeInvalid">Buscar</button></div>
+    </form>
+    @if (duplicateRangeInvalid) { <div class="form-error" role="alert">La fecha final no puede ser anterior a la inicial.</div> }
+    <p class="hint">Cobros confirmados del mismo préstamo, importe y forma de pago registrados con poco tiempo entre sí. Es una señal para revisar: si sobra uno, anúlalo en Pagos con su motivo.</p>
+    @if (duplicatesError) { <div class="form-error" role="alert">{{ duplicatesError }}</div> }
+    @if (loadingDuplicates && !duplicates) {
+      <div class="surface-body"><div class="skeleton" style="height:160px"></div></div>
+    } @else if (duplicates && duplicates.items.length) {
+      <div class="table-wrap" [attr.aria-busy]="loadingDuplicates">
+        <table class="data-table">
+          <thead><tr><th>Préstamo</th><th>Cliente</th><th class="amount">Importe</th><th>Forma</th><th>Primer cobro</th><th>Segundo cobro</th><th>Misma referencia</th></tr></thead>
+          <tbody>
+            @for (pair of duplicates.items; track pair.firstId + pair.secondId) {
+              <tr>
+                <td><a [routerLink]="['/prestamos', pair.loanId]">{{ pair.loanNumber }}</a></td>
+                <td>{{ pair.clientName || '—' }}</td>
+                <td class="amount">{{ amount(pair.amount, pair.currency) }}</td>
+                <td>{{ pair.method | label }}</td>
+                <td><a routerLink="/pagos" [queryParams]="{ search: pair.firstReceipt }">{{ pair.firstReceipt || 'Sin recibo' }}</a>
+                  <span class="muted">{{ pair.firstRecordedBy }} · {{ pair.firstAt | appDate:'dateTime' }}</span></td>
+                <td><a routerLink="/pagos" [queryParams]="{ search: pair.secondReceipt }">{{ pair.secondReceipt || 'Sin recibo' }}</a>
+                  <span class="muted">{{ pair.secondRecordedBy }} · {{ pair.secondAt | appDate:'dateTime' }}</span></td>
+                <td>{{ pair.sameReference ? 'Sí' : 'No' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination-bar [page]="duplicates.pagination.page" [totalPages]="duplicates.pagination.totalPages"
+        [total]="duplicates.pagination.total" [pageSize]="pageSize" noun="pares" (pageChange)="loadDuplicates($event)" />
+    } @else if (duplicates) {
+      <div class="surface-body empty"><p>No hay cobros que parezcan duplicados en esa ventana.</p></div>
+    }
+  }
+</section>

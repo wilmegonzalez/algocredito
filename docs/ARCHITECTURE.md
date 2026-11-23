@@ -1,5 +1,14 @@
 # Arquitectura — índice operativo
 
+## Evaluación crediticia de préstamos — 2026-11-23
+
+`/loans/:id/credit-assessments` expone versiones históricas y `POST /loans`
+admite una primera evaluación opcional en la transacción de alta. La captura
+del simulador autentica los resultados utilizados por el expediente. Se separan
+la proyección histórica, los términos del préstamo y el flujo de aprobación.
+[Contrato, alcance y pruebas](../frontend/docs/CREDIT_ASSESSMENT.md).
+
+
 ## Transferencias internas194 —2026-11-14
 
 El endpoint y motor de transferencias existentes admiten distintos titulares también entre sucursales de la misma empresa/moneda. La búsqueda exacta muestra el beneficiario enmascarado y sucursal dentro del alcance existente; cambia la elegibilidad, no las rutas ni los permisos. Se conservan revalidación, aprobación/reserva, dos movimientos/un evento y contabilización193. Sin nuevo registro de beneficiarios.
@@ -481,6 +490,21 @@ CLIENTS respetan la cartera asignada; el timeline requiere el permiso de su tipo
 de expediente y filtra préstamos/documentos por sus permisos específicos.
 `client-lifecycle.rules.canReadArchivedClients` reutiliza el acceso a archivados
 de la ficha en sus rutas auxiliares; no altera restricciones de lifecycle.
+
+La ficha 360° usa las cifras de crédito del expediente existente. El detalle
+`GET /api/clients/:id` devuelve los valores neutros del contrato si falta
+`loans.view`. Las promesas requieren además `collections.view`.
+El ahorro usa `GET /api/accounts/summary?clientId=…`, con el permiso de cuentas
+y el filtro de titular que ya aplica el servicio. Los importes del subledger
+siguen siendo texto decimal exacto. El préstamo conserva su vista de pagos.
+
+`GET /api/clients/:clientId/guarantees?page=…` es de solo lectura. Exige ver
+clientes, garantías y préstamos. Filtra el expediente y el préstamo por
+empresa, sucursal y cartera, y mantiene la política de archivados. Devuelve
+hasta 25 vínculos y `hasMore`. Distingue garantías del expediente de coincidencias
+exactas entre el documento del garante y del cliente (tipo, país y número
+normalizado). No devuelve el número de documento ni deduce titularidad de los
+bienes por nombre.
 
 El GET `/api/clients/document-availability` acepta `issuingCountry` ISO2 opcional
 para pasaportes. Si un duplicado existe pero su expediente está restringido,

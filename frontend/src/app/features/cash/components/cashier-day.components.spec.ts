@@ -183,8 +183,11 @@ describe('jornada del cajero · pantallas', () => {
     expect(grid.textContent).toContain('500');
     expect(grid.textContent).toContain('Total contado');
     expect(grid.textContent).toContain('RD$ 23,000.00');
-    expect(grid.textContent).toContain('Esperado RD$ 23,500.00');
-    expect(grid.textContent).toContain('Faltante RD$ 500.00');
+    const figures = grid.querySelector('app-cash-count-summary')!;
+    expect(figures.querySelector('dt')?.textContent).toBe('Esperado');
+    expect(figures.querySelector('dd')?.textContent).toBe('RD$ 23,500.00');
+    expect(figures.querySelector('[data-kind="SHORTAGE"] dt')?.textContent).toBe('Faltante');
+    expect(figures.querySelector('[data-kind="SHORTAGE"] dd')?.textContent).toBe('RD$ 500.00');
     const total = fixture.nativeElement.querySelector('.declaration-total') as HTMLElement;
     expect(total.getAttribute('data-kind')).toBe('SHORTAGE');
 

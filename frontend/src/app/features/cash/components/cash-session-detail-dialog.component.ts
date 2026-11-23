@@ -11,6 +11,7 @@ import {
   LucideX as X
 } from '@lucide/angular';
 import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
+import { AccessibleTablesDirective } from '../../../shared/ui/accessible-tables.directive';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import type { CashDifference, CashFundDelivery, CashSessionDetail } from '../models/cash.models';
 import {
@@ -40,7 +41,7 @@ export interface CashClosureEvidenceSelection {
 @Component({
   selector: 'app-cash-session-detail-dialog',
   standalone: true,
-  imports: [ApiErrorComponent, WorkflowStatusComponent, BlockedActionComponent, AppDatePipe, StatusBadgeComponent, CommonModule, FormsModule, IconComponent, AccessibleDialogDirective, CashDenominationGridComponent],
+  imports: [ApiErrorComponent, WorkflowStatusComponent, BlockedActionComponent, AppDatePipe, StatusBadgeComponent, CommonModule, FormsModule, IconComponent, AccessibleDialogDirective, AccessibleTablesDirective, CashDenominationGridComponent],
   templateUrl: './cash-session-detail-dialog.component.html',
   styleUrl: './cash-session-detail-dialog.component.scss'
 })

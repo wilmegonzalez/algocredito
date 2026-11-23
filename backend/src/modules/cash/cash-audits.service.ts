@@ -68,6 +68,40 @@ export async function assertNoOpenAudit(
   }
 }
 
+const CLOSURE_TARGET: Record<repository.CashClosureKind, string> = {
+  SESSION: 'esta caja',
+  CUSTODY: 'esta custodia',
+  VAULT_DAY: 'esta bóveda'
+};
+const AUDIT_TYPE_LABEL: Record<string, string> = {
+  CASHIER: 'de caja', OFFICER: 'de custodia', VAULT: 'de bóveda'
+};
+
+/**
+ * Ningún cierre de Caja termina con un arqueo activo en su alcance: el conteo
+ * compara contra un esperado que el cierre todavía podría mover. Se nombra el
+ * arqueo por su código —lo único que se expone de él— para que la persona
+ * sepa qué debe finalizarse o cancelarse. No cambia saldos ni diferencias.
+ */
+export async function assertNoAuditBlocksClosure(
+  client: PoolClient,
+  input: Parameters<typeof repository.closureBlocker>[1]
+): Promise<void> {
+  const blocker = await repository.closureBlocker(client, input);
+  if (!blocker) return;
+  const kind = AUDIT_TYPE_LABEL[blocker.auditType] ?? '';
+  const stage = blocker.status === 'DECLARED'
+    ? 'con el conteo declarado y pendiente de resolución'
+    : 'en conteo';
+  throw controlled(
+    409,
+    'CASH_AUDIT_BLOCKS_CLOSURE',
+    `No se puede cerrar ${CLOSURE_TARGET[input.closure]}: el arqueo ${blocker.auditCode}`
+      + `${kind ? ` (${kind})` : ''} está ${stage}. Debe resolverse o cancelarse antes del cierre.`,
+    { auditCode: blocker.auditCode, auditType: blocker.auditType, auditStatus: blocker.status }
+  );
+}
+
 /**
  * Efectivo esperado por denominación. Se deriva de los libros ya existentes
  * —el inventario de la caja o el saldo de la bóveda—, nunca de un valor que
@@ -194,6 +228,9 @@ export async function requestAudit(req: Request) {
         throw controlled(404, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.');
       }
       const currency = branch.rows[0].currency as string;
+      // Antes de bloquear caja o bóveda: un cierre en curso de la sucursal
+      // termina primero y la jornada que se lee abajo ya refleja su estado.
+      await repository.lockScopeForAudit(client, auth.tenantId, data.branchId);
 
       let vaultId: string | null = null;
       let cashRegisterId: string | null = null;

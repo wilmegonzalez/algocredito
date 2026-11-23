@@ -3,6 +3,7 @@ import {partialWithoutDefaults, dateTimeText} from '../../shared/zod-compat.js';
 import {
   dateText,
   money,
+  NOTES_MIN_LENGTH,
   optionalText,
   uuid,
   notesText,
@@ -512,7 +513,13 @@ export const vaultDayCountSchema = z.object({
     denominationId: uuid,
     declaredQuantity: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(0).max(1_000_000)
   }).strict()).max(60).default([]),
-  notes: notesText(1000),
+  notes: z.string()
+    .trim()
+    .max(1000, 'Las observaciones admiten hasta 1000 caracteres.')
+    .refine((value) => value.length === 0 || value.length >= NOTES_MIN_LENGTH,
+      `Escribe al menos ${NOTES_MIN_LENGTH} caracteres o deja las observaciones en blanco.`)
+    .optional()
+    .default(''),
   idempotencyKey: uuid
 }).strict().superRefine((data, context) => {
   assertUniqueDenominations(data.lines, context, 'lines');

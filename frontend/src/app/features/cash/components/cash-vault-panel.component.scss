@@ -31,3 +31,21 @@
 .deliveries-list { padding: 0 18px 15px; }
 .deliveries-list h3 { margin: 0 0 8px; font-size: 12px; color: var(--text-neutral-strong); }
 .delivery-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--border-neutral-border); border-radius: 10px; margin-bottom: 8px; font-size: 11px; }
+
+.surface-header p { margin: 5px 0 0; color: var(--text-neutral-muted); }
+.vault-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.vault-info { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.vault-branch { overflow-wrap: anywhere; }
+.vault-balance { grid-column: 2; display: grid; gap: 3px; }
+.vault-balance small { color: var(--text-neutral-muted); font-weight: 650; }
+.vault-balance strong { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.custody-figures .highlight { padding: 10px; border: 1px solid var(--border-accent-border); border-radius: 8px; background: var(--bg-accent-subtle); }
+.custody-figures div { align-items: baseline; }
+.custody-figures dd { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 760px) {
+  .vault-card, .custody-figures { grid-template-columns: minmax(0, 1fr); }
+  .policy-row, .delivery-row, .custody-card header { flex-wrap: wrap; }
+  .vault-list { padding-inline: 12px; }
+  .custody-card { margin-inline: 12px; }
+}

@@ -1,6 +1,7 @@
-import { MoneyPipe } from '../../../shared/format/format.pipes';
+import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
+import { CashCountSummaryComponent } from './cash-count-summary.component';
 import { CommonModule } from '@angular/common';
-import { NOTES_MIN_LENGTH, REASON_MIN_LENGTH } from '../../../shared/utils/reason';
+import { NOTES_MIN_LENGTH } from '../../../shared/utils/reason';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucideX as X } from '@lucide/angular';
@@ -15,7 +16,7 @@ import type { CashAudit } from '../models/cash.models';
 @Component({
   selector: 'app-cash-audit-resolution-dialog',
   standalone: true,
-  imports: [MoneyPipe, CommonModule, FormsModule, IconComponent],
+  imports: [AccessibleDialogDirective, CashCountSummaryComponent, CommonModule, FormsModule, IconComponent],
   templateUrl: './cash-audit-resolution-dialog.component.html',
   styleUrls: ['./cash-form-dialogs.scss']
 })
@@ -39,7 +40,7 @@ export class CashAuditResolutionDialogComponent {
 
   get validationError(): string {
     if (this.draft.resolutionNotes.trim().length < NOTES_MIN_LENGTH) {
-      return `Explica la resolución con al menos ${REASON_MIN_LENGTH} caracteres.`;
+      return `Explica la resolución con al menos ${NOTES_MIN_LENGTH} caracteres.`;
     }
     if (this.hasDifference && this.draft.result === 'APPROVED') {
       return 'Un arqueo con diferencia no puede cerrarse como aprobado.';

@@ -1,5 +1,24 @@
 # Decisiones arquitectónicas vigentes
 
+## Excepciones de conciliación sin migración —2026-11-23
+
+Se reutilizan el detector 067, la revisión y la bitácora (147, de solo añadir) para el historial,
+en lugar de una tabla nueva: sin migración no hay conflicto con la versión 195 de Caja en curso. Las
+notas son eventos de bitácora sin cambio de estado. Los duplicados son una consulta de solo lectura:
+convertirlos en hallazgos exigiría modificar el detector protegido. La concurrencia es optimista,
+con un `expectedStatus` opcional, para no romper clientes que ya revisan sin él.
+
+## Cierres bloqueados por arqueos: candado por sucursal y guarda en la base —2026-11-22
+
+Petición del propietario: ningún cierre con un arqueo activo en su alcance, también ante SQL directo y
+carreras. Se reutiliza el estado y el bloqueo del arqueo (061). La regla de alcance va en una función SQL
+compartida por servicio y disparadores, para que no diverjan. Las carreras se resuelven con un candado
+transaccional por empresa y sucursal: exclusivo para el arqueo, compartido para los cierres. Se descartó
+bloquear filas de caja o bóveda desde el arqueo, que invertía el orden de bloqueos del cierre del día. El
+día de bóveda lo bloquea cualquier arqueo de la sucursal en su moneda porque cierra todo el efectivo de
+esa sucursal. Cancelar un arqueo ya no escribe `resolved_by`: el CHECK 061 lo reserva a los resueltos y
+la bitácora ya guarda quién canceló.
+
 ## Extensión autorizada194 —2026-11-14
 
 El propietario solicita completar distintos titulares/distintas sucursales. Se retira únicamente titular único entre sucursales; se aplican las reglas ya existentes entre titulares, misma institución/moneda y acceso a ambas cuentas. Sin nuevos límites, comisiones ni cuentas puente.193 es inmutable;194 es nueva y solo se ensaya en desechables.

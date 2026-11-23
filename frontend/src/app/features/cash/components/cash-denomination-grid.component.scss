@@ -1,26 +1,24 @@
-.denomination-grid { display: grid; gap: 10px; overflow-x: auto; }
-.data-table.compact input[type="number"] {
-  width: 90px;
-  min-height: 34px;
-  padding: 5px 8px;
-  border: 1px solid var(--border-neutral-border);
-  border-radius: 8px;
-  font: inherit;
+.denomination-grid { display: grid; gap: 10px; min-width: 0; overflow-x: auto; padding: 3px; }
+.data-table.compact {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+
+  caption { text-align: start; padding-bottom: 8px; color: var(--text-neutral-strong); font-weight: 750; }
+  th, td { padding: 6px 8px; }
+  thead th { color: var(--text-neutral-muted); }
+  th:last-child, .subtotal { text-align: end; }
+  th:nth-child(2) { width: 30%; }
+  input[type="number"] {
+    width: 100%; min-height: 40px; padding: 4px 6px; border: 1px solid var(--border);
+    border-radius: 8px; font: inherit; font-variant-numeric: tabular-nums;
+  }
+  input:focus-visible { outline: 2px solid var(--text-accent-strong); outline-offset: 2px; }
+  tr:focus-within td, tr:focus-within th[scope="row"] { background: var(--bg-accent-surface); }
 }
-.denomination-total {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--bg-accent-subtle);
-  color: var(--text-accent-strong);
-  font-size: 13px;
-}
-.denomination-total.mismatch { background: var(--bg-danger-subtle); color: var(--text-danger-muted); }
-.denomination-total .target { color: inherit; opacity: .75; font-size: 11px; }
-.denomination-face { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; }
-.denomination-face small { color: var(--text-neutral-muted); font-weight: 600; }
-.denomination-total { flex-wrap: wrap; }
-.denomination-total .count-difference { width: 100%; font-weight: 750; font-variant-numeric: tabular-nums; }
-.denomination-total .count-difference[data-kind="BALANCED"] { color: var(--text-accent-strong); }
+.denomination-face, .subtotal { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.denomination-face { text-align: start; font-size: .875rem; font-weight: 750; }
+.denomination-face small { display: block; color: var(--text-neutral-muted); font-weight: 600; }
+.target { margin: 0; color: var(--text-neutral-muted); font-size: .8rem; }
+.target.mismatch { color: var(--text-warning-strong); }

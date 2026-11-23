@@ -1,0 +1,58 @@
+<section class="simulation-panel" aria-labelledby="loan-simulation-heading" appAccessibleTables>
+  <header>
+    <div><h3 id="loan-simulation-heading">Simulación y escenarios</h3>
+      <p>Cambia las condiciones y añade hasta {{ maximumScenarios }} escenarios para compararlos.</p>
+    </div>
+    @if (simulation) {
+      <button class="button secondary small" type="button" [disabled]="alreadySaved || saved.length >= maximumScenarios" (click)="addScenario()">
+        {{ alreadySaved ? 'En la comparación' : 'Añadir a comparación' }}
+      </button>
+    }
+  </header>
+  @if (loading) {
+    <p role="status">Calculando con las condiciones actuales…</p>
+  } @else if (error) {
+    <p class="notice warning" role="alert">{{ error }}</p>
+  } @else if (simulation; as current) {
+    <dl class="simulation-figures" aria-label="Resultados de la simulación">
+      <div><dt>Primera cuota</dt><dd>{{ current.summary.firstInstallment | money:current.currency }}</dd></div>
+      <div><dt>Cuota de referencia</dt><dd>{{ current.summary.regularInstallment | money:current.currency }}</dd></div>
+      <div><dt>Intereses y cargos</dt><dd>{{ current.summary.totalInterest | money:current.currency }} + {{ current.summary.totalCharges | money:current.currency }}</dd></div>
+      <div><dt>Total a cobrar</dt><dd>{{ current.summary.totalPayable | money:current.currency }}</dd></div>
+    </dl>
+    <p>Motor de préstamos · {{ current.annualInterestRate }} % anual · primera cuota simulada {{ current.firstPaymentDate }} · {{ current.currency }}.</p>
+    @if (firstPaymentDate && firstPaymentDate !== current.firstPaymentDate) {
+      <p class="notice warning">La fecha ingresada para la primera cuota difiere de la fecha que usa el simulador. Confirma el calendario antes de decidir.</p>
+    }
+  } @else {
+    <p>Completa producto, importe, tasa y cuotas para calcular una simulación.</p>
+  }
+  @if (saved.length) {
+    <div class="table-wrap">
+      <table class="data-table">
+        <caption class="visually-hidden">Comparación de escenarios guardados</caption>
+        <thead><tr><th scope="col">Escenario</th><th scope="col">Condiciones</th><th scope="col">Primera cuota</th>
+          <th scope="col">Mayor mes del cronograma</th><th scope="col">Intereses</th><th scope="col">Cargos</th><th scope="col">Total</th><th scope="col">Acción</th></tr></thead>
+        <tbody>
+          @for (item of saved; track item; let index = $index) {
+            <tr>
+              <th scope="row">{{ index + 1 }} · {{ item.product.name }} <small>{{ item.currency }} · {{ item.operationalDate }}</small></th>
+              <td>{{ item.principal | money:item.currency }} · {{ item.annualInterestRate }} % anual<small>{{ item.installmentCount }} cuotas · {{ frequency(item.frequency) }}</small></td>
+              <td>{{ item.summary.firstInstallment | money:item.currency }} <small>{{ item.firstPaymentDate }}</small></td>
+              <td>@if (item.peak; as peak) { {{ peak.amount | money:item.currency }} <small>{{ peak.month }}</small> } @else { — }</td>
+              <td>{{ item.summary.totalInterest | money:item.currency }}</td>
+              <td>{{ item.summary.totalCharges | money:item.currency }}</td>
+              <td>{{ item.summary.totalPayable | money:item.currency }}</td>
+              <td>
+                <button class="button secondary small" type="button" [attr.aria-pressed]="selectedIndex === index"
+                  (click)="selectedIndex = index">{{ selectedIndex === index ? 'Seleccionado' : 'Seleccionar' }}</button>
+                <button class="button ghost small" type="button" [attr.aria-label]="'Quitar escenario ' + (index + 1)" (click)="removeScenario(index)">Quitar</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>La comparación conserva temporalmente las condiciones consultadas. Cada importe conserva su moneda.</p>
+  }
+</section>

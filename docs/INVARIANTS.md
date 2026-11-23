@@ -1,5 +1,30 @@
 # Invariantes — no romper
 
+## Evaluación crediticia versionada
+
+Una evaluación guardada es evidencia histórica de un préstamo. Cada escritura
+agrega una versión con autor, motivo, revisión de términos e instantánea
+verificable. El servidor calcula y registra los indicadores por moneda con los
+resultados del simulador capturado. La lectura conserva esos indicadores y la
+evaluación no participa en las decisiones de aprobación o desembolso.
+[Contrato del módulo](../frontend/docs/CREDIT_ASSESSMENT.md).
+
+## Excepciones de conciliación —2026-11-23
+
+Revisar, anotar o listar duplicados nunca cambia importes, cobros, reversos ni asientos. «Resuelta»
+cita un reverso o asiento existente de la misma empresa. El historial de una excepción sale de la
+bitácora de solo añadir; no hay copia paralela. El nombre del cliente en hallazgos y duplicados
+exige `clients.view`. Un duplicado se corrige anulando el cobro por su flujo.
+
+## Cierres de Caja y arqueos activos (195) —2026-11-22
+
+Ningún cierre de Caja llega a `SUBMITTED`/`CLOSED` con un arqueo `OPEN` o `DECLARED` con bloqueo vigente
+en su alcance: jornada por caja o jornada, custodia por bóveda (arqueo de bóveda) u oficial, día de bóveda
+por sucursal y moneda. La regla vive en `cash_audit_closure_blocker_195`; servicio y disparadores la
+comparten. El arqueo toma el candado de la sucursal exclusivo y el cierre compartido, siempre **antes** de
+bloquear caja o bóveda. Un cierre nuevo de Caja usa la misma función. El rechazo nombra solo el código del
+arqueo y nunca mueve dinero, asientos ni diferencias.
+
 ## Transferencias194 —2026-11-14
 
 Dentro de una empresa/operadora única, titulares distintos pueden transferirse entre sucursales bajo las reglas canónicas existentes. Misma moneda, titulares válidos, RLS sobre ambas sucursales, reservas, límites y aprobación independiente permanecen obligatorios. El pasivo se debita en origen y acredita en destino; no es captación/retiro externo y no se añaden cuentas puente. Los cortes anteriores conservan su contexto histórico.

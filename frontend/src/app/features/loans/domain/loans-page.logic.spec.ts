@@ -210,6 +210,13 @@ describe('loans page domain', () => {
     });
   });
 
+  it('envía la tasa excepcional de un producto fijo solo con permiso de excepción', () => {
+    const form = buildForm({ annualInterestRate: 31.25 });
+    expect(loanSimulationRequest(form, buildProduct(), true)?.annualInterestRate).toBe(31.25);
+    expect(loanSimulationRequest(form, buildProduct())?.annualInterestRate).toBeUndefined();
+    expect(loanSimulationRequest(buildForm({ productId: 'otro' }), buildProduct(), true)).toBeNull();
+  });
+
   it('no simula sin producto, capital o plazo', () => {
     expect(loanSimulationRequest(buildForm({ principal: 0 }), buildProduct())).toBeNull();
     expect(loanSimulationRequest(buildForm({ installmentCount: 0 }), buildProduct())).toBeNull();

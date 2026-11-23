@@ -22,6 +22,12 @@ export interface ErrorCatalogEntry {
   /** Titular corto cuando el error merece un bloque, no una línea. */
   title?: string;
   action?: ErrorAction;
+  /**
+   * El servidor compone un mensaje con datos que solo él conoce (por
+   * ejemplo, el código del arqueo que bloquea). Si es legible se enseña ese;
+   * el del catálogo queda como respaldo.
+   */
+  useServerMessage?: boolean;
 }
 
 export const ERROR_CATALOG: Readonly<Record<string, ErrorCatalogEntry>> = {
@@ -110,6 +116,7 @@ export const ERROR_CATALOG: Readonly<Record<string, ErrorCatalogEntry>> = {
   CASH_DIFFERENCES_PENDING: { title: 'No se puede aprobar el cierre', message: 'Existen diferencias sin resolver. Resuélvelas o apruébalas como excepción.', action: { label: 'Revisar diferencias', route: '/caja', query: { vista: 'reconciliation' } } },
   CASH_EXCEPTION_DENIED: { message: 'No tienes permiso para aprobar diferencias como excepción.' },
   CASH_VAULT_DAY_HAS_PENDING_WORK: { title: 'No se puede cerrar la bóveda', message: 'Hay trabajo pendiente que mueve efectivo.', action: { label: 'Revisar pendientes', route: '/caja', query: { vista: 'sessions' } } },
+  CASH_AUDIT_BLOCKS_CLOSURE: { title: 'Hay un arqueo en curso', message: 'Hay un arqueo en curso sobre esta caja, custodia o bóveda. Debe resolverse o cancelarse antes de cerrar.', useServerMessage: true, action: { label: 'Ver arqueos', route: '/caja', query: { vista: 'reconciliation' } } },
   CASH_CUSTODY_CASHIERS_PENDING: { title: 'No se puede cerrar la custodia', message: 'Hay jornadas de cajeros sin cerrar.', action: { label: 'Ver jornadas', route: '/caja', query: { vista: 'sessions' } } },
   CASH_CUSTODY_DELIVERIES_PENDING: { title: 'No se puede cerrar la custodia', message: 'Existen entregas sin confirmar.', action: { label: 'Ver entregas', route: '/caja' } },
   CASH_CUSTODY_DIFFERENCE_PENDING: { title: 'No se puede aprobar el cuadre', message: 'Existe una diferencia pendiente. Resuélvela o apruébala como excepción.', action: { label: 'Revisar diferencias', route: '/caja', query: { vista: 'reconciliation' } } },

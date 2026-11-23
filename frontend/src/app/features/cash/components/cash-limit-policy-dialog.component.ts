@@ -1,3 +1,4 @@
+import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.directive';
 import { MemberPickerComponent } from '../../security/components/member-picker.component';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
@@ -26,7 +27,7 @@ import type { CashVault } from '../models/cash.models';
 @Component({
   selector: 'app-cash-limit-policy-dialog',
   standalone: true,
-  imports: [MemberPickerComponent, CommonModule, FormsModule, IconComponent],
+  imports: [AccessibleDialogDirective, MemberPickerComponent, CommonModule, FormsModule, IconComponent],
   templateUrl: './cash-limit-policy-dialog.component.html',
   styleUrls: ['./cash-form-dialogs.scss']
 })

@@ -582,6 +582,10 @@ export async function submitCustodyClosure(req: Request) {
     if (!['OPEN', 'REOPENED'].includes(custody.status)) {
       throw controlled(409, 'CASH_CUSTODY_NOT_OPERABLE', 'Esta custodia ya fue enviada o cerrada.');
     }
+    await auditsService.assertNoAuditBlocksClosure(client, {
+      tenantId: auth.tenantId, closure: 'CUSTODY', branchId: custody.branch_id,
+      currency: custody.currency, vaultId: custody.vault_id, officerUserId: custody.officer_user_id
+    });
     const available = await repository.custodyAvailableCash(client, auth.tenantId, custodyId);
     const expectedTotal = available.remainingCash;
     const declaredTotal = minorToMoneyText(moneyToMinor(String(data.declaredTotal)));
@@ -755,6 +759,10 @@ export async function closeCustody(req: Request) {
     await assertCashModuleEnabled(client, auth.tenantId);
     const custody = await repository.custodyById(client, auth.tenantId, custodyId, true);
     assertCustodyVisible(req, custody);
+    await auditsService.assertNoAuditBlocksClosure(client, {
+      tenantId: auth.tenantId, closure: 'CUSTODY', branchId: custody.branch_id,
+      currency: custody.currency, vaultId: custody.vault_id, officerUserId: custody.officer_user_id
+    });
 
     const openCashiers = await client.query(
       `SELECT count(*)::int AS count FROM cash_sessions

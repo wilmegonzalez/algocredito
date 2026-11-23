@@ -24,6 +24,7 @@ import {
   archiveSchema,
   collateralLinkSchema,
   collateralSchema,
+  clientGuaranteesQuery,
   guaranteeDocumentHeadersSchema,
   guaranteeObligationsSchema,
   guaranteeOptionsSchema,
@@ -282,6 +283,45 @@ export const getGuaranteeObligations: RequestHandler = async (req, res, next) =>
     }, { readOnlySnapshot: true });
     if (!response) { res.status(404).json({ message: 'Vínculo de garantía no encontrado.' }); return; }
     res.json(response);
+  } catch (error) { next(error); }
+};
+
+export const getClientGuarantees: RequestHandler = async (req, res, next) => {
+  try {
+    const auth = authOf(req);
+    const clientId = uuid.parse(req.params.clientId);
+    const { page } = clientGuaranteesQuery.parse(req.query);
+    const result = await repository.withTenant(auth.tenantId, async (db) => {
+      if (!await clientForActor(db, req, clientId)) return null;
+      // Solo se interpolan dos descriptores de catálogo, nunca datos del solicitante.
+      const source = Object.entries(guaranteeEntities).map(([kind, { table, links, key, label }]) => {
+        const identityMatch = kind === 'GUARANTOR' ? `
+          subject.document_number IS NOT NULL AND subject.document_type = entity.document_type
+          AND COALESCE(subject.issuing_country, '--') = COALESCE(entity.issuing_country, '--')
+          AND upper(regexp_replace(subject.document_number, '[^A-Za-z0-9]', '', 'g')) =
+              upper(regexp_replace(entity.document_number, '[^A-Za-z0-9]', '', 'g'))` : 'false';
+        return `SELECT link.id, '${kind}' AS kind, ${label} AS label, (${identityMatch}) AS "matchesHolder",
+               loan.id AS "loanId", loan.loan_number AS "loanNumber", loan.status AS status,
+               link.linked_at AS "linkedAt", (link.is_active AND entity.is_active) AS "isActive"
+        FROM ${table} entity
+        JOIN clients subject ON subject.tenant_id=entity.tenant_id AND subject.id=$2
+        JOIN ${links} link ON link.tenant_id=entity.tenant_id AND link.${key}=entity.id
+        JOIN loans loan ON loan.tenant_id=link.tenant_id AND loan.id=link.loan_id
+        JOIN clients borrower ON borrower.tenant_id=loan.tenant_id AND borrower.id=loan.client_id
+        WHERE entity.tenant_id=$1 AND (entity.client_id=$2 OR (${identityMatch}))
+          AND (NOT $3::boolean OR loan.assigned_to=$4)
+          AND ($5::boolean OR (NOT borrower.is_archived AND NOT borrower.is_anonymized))`;
+      }).join(' UNION ALL ');
+      const rows = await db.query(
+        `SELECT * FROM (${source}) related
+         ORDER BY "isActive" DESC, "linkedAt" DESC, kind, id LIMIT $6 OFFSET $7`,
+        [auth.tenantId, clientId, assignedPortfolioOnly(req), auth.userId,
+          canReadArchivedClients(auth.permissions), relatedPageSize + 1, (page - 1) * relatedPageSize]
+      );
+      return { items: rows.rows.slice(0, relatedPageSize), page, hasMore: rows.rows.length > relatedPageSize };
+    }, { readOnlySnapshot: true });
+    if (!result) { res.status(404).json({ message: 'Cliente no encontrado.' }); return; }
+    res.json(result);
   } catch (error) { next(error); }
 };
 

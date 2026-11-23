@@ -8,7 +8,7 @@
       </div>
       <button class="close-button" data-dialog-close type="button" (click)="closed.emit()" aria-label="Cerrar detalle"><lucide-icon [img]="icons.X" [size]="18" /></button>
     </div>
-    <div class="modal-body detail-body">
+    <div class="modal-body detail-body" appAccessibleTables>
       <div class="detail-status">
         <app-status-badge [value]="detail.session.status" />
         <span>Fondo inicial: <strong>{{ money(detail.session.openingAmount, detail.session.currency) }}</strong></span>
@@ -161,9 +161,9 @@
                 }
               }
             </div>
-            <label>Observaciones
+            <label class="cash-note-field">Observaciones (opcional)
               <textarea
-                name="observations"
+                name="observations" maxlength="1000"
                 [ngModel]="declarationObservations"
                 (ngModelChange)="declarationObservationsChange.emit($event)"
                 placeholder="Detalle del conteo o entrega…"
@@ -173,7 +173,7 @@
             <section class="declaration-total" [attr.data-kind]="differenceKind(declarationDifference)" aria-live="polite">
               <div><small>Esperado</small><strong>{{ money(expectedFor('CASH'), detail.session.currency) }}</strong></div>
               <div><small>Contado</small><strong>{{ money(cashCounted, detail.session.currency) }}</strong></div>
-              <div class="difference"><small>Diferencia</small><strong>{{ declarationDifference === 0 ? 'Sin diferencia' : money(declarationDifference, detail.session.currency) }}</strong></div>
+              <div class="difference"><small>Diferencia de la jornada</small><strong>{{ declarationDifference === 0 ? 'Sin diferencia' : (declarationDifference < 0 ? 'Faltante ' : 'Sobrante ') + money(declarationDifference, detail.session.currency) }}</strong></div>
               @if (declarationDifference !== 0 && !ownerResponsible) {
                 <p class="maker-checker">Esta diferencia requiere revisión del Oficial de caja. Tú declaras; otra persona decide.</p>
               } @else if (declarationDifference !== 0) {

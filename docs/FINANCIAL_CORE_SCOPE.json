@@ -7822,6 +7822,19 @@
         "skip": 0
       },
       "status": "IMPLEMENTED_AND_LOCALLY_RECERTIFIED_NOT_PRODUCTION"
+    },
+    {
+      "recordedOn": "2026-11-22",
+      "id": "CASH-AUDIT-CLOSURE-195",
+      "scope": "Cash closures (cashier submission and close, custody submission and close, vault day close) are rejected while an OPEN or DECLARED audit with its lock covers their scope. Service check plus upgrade 195 triggers and a branch advisory lock shared with audit creation. Audit cancellation no longer writes resolved_by, which CHECK 061 forbids outside RESOLVED. No amounts, allocations, entries, differences or history change.",
+      "authorization": "Owner request in chat, 2026-11-22 (Impedir cierres con arqueos activos).",
+      "contract": "backend/docs/cash/AUDIT_CLOSURE_GUARD_2026-11-22.md",
+      "postgresFull": {
+        "pass": 1702,
+        "fail": 0,
+        "skip": 10
+      },
+      "status": "IMPLEMENTED_AND_LOCALLY_RECERTIFIED_NOT_PRODUCTION"
     }
   ],
   "operatorIdentityAuthorization": {

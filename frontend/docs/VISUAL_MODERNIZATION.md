@@ -1,5 +1,32 @@
 # Controles y distribución responsive —2026-11-05
 
+## Caja y Arqueos — 2026-11-22
+
+- **Arqueos y diferencias.** El conteo por denominación identifica cada cantidad
+  y su subtotal. El total permanece visible junto a «Declarar conteo» aunque se
+  desplace el formulario. El conteo a ciegas conserva su alcance. El detalle
+  agrupa esperado, contado, sobrante o faltante, participantes y decisiones.
+- **Caja y bóveda.** Filtros de historial uniformes, navegación por flechas,
+  Inicio y Fin, y desplazamiento por teclado en tablas desbordadas. Los
+  diálogos reutilizan el manejo de foco existente. Bóveda destaca el saldo
+  registrado y custodia destaca el efectivo bajo responsabilidad del oficial.
+  El cuadre distingue la diferencia de la jornada del conteo físico.
+- **Observaciones.** `vaultDayCountSchema` usaba una nota obligatoria en un
+  campo opcional. En apertura y cierre de bóveda acepta ausencia, vacío o
+  espacios. Una nota no vacía conserva el mínimo de cinco y el máximo de mil
+  caracteres, con mensajes en español. La guarda de cierre 195 se conserva.
+- **Centro Operativo.** La navegación por teclado, el campo de observaciones
+  y la confirmación sensible ya estaban implementados. Se validaron en ambos
+  motores sin cambios en esa pantalla.
+
+Validación local con datos sintéticos. Backend Caja 42/42, TypeScript backend,
+frontend `verify` y 1969/1969 unitarias. Caja y Arqueos E2E 6/6 en Chromium
+(escritorio, tableta y móvil) y 2/2 en WebKit móvil. Centro Operativo 3/3 por
+motor con respuesta simulada. El E2E de Caja confirma foco, total visible,
+apertura con observaciones vacías y rechazo 409 al cerrar con arqueo activo.
+El E2E comprueba la captura del conteo y cancela antes de declarar el arqueo.
+No se ejecutó en dispositivos físicos.
+
 ## Selector por fila y editor de roles —2026-11-08
 
 **GO técnico local; no es GO productivo.** Solo presentación: sin cambios de permisos, roles, RBAC, API ni datos.

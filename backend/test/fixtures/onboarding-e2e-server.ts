@@ -65,6 +65,7 @@ const accounts: Record<string, {
   password: string;
   capacity?: { productId: string; note100Id: string };
   cash158?: Awaited<ReturnType<typeof import('./cash158-e2e-seed.js').seedCash158Ui>>;
+  reconciliation?: Awaited<ReturnType<typeof import('./reconciliation-e2e-seed.js').seedReconciliationUi>>;
   accounts160?: Awaited<ReturnType<typeof import('./accounts-e2e-seed.js').seedAccountsUi>> & {
     loan?: Awaited<ReturnType<typeof import('./accounts-e2e-seed.js').seedAccountsUiLoan>>;
     integration?: Awaited<ReturnType<typeof import('./accounts-e2e-seed.js').seedAccountsIntegrationUi>>;
@@ -83,6 +84,7 @@ if (process.env.CAPACITY_REUSE_FIXTURES === '1') {
   const username = `onboarding-${randomUUID().slice(0, 8)}`;
   const password = `Onboarding-${randomUUID()}`;
   let cash158: (typeof accounts)[string]['cash158'];
+  let reconciliation: (typeof accounts)[string]['reconciliation'];
   let accounts160: (typeof accounts)[string]['accounts160'];
   await withTenant(tenantId, async (sql) => {
     await sql.query(`INSERT INTO organizations(id,name,slug,legal_name,address,contact_email,contact_phone)
@@ -121,6 +123,10 @@ if (process.env.CAPACITY_REUSE_FIXTURES === '1') {
         { deferInterestWorker: process.env.ACCOUNTS_RECOVERY_FIXTURE === '1' && project === 'desktop' }) };
     }
   }
+  if (process.env.RECONCILIATION_UI_E2E === '1') {
+    const { seedReconciliationUi } = await import('./reconciliation-e2e-seed.js');
+    reconciliation = await seedReconciliationUi(tenantId, ownerId);
+  }
   const capacity = capacityTenants && accounts160?.integration
     ? await withTenant(tenantId, async sql => (await sql.query<{ productId: string; note100Id: string }>(
       `SELECT product_id AS "productId", (SELECT id FROM currency_denominations WHERE currency='DOP' AND face_value=100) AS "note100Id"
@@ -134,7 +140,7 @@ if (process.env.CAPACITY_REUSE_FIXTURES === '1') {
       FROM organizations o JOIN branches b ON b.tenant_id=o.id AND b.is_main
       CROSS JOIN generate_series(1,$3::int) g(n) WHERE o.id=$1`, [tenantId, ownerId, capacityClients]);
   });
-  accounts[project] = { tenantId, username, password, ...(capacity ? { capacity } : {}), ...(cash158 ? { cash158 } : {}), ...(accounts160 ? { accounts160 } : {}) };
+  accounts[project] = { tenantId, username, password, ...(capacity ? { capacity } : {}), ...(cash158 ? { cash158 } : {}), ...(reconciliation ? { reconciliation } : {}), ...(accounts160 ? { accounts160 } : {}) };
 }
 if (capacityTenants) writeFileSync(resolve(work, 'capacity-fixtures.json'), JSON.stringify(accounts), { mode: 0o600 });
 const api = createApp(), web = express();

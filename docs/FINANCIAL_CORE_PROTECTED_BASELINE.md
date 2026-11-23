@@ -11,6 +11,15 @@ se explican en la evidencia; no cuentan como PASS. Alcance local protegido tras
 estas regresiones; no certifica producción ni aplica194 a una base persistente.
 [Pruebas y límites](../deployment/reports/holder-branch-transfers-194-2026-11-14.md).
 
+## Extensión autorizada — cierres de Caja con arqueos activos (195) —2026-11-22
+
+Petición expresa del propietario: ningún cierre de Caja (jornada, custodia, día de bóveda) termina con un
+arqueo activo en su alcance. Cambia cuándo se puede cerrar, no importes, reparto, asientos, diferencias ni
+historia. Nueva 195 solo añade funciones y disparadores; 061–194 intactas. Se corrige además la cancelación
+de arqueos, que el CHECK 061 impedía. PostgreSQL completo 1702 PASS/0 FAIL/10 SKIP, P0 y Financial E2E
+incluidos; Caja 177/177. Las omisiones son las documentadas (superusuario desechable o volumen). Alcance
+local; no certifica producción. [Contrato y pruebas](../backend/docs/cash/AUDIT_CLOSURE_GUARD_2026-11-22.md).
+
 **Estado: FINANCIAL CORE PROTECTED. Modo: SOFT PROTECTED BASELINE.**
 
 Corte documental: 2026-10-04. Producto 1.3.12, schema/baseline PostgreSQL 145.
