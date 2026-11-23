@@ -7,7 +7,7 @@ const work=process.env['BILLING_E2E_WORK'];
 if(!work?.startsWith('/tmp/algocredito-billing-e2e.')||process.env['BILLING_E2E_UPDATED_CONTRACT']!=='1')throw new Error('Use isolated updated-contract harness');
 const ready: {uiOrigin:string;acsOrigin:string;username:string;password:string;tenantId:string}=JSON.parse(readFileSync(resolve(work,'ready.json'),'utf8'));
 type RecordEntry={method:string;path:string;bodyKeys:string[]};
-type State={cards: {id:number;marca:string;ultimos_4:string;predeterminado:boolean;verificado:boolean}[];subscription:{estado:string;plan:string;ciclo:string;proximo_cobro:string}|null;records:RecordEntry[];initialPaid?:boolean;shortSession?:boolean;processingReads?:number;persistDuringProcessing?:boolean;cardSessionMs?:number;historyRows?:number;threeDs?:'approve'|'reject'|'pending';initialChallenge?:boolean;threeDsOutcome?:'cancelada'|'expirada';methodOnlyResponse?:boolean;challengeOnContinue?:boolean;scheduledCancellation?:boolean;fault?:{path:string;status?:number;code?:string}};
+type State={cards: {id:number;marca:string;ultimos_4:string;predeterminado:boolean;verificado:boolean}[];subscription:{estado:string;plan:string;ciclo:string;proximo_cobro:string}|null;records:RecordEntry[];initialPaid?:boolean;shortSession?:boolean;processingReads?:number;persistDuringProcessing?:boolean;cardSessionMs?:number;deletionSessionMs?:number;historyRows?:number;threeDs?:'approve'|'reject'|'pending';initialChallenge?:boolean;threeDsOutcome?:'cancelada'|'expirada';methodOnlyResponse?:boolean;challengeOnContinue?:boolean;scheduledCancellation?:boolean;fault?:{path:string;status?:number;code?:string}};
 const read=():State=>JSON.parse(readFileSync(resolve(work!,'state.json'),'utf8'));
 const update=(patch:Partial<State>)=>{const path=resolve(work!,'state.json'),tmp=`${path}.updated.tmp`;writeFileSync(tmp,JSON.stringify({...read(),...patch}),{mode:0o600});renameSync(tmp,path);};
 const card={id:31,marca:'visa',ultimos_4:'0747',predeterminado:true,verificado:true};
@@ -110,7 +110,7 @@ test('updated: provider rejection is not expiry and recovery reads the actual li
   await expect(page.getByRole('dialog').getByText('Visa •••• 0747',{exact:true})).toBeVisible();await closeCards();
 });
 test('updated: scheduled cancellation enables deleting the last card before paid cutoff',async()=>{
-  update({scheduledCancellation:true,shortSession:true});await billing();
+  update({scheduledCancellation:true,deletionSessionMs:6000});await billing();
   await page.getByRole('button',{name:'Cancelar suscripción',exact:true}).click();
   await page.getByRole('alertdialog').getByRole('button',{name:'Solicitar cancelación',exact:true}).click();
   await expect(page.locator('.plan-copy')).toContainText('La cancelación está programada');
@@ -125,10 +125,41 @@ test('updated: scheduled cancellation enables deleting the last card before paid
   expect(read().subscription?.proximo_cobro).toBe('2099-01-01');
   expect(read().records.filter(r=>r.path==='/api/w/suscripciones'||r.path.endsWith('/cobrar'))).toEqual(before);
   await closeCards();
-  // Preserve the audited capability window; never bypass it for the next signup test.
-  await expect.poll(()=>Date.now(),{timeout:5000}).toBeGreaterThan(expires);
-  update({cards:[card],scheduledCancellation:false,shortSession:false,subscription:{...read().subscription!,estado:'activa'}});
-  await billing();
+  await page.getByRole('tab',{name:'Plan y consumo',exact:true}).click();
+  const resume=page.getByRole('button',{name:'Reactivar suscripción',exact:true});
+  const refresh=()=>page.getByRole('button',{name:'Actualizar estado',exact:true}).click();
+  await refresh();
+  await expect(page.locator('#resume-blocked-reason')).toContainText('la autorización de eliminación sigue activa');
+  await expect(resume).toBeDisabled();
+
+  // The simulator restores a synthetic payment method, never a subscription state.
+  await expect.poll(()=>Date.now(),{timeout:9000}).toBeGreaterThan(expires);
+  update({cards:[card],scheduledCancellation:false,deletionSessionMs:undefined});
+  await refresh(); await expect(resume).toBeEnabled();
+  const tryResume=async(status:number)=>{
+    await resume.click();
+    const response=page.waitForResponse(r=>r.url().endsWith('/billing/plan/resume')&&r.request().method()==='POST');
+    await page.getByRole('alertdialog').getByRole('button',{name:'Reactivar',exact:true}).click();
+    expect((await response).status()).toBe(status);
+  };
+  update({fault:{path:'/api/w/suscripciones/72001/estado',status:400,code:'VALIDATION_ERROR'}});
+  await tryResume(400);
+  await expect(resume).toBeEnabled();
+  expect(read().subscription?.estado).toBe('cancelada_pendiente');
+  update({fault:undefined});
+  const overview = page.waitForResponse(r=>r.url().endsWith('/billing?checkPaymentMethod=true'));
+  await tryResume(200);
+  const confirmed = await (await overview).json();
+  expect({
+    state:confirmed.state, freshness:confirmed.freshness,
+    initialPayment:confirmed.initialPayment, paymentMethod:confirmed.paymentMethodCheck?.chargeable
+  }).toEqual({state:'activa',freshness:'FRESH',initialPayment:'APPROVED',paymentMethod:true});
+  await expect(page.getByRole('button',{name:'Cancelar suscripción',exact:true})).toBeVisible();
+  await expect(plan('Profesional').getByRole('button',{name:'Cambiar de plan',exact:true})).toBeEnabled();
+  expect(read().subscription?.estado).toBe('activa');
+  expect(read().subscription?.proximo_cobro).toBe('2099-01-01');
+  expect(read().records.filter(r=>r.path==='/api/w/suscripciones'||r.path.endsWith('/cobrar'))).toEqual(before);
+
 });
 test('updated: definitive cancellation preserves cards and allows explicit recontract with same ID',async()=>{
   await page.getByRole('button',{name:'Cancelar suscripción',exact:true}).click();

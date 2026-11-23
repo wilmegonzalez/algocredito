@@ -922,6 +922,12 @@ no repite alta/continuación. Aprobación más método exacto presente cierra el
 
 ### Consentimiento y revisión crítica de billing web
 
+`GET /subscription/billing` incluye, para el vínculo remoto, la expiración
+`cardDeletionWindowExpiresAt` de la última autorización de eliminación aún
+vigente (`null` sin ventana activa). La proyección orienta la interfaz.
+El comando de reactivación vuelve a comprobar la ventana bajo el bloqueo
+de comandos de suscripción. [Reactivación y límites](../backend/docs/integrations/billing-subscription-resume-2026-11-23.md).
+
 GET /subscription/billing acepta opcionalmente previewPlanId/previewCycle,
 ambos juntos y con subscription.manage. selectionPreview se construye desde
 catálogo fresco, planIntent y #21; contiene precio base del período, tarjeta

@@ -42,6 +42,16 @@ function failureStatus(error:AlgoBackError):'FAILED_RETRYABLE'|'FAILED_TERMINAL'
   if (error.retryable || error.httpStatus===429) return 'FAILED_RETRYABLE';
   return 'FAILED_TERMINAL';
 }
+/** A structured provider rejection can be distinguished from an uncertain write. */
+function stateRejected(status:number|null,code:string|null):boolean {
+  return [400,402,422].includes(status??0)
+    && ['VALIDATION_ERROR','ALGOBACK_VALIDATION_FAILED','SIN_TARJETA','TARJETA_VENCIDA'].includes(code??'');
+}
+
+function stateConfirmationPendingStage(stage:string|null|undefined):boolean {
+  return Boolean(stage?.startsWith('STATE_') && stage.endsWith('_PENDING'));
+}
+
 function safeDelay(error:AlgoBackError):number {
   return error.retryAfterMs ?? config.ALGOBACK_BILLING_BACKOFF_MS;
 }
@@ -68,12 +78,13 @@ export class AlgoBackProvisioningService {
   private get contractEnabled():boolean {return config.ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED;}
 
   /** Fresh remote state controls commercial commands, never browser flags. */
-  private async requireCommercialSubscription(tenantId:string,correlationId:string):Promise<void> {
+  private async requireCommercialSubscription(tenantId:string,correlationId:string):Promise<EntitlementSnapshot> {
     const entitlement=await this.syncSubscription(tenantId,correlationId);
     if (!isCustomerSelectablePlan(entitlement.externalPlanCode)) {
       throw new AlgoBackIntegrationError(403,'ALGOBACK_PLAN_ADMIN_ONLY',
         'Esta suscripción solo puede ser administrada en AlgoBack.');
     }
+    return entitlement;
   }
 
   /** Used only by the authenticated internal machine API to link an existing
@@ -324,10 +335,15 @@ export class AlgoBackProvisioningService {
     });
   }
 
+  private async cardDeletionWindowExpiresAt(sql:PoolClient,tenantId:string):Promise<string|null> {
+    const result=await sql.query<{expires_at:Date|null}>(`SELECT max((metadata->>'expiresAt')::timestamptz) AS expires_at
+      FROM audit_logs WHERE tenant_id=$1 AND action='ALGOBACK_CARD_DELETION_WINDOW'
+      AND (metadata->>'expiresAt')::timestamptz>clock_timestamp()`,[tenantId]);
+    return result.rows[0]?.expires_at?.toISOString()??null;
+  }
+
   private async requireSignupReady(sql:PoolClient,tenantId:string,link:persistence.SubscriptionLinkRow) {
-    const cardWindow=await sql.query(`SELECT 1 FROM audit_logs WHERE tenant_id=$1
-      AND action='ALGOBACK_CARD_DELETION_WINDOW' AND (metadata->>'expiresAt')::timestamptz>clock_timestamp() LIMIT 1`,[tenantId]);
-    if(cardWindow.rowCount)throw new AlgoBackIntegrationError(409,'ALGOBACK_CARD_MANAGEMENT_IN_PROGRESS','La gestión de tarjetas debe finalizar antes de contratar.');
+    if(await this.cardDeletionWindowExpiresAt(sql,tenantId))throw new AlgoBackIntegrationError(409,'ALGOBACK_CARD_MANAGEMENT_IN_PROGRESS','La gestión de tarjetas debe finalizar antes de contratar.');
     const unresolved=await persistence.unresolvedSubscriptionCommand(sql,{tenantId,subscriptionLinkId:link.id});
     const creation=await persistence.currentCreationOperation(sql,tenantId);
     const creationResolved=creation&&await sql.query(`SELECT 1 FROM audit_logs WHERE tenant_id=$1
@@ -603,7 +619,7 @@ export class AlgoBackProvisioningService {
           unresolved.status==='RECONCILIATION_REQUIRED'
             ? 'ALGOBACK_RECONCILIATION_REQUIRED':'ALGOBACK_COMMAND_IN_PROGRESS',
           'Ya existe un cambio de suscripción pendiente de resolución.');
-        if (link.pendingPlan) throw new AlgoBackIntegrationError(409,'ALGOBACK_COMMAND_IN_PROGRESS',
+        if (link.pendingPlan || stateConfirmationPendingStage(link.lastStage)) throw new AlgoBackIntegrationError(409,'ALGOBACK_COMMAND_IN_PROGRESS',
           'Ya existe un cambio de plan pendiente de confirmación.');
         const intent=await persistence.planIntent(sql,{tenantId:input.tenantId,
           localPlanId:input.localPlanId,cycle:input.cycle});
@@ -681,6 +697,11 @@ export class AlgoBackProvisioningService {
     if(pendingCreation||uncertainCharge.rowCount || (input.action!=='cancelar' && initialState && initialState!=='APPROVED')) throw new AlgoBackIntegrationError(409,'ALGOBACK_RECONCILIATION_REQUIRED',
       'El cobro inicial debe reconciliarse antes de cambiar el estado de la suscripción.');
     return operations.algobackRepository.withOperationLock(input.tenantId,'subscription-command',async()=>{
+      // A #4 read started before a concurrent #3 can arrive after the lock is
+      // released. Decide activation/no-op from a read started under this lock.
+      const activationState=input.action==='activar'
+        ? (await this.requireCommercialSubscription(input.tenantId,correlationId)).externalStatus
+        : null;
       const prepared=await persistence.provisioningRepository.withTenant(input.tenantId,async sql=>{
         const link=await persistence.readSubscriptionLink(sql,input.tenantId);
         if (!link?.externalSubscriptionId) throw new AlgoBackIntegrationError(409,
@@ -688,12 +709,6 @@ export class AlgoBackProvisioningService {
         if (!isCustomerSelectablePlan(link.requestedPlan)) {
           throw new AlgoBackIntegrationError(403,'ALGOBACK_PLAN_ADMIN_ONLY',
             'Esta suscripción solo puede ser administrada en AlgoBack.');
-        }
-        if(input.action==='activar') {
-          const window=await sql.query(`SELECT 1 FROM audit_logs WHERE tenant_id=$1
-            AND action='ALGOBACK_CARD_DELETION_WINDOW' AND (metadata->>'expiresAt')::timestamptz>clock_timestamp() LIMIT 1`,[input.tenantId]);
-          if(window.rowCount)throw new AlgoBackIntegrationError(409,'ALGOBACK_CARD_MANAGEMENT_IN_PROGRESS',
-            'Espera a que venza la autorización de eliminación de tarjetas antes de reactivar la renovación.');
         }
         if(input.action==='cancelar' && link.externalStatus==='cancelada') return {alreadyCancelled:true as const,link,operation:null,body:null};
         const unresolved=await persistence.unresolvedSubscriptionCommand(sql,{
@@ -710,6 +725,15 @@ export class AlgoBackProvisioningService {
           throw new AlgoBackIntegrationError(409,'ALGOBACK_RECONCILIATION_REQUIRED',
             'Existe una operación pendiente de reconciliación.');
         }
+        if(input.action==='activar') {
+          if(activationState==='activa') return {alreadyActive:true as const,link,operation:null,body:null};
+          if(!['cancelada_pendiente','suspendida'].includes(activationState??''))
+            throw new AlgoBackIntegrationError(409,'ALGOBACK_RESUME_STATE_NOT_ALLOWED',
+              'AlgoBack no confirma una cancelación programada ni una suspensión reactivable. Actualiza el estado.');
+          if(await this.cardDeletionWindowExpiresAt(sql,input.tenantId))
+            throw new AlgoBackIntegrationError(409,'ALGOBACK_CARD_MANAGEMENT_IN_PROGRESS',
+              'Espera a que venza la autorización de eliminación de tarjetas y actualiza el estado antes de reactivar.');
+        }
         const body={accion:input.action,...(input.reason?{motivo:input.reason}:{})};
         const operation=await operations.prepareOperation(sql,{id:randomUUID(),tenantId:input.tenantId,
           subscriptionLinkId:link.id,command:'CHANGE_SUBSCRIPTION_STATE',correlationId,
@@ -722,6 +746,7 @@ export class AlgoBackProvisioningService {
           stage:`STATE_${input.action.toUpperCase()}_PENDING`});
         return {link,operation,body};
       });
+      if('alreadyActive' in prepared) return {state:'activa' as const,confirmationPending:false,entitlement:null};
       if('alreadyCancelled' in prepared) return {state:'cancelada' as const,confirmationPending:false,entitlement:null};
       let response:AlgoBackResponse<'CHANGE_SUBSCRIPTION_STATE'>;
       try {
@@ -749,6 +774,11 @@ export class AlgoBackProvisioningService {
           await persistence.markSubscriptionFailure(sql,{tenantId:input.tenantId,status,
             stage:`STATE_${input.action.toUpperCase()}_PENDING`,code:safe.code,correlationId});
         });
+        if(input.action==='activar' && status==='FAILED_TERMINAL' && stateRejected(safe.httpStatus,safe.code))
+          throw new AlgoBackIntegrationError(safe.httpStatus!,safe.code,
+            safe.code==='SIN_TARJETA'||safe.code==='TARJETA_VENCIDA'
+              ? 'AlgoBack rechazó la reactivación por el método de pago. Revisa tus tarjetas.'
+              : 'AlgoBack rechazó la reactivación. Actualiza el estado antes de volver a solicitarla.');
         throw safe;
       }
       try {
@@ -802,7 +832,13 @@ export class AlgoBackProvisioningService {
         else if(context.link.externalStatus!=='activa'||context.link.pendingPlan||context.link.provisioningStatus!=='READY'
           ||await persistence.provisioningRepository.withTenant(input.tenantId,sql=>persistence.unresolvedSubscriptionCommand(sql,{tenantId:input.tenantId,subscriptionLinkId:context.link!.id})))
           updatedBlock='ALGOBACK_RECONCILIATION_REQUIRED';
-      } catch {updatedBlock='ALGOBACK_RECONCILIATION_REQUIRED';}
+        else if(stateConfirmationPendingStage(context.link.lastStage))
+          updatedBlock='ALGOBACK_COMMAND_IN_PROGRESS';
+        else if(input.apply==='proximo_ciclo'&&!context.link.nextBillingOn)
+          updatedBlock='ALGOBACK_RENEWAL_UNCONFIRMED';
+      } catch(error) {
+        updatedBlock=error instanceof AlgoBackIntegrationError?error.code:'ALGOBACK_RECONCILIATION_REQUIRED';
+      }
     }
     const blockedReason=config.ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED?(!context.tenant?.externalTenantId?'ALGOBACK_TENANT_NOT_LINKED':updatedBlock)
       :mode==='CHANGE'?'ALGOBACK_PLAN_CHANGE_REVIEW_REQUIRED'
@@ -958,6 +994,9 @@ export class AlgoBackProvisioningService {
     const paymentMethodActions={canList:updatedCards||listAllowed,canAdd:updatedCards||listAllowed,
       canDelete:updatedCards?Boolean(!stateConfirmationPending&&!recoverable&&!pendingMoney?.rowCount&&(!link?.externalSubscriptionId||['cancelada_pendiente','cancelada','expirada'].includes(link.externalStatus??''))):listAllowed&&!link?.externalSubscriptionId,
       canMakeDefault:updatedCards||listAllowed,...(config.ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED?{canReplaceLinked:false}:{})};
+    const cardDeletionWindowExpiresAt=this.contractEnabled&&target?.externalTenantId
+      ? await persistence.provisioningRepository.withTenant(tenantId,sql=>this.cardDeletionWindowExpiresAt(sql,tenantId))
+      : null;
     let canContract=false;
     let contractBlockedReason:'CARD_MANAGEMENT_IN_PROGRESS'|'RECONCILIATION_REQUIRED'|'EXISTING_SUBSCRIPTION'|null=null;
     if(config.ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED&&target?.externalTenantId) {
@@ -975,7 +1014,7 @@ export class AlgoBackProvisioningService {
     return link?{
       authority:'ALGOBACK' as const,provisioningStatus:link.provisioningStatus,
       updatedContractEnabled:config.ALGOBACK_API_W_UPDATED_CONTRACT_ENABLED,canContract,contractBlockedReason,
-      subscriptionLinked:Boolean(link.externalSubscriptionId),stateConfirmationPending,pendingOperation,reconciliation,paymentMethodActions,
+      subscriptionLinked:Boolean(link.externalSubscriptionId),cardDeletionWindowExpiresAt,stateConfirmationPending,pendingOperation,reconciliation,paymentMethodActions,
       state:link.externalStatus,plan:link.requestedPlan,cycle:link.requestedCycle,
       billingMode:subscriptionBillingMode(link.requestedPlan),
       initialPayment:await persistence.provisioningRepository.withTenant(tenantId,sql=>persistence.initialPaymentState(sql,tenantId)),
@@ -1208,6 +1247,36 @@ export class AlgoBackProvisioningService {
               {operationId:operation.id,requestedAction:action,state,
                 ...(priorConfirmation?{confirmedState:'cancelada',confirmationAuditId:priorConfirmation.id}: {})});
             resolved=true;
+          }
+          if(!resolved && ['cancelada_pendiente','suspendida'].includes(state)) {
+            const latest=await sql.query<{id:string;status:string;last_http_status:number|null;last_error_code:string|null;requested_action:string|null}>(
+              `SELECT command.id,command.status,command.last_http_status,command.last_error_code,
+                      intent.metadata->>'requestedAction' AS requested_action
+                 FROM algoback_operations command
+                 LEFT JOIN audit_logs intent ON intent.tenant_id=command.tenant_id
+                  AND intent.action='ALGOBACK_STATE_REQUESTED' AND intent.metadata->>'operationId'=command.id::text
+                WHERE command.tenant_id=$1 AND command.subscription_link_id=$2
+                  AND command.command='CHANGE_SUBSCRIPTION_STATE' AND command.attempts>0
+                ORDER BY command.created_at DESC,command.id DESC LIMIT 1`,[tenantId,link.id]);
+            const rejection=latest.rows[0];
+            if(rejection?.requested_action==='activar' && rejection.status==='FAILED_TERMINAL'
+                && stateRejected(rejection.last_http_status,rejection.last_error_code)
+                && !await persistence.unresolvedSubscriptionCommand(sql,{tenantId,subscriptionLinkId:link.id})) {
+              const cleared=await sql.query(
+                `UPDATE algoback_subscription_links SET provisioning_status=CASE WHEN masked_recurring_card IS NULL
+                     THEN 'PAYMENT_SETUP_PENDING' ELSE 'READY' END,
+                   last_stage='STATE_ACTIVAR_REJECTED',last_error_code=$4
+                 WHERE tenant_id=$1 AND id=$2 AND external_status=$3 AND last_stage='STATE_ACTIVAR_PENDING'
+                   AND provisioning_status='FAILED_TERMINAL' RETURNING provisioning_status`,
+                [tenantId,link.id,state,rejection.last_error_code]);
+              if(cleared.rowCount) {
+                await sql.query(`UPDATE algoback_tenant_links SET provisioning_status=$2,
+                    last_stage='STATE_ACTIVAR_REJECTED',last_error_code=$3 WHERE tenant_id=$1`,
+                  [tenantId,cleared.rows[0].provisioning_status,rejection.last_error_code]);
+                await persistence.auditTransition(sql,tenantId,correlationId,'ALGOBACK_STATE_REJECTION_CONFIRMED',
+                  rejection.id,{operationId:rejection.id,requestedAction:'activar',state,code:rejection.last_error_code});
+              }
+            }
           }
           if(resolved && !await persistence.unresolvedSubscriptionCommand(sql,{tenantId,subscriptionLinkId:link.id})) {
             await sql.query(`UPDATE algoback_subscription_links SET provisioning_status='READY',last_stage='SUBSCRIPTION_SYNCED',last_error_code=NULL WHERE tenant_id=$1 AND id=$2`,[tenantId,link.id]);

@@ -129,6 +129,8 @@ export interface AlgoBackBillingOverview {
   canContract?:boolean;
   contractBlockedReason?:'CARD_MANAGEMENT_IN_PROGRESS'|'RECONCILIATION_REQUIRED'|'EXISTING_SUBSCRIPTION'|null;
   provisioningStatus: AlgoBackProvisioningStatus;
+  /** Latest still-valid deletion capability observed by the server. */
+  cardDeletionWindowExpiresAt?: string | null;
   /** Tenant may be linked while a trial still has no remote subscription. */
   subscriptionLinked: boolean;
   state?: AlgoBackSubscriptionState | null;

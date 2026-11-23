@@ -205,9 +205,13 @@
               <strong>Gestión de la suscripción</strong>
               <p>{{ billing.canChargeNow ? 'También puedes pagar ahora. AlgoBack cobrará en DOP el precio del plan más ITBIS 18%.' : 'Consulta el estado confirmado por AlgoBack o administra tu renovación.' }}</p>
             </div>
+            @if (resumeBlockedMessage) {
+              <p id="resume-blocked-reason" role="status">{{ resumeBlockedMessage }}</p>
+            }
             <div class="action-row">
-              @if (canResumeSubscription) {
-                <button class="button secondary small" type="button" [disabled]="billingBusy"
+              @if (showResumeSubscription) {
+                <button class="button secondary small" type="button" [disabled]="billingBusy || !canResumeSubscription"
+                  [attr.aria-describedby]="resumeBlockedMessage ? 'resume-blocked-reason' : null"
                   (click)="resumePlan()">Reactivar suscripción</button>
               } @else if (canCancelRenewal) {
                 <button class="button danger ghost small cancel-renewal" type="button" [disabled]="billingBusy"
@@ -269,7 +273,7 @@
                   (click)="planChangeApply = 'inmediato'">Ahora</button>
               </div>
               <small id="plan-change-help" class="change-help">{{ planChangeApply === 'inmediato'
-                ? 'Puede generar un cobro proporcional. Revisarás el importe antes de confirmar.'
+                ? 'Puede generar un cobro proporcional. AlgoBack determina el importe final.'
                 : 'Se aplicará en tu próxima renovación.' }}</small>
             </div>
           }

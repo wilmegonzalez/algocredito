@@ -34,9 +34,10 @@ test('card deletion boundary: scheduled cancellation and current remote contract
         linkId = link.rows[0].id;
       });
       const remote = {
-        state: 'cancelada_pendiente', pending: false, offline: false,
+        state: 'cancelada_pendiente', pending: false, offline: false, rejectResume: false, loseResumeResponse: false, sessionMs: 60000,
         beforeStateRead: null as null | (() => Promise<void>),
-        afterStateRead: null as null | (() => void)
+        beforeResume: null as null | (() => Promise<void>),
+        afterStateRead: null as null | (() => void | Promise<void>)
       };
       const calls: { path: string; method: string; body: Record<string, unknown> }[] = [];
       const client = new AlgoBackClient({ baseUrl: 'https://never-contact.invalid',
@@ -50,12 +51,20 @@ test('card deletion boundary: scheduled cancellation and current remote contract
             ...(remote.pending ? [{ pago_id: payment + 1, fecha: '2026-11-15T12:00:00Z', monto: 2.5, moneda: 'USD', estado: 'pendiente' }] : [])],
           paginacion: { page: 1, limit: 25, total: remote.pending ? 2 : 1 } });
         if (path === '/api/w/sesiones-pago') return Response.json({ success: true,
-          data: { token: 'synthetic_delete_capability_never_real', expira_en: new Date(Date.now() + 60000).toISOString() } });
+          data: { token: 'synthetic_delete_capability_never_real', expira_en: new Date(Date.now() + remote.sessionMs).toISOString() } });
+        if (path === `/api/w/suscripciones/${externalSubscription}/estado`) {
+          assert.equal(calls.at(-1)?.body.accion, 'activar');
+          await remote.beforeResume?.();
+          if (remote.rejectResume) return Response.json({success:false,code:'VALIDATION_ERROR'}, {status:400});
+          remote.state = 'activa';
+          if (remote.loseResumeResponse) throw new Error('Synthetic response loss');
+          return Response.json({success:true,data:{suscripcion_id:externalSubscription,estado:remote.state}});
+        }
         assert.equal(path, `/api/w/suscripciones/${externalSubscription}`, 'Unexpected route; real network is never used');
         if (remote.offline) return Response.json({ success: false }, { status: 503 });
         await remote.beforeStateRead?.();
         const state = remote.state;
-        remote.afterStateRead?.();
+        await remote.afterStateRead?.();
         return Response.json({ success: true, data: { suscripcion_id: externalSubscription,
           tenant_id: externalTenant, estado: state, plan: 'empresarial', ciclo: 'mensual', monto: 7.25,
           monto_ciclo: 7.25, moneda: 'USD', alta_pagada: true, proximo_cobro: '2099-12-31', tarjeta_recurrente: 'VISA ****0747' } });
@@ -145,6 +154,87 @@ test('card deletion boundary: scheduled cancellation and current remote contract
         assert.equal((e as {code:string}).code,'ALGOBACK_CARD_MANAGEMENT_IN_PROGRESS');return true;
       });
       assert.ok(f.calls.every(c=>c.method==='GET'||c.path==='/api/w/sesiones-pago'));
+    });
+
+    await t.test('an expired deletion session permits one activation; replay never sends another command', async () => {
+      const f = await fixture(); f.remote.sessionMs = 25;
+      await f.remove();
+      await new Promise(resolve => setTimeout(resolve, 35));
+      const before = await f.snapshot();
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const result = await f.service.changeState({tenantId:f.tenant,action:'activar'});
+        assert.equal(result.state,'activa');
+        assert.equal(result.confirmationPending,false);
+      }
+      assert.equal(f.calls.filter(c => c.path.endsWith('/estado')).length,1);
+      assert.ok(f.calls.filter(c=>c.method==='POST').every(c=>c.path.endsWith('/estado')||c.path==='/api/w/sesiones-pago'));
+      const after = await f.snapshot();
+      assert.deepEqual(after.contract,before.contract);
+      assert.deepEqual(after.payments,before.payments);
+    });
+
+    await t.test('concurrent activation requests share the real PostgreSQL command lock', async () => {
+      const f = await fixture();
+      let release!: () => void;
+      let entered!: () => void;
+      const started = new Promise<void>(resolve => { entered = resolve; });
+      const held = new Promise<void>(resolve => { release = resolve; });
+      f.remote.beforeResume = async () => { entered(); await held; };
+      const first = f.service.changeState({tenantId:f.tenant,action:'activar'});
+      await started;
+      try {
+        await assert.rejects(f.service.changeState({tenantId:f.tenant,action:'activar'}),
+          {code:'ALGOBACK_OPERATION_IN_PROGRESS'});
+      } finally { release(); }
+      assert.equal((await first).state,'activa');
+      assert.equal(f.calls.filter(c=>c.path.endsWith('/estado')).length,1);
+    });
+
+    await t.test('a slow pre-lock state read cannot repeat activation after a concurrent success', async () => {
+      const f = await fixture();
+      let commandEntered!: () => void;
+      let releaseCommand!: () => void;
+      let oldReadEntered!: () => void;
+      let releaseOldRead!: () => void;
+      const commandStarted = new Promise<void>(resolve => { commandEntered = resolve; });
+      const commandHeld = new Promise<void>(resolve => { releaseCommand = resolve; });
+      const oldReadStarted = new Promise<void>(resolve => { oldReadEntered = resolve; });
+      const oldReadHeld = new Promise<void>(resolve => { releaseOldRead = resolve; });
+      f.remote.beforeResume = async () => { f.remote.beforeResume = null; commandEntered(); await commandHeld; };
+      const first = f.service.changeState({tenantId:f.tenant,action:'activar'});
+      await commandStarted;
+      f.remote.afterStateRead = async () => { f.remote.afterStateRead = null; oldReadEntered(); await oldReadHeld; };
+      const second = f.service.changeState({tenantId:f.tenant,action:'activar'});
+      await oldReadStarted;
+      releaseCommand();
+      try { assert.equal((await first).state,'activa'); }
+      finally { releaseOldRead(); }
+      assert.equal((await second).state,'activa');
+      assert.equal(f.calls.filter(c=>c.path.endsWith('/estado')).length,1);
+    });
+
+    await t.test('a definitive activation rejection is cleared by reading confirmed state, not by replay', async () => {
+      const f = await fixture(); f.remote.rejectResume = true;
+      await assert.rejects(f.service.changeState({tenantId:f.tenant,action:'activar'}),
+        {code:'VALIDATION_ERROR'});
+      const billing = await f.service.billing(f.tenant);
+      assert.equal(billing.state,'cancelada_pendiente');
+      assert.equal(billing.stateConfirmationPending,false);
+      assert.equal(billing.provisioningStatus,'READY');
+      assert.equal(f.calls.filter(c=>c.path.endsWith('/estado')).length,1);
+      f.remote.rejectResume = false;
+      assert.equal((await f.service.changeState({tenantId:f.tenant,action:'activar'})).state,'activa');
+      assert.equal(f.calls.filter(c=>c.path.endsWith('/estado')).length,2);
+    });
+
+    await t.test('lost response only reconciles from the provider and never repeats activation', async () => {
+      const f = await fixture(); f.remote.loseResumeResponse = true;
+      await assert.rejects(f.service.changeState({tenantId:f.tenant,action:'activar'}));
+      const billing = await f.service.billing(f.tenant);
+      assert.equal(billing.state,'activa');
+      assert.equal(billing.stateConfirmationPending,false);
+      assert.equal((await f.service.changeState({tenantId:f.tenant,action:'activar'})).state,'activa');
+      assert.equal(f.calls.filter(c=>c.path.endsWith('/estado')).length,1);
     });
 
     await t.test('provider unavailable never falls back to a deletion token or a local unlink', async () => {

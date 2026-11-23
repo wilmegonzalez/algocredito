@@ -3,7 +3,7 @@ import { money } from '../../../shared/format/number-format';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { afterNextRender, ChangeDetectorRef, Component, ElementRef, inject, Injector, OnInit, OnDestroy, ViewChild } from '@angular/core';
-import { finalize, firstValueFrom, forkJoin, of, switchMap } from 'rxjs';
+import { finalize, firstValueFrom, forkJoin, of, switchMap, type Subscription } from 'rxjs';
 import {
   LucideCheck as Check, LucideCreditCard as CreditCard, LucideCircleGauge as CircleGauge,
   LucideShieldCheck as ShieldCheck, LucideSparkles as Sparkles,
@@ -65,6 +65,8 @@ export class SubscriptionPage implements OnInit, OnDestroy {
   private recoveryPollTimer:number|null=null;
   private recoveryPollStartedAt:number|null=null;
   private destroyed=false;
+  private overviewRequest?: Subscription;
+  private subscriptionRequest?: Subscription;
   loading = true;
   subscription: SubscriptionDetails | null = null;
   plans: SubscriptionPlan[] = [];
@@ -77,6 +79,7 @@ export class SubscriptionPage implements OnInit, OnDestroy {
   planChangeApply:'inmediato'|'proximo_ciclo'='proximo_ciclo';
   billing: BillingOverview | null = null;
   billingBusy = false;
+  private resumeConfirmationOpen = false;
   paymentMethodAvailability: PaymentMethodAvailability = 'UNKNOWN';
   private chargeOperationId: string | null = null;
   get minimumPaidPlanRecommendation():{name:string;priceMonthly:number;currency?:string}|null {
@@ -113,69 +116,100 @@ export class SubscriptionPage implements OnInit, OnDestroy {
       && billing.freshness === 'FRESH');
   }
 
-  get canResumeSubscription(): boolean {
+  get showResumeSubscription(): boolean {
     const billing = this.algoBackBilling;
-    return Boolean(!this.internalAccess && !billing?.stateConfirmationPending && billing?.initialPayment !== 'PENDING' && billing?.initialPayment !== 'DECLINED' && billing?.subscriptionLinked
-      && billing.provisioningStatus === 'READY'
-      && (billing.state === 'cancelada_pendiente' || billing.state === 'suspendida')
-      && billing.freshness === 'FRESH');
+    return Boolean(this.canManageSubscription && !this.internalAccess && billing?.subscriptionLinked
+      && (billing.state === 'cancelada_pendiente' || billing.state === 'suspendida'));
+  }
+
+  get resumeBlockedMessage(): string {
+    const billing = this.algoBackBilling;
+    if (!this.showResumeSubscription || !billing) return '';
+    if (billing.stateConfirmationPending || billing.pendingOperation || billing.initialChargeOperationId) {
+      return 'Hay una solicitud o un cobro por confirmar. Usa «Actualizar estado» antes de reactivar.';
+    }
+    if (billing.cardDeletionWindowExpiresAt || billing.contractBlockedReason === 'CARD_MANAGEMENT_IN_PROGRESS') {
+      return this.cardDeletionWindowMessage(billing.cardDeletionWindowExpiresAt);
+    }
+    if (billing.initialPayment === 'PENDING' || billing.initialPayment === 'DECLINED') {
+      return 'AlgoBack aún no confirma el cobro inicial. Actualiza el estado antes de reactivar.';
+    }
+    if (billing.freshness !== 'FRESH' || !['READY', 'PAYMENT_SETUP_PENDING'].includes(billing.provisioningStatus)) {
+      return 'Actualiza el estado para confirmar si la suscripción puede reactivarse.';
+    }
+    return '';
+  }
+
+  private cardDeletionWindowMessage(expiresAt?: string | null): string {
+    const expiry = expiresAt ? new Date(expiresAt) : null;
+    const until = expiry && Number.isFinite(expiry.getTime())
+      ? ' hasta el ' + expiry.toLocaleString('es-DO', { dateStyle: 'medium', timeStyle: 'short' })
+      : '';
+    return `La gestión de tarjetas aún está vigente: la autorización de eliminación sigue activa${until}. Al vencer, usa «Actualizar estado» para continuar.`;
+  }
+
+  get canResumeSubscription(): boolean {
+    return this.showResumeSubscription && !this.resumeBlockedMessage;
   }
 
   get canSelectPaidPlan(): boolean {
     const billing = this.algoBackBilling;
     if (!this.canManageSubscription || this.internalAccess || !billing || this.paymentMethodAvailability !== 'AVAILABLE') return false;
-    if(billing.updatedContractEnabled&&(!billing.subscriptionLinked||['cancelada','expirada'].includes(billing.state??'')))return billing.canContract===true;
+    if (billing.updatedContractEnabled && (!billing.subscriptionLinked || ['cancelada', 'expirada'].includes(billing.state ?? ''))) {
+      return billing.canContract === true;
+    }
     if (!billing.subscriptionLinked) {
       return billing.provisioningStatus === 'TENANT_CREATED' && billing.freshness === 'ABSENT';
     }
-    return Boolean(billing.updatedContractEnabled&&!billing.stateConfirmationPending&&!billing.pendingChange
-      && ['activa','cancelada','expirada'].includes(billing.state??'')
-      && ['READY','PAYMENT_SETUP_PENDING','FAILED_TERMINAL'].includes(billing.provisioningStatus)
-      && (billing.state!=='activa'||billing.initialPayment==='APPROVED'));
+    return Boolean(billing.updatedContractEnabled && billing.freshness === 'FRESH'
+      && !billing.stateConfirmationPending && !billing.pendingOperation && !billing.pendingChange
+      && billing.state === 'activa' && billing.provisioningStatus === 'READY'
+      && billing.initialPayment === 'APPROVED'
+      && (this.planChangeApply === 'inmediato' || billing.nextBillingOn));
   }
 
   get planSelectionMessage(): string {
     const billing = this.algoBackBilling;
-    if(this.canSelectPaidPlan)return '';
-    if(billing?.contractBlockedReason==='CARD_MANAGEMENT_IN_PROGRESS')return 'La gestión de tarjetas aún está vigente. Espera a que finalice antes de contratar; no necesitas repetirla.';
+    if (this.canSelectPaidPlan) return '';
     if (!this.canManageSubscription) return 'No tienes permisos para administrar la suscripción.';
-    if(billing?.state==='cancelada') return 'Tu suscripción fue cancelada. La contratación de otro plan requiere confirmar las condiciones disponibles.';
-    if(billing?.state==='expirada') return 'Tu suscripción anterior finalizó. Una nueva contratación requiere confirmar las condiciones disponibles.';
-    if(billing?.stateConfirmationPending) return 'La contratación está protegida hasta confirmar la solicitud anterior.';
-    if (billing?.initialPayment === 'PENDING') return 'Estamos confirmando el pago. No repitas la contratación; puedes actualizar su estado.';
-    if (billing?.initialPayment === 'DECLINED') return 'El cobro inicial fue rechazado. La suscripción no habilita acceso de pago.';
-    if (billing?.subscriptionLinked) return 'Para cambiar de plan necesitamos confirmar previamente los importes y las condiciones de facturación.';
-    if (this.paymentMethodAvailability === 'NONE') {
-      return 'Para contratar un plan, primero debes registrar una tarjeta.';
-    }
-    if (this.paymentMethodAvailability === 'UNKNOWN') {
-      return 'Comprobando tus métodos de pago...';
-    }
-    if (this.paymentMethodAvailability === 'ERROR') return 'No pudimos comprobar tus métodos de pago.';
-    if (this.paymentMethodAvailability === 'INELIGIBLE') return 'Tu tarjeta no está disponible para contratar. Agrega otra tarjeta de pago.';
-    if (this.paymentMethodAvailability === 'UNVERIFIED') return 'Tu tarjeta no está verificada. Registra una tarjeta mediante la verificación bancaria.';
-    if (this.paymentMethodAvailability === 'UNCONFIRMED') return 'Todavía no pudimos confirmar una tarjeta verificada y disponible para contratar.';
     if (!billing) return 'La información de facturación no está disponible.';
-    if (!billing.subscriptionLinked && billing.provisioningStatus !== 'TENANT_CREATED') {
-      return 'La configuración de tu cuenta todavía no está completa.';
+    if (this.showResumeSubscription) {
+      return 'Reactiva la suscripción en Gestión de la suscripción. El cambio de plan estará disponible cuando se confirme la renovación.';
     }
-    if (billing.subscriptionLinked && billing.freshness !== 'FRESH') {
-      return 'Actualiza el estado de la suscripción antes de elegir un plan.';
+    const contracting = !billing.subscriptionLinked || ['cancelada', 'expirada'].includes(billing.state ?? '');
+    if (contracting && (billing.cardDeletionWindowExpiresAt || billing.contractBlockedReason === 'CARD_MANAGEMENT_IN_PROGRESS')) {
+      return this.cardDeletionWindowMessage(billing.cardDeletionWindowExpiresAt);
     }
-    if (billing.subscriptionLinked && billing.state !== 'activa') {
-      return billing.state === 'cancelada_pendiente' || billing.state === 'suspendida'
-        ? 'Reactiva la suscripción antes de cambiar el plan.'
-        : 'No se puede cambiar el plan desde el estado actual de la suscripción.';
+    if (billing.stateConfirmationPending || billing.pendingOperation || billing.contractBlockedReason === 'RECONCILIATION_REQUIRED' && contracting) {
+      return 'Hay una solicitud o un cobro por confirmar. Usa «Actualizar estado» antes de continuar.';
     }
-    if (billing.subscriptionLinked && !['READY', 'PAYMENT_SETUP_PENDING'].includes(billing.provisioningStatus)) {
-      return 'La configuración de facturación todavía no permite cambiar el plan.';
+    if (billing.pendingChange) return 'Ya tienes un cambio de plan pendiente. Consulta cuándo se aplicará en el resumen.';
+    if (!contracting && !billing.updatedContractEnabled) {
+      return 'Para cambiar de plan necesitamos confirmar previamente los importes y las condiciones de facturación.';
     }
+    if (!contracting && billing.freshness !== 'FRESH') return 'Actualiza el estado de la suscripción antes de cambiar de plan.';
+    if (!contracting && billing.initialPayment === 'PENDING') return 'Estamos confirmando el pago. Puedes actualizar su estado.';
+    if (!contracting && billing.initialPayment === 'DECLINED') return 'El cobro inicial fue rechazado. La suscripción no habilita acceso de pago.';
+    if (this.paymentMethodAvailability === 'NONE') return contracting
+      ? 'Para contratar un plan, primero debes registrar una tarjeta.'
+      : 'Para cambiar de plan necesitas una tarjeta activa y vigente. Revisa Métodos de pago.';
+    if (this.paymentMethodAvailability === 'UNKNOWN') return 'Comprobando tus métodos de pago...';
+    if (this.paymentMethodAvailability === 'ERROR') return 'No pudimos comprobar tus métodos de pago.';
+    if (this.paymentMethodAvailability === 'INELIGIBLE') return 'Tu tarjeta no está disponible para esta operación. Agrega otra tarjeta de pago.';
+    if (this.paymentMethodAvailability === 'UNVERIFIED') return 'Tu tarjeta no está verificada. Registra una tarjeta mediante la verificación bancaria.';
+    if (this.paymentMethodAvailability === 'UNCONFIRMED') return 'Todavía no pudimos confirmar una tarjeta verificada y disponible.';
+    if (!contracting && this.planChangeApply === 'proximo_ciclo' && !billing.nextBillingOn) {
+      return 'El próximo ciclo requiere una fecha de renovación confirmada. Actualiza el estado.';
+    }
+    if (!contracting) return 'Para cambiar de plan necesitamos un plan activo con pago y condiciones de facturación confirmados.';
     return 'La información de facturación todavía no permite elegir un plan.';
   }
 
   get showPaymentMethodPlanAction(): boolean {
     return this.canManageSubscription && !this.internalAccess && !this.canSelectPaidPlan
       && this.algoBackBilling?.paymentMethodActions?.canAdd !== false
+      && !this.showResumeSubscription && !this.algoBackBilling?.stateConfirmationPending
+      && !this.algoBackBilling?.cardDeletionWindowExpiresAt
       && !['AVAILABLE','UNKNOWN','RESTRICTED'].includes(this.paymentMethodAvailability);
   }
 
@@ -238,7 +272,9 @@ export class SubscriptionPage implements OnInit, OnDestroy {
 
   /** Actualiza solo la proyección de facturación y mantiene abierto el modal de tarjetas. */
   refreshBillingOverview(): void {
-    this.subscriptionApi.billing().subscribe({
+    if (this.destroyed || this.loading) return;
+    this.overviewRequest?.unsubscribe();
+    this.overviewRequest = this.subscriptionApi.billing().subscribe({
       next: billing => {
         this.billing = billing;
         this.cdr.detectChanges();
@@ -252,6 +288,8 @@ export class SubscriptionPage implements OnInit, OnDestroy {
   }
   ngOnDestroy():void {
     this.destroyed=true;
+    this.overviewRequest?.unsubscribe();
+    this.subscriptionRequest?.unsubscribe();
     if(this.recoveryPollTimer!==null)window.clearTimeout(this.recoveryPollTimer);
   }
   private scheduleSignupConfirmation():void {
@@ -274,11 +312,14 @@ export class SubscriptionPage implements OnInit, OnDestroy {
 
   /** `refreshCatalog`: el Reintentar pide el catálogo a AlgoBack de nuevo. */
   load(refreshCatalog = false): void {
+    if (this.destroyed) return;
+    this.overviewRequest?.unsubscribe();
+    this.subscriptionRequest?.unsubscribe();
     this.loading = true;
     this.error = '';
     this.uiState = 'LOADING';
     this.paymentMethodAvailability = 'UNKNOWN';
-    this.subscriptionApi.billing(true).pipe(switchMap(billing => {
+    this.subscriptionRequest = this.subscriptionApi.billing(true).pipe(switchMap(billing => {
       this.billing = billing;
       this.uiState = billing.authority === 'ALGOBACK' ? 'AVAILABLE' : billing.state;
       if (billing.authority === 'LOCAL' && billing.simulation) {
@@ -296,7 +337,7 @@ export class SubscriptionPage implements OnInit, OnDestroy {
     }),
       finalize(() => {
         this.loading = false;
-        this.cdr.detectChanges();
+        if (!this.destroyed) this.cdr.detectChanges();
       })
     ).subscribe({
       next: ({ subscription, plans, billing }) => {
@@ -452,9 +493,23 @@ export class SubscriptionPage implements OnInit, OnDestroy {
       if (!preview || !preview.canSubmit || (preview.mode !== 'CREATE' && !this.algoBackBilling?.updatedContractEnabled)
           || preview.planId !== plan.id || preview.cycle !== cycle
           || preview.firstChargeOn !== null || preview.methodId === null) {
-        this.toast.info(preview?.blockedReason === 'ALGOBACK_FIRST_CHARGE_DATE_EXPIRED'
-          ? 'La fecha de primer cobro requiere revisión antes de contratar.'
-          : 'No pudimos confirmar las condiciones de contratación. Inténtalo nuevamente.');
+        switch (preview?.blockedReason) {
+          case 'ALGOBACK_RENEWAL_UNCONFIRMED':
+            this.toast.info('El próximo ciclo requiere una fecha de renovación confirmada. Actualiza el estado.');
+            break;
+          case 'ALGOBACK_COMMAND_IN_PROGRESS':
+          case 'ALGOBACK_RECONCILIATION_REQUIRED':
+            this.toast.info('Hay una solicitud por confirmar. Usa «Actualizar estado» antes de continuar.');
+            break;
+          case 'ALGOBACK_CARD_MANAGEMENT_IN_PROGRESS':
+            this.toast.info(this.cardDeletionWindowMessage());
+            break;
+          case 'ALGOBACK_FIRST_CHARGE_DATE_EXPIRED':
+            this.toast.info('La fecha de primer cobro requiere revisión antes de contratar.');
+            break;
+          default:
+            this.toast.info('No pudimos confirmar las condiciones de facturación. Actualiza el estado e inténtalo nuevamente.');
+        }
         return;
       }
       const confirmed = await this.confirmation.ask({
@@ -562,18 +617,25 @@ export class SubscriptionPage implements OnInit, OnDestroy {
   }
 
   async resumePlan(): Promise<void> {
-    if (!this.canResumeSubscription || this.billingBusy) return;
-    const confirmed = await this.confirmation.ask({
-      title: 'Reactivar suscripción',
-      message: 'Se solicitará a AlgoBack reactivar la suscripción.',
-      confirmLabel: 'Reactivar'
-    });
-    if (!confirmed) return;
-    this.runBillingCommand(
-      this.subscriptionApi.resumePlan(),
-      'Reactivación solicitada.',
-      'No pudimos reactivar la suscripción.'
-    );
+    if (!this.canResumeSubscription || this.billingBusy || this.resumeConfirmationOpen) return;
+    this.resumeConfirmationOpen = true;
+    try {
+      const confirmed = await this.confirmation.ask({
+        title: 'Reactivar suscripción',
+        message: this.algoBackBilling?.state === 'cancelada_pendiente'
+          ? 'Solicitarás retirar la cancelación programada y restablecer la renovación del plan actual.'
+          : 'Solicitarás a AlgoBack reactivar el plan actual.',
+        confirmLabel: 'Reactivar'
+      });
+      if (!confirmed || this.destroyed || !this.canResumeSubscription || this.billingBusy) return;
+      this.runBillingCommand(
+        this.subscriptionApi.resumePlan(),
+        'AlgoBack confirmó la reactivación de tu suscripción.',
+        'No pudimos reactivar la suscripción.'
+      );
+    } finally {
+      this.resumeConfirmationOpen = false;
+    }
   }
 
   private runBillingCommand(

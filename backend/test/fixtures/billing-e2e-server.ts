@@ -32,7 +32,7 @@ type State = {
   shortSession?: boolean; failedCharge?: boolean; revokeAfterCheck?: boolean;
   initialPaid?: boolean;
   initialChallenge?: boolean; threeDsOutcome?: 'cancelada'|'expirada'; methodOnlyResponse?: boolean; challengeOnContinue?: boolean;
-  processingReads?: number; persistDuringProcessing?: boolean; cardSessionMs?: number;
+  processingReads?: number; persistDuringProcessing?: boolean; cardSessionMs?: number; deletionSessionMs?: number;
   confirmationLagReads?: number; confirmationFailures?: number;
 };
 const read = (): State => JSON.parse(readFileSync(statePath, 'utf8'));
@@ -112,7 +112,8 @@ stub.post('/api/w/clientes', (_req, res) => res.json({ success: true, data: { te
 stub.post('/api/w/sesiones-pago', (req, res) => {
   const state = read();
   const token = `sp_local_${randomUUID()}`;
-  const expires = Date.now() + (state.shortSession ? 1500 : req.body.proposito === 'agregar_tarjeta' ? state.cardSessionMs ?? 600_000 : 600_000);
+  const expires = Date.now() + (req.body.proposito === 'eliminar_tarjeta' && state.deletionSessionMs
+    ? state.deletionSessionMs : state.shortSession ? 1500 : req.body.proposito === 'agregar_tarjeta' ? state.cardSessionMs ?? 600_000 : 600_000);
   sessions.set(token, { purpose: req.body.proposito, expires });
   res.json({ success: true, data: { token, expira_en: new Date(expires).toISOString() } });
 });

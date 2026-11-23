@@ -9,7 +9,7 @@ import { AlgoBackPaymentApiService } from '../data-access/algoback-payment-api.s
 import type {
   AlgoBackBillingOverview, BillingOverview, SubscriptionDetails, SubscriptionPlan
 } from '../models/subscription.models';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 
 /*
  * Los precios definitivos de la 110: dólares, mensual y anual.
@@ -1013,6 +1013,64 @@ describe('Updated API W subscription selection',()=>{
       contractBlockedReason:'CARD_MANAGEMENT_IN_PROGRESS',state:'expirada',initialPayment:'PENDING'});
     await fixture.whenStable();expect(fixture.componentInstance.canSelectPaidPlan).toBeFalse();
     expect(fixture.componentInstance.planSelectionMessage).toContain('gestión de tarjetas');
+  });
+  it('explains the deletion window in the renewal action, without offering a state command', async () => {
+    const expiry = '2099-10-15T14:30:00Z';
+    const fixture = montar(suscripcion(), {...FACTURACION, updatedContractEnabled: true,
+      state: 'cancelada_pendiente', cardDeletionWindowExpiresAt: expiry});
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const button = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find(item => item.textContent?.trim() === 'Reactivar suscripción')!;
+    const blocked = fixture.nativeElement.querySelector('#resume-blocked-reason') as HTMLElement;
+    expect(button.disabled).toBeTrue();
+    expect(button.getAttribute('aria-describedby')).toBe('resume-blocked-reason');
+    expect(blocked.textContent).toContain(new Date(expiry).toLocaleString('es-DO', {dateStyle:'medium',timeStyle:'short'}));
+    expect(blocked.textContent).toContain('Actualizar estado');
+    const resume = spyOn(TestBed.inject(SubscriptionApiService), 'resumePlan');
+    await fixture.componentInstance.resumePlan();
+    expect(resume).not.toHaveBeenCalled();
+  });
+
+  it('joins repeated activation clicks during confirmation and sends one state command', async () => {
+    const fixture = montar(suscripcion(), {...FACTURACION, updatedContractEnabled: true, state: 'cancelada_pendiente'});
+    const request = spyOn(TestBed.inject(SubscriptionApiService), 'resumePlan').and.returnValue(of(FACTURACION));
+    let accept!: (result: boolean) => void;
+    const confirm = spyOn(TestBed.inject(ConfirmationService), 'ask').and.returnValue(new Promise(done => { accept = done; }));
+    const attempt = fixture.componentInstance.resumePlan();
+    await fixture.componentInstance.resumePlan();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(request).not.toHaveBeenCalled();
+    accept(true);
+    await attempt;
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores an older card overview after a newer subscription read confirms reactivation', () => {
+    const fixture = montar(suscripcion(), {...FACTURACION, updatedContractEnabled:true, state:'cancelada_pendiente'});
+    const page = fixture.componentInstance;
+    const older = new Subject<BillingOverview>();
+    spyOn(TestBed.inject(SubscriptionApiService), 'billing').and.callFake(check => check
+      ? of({...FACTURACION, updatedContractEnabled:true, state:'activa', initialPayment:'APPROVED',
+          paymentMethodCheck:{chargeable:true,methodId:31}})
+      : older.asObservable());
+    page.refreshBillingOverview();
+    page.load();
+    older.next({...FACTURACION, state:'cancelada_pendiente'});
+    older.complete();
+    expect(page.algoBackBilling?.state).toBe('activa');
+    expect(page.canSelectPaidPlan).toBeTrue();
+  });
+
+  it('requires a confirmed renewal date for next cycle but not immediate plan selection', async () => {
+    const fixture = montar(suscripcion(), {...FACTURACION, updatedContractEnabled:true,
+      initialPayment:'APPROVED', nextBillingOn:null});
+    await fixture.whenStable();
+    const page = fixture.componentInstance;
+    expect(page.canSelectPaidPlan).toBeFalse();
+    expect(page.planSelectionMessage).toContain('fecha de renovación confirmada');
+    page.planChangeApply = 'inmediato';
+    expect(page.canSelectPaidPlan).toBeTrue();
   });
   it('keeps an old uncertain command blocked even with an eligible card',async()=>{
     const fixture=montar(suscripcion({status:'EXPIRED'}),{...FACTURACION,updatedContractEnabled:true,state:'expirada',initialPayment:'PENDING',stateConfirmationPending:true});

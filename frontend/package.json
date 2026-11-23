@@ -1,6 +1,6 @@
 {
   "name": "algocredito-frontend",
-  "version": "1.5.15",
+  "version": "1.5.16",
   "author": "Wilme Gonzalez",
   "scripts": {
     "ng": "ng",

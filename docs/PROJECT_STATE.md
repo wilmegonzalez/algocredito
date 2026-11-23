@@ -1,5 +1,16 @@
 # Estado actual — AlgoCrédito
 
+## Suscripción: reactivación y cambio de plan — 2026-11-23
+
+Validación técnica local en el checkout 1.5.15. La interfaz indica el
+vencimiento de la autorización de borrar tarjetas y permite consultar el
+estado. Un rechazo definitivo ya no deja la reactivación pendiente y la
+lectura bajo bloqueo evita repetir un comando ya aplicado. Sin cambios de
+precios, períodos, versión ni 3DS. Frontend 223/223 y verify, backend 60/60,
+PostgreSQL focal 20/20 y Billing 101/101, Chromium y WebKit 20 PASS y 1 SKIP
+de CSP por motor. El contrato disponible no acredita revocación anticipada.
+[Hallazgos, contrato y evidencia](../backend/docs/integrations/billing-subscription-resume-2026-11-23.md).
+
 ## WebApp consolidada y Admin compatible con principal196 — 2026-11-23
 
 **GO técnico local**. Caja, Arqueos y Bóveda conservan 195. Se integraron Pagos y
@@ -3845,7 +3856,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.15**.
+- Producto / objetivo estable: **1.5.16**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).
