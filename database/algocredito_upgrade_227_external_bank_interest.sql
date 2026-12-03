@@ -443,7 +443,7 @@ BEGIN
     IS DISTINCT FROM (o.gross,o.currency,o.branch_id,o.dispatch_by)
    OR (e.status<>'POSTED' AND NOT (NOT returning_funds AND o.state='REVERSED' AND e.status='REVERSED'))
    OR (SELECT count(*) FROM public.accounting_journal_lines l WHERE (l.tenant_id,l.entry_id)=(o.tenant_id,e.journal_entry_id))
-     <> CASE WHEN o.withheld>0 THEN 3 ELSE 2 END
+     <> (CASE WHEN o.withheld>0 THEN 3 ELSE 2 END)
    OR EXISTS (SELECT 1 FROM (VALUES
     (r.payable_account_id,CASE WHEN returning_funds THEN 'CREDIT' ELSE 'DEBIT' END,o.gross),
     (r.cash_account_id,CASE WHEN returning_funds THEN 'DEBIT' ELSE 'CREDIT' END,o.net),

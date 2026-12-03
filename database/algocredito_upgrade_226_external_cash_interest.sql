@@ -672,7 +672,7 @@ BEGIN
  THEN RAISE EXCEPTION 'EXTERNAL_INTEREST_INCOMPLETE_226'; END IF;
 
  IF (SELECT count(*) FROM public.accounting_journal_lines l WHERE (l.tenant_id,l.entry_id)=(p.tenant_id,e.journal_entry_id))
-      <> CASE WHEN p.withheld=0 THEN 2 ELSE 3 END
+      <> (CASE WHEN p.withheld=0 THEN 2 ELSE 3 END)
     OR EXISTS (
       SELECT 1 FROM (VALUES
        (rule.payable_account_id,CASE WHEN p.kind='PAYMENT' THEN 'DEBIT' ELSE 'CREDIT' END,p.gross),
