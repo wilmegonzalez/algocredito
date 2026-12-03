@@ -1,326 +1,421 @@
-# Manual operativo de AlgoCredito
+# Manual de usuario y operación de AlgoCrédito
 
-Para quien usa el sistema todos los días y para quien lo administra. Describe
-lo que la aplicación hace hoy, con los nombres que aparecen en pantalla.
+**Referencia de interfaz:** AlgoCrédito 1.6.0, funcionalidades del catálogo hasta 230 y baseline de release 231. La instalación debe tener aplicado el esquema requerido por cada función. La disponibilidad también depende del plan, la modalidad, las habilitaciones institucionales, los permisos, la sucursal y, cuando aplica, la asignación de cartera. Consulta **Acerca de** (`/configuracion/acerca-de`) para identificar la instalación. Este manual se verificó contra las rutas, pantallas y documentación del proyecto. Su publicación no acredita pruebas de operación en vivo.
 
-AlgoCredito opera en República Dominicana: español, pesos dominicanos (RD$),
-formato `es-DO`. **La fecha operativa la fija el servidor**, no el navegador:
-cambiar la hora de tu computadora no cambia la fecha de un pago.
+## Contenido
 
----
+1. [Puesta en marcha, roles y jornada](#1-puesta-en-marcha-roles-y-jornada)
+2. [Recorrido integrado](#2-recorrido-integrado)
+3. [Clientes, socios y expediente](#3-clientes-socios-y-expediente)
+4. [Préstamos, desembolso y pagos](#4-préstamos-desembolso-y-pagos)
+5. [Ahorros y pago desde cuenta](#5-ahorros-y-pago-desde-cuenta)
+6. [Mora, cobranza y proyección](#6-mora-cobranza-y-proyección)
+7. [Caja, Bóveda y cierre diario](#7-caja-bóveda-y-cierre-diario)
+8. [Cumplimiento](#8-cumplimiento)
+9. [Contabilidad](#9-contabilidad)
+10. [Conciliaciones](#10-conciliaciones)
+11. [Centro de Reportes](#11-centro-de-reportes)
+12. [Administración y módulos complementarios](#12-administración-y-módulos-complementarios)
+13. [Diagnóstico y recuperación](#13-diagnóstico-y-recuperación)
+14. [Índice operativo de los 50 reportes](#14-índice-operativo-de-los-50-reportes)
 
-## 1. Configuración inicial
+## 1. Puesta en marcha, roles y jornada
 
-Ve a **Puesta en marcha** (`/puesta-en-marcha`). La pantalla lista lo que falta
-y no deja sellar la configuración mientras queden pendientes obligatorios.
+1. Abre **Puesta en marcha** (`/puesta-en-marcha`) y atiende los requisitos de la empresa.
+2. En **Empresa y políticas** (`/configuracion/empresa`), revisa la identificación institucional, monedas habilitadas, modalidad operativa, reglas de aprobación y calendario. Prepara textos legales aprobados y plantillas en `/configuracion/plantillas`. Configura las numeraciones en `/administracion/numeraciones` donde aplique.
+3. Crea sucursales, usuarios, roles y horarios. Asigna sucursal principal y adicionales, y revisa la matriz de acceso efectivo del usuario. Separa el rol, que concede permisos, del perfil operativo que habilita funciones como Cajero u Oficial de caja. Verifica también el alcance de cartera y los controles de MFA y reautenticación.
+4. Configura los productos de préstamo y, si la institución está habilitada para captar, los productos de cuentas y requisitos de titular, afiliación, elegibilidad y cumplimiento. Un producto disponible para consulta puede seguir inhabilitado para contratar.
+5. Antes de cursar operaciones, comprueba períodos y mapeos de Contabilidad, y en modalidad con Caja prepara operadores, fondos y denominaciones. Configura políticas y responsables de Cumplimiento. Habilita los canales de comunicación autorizados y prueba SMTP cuando corresponda.
+6. Al entrar, revisa **Centro operativo** (`/operaciones`) y **Mis tareas** (`/mis-tareas`). Confirma empresa, sucursal, fecha operativa del servidor, jornada y tareas asignadas. La hora de tu computadora no determina la fecha de contabilización.
 
-Antes de operar hacen falta:
-
-1. **Datos de la empresa** — Empresa y políticas. RNC o cédula reales; el
-   sistema los valida contra el dígito verificador de la DGII o la JCE.
-2. **Al menos un producto de préstamo** — montos, tasa, plazos y frecuencias.
-3. **Política de aprobación** — si los préstamos y clientes necesitan
-   aprobación, y cuántas.
-4. **Modalidad operativa** — con Caja o solo con Pagos manuales (§7).
-5. **Textos legales del contrato** — AlgoCredito **no trae ninguno**. Los
-   redacta o aprueba la empresa.
-
-### Correo (opcional)
-
-Sin SMTP el sistema funciona con normalidad: no intenta enviar nada, no encola
-correos ni genera reintentos. El correo se usa solo para seguridad —
-recuperación de contraseña, MFA, bloqueo de cuenta — nunca para avisar de cada
-pago.
-
-Si lo activas, se exige una prueba de envío correcta antes de contar como
-configurado. Sin SMTP, la recuperación de cuentas es administrativa: el
-propietario restablece la contraseña desde **Usuarios**, y él mismo se recupera
-con sus códigos de respaldo de MFA.
-
----
-
-## 2. Usuarios, roles y sucursales
-
-Todo se administra desde **Seguridad → Usuarios → Editar usuario**. El formulario
-separa cinco cosas que no deben confundirse:
-
-### Perfil operativo ≠ roles
-
-| | Qué decide | Valores |
+| Función | Quién la realiza | Qué debe comprobar |
 | --- | --- | --- |
-| **Perfil operativo** | Cómo participa en Caja | General, Cajero, Oficial de caja |
-| **Roles** | Qué acciones puede realizar | Los que defina la empresa |
+| Alta o solicitud | Operador autorizado | Identidad, sucursal, elegibilidad, datos, documentos y consentimiento. |
+| Decisión | Revisor autorizado | Que dispone del alcance y es otra persona cuando se exige segregación de funciones. |
+| Ejecución física | Cajero u oficial según la operación | Jornada o custodia, denominaciones, disponibilidad y comprobante. |
+| Registro contable | Contabilidad o flujo automático del módulo | Período abierto, cuentas correctas, origen, moneda y cuadre. |
+| Supervisión | Auditoría o supervisor del dominio | Historial, actor, motivo, evidencias y resultado. |
 
-Son independientes. **Cambiar un rol no cambia el perfil operativo, y
-viceversa.** Tener permisos de Caja no convierte a nadie en cajero: hace falta
-asignarle el perfil explícitamente.
+## 2. Recorrido integrado
 
-Un usuario puede tener **varios roles a la vez** — por ejemplo Cajero y
-Servicio al cliente, o Administrador y Auditor. Los permisos efectivos son la
-unión de todos.
+Practica con una persona y montos sintéticos. Usa un préstamo vivo y una cuenta del mismo titular y moneda. Mantén a mano las referencias que devuelve cada pantalla.
 
-### Sucursales
+| Paso | Acción | Resultado que permite continuar |
+| --- | --- | --- |
+| 1 | **Clientes → Nuevo cliente**. Completa identidad, sucursal y expediente. Envía a revisión si corresponde. | Cliente aprobado para operar y requisitos documentales vigentes. |
+| 2 | **Préstamos → Nuevo préstamo**. Simula, registra la solicitud, completa evaluación, garantías y aprobaciones aplicables. Genera y registra la firma del contrato. | Préstamo listo para desembolsar. La simulación no crea el desembolso. |
+| 3 | Desembolsa por el canal autorizado. | Desembolso confirmado y plan de pagos activo. |
+| 4 | En **Pagos**, registra un primer cobro por el canal autorizado. Para efectivo con Caja, opera en la jornada aplicable. | Recibo, reparto entre componentes y saldo actualizado. Este cobro es opcional para abrir Ahorros. |
+| 5 | En **Cuentas → Solicitar apertura**, elige al mismo titular y el producto. Revisa los requisitos. | Solicitud registrada o bloqueo con motivo. |
+| 6 | Si aparece un requisito de **Cumplimiento** o afiliación, atiéndelo en la ficha o expediente y vuelve a validar. Un segundo usuario decide la apertura. | Cuenta activa y habilitada para la operación. Según política, el expediente puede bloquear desde antes de solicitar, al aprobar o antes de movimientos posteriores. |
+| 7 | Desde la ficha de la cuenta, registra el depósito. Si es transferencia o cheque, sigue registro, confirmación y acreditación. | Movimiento asentado y comprobante. Verifica **saldo disponible**, que puede diferir del contable. |
+| 8 | **Pagos → fuente Cuenta del cliente**. Selecciona el préstamo y la cuenta elegible, y documenta la autorización presencial. Si requiere aprobación, resuelve la solicitud en la bandeja de Cuentas. | Recibo del préstamo y comprobante del débito de la cuenta referenciados entre sí. |
+| 9 | Coteja la cuota y el nuevo saldo de cartera, el movimiento de Ahorros y el asiento del mayor. Si hubo efectivo, coteja también Caja y el cuadre de la jornada. | La misma operación se puede seguir desde su documento original hasta los registros que afectó. |
 
-Cada usuario tiene **una sucursal principal** y **cero o más adicionales**.
-Desde la misma pantalla se elige la principal, se marcan las adicionales y se
-retiran las que ya no aplican.
+**Ejemplo de control.** Si una cuenta comienza en RD$0, recibe un depósito confirmado de RD$5,000 y paga RD$1,200 de un préstamo, su saldo contable queda en RD$3,800 en ausencia de otros movimientos. Una reserva u otro mínimo puede reducir el disponible. Los RD$1,200 se reparten según el motor de pagos. El principal del préstamo baja solo por la parte aplicada a capital. El pago desde cuenta debita el pasivo de depósitos y no incrementa el efectivo de la gaveta. El depósito inicial sí afecta Caja si se recibió en efectivo.
 
-Retirar una sucursal **no borra nada**: las operaciones registradas allí
-conservan su sucursal original. El historial de asignaciones queda visible en
-la misma ficha.
+## 3. Clientes, socios y expediente
 
-Si un cambio queda bloqueado, el sistema dice exactamente qué falta — una
-jornada abierta, un cuadre pendiente, fondos bajo custodia — y la fila del
-usuario enlaza a **Ver caja y cuadre** para resolverlo sin buscarlo.
+1. **Clientes** (`/clientes`) → **Nuevo cliente**. Busca primero por documento o nombre. Selecciona persona física o jurídica y registra identificación, contacto, dirección, sucursal y demás campos exigidos. En empresas valida representantes y personas relacionadas en KYB.
+2. Guarda y revisa el estado. Cuando corresponda, un revisor aprueba, devuelve para corrección o rechaza con motivo. La aprobación del cliente y la decisión de Cumplimiento tienen controles propios.
+3. Abre la ficha para consultar documentos, préstamos, cuentas, garantías e historial. Desde **Socios y afiliaciones**, registra como socio al titular admitido cuando el producto lo exija. La afiliación por sí sola no abre cuentas ni deposita aportaciones.
+4. Para grupos económicos, usa **Clientes → Grupos económicos** (`/clientes/grupos-economicos`). Revisa integrantes, evidencia y vigencia. Usa el flujo de decisión aplicable antes de confiar en la consolidación del reporte. En cotitularidad, registra las participaciones con su vigencia y evidencia. Verifica que el saldo por moneda se atribuya una sola vez.
+5. Para documentar una corrección, abre el registro original y usa la acción permitida. Los traslados históricos y decisiones se consultan en su historial. Evita usar la sucursal actual como sustituto de la sucursal correspondiente al corte.
 
-### Matriz de acceso efectivo
+### Identidad, traslado y archivo
 
-`Usuarios → Editar usuario → matriz de acceso` responde "¿qué puede hacer esta
-persona y por qué?". Separa **quién le concede** cada permiso de **qué se lo
-impide** (cuenta inactiva, sin sucursal, MFA pendiente, fuera de horario).
+1. En la ficha, abre **Documentos → Documentos de identidad**. Selecciona tipo y archivo, guarda la cara correspondiente y verifica que la vista autorizada sea legible.
+2. En **Ubicaciones**, abre el dato registrado y usa **Corregir esta ubicación** si se ofrece. En **Información general**, usa **Transferir cliente** para un traslado autorizado. Confirma destino, motivo y sucursal efectiva.
+3. Abre el menú de la ficha para **Archivar cliente** o **Restaurar cliente**. Si la pantalla ofrece anonimización o eliminación definitiva, revisa el impacto y las restricciones antes de confirmar cada acción.
 
-Solo explica. No permite actuar en nombre de nadie.
+## 4. Préstamos, desembolso y pagos
 
----
+### Solicitud y evaluación
 
-## 3. Clientes
+- En **Productos de préstamo** (`/productos-prestamo`), consulta las condiciones vigentes. En **Préstamos** (`/prestamos`), selecciona cliente, producto, moneda, importe, plazo y frecuencia. Revisa la simulación y las condiciones congeladas en el expediente.
+- Completa **Evaluación crediticia**, capacidad y documentos del solicitante. Registra garantes o garantías cuando corresponda. Para valoraciones, usa `/valoracion-garantias` con el alcance requerido. Revisa vínculo, titularidad, evidencia, tasación vigente y cobertura antes de decidir.
+- Envía a revisión. Resuelve devoluciones en la misma solicitud y revisa que la versión aprobada corresponda a los términos finales. Genera el contrato desde la ficha, registra firma, fecha, firmantes y documentos. Los contratos firmados se conservan como versiones históricas.
+- Usa **Desembolsar** cuando el expediente esté listo. Verifica canal, referencia, fecha operativa y fondos según el canal. Conserva el comprobante. Consulta el cronograma generado después del desembolso y confirma que el préstamo admite cobro. Si hubo error, usa el reverso autorizado y consulta el efecto sobre operaciones posteriores.
 
-**Clientes → Nuevo cliente.** Los campos obligatorios los decide la política de
-la empresa.
+### Productos, contratos y garantías
 
-La cédula se valida con el dígito verificador (11 dígitos, Luhn) y el teléfono
-con las áreas dominicanas (809, 829, 849).
+- En **Productos de préstamo → Nuevo producto**, define importes, tasa, plazo y frecuencia. Usa **Añadir cargo**, **Añadir garantía** y **Añadir documento** según la política. Guarda y verifica que el producto pueda elegirse en una nueva solicitud.
+- En **Documentos → Contratos**, abre el PDF para comprobar condiciones y titular. Usa **Registrar firma** y, cuando corresponda, **Adjuntar copia firmada**. Regresa a **Requisitos para desembolsar** para comprobar que se cumplieron todos los requisitos.
+- En **Operaciones y garantías**, selecciona **Vincular garante** o **Vincular bien**, valida el expediente y carga los documentos de garantía. Cuando se autorice una desvinculación o archivo, documenta el motivo y consulta el historial.
 
-Si la política exige aprobación, el cliente nace en **Pendiente de aprobación**
-y no puede recibir préstamos hasta que alguien con permiso lo apruebe. Se puede
-rechazar o devolver para corrección, siempre explicando por qué.
+### Cobro, abono y liquidación
 
-Desde la ficha del cliente hay **acciones rápidas**: crear préstamo, registrar
-pago, ver préstamos, registrar promesa, ver garantías y ver auditoría. Una
-acción que ahora no se puede hacer aparece deshabilitada **con su motivo**.
+1. Abre **Pagos** (`/pagos`) o la acción disponible en la ficha. Selecciona cliente y préstamo. Consulta cuota exigible, atraso y saldo. Distingue pagar cuotas, abonar a capital y liquidar.
+2. Selecciona la fuente autorizada. En efectivo, registra según la modalidad y el contexto de Caja aplicable. Para medios bancarios, registra la referencia y verifica la evidencia conforme a la política. Para fondos de Ahorros, sigue el procedimiento de la sección 5.
+3. Revisa el importe, la fecha y la vista previa que ofrezca la pantalla. Para liquidación anticipada vuelve a calcular si cambió la fecha, el préstamo o el importe. Confirma una sola vez y busca el resultado si el navegador perdió la respuesta.
+4. Abre el recibo. Comprueba monto recibido, capital, interés, mora, cargos, saldo resultante y método de pago. La suma de lo aplicado debe explicar el cobro. Para ver el nuevo calendario tras un abono, vuelve a la ficha y consulta el cronograma actualizado.
+5. Para corregir un pago confirmado, usa **Anular** o el flujo de reverso aplicable con motivo, autorización y reautenticación si se exige. Verifica el vínculo entre el original y el compensatorio en el préstamo, el medio de cobro y Contabilidad. Una reimpresión conserva número y contenido original y deja auditoría.
 
----
+### Operaciones especiales
 
-## 4. Préstamos
+En la ficha o en **Operaciones del préstamo** (`/prestamos/:id/operaciones`), consulta transiciones disponibles para el estado. En refinanciaciones o reestructuraciones, vincula el préstamo de origen, conserva el expediente y valida el plan resultante y el tratamiento contable. Castigo, deterioro o recuperación llevan decisiones y evidencias distintas. Vincula recuperaciones entre préstamos únicamente con evidencia, importe atribuible, aprobación y trazabilidad del recibo. Ante una corrección, usa el reverso o la nueva revisión soportada por la pantalla.
 
-### Crear y aprobar
+## 5. Ahorros y pago desde cuenta
 
-**Préstamos → Nuevo préstamo.** Se elige cliente y producto; el producto define
-los límites y la tasa, y queda **congelado** en el préstamo: cambiar el
-producto después no altera los préstamos ya creados.
+### Configuración y apertura
 
-El recorrido es:
+- En **Configuración de Cuentas** (`/configuracion/cuentas`), revisa clases y productos autorizados, versiones y condiciones. Comprueba mínimos, límites, intereses, comisiones, canales, requisitos de socios y aprobaciones configuradas. Activa solo los productos autorizados para operar.
+- En **Cuentas** (`/cuentas`), elige **Solicitar apertura**, busca al titular aprobado y selecciona el producto. Lee el contexto de elegibilidad, corrige faltantes desde la ficha del cliente o Cumplimiento y envía la solicitud. Para personas jurídicas, consulta también **Preparación empresarial** (`/cuentas/preparacion-empresarial`) y los firmantes e instrucciones vigentes. El expediente empresarial por sí solo no concede la capacidad de operar.
+- En la bandeja correspondiente, otra persona con permiso abre la solicitud, confirma titular, sucursal, condiciones, requisitos vigentes y producto. Aprueba o rechaza según lo documentado. Verifica el estado real en la ficha antes de recibir fondos. La solicitud no es un depósito.
 
-```text
-Borrador → Pendiente de aprobación → Aprobado, faltan documentos
-        → Listo para desembolsar → Desembolsado → Activo → Pagado
-```
+### Habilitar Ahorros y publicar versiones
 
-No se puede saltar pasos ni retroceder: un préstamo desembolsado **nunca**
-vuelve a borrador.
+1. En **Configuración de Cuentas → Habilitación de tipos de cuenta**, revisa la capacidad de la institución. Si el asistente ofrece **Solicitar habilitación**, completa datos, representación, declaraciones y soportes. Consulta la solicitud hasta que figure habilitada.
+2. En **Productos de cuentas → Nuevo producto**, elige un tipo habilitado, moneda, requisitos y límites. Guarda y verifica que pueda seleccionarse en una apertura.
+3. Para cambios generales, abre **Nueva versión**, revisa la comparación, publica y verifica la vigencia en **Historial**. Las tasas de interés y las comisiones tienen solicitudes y decisiones propias.
 
-### Contrato
+### Operaciones de cuenta
 
-Se genera desde la ficha del préstamo y se registra su firma indicando quién
-firmó, cómo y cuándo. Un contrato firmado **no vuelve a ser editable**: si hay
-que cambiarlo, se emite una versión nueva y la anterior queda como sustituida,
-íntegra.
+| Operación | Cómo proceder | Qué comprobar al terminar |
+| --- | --- | --- |
+| Depósito en efectivo | Ficha de cuenta → depósito. Confirma titular, importe, moneda y jornada. Registra las denominaciones que recibe Caja y atiende el control adicional si aplica. | Crédito asentado, comprobante, efectivo recibido y disponible actualizado. |
+| Depósito bancario o cheque | Registra instrucción, referencia, banco, fecha valor y evidencia. Otra persona verifica la recepción efectiva o cobro del cheque y decide. | El saldo aumenta cuando la cuenta se acredita. La instrucción recibida no es saldo disponible. |
+| Retiro | Identifica al titular, consulta disponible, registra solicitud y completa aprobación o entrega según producto y umbral. | Débito, comprobante y egreso físico cuando se entregue efectivo. Revisa las reservas si queda pendiente. |
+| Transferencia interna | Selecciona origen y destino elegibles, identifica a quien autoriza, revisa restricciones y confirma o somete a revisión. | Débito y crédito enlazados, moneda, comprobantes y estado coherentes en ambas cuentas. |
+| Intereses | En **Intereses**, consulta devengo, capitalización, reservas, retenciones y liquidaciones disponibles. Sigue el flujo de propuesta, decisión y comprobante. | Devengar reconoce lo acumulado. Capitalizar lo acredita en cuenta. Reservar inmoviliza devengos para liquidación. Liquidar externamente produce un pago conforme a la configuración aprobada. |
+| Comisiones | Consulta el cargo en el movimiento y las condiciones del producto. Si procede devolución, solicita revisión con evidencia. | Comprobante y asiento inverso enlazados si se aprueba. |
+| Cierre | Usa la acción de cierre que ofrezca la ficha. Si queda saldo, usa el flujo de cierre con saldo habilitado y resuelve retenciones o bloqueos. | Estado final, liquidación y comprobante según corresponda. |
+| Estado de cuenta | Selecciona rango, revisa apertura, movimientos y saldo final. Abre el comprobante de la operación que explica cada ajuste. | Saldo inicial más créditos menos débitos igual a saldo final en la moneda de la cuenta. |
 
-### Desembolso
+**Retenciones y restricciones.** En la ficha, consulta **Retenciones y reservas** antes de comprometer fondos. Usa **Retener fondos** o **Liberar** únicamente para la retención y el motivo autorizados. Las acciones **Suspender**, **Reactivar** y **Aplicar** una restricción tienen efectos propios. Verifica el estado y el disponible después de cada cambio. En **Solicitudes**, confirma si la aprobación completa la operación o si aún falta la entrega en Caja.
 
-Exige que el contrato esté firmado y los documentos exigidos cargados. Lleva
-clave de idempotencia: pulsar dos veces **no desembolsa dos veces**.
+Para **pago externo de intereses**, usa los canales visibles solo tras confirmar la política aprobada, elegibilidad del producto, cuentas y tratamiento fiscal vigentes. En efectivo, verifica el egreso de Caja, bruto, retención, neto y comprobante. En transferencia, el proveedor incorporado para el candidato es **simulado**. Una orden incierta mantiene la reserva. Consulta su estado y verifica la confirmación antes de intentar otra orden. Los devengos liquidados externamente no se capitalizan también. [Contrato de efectivo](../../docs/R42A21_CASH_INTEREST_SETTLEMENT.md) · [Contrato de transferencia simulada](../../docs/R42A3_BANK_INTEREST_SETTLEMENT.md).
 
-Un desembolso confirmado no vuelve a pendiente. Si fue un error, se revierte —
-con motivo, reautenticación y un movimiento compensatorio que deja el original
-intacto.
+### Pagar cuotas o abonar capital con fondos de Ahorros
 
-### Amortización
+1. En **Pagos**, selecciona el préstamo del titular y la fuente **Cuenta del cliente**. Usa una cuenta activa del mismo titular y moneda que permita esa operación. La persona que cobra necesita `payments.create` y `accounts.loan-payments.create`.
+2. Comprueba disponible, identificación presencial, autorización y referencia única. Registra el método de consentimiento que admite el sistema.
+3. Si el monto supera el control del producto, consulta la solicitud pendiente. Los fondos pueden quedar reservados. Otra persona autorizada decide desde Cuentas. Revisa el estado antes de registrar otro pago.
+4. Tras la ejecución, coteja el recibo del préstamo, el comprobante de cuenta y el asiento. El débito de la cuenta y el reparto del préstamo se confirman juntos. No se cuentan billetes para ese pago.
+5. Si existe un mandato de débito automático, consulta su estado, próxima ejecución y excepciones. Ante insuficiencia o rechazo, resuelve el motivo antes de usar un reintento manual disponible. Comprueba si ya existe cobro o reserva.
 
-Se genera al desembolsar y se consulta desde la ficha. No se edita a mano.
+[Requisitos, contabilidad y reversos del pago desde cuenta](accounts/CUSTOMER_ACCOUNTS_LOAN_PAYMENTS_PHASE_2F.md) · [Ciclo de clientes, socios y cuentas](accounts/CLIENTS_MEMBERS_ACCOUNTS_LIFECYCLE.md).
 
----
+## 6. Mora, cobranza y proyección
 
-## 5. Pagos manuales
+| Pregunta | Dónde | Cómo leer el resultado |
+| --- | --- | --- |
+| ¿Quién debe una cuota hoy? | **Cobranza** (`/cobranza`) y **Clientes en mora** en Reportes. | Filtra por sucursal y cartera autorizadas. Abre el préstamo y contrasta cuota vencida, saldo pendiente, días de atraso y pagos. Separa cuota vencida de saldo total del préstamo. |
+| ¿Cuánta cartera hay por tramo? | **Análisis de cartera** (`/analisis-cartera`) y **Cartera por antigüedad**. | Lee los tramos en la fecha indicada y separa monedas. Para períodos históricos usa observaciones existentes y revisa cobertura. |
+| ¿Cuánto capital está en riesgo? | **PAR30, PAR60 y PAR90**. | Divide el capital pendiente total de los préstamos que superan el umbral aplicable entre el capital bruto expuesto de la cartera activa, por moneda. El indicador mide exposición de los préstamos, no solo el importe de sus cuotas vencidas. |
+| ¿Cuánto está previsto que venza? | **Reportes → Proyección de cobros** (`/reportes/collection-projection`). | Indica el rango de vencimiento y aplica filtros. La fuente es el pendiente en el cronograma, no una predicción ajustada por probabilidad ni dinero cobrado. Usa el reporte de cobros para el realizado. |
+| ¿Qué gestiones produjo un cobro? | **Cobranza**, **Metas de cobro** (`/metas-cobro`) y reportes de recuperación y productividad. | Vincula el recibo verificable cuando proceda. Las atribuciones entre préstamos requieren evidencia y decisión. Un recibo sin vínculo puede formar parte del cobro real sin atribuirse al gestor o crédito de origen. |
 
-**Pagos → Registrar pago.** Funcionan **siempre**, con o sin el módulo de Caja,
-y no exigen cajero, oficial, bóveda, jornada, denominaciones ni cuadre.
+**Trabajo diario de cobranza.** Filtra los pendientes y abre el expediente. Registra fecha, canal, resultado, responsable y próxima acción. Si hay un compromiso, registra promesa con monto y fecha. Usa la bandeja para identificar vencidas o incumplidas. Trabaja segmentos en **Gestión de cartera** (`/gestion-cartera`) y consulta tasas en `/analisis-cartera/tasas`. Un compromiso o una gestión no registra un pago.
 
-Se elige cliente y préstamo, se indica monto, método y referencia, y el sistema
-distribuye entre capital, interés, mora y cargos según la política. El recibo se
-emite en el momento.
+**Mora y condonaciones.** Si el monto difiere de lo esperado, compara fecha operativa, política aplicable, cuota más antigua impaga, repartos, pagos y reversos. Tramita una condonación desde **Condonaciones** (`/condonaciones`) cuando esté autorizada. Revisa el componente afectado y el saldo después de la decisión.
 
-También admite **abonos a capital**, **pagos parciales** y **liquidación
-anticipada** desde las acciones rápidas de la ficha del préstamo.
+**Ejemplo de proyección.** Si tres cuotas tienen pendientes de RD$800, RD$1,000 y RD$1,200 y vencen dentro del rango, la proyección muestra RD$3,000 para esas cuotas. Si el reporte de cobros muestra RD$900 en el mismo rango, ese dato corresponde a recibos registrados bajo sus propios filtros. Antes de calcular cumplimiento, comprueba si ambos reportes cubren las mismas sucursales, monedas y conceptos, y cómo se tratan anticipos y mora anterior.
 
-### Anular un pago
+## 7. Caja, Bóveda y cierre diario
 
-Un pago confirmado **no se edita ni se elimina**. Se anula, con motivo, y eso
-genera un reverso compensatorio. El pago original y su recibo se conservan: son
-la prueba de lo que ocurrió.
+**Caja** (`/caja`) requiere habilitación institucional, permisos, sucursal y perfil operativo. Un registro por medio bancario puede necesitar referencia, pero no representa billetes en gaveta. La Bóveda, la custodia del oficial y la gaveta del cajero son ubicaciones diferentes.
 
-### Reimpresión de recibos
+### Preparar ventanillas y custodias
 
-El recibo se guarda tal como se emitió. Una copia posterior sale marcada como
-**REIMPRESIÓN**, conserva el número original, no genera ningún movimiento nuevo
-y queda auditada con quién la pidió y cuándo.
+En **Caja y Bóveda → Administración → Nueva caja**, elige sucursal, nombre, código, tipo y moneda. Marca una caja predeterminada si corresponde. Confirma que está activa y revisa las asignaciones de cajeros y oficiales. Crear una caja configura la ventanilla.
 
----
+Desde **Bóveda y efectivo**, abre el día cuando corresponda y usa **Fondear bóveda** con origen, motivo y denominaciones. El oficial abre su custodia, declara el conteo al recibir y registra la entrega al cajero. El cajero confirma el fondo desde su jornada. Para un traslado, usa **Nueva transferencia**, tramita aprobación si aplica, despacha y confirma la recepción con el conteo del destinatario. Concluye con la conciliación cuando se exija.
 
-## 6. Mora, cobranza y promesas
+### Operar y cerrar
 
-**Mora y cobranza** lista las cuotas vencidas por antigüedad. Desde ahí se
-registran gestiones y **promesas de pago** con monto y fecha.
+1. **Preparación.** El oficial comprueba existencias y denominaciones de Bóveda, y registra la entrega autorizada. El destinatario confirma la recepción cuando corresponda. El cajero comprueba jornada, fondo inicial y denominaciones antes de cobrar o pagar.
+2. **Operación.** Registra cobros, desembolsos, depósitos, retiros y egresos permitidos desde su flujo de origen. Verifica fecha, moneda, denominaciones y comprobante. Usa los flujos de traslado para mover fondos entre custodios. Conserva el estado pendiente hasta que se confirme la recepción.
+3. **Arqueo.** Cuenta lo físico por denominación. Contrasta con lo esperado y revisa operaciones, traslados y reversos que expliquen diferencias. El arqueo documenta el conteo. Las diferencias siguen el flujo de investigación y resolución autorizado.
+4. **Cuadre.** El cajero cuenta, declara, informa diferencias y envía para revisión. El oficial aprueba o devuelve con observaciones según la pantalla. Si se devuelve, identifica la causa y reenvía con el conteo correcto. Completa las devoluciones de fondos y custodias pendientes. Confirma el estado final de la jornada.
+5. **Cierre operativo.** En **Centro operativo → Fecha operativa**, revisa jornadas, cuadres, diferencias, traslados y demás bloqueos. Cierra la fecha cuando el sistema habilite la acción. Reapertura requiere permiso y motivo auditado. El período contable se cierra desde Contabilidad, como control separado.
 
-Una promesa incumplida aparece en el centro operativo y en la cartera.
+**Controles del supervisor.** Usa los reportes 31 a 34 para conciliar movimiento, jornada, documentos y custodias. Comprueba el signo y el alcance de cada total. Por ejemplo, un fondo trasladado desde Bóveda disminuye una custodia y aumenta otra cuando se completa el traslado. Sumar ambos como ingresos del negocio duplicaría el movimiento.
 
----
+**Numeraciones.** Revisa las series de ingresos y egresos en el perfil operativo y las numeraciones comerciales en su pantalla. El siguiente número solo se puede adelantar. Antes de retirar a un operador o cambiar su asignación, resuelve sus jornadas, diferencias y fondos bajo custodia.
 
-## 7. Caja (opcional)
+[Flujo de Caja](cash/CASH_FLOW.md) · [Flujo de Bóveda](cash/VAULT_FLOW.md) · [Estados y transiciones](cash/STATE_MACHINES.md).
 
-Una empresa de una o dos personas **no necesita este módulo**. Se activa desde
-Empresa y políticas → Modalidad operativa. Apagado, no hay bóveda, ni oficial,
-ni cajero, ni jornadas: solo Pagos manuales.
+## 8. Cumplimiento
 
-Encendido, el flujo es:
+| Área | Ruta | Procedimiento y resultado esperado |
+| --- | --- | --- |
+| Gobierno | `/cumplimiento` | Revisa responsables, designaciones, políticas, cobertura y pendientes. Verifica que la asignación y los permisos estén vigentes antes de decidir o exportar. |
+| Debida diligencia KYC | `/cumplimiento/expedientes` | Abre la bandeja y el expediente. Completa identificación, perfil, propósito, origen de fondos y documentación que exige la institución. Evalúa riesgo, justifica el resultado y envía a revisión. Atiende solicitudes de corrección y vencimientos. Regresa a Cuentas o Préstamos y verifica que su bloqueo específico quedó resuelto. |
+| Debida diligencia KYB | `/cumplimiento/kyb` | Revisa registro de la empresa, propiedad, beneficiarios finales, representantes, poderes y vigencias. Conserva evidencia y usa el flujo de revisión aplicable. Verifica aparte la instrucción de firmantes antes de operar una cuenta. |
+| Screening y PEP | `/cumplimiento/screening` | Selecciona al sujeto. Antes de interpretar el resultado, revisa las fuentes utilizadas y su vigencia. Abre coincidencias, compara identificadores y documenta su resolución. Un resultado sin coincidencias solo describe lo que cubrió esa verificación. |
+| Monitoreo AML | `/cumplimiento/monitoreo` | Consulta reglas, ejecuciones y hallazgos. Revisa el período, los hechos y su cobertura. Asigna o remite según el flujo disponible. Documenta la decisión y seguimiento. Un hallazgo es una señal para revisión. |
+| Investigaciones | `/cumplimiento/investigaciones` | Accede con designación y permiso explícitos. Consulta hechos, asignación y evidencias. Documenta decisiones, revisiones y escalamiento en el expediente restringido. Comparte resultados solo por los canales autorizados. |
+| ROS y RTE | `/cumplimiento/reportes-regulatorios` | Elige el tipo y la revisión. Prepara evidencia, revisa origen y período, tramita aprobación independiente y consulta la versión sellada. Genera los artefactos internos de la revisión apta para expedición. Conserva versión, huella y constancia del trámite cuando corresponda. PDF, Excel, CSV y JSON interno no constituyen por sí mismos una presentación oficial. |
+| Programa anual | `/cumplimiento/programa-anual` | Selecciona año. Registra obligaciones, actividades, capacitación, controles, hallazgos y remediaciones con responsables y fechas. Adjunta evidencia y revisa revisiones y vencimientos. Consulta **Informe** para la gestión del año. |
 
-1. **El oficial entrega el fondo inicial** al cajero, con denominaciones y
-   doble confirmación.
-2. **El cajero opera** su jornada: cobra, registra movimientos.
-3. **El cajero cierra**: cuenta el efectivo, declara denominaciones, ve el
-   esperado y la diferencia, y envía el cuadre.
-4. **El oficial revisa** y aprueba o rechaza. Rechazado, el cajero corrige y
-   reenvía.
-5. **Se cierra la jornada.**
+**Acceso y confidencialidad.** Abrir Cuentas, Clientes o el Centro de Reportes no da acceso a investigaciones ni a ROS/RTE. Los permisos de consulta, generación y descarga se evalúan por separado. Los derivados de expedientes se descargan desde su contexto restringido. Los archivos mantienen la clasificación de su fuente. Conserva las advertencias sobre listas incompletas y verifica el procedimiento oficial antes de presentar información regulatoria. [Procedimientos C1–C8](../../docs/compliance/) · [Matriz de reportes 44–49](../../docs/REPORTS_R3_INSTITUTIONAL_MATRIX.md).
 
-No hace falta crear "Caja-1" ni "Caja-2": **la caja la administra el sistema**,
-una por sucursal. El cajero se asigna a una sucursal, no a una caja.
+## 9. Contabilidad
 
-### Secuencias del cajero
+Abre **Contabilidad** (`/contabilidad`). Usa **Configuración** para cuentas y reglas, **Control contable** para incidencias, **Estados financieros** para consultas, **Conciliaciones** para cruces y **Gestión fiscal** cuando esté habilitada. Los usuarios de lectura necesitan permisos adicionales para proponer, decidir, modificar, cerrar o exportar.
 
-Cada cajero tiene **dos secuencias independientes**: ingresos y egresos. Se
-configuran en **Seguridad → Usuarios → Editar usuario → Perfil operativo**, no
-desde el módulo de Caja.
+### Preparar la contabilidad
 
-Los números los asigna el servidor y son a prueba de concurrencia: dos cobros
-simultáneos nunca reciben el mismo. **El próximo número solo puede
-adelantarse** — retroceder reemitiría recibos ya entregados, y el sistema lo
-impide.
+1. En **Configuración contable**, inicializa o revisa el perfil aplicable. En **Plan de cuentas**, revisa código, naturaleza, jerarquía, estado y si la cuenta admite movimientos. Identifica cuáles están controladas por auxiliares.
+2. En **Mapeo entre operaciones y cuentas** y **Roles de cuenta del reparto de cobros**, configura cuentas autorizadas por operación, sucursal y moneda, según proceda. Distingue la cuenta de control del medio de cobro y las cuentas de cada componente.
+3. En **Períodos contables**, comprueba el período de la fecha en la que se asentará el hecho. Si la institución está adoptando el sistema, prepara saldos de apertura con evidencia de origen, fecha, moneda y conciliación con auxiliares. Usa el tipo de asiento de apertura y su aprobación.
+4. En **Mapeos de presentación**, prepara una versión para Situación financiera y Resultados. Clasifica las cuentas que admiten asientos una vez cada una. Revisa la vista previa por cuenta y línea, la naturaleza y el cuadre. Envía la propuesta y solicita revisión independiente. Consulta la vigencia efectiva para cada corte. Una nueva versión cambia la presentación de los cortes a los que aplica. Los asientos originales se conservan.
 
-### Retirar a un cajero o a un oficial
+### Entender y rastrear un asiento
 
-Desde la misma pantalla, en una sola acción confirmada. Antes se valida que no
-queden jornadas abiertas, fondos bajo custodia, cuadres pendientes ni
-diferencias sin resolver. Si algo falta, el mensaje dice **qué** y **dónde**.
+Un **hecho** es la operación de origen. El **asiento** registra sus líneas de Debe y Haber en el Diario. El **Mayor** reagrupa esas líneas por cuenta. Cuando hay varias líneas, verifica que Debe y Haber cuadren en la moneda de la operación y que el total por componente coincida con el comprobante.
 
-Nada se borra: sesiones, movimientos, recibos, cuadres, secuencias e historial
-se conservan.
+| Operación confirmada | Debe | Haber |
+| --- | --- | --- |
+| Desembolso externo de préstamo | Cartera de préstamos | Cuenta de control del medio de desembolso. |
+| Cobro de préstamo por caja o banco | Cuenta de control del medio de cobro | Cartera por capital y cuentas definidas para interés, mora y cargos. |
+| Depósito en efectivo en Ahorros | Control de efectivo | Pasivo de depósitos del cliente. |
+| Acreditación bancaria de depósito | Banco receptor | Pasivo de depósitos del cliente. |
+| Retiro en efectivo de Ahorros | Pasivo de depósitos | Control de efectivo. |
+| Pago de préstamo desde Ahorros | Pasivo de depósitos | Reparto canónico del préstamo, según sus componentes. |
+| Liquidación externa de intereses | Intereses por pagar por el bruto | Control de efectivo o banco por el neto y cuenta de retenciones cuando aplique. |
+| Reverso | Líneas de sentido contrario al hecho original según el flujo | Referencia al asiento y comprobante originales. |
 
----
+Los nombres de la tabla describen roles contables. Verifica las cuentas y líneas concretas de tu institución en el asiento. Para rastrear, busca el comprobante original, anota su referencia, abre **Libro diario**, filtra fecha y sucursal y abre el asiento. Sigue una línea hasta el **Mayor general** para verificar el acumulado y vuelve al detalle de la operación. Para el ejemplo de RD$1,200, si el recibo indica RD$950 a capital y RD$250 a interés, verifica Debe RD$1,200 en el pasivo de depósitos y Haber RD$950 y RD$250 en las cuentas del reparto aplicable.
 
-## 8. Cierre de la fecha operativa
+### Asientos manuales, pendientes y reversos
 
-**Centro operativo → Fecha operativa.** Muestra lo ocurrido en el día — pagos,
-cobrado, reversos, desembolsos, jornadas — y lo que impide cerrarlo.
+1. En **Asientos manuales y saldos de apertura**, elige el tipo, fecha, sucursal, moneda y motivo. Agrega cuentas y líneas admitidas, con referencia y evidencia de soporte. Comprueba Debe = Haber y selecciona **Guardar borrador**.
+2. Otra persona con permiso revisa el borrador en la bandeja y selecciona **Asentar** tras comprobar las líneas, el origen y la clasificación. Confirma el estado asentado y consulta el asiento en Diario y Mayor. Usa el flujo de origen para corregir hechos de auxiliares o cuentas bajo control.
+3. Para un asiento asentado, solicita reversión con evidencia y motivo. Otra persona resuelve cuando corresponde. Abre el asiento compensatorio y coteja ambos. Si el asiento nació en un módulo, inicia la corrección en ese módulo para mantener sincronizados comprobantes, auxiliar y mayor.
+4. En **Control contable**, distingue **Operaciones sin cuenta configurada** de **Hechos de negocio sin contabilizar**. Identifica referencia y causa, corrige el mapeo o requisito autorizado y usa la acción de resolución. Los flujos que exigen contabilización íntegra pueden rechazar desde el origen. Antes de volver a capturar una operación, comprueba si el hecho original quedó confirmado o pendiente.
 
-**No exige usar Caja.** Una empresa con solo Pagos manuales ve sus bloqueos de
-Caja en cero y cierra con normalidad.
+### Leer estados financieros y cerrar
 
-Cerrada la fecha, **ninguna operación nueva puede llevar esa fecha**. Lo ya
-registrado no se toca, y las consultas y reportes siguen funcionando.
+| Vista | Qué filtrar | Qué validar |
+| --- | --- | --- |
+| Situación financiera | Fecha de corte, sucursal, moneda y comparativo. | Activo = pasivo + patrimonio. Comprueba mapeo aplicable a cada corte, resultado no cerrado y cuentas sin clasificar. |
+| Resultados | Inicio, fin, comparativo y acumulado. | Ingresos menos gastos según mapeo y tratamiento del asiento de cierre. Abre las cuentas que explican variaciones. |
+| Flujo de efectivo | Período, comparativo y filtros financieros. | Efectivo inicial más flujos netos igual a efectivo final en el mismo alcance. Revisa reclasificaciones y transferencias internas excluidas. |
+| Balance de comprobación | Período, cuenta y moneda. | Saldos iniciales y finales, débitos y créditos. Revisa el cuadre dentro del universo autorizado. |
+| Libro diario | Fecha, origen, cuenta o referencia según filtros nativos. | Cada asiento cuadra y referencia el hecho. Identifica reversos y cierres. |
+| Mayor general | Cuenta, moneda, sucursal y rango. | Apertura, movimientos y acumulado. Coteja contra Diario y contra el auxiliar cuando aplique. |
+| Cambios en patrimonio | Período, cuenta patrimonial y comparativo disponible. | Apertura más movimientos patrimoniales igual a cierre. |
 
-Reabrir exige un permiso aparte, un motivo de al menos 10 caracteres y queda
-auditado.
+Antes de cerrar, resuelve eventos pendientes, confirma cuadre, auxiliares y conciliaciones, verifica estados y guarda los reportes autorizados con su corte. En **Períodos contables**, usa el diálogo de cierre y documenta los controles requeridos. Para reapertura, usa el flujo independiente con motivo y autorización. Para exportar a otro sistema, genera un lote desde **Exportación hacia sistemas contables externos** y verifica rango, moneda y contenido antes de usarlo. Ese lote se distingue de un reporte PDF de consulta.
 
----
+### Bancos, gastos y nómina por pagar
 
-## 9. Centro operativo
+En **Registros → Operaciones**, vincula el banco al mayor seleccionando sucursal, moneda y cuenta aprobada. Verifica el vínculo antes de confirmar depósitos o abrir una conciliación. En **Gastos y cuentas por pagar**, registra proveedor o concepto, importe, fecha y evidencia. Según el flujo, deja el gasto pendiente o usa el medio autorizado de pago. Si hay salida de efectivo, ejecuta y coteja en Caja. En **Nómina por pagar**, revisa el importe generado y su estado antes de liquidar para evitar una segunda contabilización.
 
-`/operaciones` reúne lo que le queda por hacer a quien ha iniciado sesión:
-clientes y préstamos por aprobar, documentos faltantes, préstamos listos para
-desembolsar, cuotas vencidas y próximas, promesas, jornadas abiertas, cuadres
-por revisar, diferencias e inconsistencias.
+### Fiscal y comprobantes
 
-Cada tarea lleva directamente a su registro. Solo aparece lo que el usuario
-puede ver: sus sucursales, sus permisos.
+En `/contabilidad?tab=FISCAL&fiscal=registro`, filtra período, estado y tipo aplicable. Contrasta NCF/e-CF, referencia al asiento, impuestos, notas y anulaciones. Abre el comprobante fuente y verifica totales por moneda y sentido. La exportación interna no equivale a declaración. Los procesos fiscales específicos conservan sus rutas y controles.
 
-También muestra las **alertas operativas** (respaldos, jornadas olvidadas,
-trabajos fallidos) y los **trabajos en segundo plano**.
+## 10. Conciliaciones
 
----
+| Control | Cómo hacerlo | Evidencia |
+| --- | --- | --- |
+| Detección financiera transversal | **Centro operativo → Conciliación** (`/conciliacion`). Ejecuta detección, abre el hallazgo y compara el pago, desembolso, recibo o calendario con su origen. | Hallazgo, responsable, motivo y referencia de la corrección. Detectar no crea compensaciones. |
+| Auxiliares vs. mayor | **Contabilidad → Control contable** (`/contabilidad?tab=CONTROL`). Selecciona corte, moneda y sucursal según alcance. Revisa Préstamos, Ahorros, Caja y Bóveda por separado. | Auxiliar y mayor al mismo corte, diferencia, pendientes y reversos. Si un corte histórico carece de fuente comparable, conserva la indicación de cobertura. |
+| Bancos vs. mayor | **Contabilidad → Conciliaciones**. Selecciona banco, cuenta, moneda y período. Comprueba el saldo inicial y final. Importa el extracto con el perfil real de columnas, fechas y formato de la institución. Revisa errores y duplicados antes de conciliar. | Extracto original, saldos, referencias y partidas con su estado. La importación no crea movimientos ni asientos. |
+| Cruces bancarios | Revisa propuestas automáticas. En manual, elige partidas del extracto y registros existentes del mayor para cruzar uno a uno o por grupo. Verifica coincidencia de moneda, referencia, corte y monto disponible. | Vínculo, autor, aprobación independiente cuando aplica, historial de reverso y saldo pendiente. |
+| Diferencia bancaria | Deja como pendiente lo que no puedas identificar. Distingue comisión, transferencia, depósito, retiro y reverso con la evidencia del banco. Si falta un registro válido, deriva al módulo dueño. | Antigüedad, motivo y trazabilidad hasta la resolución. Evita forzar cruces para cuadrar. |
 
-## 10. Conciliación financiera
+Para comprobar el extracto, concilia saldo inicial más aumentos menos disminuciones según el sentido del estado bancario. No interpretes una columna llamada «débito» sin comprobar cómo la usa el archivo. Mantén separadas **diferencia de saldo**, **partida en tránsito** y **diferencia de cruce**. Si corriges un cruce, usa el reverso de conciliación con motivo y vuelve a cruzar cuando corresponda. [Contrato del reporte 35 y de auxiliares](../../docs/REPORTS_R4_INSTITUTIONAL_CATALOG.md).
 
-**Centro operativo → Conciliación.** Pulsa *Ejecutar detección* y el sistema
-compara lo que afirma cada módulo: amortización contra total del préstamo,
-pagos contra su distribución, recibos contra pagos, desembolsos contra
-préstamos activos.
+## 11. Centro de Reportes
 
-**Detectar no corrige nada.** Lo que se encuentra se registra para que alguien
-lo revise. Un importe confirmado solo se arregla con un reverso o un movimiento
-compensatorio, y al marcar el hallazgo como resuelto hay que indicar cuál.
+### Consultar, comparar y exportar
 
-Un hallazgo no se borra nunca: es la prueba de que algo se detectó.
+1. Abre **Centro de Reportes** (`/reportes`) o entra desde el módulo de origen. Busca el reporte por nombre y revisa si utiliza el visor común o una pantalla propia.
+2. Configura los filtros disponibles. Usa **fecha de corte** para una posición, **desde/hasta** para movimientos del período y **fecha de vencimiento** para el cronograma. Selecciona sucursales, moneda, producto, estado o responsable según la consulta.
+3. Lee título, alcance, corte, fuente y advertencias. Abre el detalle para comprobar el origen. Un cero indica un resultado calculado con ese alcance. Una celda sin valor puede indicar cobertura insuficiente, clasificación pendiente o falta de un denominador válido.
+4. Exporta **PDF** para lectura, **Excel (.xlsx)** para análisis y **CSV** para intercambio. Usa desde la misma consulta los filtros y el mismo alcance. Verifica que los importes mantienen signo y moneda. Cuando compares totales, distingue las filas visibles de la página de las filas incluidas en la salida completa.
+5. Para cotejo, conserva fecha y filtros, cuenta registros y contrasta controles de apertura, débitos, créditos y cierre con el registro de origen. Si trabajas con datos que cambian durante la consulta, registra cuándo se generó cada salida. Separa las monedas y evita sumar personas repetidas entre sucursales o grupos.
+6. Las exportaciones de listados transaccionales y las del Centro pueden tener opciones distintas. Revisa los límites, advertencias de recorte y enmascaramiento. Repite con un rango más acotado si el visor rechaza una extracción por su tamaño.
 
----
+### Reportes recientes que requieren especial atención
 
-## 11. Exportaciones
+- **Rentabilidad.** Verifica moneda base, apertura acreditada y metodología aprobada vigente. ROA = resultado neto ÷ activo promedio. ROE = resultado neto ÷ patrimonio promedio. El promedio usa el saldo de la víspera del inicio y el del cierre. Margen financiero = interés neto ÷ ingreso bruto clasificado. Eficiencia = gasto operativo no financiero ÷ ese ingreso bruto. El interés neto resta los gastos por intereses de los ingresos por intereses. El ingreso bruto suma el interés neto y los demás ingresos clasificados. En **Metodología de rentabilidad**, prepara la clasificación, revisa la cobertura de cuentas y solicita aprobación independiente. Consulta la versión aplicada, las exclusiones y los denominadores antes de publicar las razones.
+- **Desempeño y metas por sucursal.** Abre `/reportes/branch-institutional-goals` o la gestión desde Sucursales. Propón indicador, sucursal, período, fórmula, sentido, moneda si aplica, responsable, objetivo, ponderación y vigencia. Tramita revisión independiente. En la consulta compara resultado, desviación y cumplimiento. En metas positivas, aumentar usa resultado ÷ meta y disminuir usa meta ÷ resultado cuando el denominador permite calcular. Compara con una meta equivalente. Incluye colocación, recuperación, captación, crecimiento, incorporación, rentabilidad, morosidad y eficiencia.
+- **Crecimiento, provisiones y migración de mora.** Selecciona observaciones o cortes comparables. Una cartera observada a una fecha no reconstruye por sí sola un período anterior. Identifica capturas faltantes, incoherencias de sucursal o casos sin apertura demostrable. Coteja las provisiones con el mayor y la política del período.
+- **Exposición, garantías y captaciones.** Aplica la fecha efectiva de vínculos, tasaciones, grupos y cotitularidad. Comprueba que la atribución conserve los totales por moneda. Para cobertura asegurada, revisa política, perímetro, vigencia, límites y evidencia. Los resultados describen la política parametrizada aplicable.
+- **Cobranza, cohortes y recuperaciones.** Distingue actividad del gestor, pago realmente cobrado y atribución aprobada. Comprueba la cohorte original y las correcciones o reversos antes de considerar lograda una meta.
+- **Intereses y conciliaciones.** Separa devengo, capitalización, reserva, retención, pago neto y reverso. En conciliación bancaria y de auxiliares verifica moneda, saldo al corte, evidencia y diferencias pendientes. Revisa los reportes 27, 35 y 42.
 
-Desde las pantallas correspondientes, según permisos: clientes, préstamos,
-pagos, cuotas vencidas, promesas, desembolsos, usuarios e inconsistencias.
+### Programar entregas
 
-Salen en CSV, respetan los filtros, la empresa y las sucursales autorizadas, y
-**quedan auditadas**.
+En **Reportes programados** (`/reportes/programados`), elige un lector elegible y un formato. Configura periodicidad, fechas o filtros, sucursales autorizadas, destinatarios y expiración que permita la pantalla. Guarda y revisa el resultado de la ejecución en la bandeja. Cada destinatario recibe su salida dentro de su propio alcance. Abre el enlace privado con tu sesión. Si la persona pierde permisos o el vínculo expira, revisa el resultado en la bandeja. La programación excluye ROS, RTE e investigaciones confidenciales. El catálogo registra **53 lectores programables** en 230, incluidos lectores complementarios. [Cobertura, permisos y dependencias por lector](../../docs/REPORTS_R4_INSTITUTIONAL_CATALOG.md).
 
-Los datos personales — cédula, teléfono, correo — salen **enmascarados** salvo
-que el usuario tenga el permiso específico para exportarlos completos.
+## 12. Administración y módulos complementarios
 
-Si el resultado excede el tope, el archivo lo dice en su última línea; nunca
-entrega un recorte en silencio.
+| Área | Dónde entrar | Operación habitual |
+| --- | --- | --- |
+| Inicio y tareas | `/inicio`, `/operaciones`, `/mis-tareas` | Consulta indicadores, abre pendientes de tu alcance y resuélvelos en el registro de origen. Verifica que la tarea cambió de estado. |
+| Usuarios y equipo | `/usuarios` | Invita o crea, asigna perfil, roles y sucursales. Revisa matriz efectiva, histórico y bloqueos antes de quitar acceso. |
+| Roles y acceso | `/roles`, `/horarios-acceso`, `/perfil` | Ajusta permisos y jornadas autorizadas de acceso. En Perfil, gestiona seguridad y métodos habilitados de autenticación. No compartas credenciales ni códigos de recuperación. |
+| Sucursales | `/configuracion/sucursales` | Consulta y administra sucursales y alcance. Accede a indicadores y metas desde el enlace correspondiente. |
+| Documentos | `/documentos`, `/configuracion/plantillas` | Busca por módulo y referencia. Revisa versión y permisos antes de descargar. Para emitir documentos y comprobantes, trabaja desde su origen. |
+| Notificaciones y comunicaciones | `/notificaciones`, `/configuracion/comunicaciones` | Revisa el evento, configuración de canal y entrega. Abre el vínculo interno para la acción operativa. No incluyas expedientes restringidos en comunicaciones generales. |
+| Empleados y nómina | `/empleados`, `/nomina`, `/nomina/conceptos` | Registra o actualiza la ficha laboral. Configura conceptos aprobados. Prepara el período en la nómina, verifica empleados e importes, tramita decisiones y revisa los comprobantes y su efecto contable según las capacidades habilitadas. |
+| Geolocalización | `/configuracion/geolocalizacion` | Consulta o ajusta la configuración autorizada. Verifica el ámbito y el permiso requerido antes de utilizar datos de ubicación. |
+| Auditoría | `/auditoria`, `/auditoria/segregacion` | Filtra por fecha, dominio, usuario, sucursal y resultado donde aplique. Abre el evento, sigue el registro y consulta solicitante y aprobador. Mantén las evidencias confidenciales en su dominio. El visor es de lectura. |
+| Suscripción | `/suscripcion` | Consulta plan, módulos y estado cuando la modalidad SaaS lo exponga. Si una capacidad no está habilitada, revisa la disponibilidad institucional y el permiso individual. |
+| Administración de plataforma | AlgoCrédito Admin | Usa su documentación y sesión independientes. La administración de plataforma no sustituye las aprobaciones de la institución. [Contrato Admin](../../docs/ADMIN_PANEL.md). |
 
----
+### Crear un acceso para una persona
 
-## 12. Respaldos y recuperación
+1. En **Administración → Usuarios** (`/usuarios`), busca por nombre, usuario o correo para evitar altas duplicadas. Pulsa **Agregar usuario**.
+2. Introduce nombre, apellido, nombre de usuario y correo. Usa **Generar** para la contraseña temporal cuando corresponda y entrégala por el canal privado aprobado.
+3. Selecciona **Rol principal**, **Sucursal principal**, **Función operativa** y **Horario asignado**. Asigna sucursales adicionales solo si la función las requiere. La función de Cajero u Oficial de caja se elige explícitamente.
+4. Pulsa **Crear acceso** y abre **Ver detalles**. Comprueba estado, horario, sucursales y permisos. En el primer acceso, el usuario completa el cambio de contraseña y los controles de autenticación que solicite su institución.
+
+### Crear un rol y asignar permisos
+
+1. En **Roles y permisos** (`/roles`), revisa si ya hay un rol apropiado. Abre sus pestañas **Usuarios** y **Permisos** para conocer el impacto de cambiarlo.
+2. Pulsa **Nuevo rol**, introduce nombre y descripción, y selecciona permisos por módulo. Separa consulta, registro, aprobación, reverso, exportación y administración. Guarda y revisa el detalle del rol.
+3. Para asignarlo desde el usuario, abre **Ver detalles → Roles asignados** y agrega o retira el rol adicional. Para hacerlo desde el rol, abre **Usuarios asignados** y utiliza **Agregar usuarios** si está disponible.
+4. Revisa la matriz efectiva y el ámbito de sucursal. Los roles se acumulan. Retirar un rol puede dejar intacto un permiso concedido por otro. Verifica las funciones que requieren otra persona, incluso cuando un rol reúne ambos permisos.
+
+### Cambiar sucursal, función o responsable
+
+1. En la ficha del usuario, abre **Editar usuario** o **Cambiar función operativa**. Comprueba el histórico y el estado de Caja antes de cambiar de sucursal o retirar una función.
+2. Si hay un bloqueo por jornada abierta, cuadre, diferencia o efectivo bajo custodia, abre **Ver caja y cuadre** y resuelve el pendiente con su responsable. Confirma la devolución o el traslado de los fondos antes de guardar el cambio.
+3. Ajusta sucursal principal, adicionales y función. Revisa que las operaciones históricas conserven la sucursal donde ocurrieron. Ante la salida de alguien, atiende también asignaciones y tareas pendientes antes de desactivar su acceso.
+4. Para un cambio formal de propietario, usa **Transferir propiedad** exclusivamente cuando corresponda. Comprueba quién recibirá el rol y revisa el resultado en la ficha y auditoría.
+
+### Horarios, excepciones y recuperación
+
+- En **Horarios de acceso**, pulsa **Nuevo horario**, configura los bloques por día y verifica el predeterminado. En **Asignación por usuario**, distingue horario propio de horario predeterminado. Para permitir acceso temporal, abre **Excepciones** del usuario, registra vigencia y motivo, y verifica su expiración.
+- En **Editar usuario**, usa **Restablecer** en Contraseña del usuario si estás autorizado. El flujo genera una contraseña temporal e invalida las sesiones anteriores. El restablecimiento de **Autenticación multifactor** exige motivo e invalida el factor, los códigos de recuperación y las sesiones.
+- En **Perfil**, el usuario puede cambiar su contraseña, configurar su autenticador, guardar los códigos de recuperación, administrar sus passkeys y revisar **Dispositivos y sesiones activas**. Si identifica una sesión ajena o un equipo perdido, puede cerrar la sesión correspondiente o cerrar las demás según las opciones que ofrece el perfil.
+- En **Empresa y políticas**, revisa la política de MFA, duración de sesión y horario predeterminado. Si habilitas **Correo saliente**, realiza la prueba de envío. Si la recuperación por correo no está configurada, usa el procedimiento administrativo autorizado.
+
+### Configurar la empresa y mantener catálogos
+
+| Tarea | Procedimiento |
+| --- | --- |
+| Agregar sucursal | En **Sucursales**, pulsa **Nueva sucursal**, completa el formulario y guarda. Verifica su estado antes de asignarla a usuarios y operaciones. Para desactivarla, revisa primero los vínculos y pendientes que indica la aplicación. |
+| Mantener políticas | En **Empresa y políticas**, abre la sección correspondiente a requisitos de clientes, modalidad operativa, cobros o seguridad. Revisa el cambio con su responsable, guarda y comprueba la regla efectiva antes de operar. |
+| Controlar series | En **Numeraciones y secuencias**, revisa la serie, el último número emitido y el siguiente disponible. En series de Caja, revisa también el perfil del cajero. Una reimpresión conserva el número original. |
+| Administrar plantillas | En **Plantillas y documentos**, identifica la plantilla y su versión, carga o actualiza el texto autorizado, y verifica el resultado al generar un documento nuevo desde el módulo dueño. Los contratos firmados conservan su versión. |
+| Supervisar cambios | En **Auditoría**, verifica actor, fecha, sección y registro afectado. En **Segregación de funciones**, revisa pruebas de quién solicitó, revisó o decidió dentro de los controles disponibles. |
+
+## 13. Diagnóstico y recuperación
+
+| Situación | Qué revisar antes de reintentar |
+| --- | --- |
+| No aparece el botón | Permiso efectivo, módulo, sucursal, cartera, horario, estado del registro y vigencias. Lee el motivo si la acción aparece deshabilitada. |
+| Cliente o cuenta no elegible | Revisión del cliente, afiliación, documento, perfil de riesgo, producto, titular y condición específica del canal. |
+| Dinero insuficiente | En Ahorros, saldo disponible después de reservas y mínimos. En Caja, fondos y denominaciones de la jornada o custodia correcta. |
+| Está pendiente, pero el usuario espera un saldo | Identifica si es solicitud, reserva, confirmación bancaria, aprobación o acreditación. Busca el comprobante y el estado final. |
+| Error al confirmar o pantalla sin respuesta | Consulta historial, comprobante y referencia antes de volver a enviar. Un mismo hecho puede haberse confirmado aunque se haya perdido la respuesta. |
+| Diferencia entre reporte y comprobante | Coteja corte, moneda, fecha operativa, sucursal, reversos, filtro, cobertura y alcance del usuario. |
+| Período o jornada cerrados | Pide revisión por el flujo autorizado. Evita cambiar la fecha solo para saltar el cierre. |
+| Cuadre o cierre bloqueado | Abre Centro operativo, revisa jornadas, traslados, custodias, eventos contables pendientes y diferencias. |
+| Exportación denegada | Verifica permiso de descarga y permisos del registro de origen. En un canal restringido consulta designación y vigencia. Para entrega programada comprueba también expiración. |
+
+**Respaldo y recuperación.** Tarea de infraestructura con acceso autorizado. Verifica alertas y el resultado de la última restauración de prueba. El procedimiento de prueba restaura en una base temporal. El de restauración real trabaja sobre el destino especificado y exige autorización explícita.
 
 ```bash
-# Respaldo completo. Lo ejecuta algocredito-backup.timer.
 deployment/scripts/backup.sh
-
-# Prueba de restauración: base temporal, se descarta al terminar.
 deployment/scripts/restore.sh --test /var/backups/algocredito/database/<archivo>.dump
-
-# Restauración real: exige la URL explícita y escribir RESTAURAR.
-deployment/scripts/restore.sh --into "$DATABASE_URL" <archivo>.dump
 ```
 
-**Un respaldo sin restauración probada no cuenta como respaldo.** El checklist
-lo marca pendiente y el monitor levanta una alerta crítica.
+[Compatibilidad y preparación de bases para 1.6.0](../../docs/RELEASE_1_6_0_DATABASE.md). El historial de comprobantes, asientos y auditoría se consulta desde sus módulos. Para corregir un hecho financiero confirmado, usa la acción de reverso o compensación prevista en el flujo de origen.
 
----
+## 14. Índice operativo de los 50 reportes
 
-## 13. Errores comunes
+Las rutas abreviadas de la tabla se abren bajo `/reportes/`. Una ruta absoluta señala un visor del módulo de origen. La ficha de consulta y los tres formatos del catálogo respetan los permisos del lector. Los reportes con canal restringido conservan ese canal. Para cada ficha consulta las metodologías, fuentes y límites vigentes en el [catálogo institucional](../../docs/REPORTS_R4_INSTITUTIONAL_CATALOG.md).
 
-| Mensaje | Qué pasa | Qué hacer |
+| N.º | Reporte y módulo | Vista o ruta |
 | --- | --- | --- |
-| «El cliente todavía no está aprobado» | Falta aprobarlo | Clientes → aprobar |
-| «El préstamo todavía no se ha desembolsado» | No admite cobros aún | Completar documentos y desembolsar |
-| «La fecha operativa está cerrada» | Se intenta fechar en un día cerrado | Usar la fecha actual, o reabrir con permiso y motivo |
-| «El usuario tiene una jornada de cajero abierta» | Bloquea retirarlo de Caja | Cerrar la jornada desde *Ver caja y cuadre* |
-| «Debe completar el cuadre» | Hay un cuadre sin enviar o sin revisar | Enviar o revisar el cuadre de esa fecha |
-| «El usuario todavía tiene efectivo bajo su custodia» | Hay fondos sin devolver | Devolver el fondo a la bóveda |
-| «Este pago ya fue registrado» | Idempotencia: se pulsó dos veces | Ninguna acción; el pago está registrado una sola vez |
-| «El próximo número no puede bajar» | Se intenta retroceder una secuencia | Solo se puede adelantar |
-| «No tienes permiso para operar en esta sucursal» | Falta la sucursal en su acceso | Usuarios → asignar la sucursal |
+| 1 | Resumen ejecutivo institucional · Gerencia | `operational-summary` |
+| 2 | Rentabilidad · Gerencia | `institutional-profitability` |
+| 3 | Desempeño por sucursal · Gerencia | `branch-performance`, `portfolio-history-comparison`, `branch-institutional-goals` |
+| 4 | Crecimiento institucional · Gerencia | `portfolio-history-comparison`, `portfolio-observation-series`, `collections-monthly`, `savings-balance-history` |
+| 5 | Maestro y segmentación · Clientes | `clients` |
+| 6 | Cartera consolidada de préstamos · Préstamos | `portfolio` |
+| 7 | Cartera por antigüedad de mora · Préstamos | `aging-balance` |
+| 8 | PAR30, PAR60 y PAR90 · Préstamos | `portfolio-at-risk`, `portfolio-observation-series` |
+| 9 | Desembolsos · Préstamos | `disbursements` |
+| 10 | Solicitudes y evaluaciones crediticias · Préstamos | `credit-applications-assessments` |
+| 11 | Vencimientos y cuotas proyectadas · Préstamos | `installments`, `collection-projection` |
+| 12 | Reestructurados y refinanciados · Préstamos | `loan-workouts` |
+| 13 | Provisiones y deterioro · Préstamos | `loan-loss-provisions`, `portfolio-ledger-observations`, `provision-allowance-balance` |
+| 14 | Cartera castigada y recuperaciones · Préstamos | `loan-charge-off-recoveries`, `portfolio-ledger-observations`, `cross-loan-recovery` |
+| 15 | Exposición y concentración crediticia · Grupos económicos, Créditos y Centro de Reportes | `economic-group-exposure`, `credit-concentration` |
+| 16 | Garantías y cobertura · Créditos, Cliente 360° y Centro de Reportes | `credit-guarantees`, `collateral-coverage` |
+| 17 | Cartera vencida por cliente · Cobranza | `delinquent-clients` |
+| 18 | Cobros y distribución de pagos · Cobranza | `collections-period`, `payments-received` |
+| 19 | Efectividad de cobranza · Cobranza | `collection-cohort-effectiveness`, `collection-cohort-reconciliation`, `collection-approved-revisions`, `collection-goal-attainment`, `recorded-collection-attribution`, `cross-loan-recovery` |
+| 20 | Productividad por gestor · Cobranza | `portfolio-by-collector`, `recorded-collection-attribution`, `collection-cohort-effectiveness`, `collection-actions-activity`, `cross-loan-recovery` |
+| 21 | Promesas y acuerdos de pago · Cobranza | `payment-promises`, `payment-agreements` |
+| 22 | Recuperación y migración de mora · Cobranza | `portfolio-arrears-migration`, `collection-cohort-effectiveness`, `loan-charge-off-recoveries`, `cross-loan-recovery` |
+| 23 | Cobros automáticos y mandatos · Cobranza | `auto-debit-mandates` |
+| 24 | Cartera consolidada de ahorros · Ahorros | `account-balances` |
+| 25 | Movimientos de cuentas · Ahorros | `account-movements` |
+| 26 | Estado de cuenta individual · Ahorros | Centro → Ahorros → Estados de cuenta emitidos y ficha `/cuentas/:id` |
+| 27 | Intereses devengados, capitalizados y pagados · Ahorros | `savings-interest-activity` y ficha `/cuentas/:id` |
+| 28 | Concentración de captaciones · Ahorros | `savings-concentration`, `savings-group-concentration`, `savings-insured-coverage` |
+| 29 | Cuentas inactivas, restringidas y cerradas · Ahorros | `account-balances` |
+| 30 | Apertura y cancelación · Ahorros | `account-lifecycle` |
+| 31 | Movimientos diarios · Caja | `cash-movements` |
+| 32 | Aperturas, cierres y cuadre · Caja | `cash-session-reconciliation` |
+| 33 | Arqueos y diferencias · Caja | `cash-audits` |
+| 34 | Movimientos y existencias · Bóveda | `vault-movements` |
+| 35 | Conciliación de pagos y bancos · Contabilidad | `payment-reconciliation`, `bank-reconciliation` |
+| 36 | Estado de situación financiera · Contabilidad / Estados financieros | `/contabilidad?tab=ESTADOS&estado=BALANCE_SHEET` |
+| 37 | Estado de resultados · Contabilidad / Estados financieros | `/contabilidad?tab=ESTADOS&estado=INCOME_STATEMENT` |
+| 38 | Estado de flujo de efectivo · Contabilidad / Estados financieros | `/contabilidad?tab=ESTADOS&estado=CASH_FLOW` |
+| 39 | Balance de comprobación · Contabilidad / Estados financieros | `/contabilidad?tab=ESTADOS&estado=TRIAL_BALANCE` |
+| 40 | Libro diario y mayor general · Contabilidad / Estados financieros | `/contabilidad?tab=ESTADOS&estado=JOURNAL` y `/contabilidad?tab=ESTADOS&estado=GENERAL_LEDGER` |
+| 41 | Estado de cambios en el patrimonio · Contabilidad / Estados financieros | `/contabilidad?tab=ESTADOS&estado=EQUITY_CHANGES` |
+| 42 | Conciliación de auxiliares · Contabilidad / Control contable | `/contabilidad?tab=CONTROL` |
+| 43 | Reporte fiscal y comprobantes · Contabilidad / Gestión fiscal | `/contabilidad?tab=FISCAL&fiscal=registro` |
+| 44 | Debida diligencia · Cumplimiento / KYC y KYB | `/cumplimiento/expedientes/:clienteId`, `/cumplimiento/kyb` |
+| 45 | Screening, sanciones y PEP · Cumplimiento / Screening | `/cumplimiento/screening` |
+| 46 | AML e investigaciones · Cumplimiento / Monitoreo e Investigaciones | `/cumplimiento/monitoreo`, `/cumplimiento/investigaciones` |
+| 47 | ROS · Cumplimiento / Reportes regulatorios | `/cumplimiento/reportes-regulatorios` |
+| 48 | RTE · Cumplimiento / Reportes regulatorios | `/cumplimiento/reportes-regulatorios` |
+| 49 | Programa anual · Cumplimiento / Gobierno | `/cumplimiento/programa-anual?vista=informe` |
+| 50 | Auditoría y control interno · Administración / Auditoría | `/auditoria` y `/auditoria/segregacion` |
 
----
-
-## 14. Lo que el sistema nunca hace
-
-- No edita ni elimina pagos confirmados, desembolsos confirmados ni recibos
-  emitidos. Se corrigen con reversos.
-- No usa punto flotante para cálculos financieros.
-- No permite transiciones de estado inválidas.
-- No corrige importes automáticamente al detectar una inconsistencia.
-- No envía correo si SMTP está apagado.
-- No muestra SQL, rutas internas ni trazas al usuario.
-- No registra cédulas completas ni contraseñas en los registros.
+**Fuentes de revisión del manual:** rutas y plantillas del frontend, contratos de Caja y Cuentas, documentación de Cumplimiento y catálogos R2, R3 y R4. La verificación de esta edición es documental.

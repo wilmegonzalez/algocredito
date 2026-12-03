@@ -40,6 +40,9 @@ import json,sys
 p,v,t,kind=sys.argv[1:];d=json.load(open(p));d.append({'source':int(v),'target':int(t),'kind':kind,'status':'PASS','dataPreserved':True,'runtimeNonOwner':True,'rls':True});json.dump(d,open(p,'w'),indent=2)
 PY
 }
+if [[ -n "${BASELINE_COMPATIBILITY_INTERMEDIATE_DIR:-}" && ${#SOURCES[@]} -ne 1 ]]; then
+ echo 'FAIL: intermediate compatibility requires exactly one source'; exit 1
+fi
 create() {
  createdb -h 127.0.0.1 -p "$PORT" -O compat_migrator "$1"
  URL="postgresql://compat_migrator@127.0.0.1:$PORT/$1"
@@ -84,6 +87,16 @@ INSERT INTO clients(id,tenant_id,first_name,last_name,phone,created_by,policy_ve
 COMMIT;
 SQL
  before="$(run -Atc "BEGIN;SELECT set_config('app.tenant_id','$TENANT',true);SELECT md5(to_jsonb(c)::text) FROM clients c WHERE id='33333333-3333-4333-8333-333333333163';COMMIT;" | tail -1)"
+ if [[ -n "${BASELINE_COMPATIBILITY_INTERMEDIATE_DIR:-}" ]]; then
+  intermediate="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["baselineVersion"])' "$BASELINE_COMPATIBILITY_INTERMEDIATE_DIR/algocredito_baseline.json")"
+  [[ "$intermediate" =~ ^[0-9]+$ ]] && ((v < intermediate && intermediate < CURRENT)) || exit 1
+  ACTIVE_DATABASE_DIR="$BASELINE_COMPATIBILITY_INTERMEDIATE_DIR"
+  migrate || { tail -25 "$WORK/migrate.log"; echo "FAIL: intermediate upgrade $v -> $intermediate"; exit 1; }
+  unset ACTIVE_DATABASE_DIR
+  [[ "$(run -Atc 'SELECT max(version) FROM schema_migrations')" == "$intermediate" ]]
+  [[ "$(run -Atc "SELECT version FROM schema_migrations WHERE name ~ '^baseline_v[0-9]{3,}$'")" == "$v" ]]
+  echo "PASS: original baseline $v advanced to $intermediate with its ledger origin intact"
+ fi
  migrate || { tail -15 "$WORK/migrate.log"; echo "FAIL: official upgrade $v -> $CURRENT"; exit 1; }
  # K1 deliberately adds company fields to clients. Verify the default and then
  # compare the entire historical row projection, including all other columns.

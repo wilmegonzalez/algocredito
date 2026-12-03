@@ -110,3 +110,55 @@ Admin con 231 requiere una actualización y verificación separadas.
 El inventario histórico de 230 conserva las huellas anteriores a las
 correcciones sintácticas autorizadas. El catálogo de compatibilidad nuevo
 se genera con el inventario SQL actual tras aprobar los ensayos.
+
+## Servidor con baseline 144 y esquema aplicado 196
+
+El release `1.6.0-53af936c224d` incluyó instalación limpia y la ruta de
+baseline 217. El servidor conserva en `schema_migrations` la identidad del
+baseline 144 y tiene migraciones aplicadas hasta 196. El guard usa ambas
+versiones. El reporte «no demonstrated upgrade route» bloquea antes de
+aplicar SQL. Reintentar el mismo paquete o aprobar solo el archivo original
+196 no aporta evidencia para ese origen.
+
+Desde la raíz del checkout de desarrollo, con Docker Desktop disponible:
+
+```bash
+bash deployment/tests/extend-baseline-231-compatibility.sh --docker
+```
+
+El ensayo restaura el archivo original 144, instala datos sintéticos, ejecuta
+el migrador oficial hasta 196 con su política archivada y vuelve a ejecutarlo
+hasta 231. Comprueba identidad y continuidad del ledger, preservación del
+cliente de prueba, runtime no dueño, aislamiento RLS, idempotencia y rechazos
+sin escrituras. Conserva el artefacto 231, sus huellas y la evidencia anterior.
+Docker monta el checkout en solo lectura y el contenedor de ensayo se ejecuta
+sin conexión externa. La salida solo aparece si todos los controles aprueban.
+
+Después de obtener `Evidencia validada`, sustituye la ruta y revisa los dos
+archivos antes de incorporarlos. El archivo de política es el que consume el
+guard. El informe conserva la evidencia previa y registra la ampliación.
+
+```bash
+validated=/tmp/ac231-route-docker.REEMPLAZAR/validated
+test -f "$validated/algocredito_baseline_compatibility.json" &&
+test -f "$validated/baseline-compatibility-evidence-v231-origin144-applied196.json" &&
+cp "$validated/baseline-compatibility-evidence-v231-origin144-applied196.json" deployment/reports/ &&
+cp "$validated/algocredito_baseline_compatibility.json" database/
+```
+
+Comprueba el guard y registra los cambios por el flujo habitual. El
+empaquetador exige el árbol limpio en backend, frontend, database y deployment.
+
+```bash
+source_checksum=$(python3 -c 'import json; print(json.load(open("database/algocredito_baseline_fingerprints.json"))["baselines"]["144"]["schemaSha256"])')
+python3 deployment/scripts/lib/baseline-compatibility.py guard database \
+  --kind baseline --source 144 --applied 196 --checksum "$source_checksum"
+python3 deployment/scripts/lib/baseline-compatibility.py guard database \
+  --kind empty --source 0 --applied 0
+```
+
+Empaqueta de nuevo con `./deployment/scripts/package-release.sh`. En la
+ventana aprobada, usa el paquete nuevo y el comando
+`sudo ./update.sh --maintenance-window --backup`. Conserva el release
+vigente hasta contar con el nuevo paquete y su evidencia. La advertencia
+sobre Ansible, Nginx y systemd indica una actualización de plataforma aparte.

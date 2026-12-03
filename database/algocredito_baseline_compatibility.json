@@ -295,8 +295,8 @@
     },
     "144": {
       "reconstruction": "PASS",
-      "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "upgrade": "PASS",
+      "reason": "Ensayo desde baseline original 144, checkpoint 196 y actualización a 231; datos, runtime/RLS, idempotencia y controles negativos verificados."
     },
     "145": {
       "reconstruction": "PASS",
@@ -656,13 +656,14 @@
   },
   "historyRoutes": {},
   "freshInstall": "PASS",
-  "evidence": "deployment/reports/baseline-compatibility-evidence-v231.json",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v231-origin144-applied196.json",
   "migrationInventorySha256": "cc9c65d8438712f765a7d13b7310c6f15fde58118eb375a83f9fa835ecfaa28d",
   "evidenceTests": [
     "build-baseline-from-history.sh",
     "build-clean-install-backup.sh",
     "baseline-compatibility.test.sh",
-    "migrate-empty-database.test.sh"
+    "migrate-empty-database.test.sh",
+    "extend-baseline-231-compatibility.sh"
   ],
   "priorTargetEvidence": "deployment/reports/baseline-compatibility-evidence-v217.json"
 }
