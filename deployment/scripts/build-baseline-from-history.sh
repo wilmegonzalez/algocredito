@@ -90,8 +90,12 @@ for migration in "$DATABASE_DIR"/algocredito_upgrade_*.sql; do
     "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version=$version)")" == t ]] \
     && continue
   log "Aplicando $name."
-  run_psql -q -f "$migration" >"$WORK/migration.log" 2>&1 \
-    || { tail -8 "$WORK/migration.log" >&2; fail "$name falló."; }
+  if ! run_psql -q -f "$migration" >"$WORK/migration.log" 2>&1; then
+    # psql may include a multi-line failing statement after the primary error.
+    # Preserve the actual diagnostic in the outer log before cleanup.
+    cat "$WORK/migration.log" >&2
+    fail "$name falló."
+  fi
   # Desde v137 cada verificación corre inmediatamente después de su SQL, como
   # en migrate.sh (D-007): describe el esquema de su versión, y una migración
   # posterior autorizada puede cambiar lo que afirma (p. ej. 163 habilita un
