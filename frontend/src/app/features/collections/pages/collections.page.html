@@ -2,6 +2,18 @@
       eyebrow="GESTIÓN DE CARTERA"
       title="Mora y cobranza"
       description="Seguimientos calculados con la fecha operativa de la empresa.">
+      @if (canViewActionReport) {
+        <a class="button secondary" routerLink="/reportes/collection-actions-activity">Reporte de gestiones</a>
+        @if (canViewEffectiveness) {
+          <a class="button secondary" routerLink="/reportes/collection-action-recovery">Cobros vinculados a gestiones</a>
+          @if (canViewLoans) {
+            <a class="button secondary" routerLink="/reportes/cross-loan-recovery">Recuperaciones entre préstamos</a>
+          }
+        }
+      }
+      @if (canViewEffectiveness) {
+        <a class="button secondary" routerLink="/reportes/collection-cohort-effectiveness">Efectividad de cobranza</a>
+      }
     </app-page-header>
 
 
@@ -313,7 +325,7 @@
         <button type="button" class="close-button" aria-label="Cerrar historial" data-dialog-close (click)="closeHistory()">×</button></div>
       @if (historyLoading) { <p role="status">Cargando historial…</p> }
       @else if (historyError) { <p role="alert">{{ historyError }} <button type="button" (click)="openHistory(historyItem)">Reintentar historial</button></p> }
-      @else { <app-collection-history [history]="history" [currency]="historyItem.currency" /> }
+      @else { <app-collection-history [history]="history" [currency]="historyItem.currency" [paymentLoanId]="canLinkPayment ? historyItem.id : null" /> }
       <div class="modal-actions">
         @if (canViewClients) { <a class="button secondary" [routerLink]="['/clientes',historyItem.clientId]">Ver cliente</a> }
         @if (canViewLoans) { <a class="button secondary" [routerLink]="['/prestamos',historyItem.id,'operaciones']">Promesas y acuerdos</a> }

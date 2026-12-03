@@ -1,3 +1,4 @@
+import { clientNameSql } from '../../shared/client-display-name.js';
 /**
  * A qué revisión pertenece cada evento auditado.
  *
@@ -60,7 +61,8 @@ const SECURITY_ACTIONS = new Set([
   'LOAN_SIGNED_COPY_DOWNLOADED', 'LOAN_WORKOUT_DOCUMENT_DOWNLOADED',
   'PAYSLIP_DOWNLOADED', 'CASH_EVIDENCE_VIEWED',
   'GEOLOCATION_RECORDS_VIEWED', 'DATA_EXPORTED', 'REPORT_EXPORTED',
-  'LOAN_AMORTIZATION_EXPORTED', 'FISCAL_REPORT_EXPORTED'
+  'LOAN_AMORTIZATION_EXPORTED', 'FISCAL_REPORT_EXPORTED',
+  'EXTERNAL_INTEREST_PREPARATION_DOWNLOADED', 'EXTERNAL_INTEREST_CASH_RECEIPT_DOWNLOADED'
 ]);
 
 /*
@@ -90,6 +92,7 @@ const ADMIN_ACTIONS = new Set([
   'ACCOUNT_INSTITUTION_LINK_REQUESTED', 'ACCOUNT_INSTITUTION_LINK_WITHDRAWN', 'ACCOUNT_INSTITUTION_LINK_REVOKED',
   'ACCOUNT_TYPE_DECLARATION_DRAFT', 'ACCOUNT_TYPE_DECLARATION_ENABLED', 'ACCOUNT_TYPE_DECLARATION_SUSPENDED',
   'ACCOUNT_TERMINOLOGY_UPDATED',
+  'EXTERNAL_INTEREST_RULE_PROPOSED', 'EXTERNAL_INTEREST_RULE_DECIDED',
   'CONFLICT_DECLARATION_SUBMITTED', 'CONFLICT_DECLARATION_REVIEWED', 'IDENTITY_LINK_CREATED', 'IDENTITY_LINK_RESOLVED',
   'PLATFORM_ACCOUNT_AUTHORIZATION_IMPORTED',
   'PLATFORM_ACCOUNT_INSTITUTION_LINK_APPROVED', 'PLATFORM_ACCOUNT_INSTITUTION_LINK_REJECTED', 'PLATFORM_ACCOUNT_INSTITUTION_LINK_REVOKED',
@@ -227,7 +230,7 @@ export function auditSubjectSql(alias = 'a'): string {
     WHEN 'loan' THEN (
       SELECT jsonb_build_object(
         'reference', prestamo.loan_number,
-        'holder', btrim(cliente.first_name || ' ' || cliente.last_name))
+        'holder', ${clientNameSql('cliente')})
         FROM loans prestamo
         LEFT JOIN clients cliente
           ON cliente.tenant_id = prestamo.tenant_id
@@ -236,7 +239,7 @@ export function auditSubjectSql(alias = 'a'): string {
          AND prestamo.id = ${alias}.entity_id)
     WHEN 'client' THEN (
       SELECT jsonb_build_object(
-        'reference', btrim(cliente.first_name || ' ' || cliente.last_name),
+        'reference', ${clientNameSql('cliente')},
         'holder', cliente.document_number)
         FROM clients cliente
        WHERE cliente.tenant_id = ${alias}.tenant_id

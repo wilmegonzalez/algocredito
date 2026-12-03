@@ -3,7 +3,7 @@
     <div class="modal-header">
       <div>
         <h2 id="review-title">{{ action === 'REJECT' ? 'Rechazar cliente' : action === 'REOPEN' ? 'Reabrir solicitud' : 'Devolver para corrección' }}</h2>
-        <p>{{ client.firstName }} {{ client.lastName }} · la transición quedará en el historial y auditoría.</p>
+        <p>{{ client | clientName }} · la transición quedará en el historial y auditoría.</p>
       </div>
       <button class="close-button" type="button" (click)="closed.emit()" aria-label="Cerrar" data-dialog-close>
         <lucide-icon [img]="icons.X" [size]="18" />

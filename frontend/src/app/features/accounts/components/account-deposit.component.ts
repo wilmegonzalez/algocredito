@@ -10,6 +10,7 @@ import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { AccountsApi } from '../accounts-api.service';
 import { AMOUNT_TEXT_PATTERN, COMMERCIAL_UNAVAILABLE_SHORT, centsText, formatMoneyText, moneyCents, newIdempotencyKey } from '../accounts.labels';
 import type { AccountDeposit, AccountVoucher, CustomerAccountDetail, DepositContext, DepositDenomination } from '../accounts.models';
+import { ClientNamePipe } from '../../../shared/format/client-name';
 
 interface DepositForm {
   sessionId: string; amount: string; description: string;
@@ -39,7 +40,7 @@ export const DEPOSIT_UNCERTAIN_MESSAGE = 'No recibimos respuesta del servidor. E
   selector: 'app-account-deposit',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, IconComponent],
+  imports: [ClientNamePipe, CommonModule, FormsModule, IconComponent],
   templateUrl: './account-deposit.component.html',
   styleUrl: './account-deposit.component.scss'
 })

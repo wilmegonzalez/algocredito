@@ -34,6 +34,7 @@ const RESOURCE_PERMISSION: Readonly<Record<string, string>> = {
   client: 'clients.view',
   payment: 'payments.view',
   operational_alert: 'organization.view',
+  report_export: 'reports.view',
   account_autodebit_alert: 'accounts.view',
   customer_account: 'accounts.view'
 };
@@ -137,14 +138,16 @@ async function recipientsWhoCanSee(
                AND assignment.branch_id = $4::uuid
                AND assignment.revoked_at IS NULL
                AND branch.status = 'ACTIVE' AND branch.archived_at IS NULL))
-        AND (NOT (role.code = 'COLLECTOR' OR 'portfolio.assigned' = ANY(effective.permissions))
+        AND (membership.user_id = $7::uuid
+          OR NOT (role.code = 'COLLECTOR' OR 'portfolio.assigned' = ANY(effective.permissions))
           OR membership.user_id = $5::uuid
           OR ($6::uuid IS NOT NULL AND EXISTS (
             SELECT 1 FROM loans assigned_loan
              WHERE assigned_loan.tenant_id = membership.tenant_id
                AND assigned_loan.client_id = $6::uuid
                AND assigned_loan.assigned_to = membership.user_id)))`,
-    [event.tenant_id, recipients, permission, branchId, assignedTo, clientId]
+    [event.tenant_id, recipients, permission, branchId, assignedTo, clientId,
+      event.resource_type === 'report_export' ? event.affected_user_id : null]
   );
   return visible.rows.map((row) => row.userId);
 }

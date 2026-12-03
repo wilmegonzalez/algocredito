@@ -122,6 +122,7 @@ export function activeFilterFields(report: ReportDefinition): string[] {
   if (report.supportsStatus) fields.push('status');
   if (report.supportsUser) fields.push('user');
   if (report.supportsClient !== false) fields.push('client');
+  if (report.supportsPartyType) fields.push('partyType');
   if (report.supportsSearch !== false) fields.push('search');
   return fields;
 }
@@ -137,6 +138,7 @@ export function appliedFilterCount(
     ['branch', filters['branchId']],
     ['product', filters['productId']],
     ['status', filters['status']],
+    ['partyType', filters['partyType']],
     ['user', filters['userId']],
     ['client', filters['clientId']],
     ['search', filters['search']]

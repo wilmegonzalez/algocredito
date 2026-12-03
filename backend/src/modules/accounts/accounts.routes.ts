@@ -1,9 +1,13 @@
+import { bankInterest, bankInterestReceipt } from './interest-bank.service.js';
 import { requireAccountLicense } from './account-license.js';
 import express, { Router } from 'express';
 import { accountReadScope, accountWriteScope } from './account-portfolio-scope.js';
 import { authRateLimiter } from '../auth/auth-flow.service.js';
 import { config } from '../../core/config/environment.js';
 import { allowAnyPermission, allowPermission } from '../../core/security/auth.middleware.js';
+import { respondWithReportFile } from '../reports/report-export.http.js';
+import { externalInterestPreparation, externalInterestPreparationReceipt } from './external-interest-preparation.js';
+import { externalCashInterest, externalCashQueue, externalCashReceipt } from './external-cash-interest.service.js';
 import * as controller from './accounts.controller.js';
 
 /**
@@ -130,6 +134,70 @@ accountsRouter.post('/accounts/autodebit/alerts/:alertId/resolve', allowPermissi
   requireAccountLicense, controller.resolveAutoDebitAlert);
 // 173: intereses de ahorro (antes de las rutas con :accountId).
 const interestDecide = allowPermission('accounts.interest.approve');
+// Administrative preparation only. There is no execution endpoint.
+for (const [path, kind] of [
+  ['/accounts/interest-external-policy', 'POLICY'],
+  ['/accounts/products/:productId/interest-external', 'PRODUCT'],
+  ['/accounts/:accountId/interest/external-preparations', 'REQUEST']
+] as const) {
+  const readScope = kind === 'REQUEST' ? [scope.accountId] : [];
+  const writeScope = kind === 'REQUEST' ? [write.account] : [];
+  accountsRouter.get(path, view, allowAnyPermission('accounts.interest.manage', 'accounts.interest.approve'),
+    ...readScope, externalInterestPreparation(kind, 'list'));
+  accountsRouter.post(path, view, allowPermission('accounts.interest.manage'), ...writeScope,
+    requireAccountLicense, externalInterestPreparation(kind, 'propose'));
+  accountsRouter.post(path + '/:preparationId/decision', view, allowPermission('accounts.interest.approve'), ...writeScope,
+    requireAccountLicense, externalInterestPreparation(kind, 'decide'));
+}
+accountsRouter.get('/accounts/:accountId/interest/external-preparations/:preparationId/receipt', view,
+  allowAnyPermission('accounts.interest.manage', 'accounts.interest.approve'), scope.accountId,
+  respondWithReportFile(externalInterestPreparationReceipt));
+accountsRouter.get('/accounts/products/:productId/interest-cash-rules', view,
+  allowAnyPermission('accounting.mappings.manage','accounts.interest.approve'), externalCashInterest('rules'));
+accountsRouter.post('/accounts/products/:productId/interest-cash-rules', view,
+  allowPermission('accounting.mappings.manage'), allowPermission('fiscal.manage'), requireAccountLicense, externalCashInterest('propose'));
+accountsRouter.post('/accounts/products/:productId/interest-cash-rules/:operationId/decision', view,
+  interestDecide, allowPermission('fiscal.manage'), requireAccountLicense, externalCashInterest('decide'));
+
+const operateExternalCash = [allowPermission('cash.movements.create'), allowPermission('cash.sessions.operate')];
+const seeExternalCash = allowAnyPermission('accounts.interest.manage','accounts.interest.approve','accounts.interest.reverse','cash.movements.create');
+accountsRouter.get('/accounts/interest-cash-queue', view, ...operateExternalCash, externalCashQueue);
+accountsRouter.get('/accounts/:accountId/interest/external-cash', view, scope.accountId, seeExternalCash, externalCashInterest('activity'));
+accountsRouter.get('/accounts/:accountId/interest/external-cash/:operationId/receipt', view, scope.accountId,
+  seeExternalCash, respondWithReportFile(externalCashReceipt));
+accountsRouter.post('/accounts/:accountId/interest/external-cash/:operationId/reserve', view, interestDecide,
+  write.account, requireAccountLicense, externalCashInterest('reserve'));
+accountsRouter.post('/accounts/:accountId/interest/external-cash/:operationId/cancel', view, interestDecide,
+  write.account, requireAccountLicense, externalCashInterest('cancel'));
+accountsRouter.post('/accounts/:accountId/interest/external-cash/:operationId/pay', view, ...operateExternalCash,
+  write.account, requireAccountLicense, externalCashInterest('pay'));
+accountsRouter.post('/accounts/:accountId/interest/external-cash/:operationId/request-return', view, allowPermission('accounts.interest.reverse'),
+  write.account, requireAccountLicense, externalCashInterest('request-return'));
+accountsRouter.post('/accounts/:accountId/interest/external-cash/:operationId/approve-return', view, interestDecide, allowPermission('cash.movements.reverse'),
+  write.account, requireAccountLicense, externalCashInterest('approve-return'));
+accountsRouter.post('/accounts/:accountId/interest/external-cash/:operationId/return', view, ...operateExternalCash,
+  write.account, requireAccountLicense, externalCashInterest('return'));
+
+const bankRules = '/accounts/products/:productId/interest-bank-rules';
+accountsRouter.get(bankRules,view,allowAnyPermission('accounting.mappings.manage','accounts.interest.approve'),externalCashInterest('rules','BANK_TRANSFER'));
+accountsRouter.post(bankRules,view,allowPermission('accounting.mappings.manage'),allowPermission('fiscal.manage'),requireAccountLicense,externalCashInterest('propose','BANK_TRANSFER'));
+accountsRouter.post(bankRules+'/:operationId/decision',view,interestDecide,allowPermission('fiscal.manage'),requireAccountLicense,externalCashInterest('decide','BANK_TRANSFER'));
+
+const bankInterestPath = '/accounts/:accountId/interest/external-bank';
+const bankReviewer=allowPermission('accounting.journal.post');
+const bankManager=allowPermission('accounts.interest.manage');
+accountsRouter.get(bankInterestPath,view,scope.accountId,allowAnyPermission('accounts.interest.manage','accounts.interest.approve',
+  'accounts.interest.reverse','accounting.journal.post'),bankInterest('list'));
+accountsRouter.get(bankInterestPath+'/:operationId/receipt',view,scope.accountId,allowAnyPermission('accounts.interest.manage',
+  'accounts.interest.approve','accounting.journal.post'),respondWithReportFile(bankInterestReceipt));
+accountsRouter.post(bankInterestPath+'/beneficiaries',view,bankManager,write.account,requireAccountLicense,bankInterest('beneficiary'));
+accountsRouter.post(bankInterestPath+'/beneficiaries/:operationId/approve',view,interestDecide,write.account,requireAccountLicense,bankInterest('approve-beneficiary'));
+accountsRouter.post(bankInterestPath,view,interestDecide,write.account,requireAccountLicense,bankInterest('prepare'));
+accountsRouter.post(bankInterestPath+'/:operationId/command',view,allowAnyPermission('accounts.interest.approve','accounts.interest.reverse',
+  'accounting.journal.post'),write.account,requireAccountLicense,bankInterest('command'));
+accountsRouter.post(bankInterestPath+'/:operationId/observe',view,bankReviewer,write.account,requireAccountLicense,bankInterest('observe'));
+accountsRouter.post(bankInterestPath+'/:operationId/apply',view,bankReviewer,write.account,requireAccountLicense,bankInterest('apply'));
+
 accountsRouter.get('/accounts/products/:productId/interest-terms', view, controller.productInterestTerms);
 accountsRouter.post('/accounts/products/:productId/interest-terms', allowPermission('accounts.interest.manage'), requireAccountLicense, controller.requestInterestTerms);
 accountsRouter.get('/accounts/interest-terms/pending', allowAnyPermission('accounts.interest.approve', 'accounts.interest.manage'),
@@ -202,6 +270,8 @@ accountsRouter.post('/accounts/transfer-reversals/:reversalId/reject', allowPerm
 accountsRouter.post('/accounts/transfer-reversals/:reversalId/cancel', allowPermission('accounts.reversals.request'), write.transferReversal, requireAccountLicense, controller.cancelTransferReversal);
 accountsRouter.get('/accounts/statements/:statementId', view, scope.statementId, controller.statementDetail);
 accountsRouter.get('/accounts/statements/:statementId/pdf', view, scope.statementId, controller.statementPdf);
+accountsRouter.get('/accounts/statements/:statementId/export', view, allowPermission('reports.view'),
+  allowPermission('reports.export'), scope.statementId, controller.statementExport);
 accountsRouter.get('/accounts/operations', view, controller.listOperations);
 accountsRouter.get('/accounts/operations/:operationId', view, scope.operationId, controller.operationDetail);
 accountsRouter.post('/accounts/operations/:operationId/approve', allowAnyPermission('accounts.deposits.approve','accounts.reversals.approve'), write.operation, requireAccountLicense, controller.approveOperation);
@@ -234,6 +304,7 @@ accountsRouter.post('/accounts/:accountId/bank-deposits', allowPermission('accou
 accountsRouter.post('/accounts/:accountId/deposits', allowPermission('accounts.deposits.create'), write.account, requireAccountLicense, controller.createDeposit);
 accountsRouter.get('/accounts/:accountId/withdrawals', view, scope.accountId, controller.accountWithdrawals);
 accountsRouter.get('/accounts/:accountId/withdrawals/context', allowPermission('accounts.withdrawals.request'), scope.accountId, controller.withdrawalContext);
+accountsRouter.get('/accounts/:accountId/business-authorities', allowPermission('accounts.view'), scope.accountId, controller.businessAuthorities);
 accountsRouter.post('/accounts/:accountId/withdrawals', allowPermission('accounts.withdrawals.request'), write.account, requireAccountLicense, controller.createWithdrawal);
 accountsRouter.get('/accounts/:accountId/transfers', view, scope.accountId, controller.accountTransfers);
 accountsRouter.get('/accounts/:accountId/transfers/context', allowPermission('accounts.transfers.create'), scope.accountId, controller.transferContext);

@@ -39,10 +39,14 @@ import {
   clientPatchSchema,
   clientReopenSchema,
   clientReviewSchema,
-  clientSchema
+  clientSchema,
+  companyClientPatchSchema,
+  companyClientSchema
 } from './customers.schemas.js';
 import { evaluatePlanResource } from '../subscriptions/plan-limits.repository.js';
 import { resourceLimitError } from '../subscriptions/plan-limits.service.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
+import type { CompanyClientInput } from '../../shared/http/request-helpers.js';
 
 /**
  * Fecha operativa de la empresa. La decide el backend con la zona horaria
@@ -89,6 +93,17 @@ async function recordApprovalEvent(
   );
 }
 
+/** K1: valores de `clients` para una empresa ya validada. */
+function companyRecord(data: CompanyClientInput) {
+  return {
+    documentNumber: data.documentNumber, documentType: 'RNC' as string, issuingCountry: null as string | null,
+    firstName: data.legalName, lastName: '', phone: data.phone, email: data.email,
+    address: data.address, province: data.province, municipality: data.municipality,
+    sector: data.sector, occupation: null as string | null, notes: data.notes,
+    legalName: data.legalName as string | null, tradeName: (data.tradeName || null) as string | null
+  };
+}
+
 export const getClients: RequestHandler = async (req, res, next) => {
   try {
     const auth = authOf(req);
@@ -120,10 +135,14 @@ export const getClients: RequestHandler = async (req, res, next) => {
     const approval = z.enum([
       '', 'PENDING_APPROVAL', 'APPROVED', 'RETURNED_FOR_CORRECTION', 'REJECTED'
     ]).catch('').parse(req.query.approval ?? '');
+    // K1: filtro por naturaleza; sin filtro se listan personas y empresas como siempre.
+    const partyType = z.enum(['', 'PERSON', 'COMPANY']).catch('').parse(req.query.partyType ?? '');
     const query = paginationQuerySchema.parse(req.query);
     const response = await repository.withTenant(auth.tenantId, async (client) => {
       const result = await client.query(
       `SELECT c.id, c.client_code AS "clientCode",
+              c.party_type AS "partyType", c.legal_name AS "legalName",
+              c.trade_name AS "tradeName",
               c.document_type AS "documentType",
               c.document_number AS "documentNumber",
               c.issuing_country AS "issuingCountry",
@@ -190,7 +209,7 @@ export const getClients: RequestHandler = async (req, res, next) => {
           AND servicing_branch.tenant_id = c.tenant_id
          WHERE c.tenant_id = $1
            AND ($2 = '' OR concat_ws(
-             ' ', c.first_name, c.last_name, c.document_number,
+             ' ', ${clientNameSql('c')}, c.trade_name, c.document_number,
              c.phone, c.client_code
            ) ILIKE '%' || $2 || '%'
            OR EXISTS (
@@ -212,6 +231,7 @@ export const getClients: RequestHandler = async (req, res, next) => {
            )
            AND ($5::boolean = true OR (c.is_archived=false AND c.is_anonymized=false))
            AND ($8 = '' OR c.approval_status::text = $8)
+           AND ($9 = '' OR c.party_type = $9)
          ORDER BY c.created_at DESC, c.id DESC
          LIMIT $6 OFFSET $7`,
         [
@@ -222,7 +242,8 @@ export const getClients: RequestHandler = async (req, res, next) => {
           includeArchived,
           query.limit,
           offsetOf(query),
-          approval
+          approval,
+          partyType
         ]
       );
       /*
@@ -237,7 +258,7 @@ export const getClients: RequestHandler = async (req, res, next) => {
          FROM clients c
          WHERE c.tenant_id = $1
            AND ($2 = '' OR concat_ws(
-             ' ', c.first_name, c.last_name, c.document_number,
+             ' ', ${clientNameSql('c')}, c.trade_name, c.document_number,
              c.phone, c.client_code
            ) ILIKE '%' || $2 || '%'
            OR EXISTS (
@@ -258,8 +279,9 @@ export const getClients: RequestHandler = async (req, res, next) => {
              )
            )
            AND ($5::boolean = true OR (c.is_archived=false AND c.is_anonymized=false))
-           AND ($6 = '' OR c.approval_status::text = $6)`,
-        [auth.tenantId, search, assignedOnly, auth.userId, includeArchived, approval]
+           AND ($6 = '' OR c.approval_status::text = $6)
+           AND ($7 = '' OR c.party_type = $7)`,
+        [auth.tenantId, search, assignedOnly, auth.userId, includeArchived, approval, partyType]
       );
       return pageOf(result.rows, Number(count.rows[0].total), query);
     });
@@ -278,6 +300,9 @@ export const getClientById: RequestHandler = async (req, res, next) => {
     const customer = await repository.withTenant(auth.tenantId, async (client) => {
       const result = await client.query(
         `SELECT customer.id,
+                customer.party_type AS "partyType",
+                customer.legal_name AS "legalName",
+                customer.trade_name AS "tradeName",
                 customer.document_type AS "documentType",
                 customer.document_number AS "documentNumber",
                 customer.issuing_country AS "issuingCountry",
@@ -442,7 +467,22 @@ export const getClientById: RequestHandler = async (req, res, next) => {
 export const postClients: RequestHandler = async (req, res, next) => {
   try {
     const auth = authOf(req);
-    const data = clientSchema.parse(req.body);
+    const isCompany = (req.body as { partyType?: unknown } | null)?.partyType === 'COMPANY';
+    const data = isCompany ? companyClientSchema.parse(req.body) : clientSchema.parse(req.body);
+    // Lo que se guarda: una empresa no tiene nombre de persona ni ocupación; su razón social
+    // se copia a first_name (la base lo hace también) para las lecturas antiguas.
+    const record = 'legalName' in data
+      ? {
+          documentNumber: data.documentNumber, documentType: 'RNC', issuingCountry: null,
+          firstName: data.legalName, lastName: '', occupation: null,
+          partyType: 'COMPANY', legalName: data.legalName, tradeName: data.tradeName || null
+        }
+      : {
+          documentNumber: data.documentNumber, documentType: data.documentType,
+          issuingCountry: data.documentType === 'PASSPORT' ? data.issuingCountry : null,
+          firstName: data.firstName, lastName: data.lastName, occupation: data.occupation,
+          partyType: 'PERSON', legalName: null, tradeName: null
+        };
     const branchId = operationalBranchId(req);
     const created = await repository.withTenant(auth.tenantId, async (client) => {
       /*
@@ -487,7 +527,8 @@ export const postClients: RequestHandler = async (req, res, next) => {
            province, municipality, sector, occupation, notes,
            status, approval_status, created_by, reviewed_by,
            reviewed_at, assigned_to, policy_version_id, policy_snapshot,
-           origin_branch_id, servicing_branch_id, client_code)
+           origin_branch_id, servicing_branch_id, client_code,
+           party_type, legal_name, trade_name)
          VALUES ($1, NULLIF($2, ''), $3, NULLIF($4, ''), $5, $6, $7,
                  NULLIF($8, ''), $9, $10, $11, $12, $13, $14,
                  $15::client_status, $16::client_approval_status, $17::uuid,
@@ -497,8 +538,11 @@ export const postClients: RequestHandler = async (req, res, next) => {
                    ELSE NULL::uuid
                  END,
                  CASE WHEN $16::client_approval_status = 'APPROVED' THEN CURRENT_TIMESTAMP ELSE NULL END,
-                 $18::uuid, $19::uuid, $20::jsonb, $21::uuid, $21::uuid, $22)
+                 $18::uuid, $19::uuid, $20::jsonb, $21::uuid, $21::uuid, $22,
+                 $23, $24, $25)
          RETURNING id, client_code AS "clientCode",
+                   party_type AS "partyType", legal_name AS "legalName",
+                   trade_name AS "tradeName",
                    document_type AS "documentType",
                    document_number AS "documentNumber",
                    issuing_country AS "issuingCountry", first_name AS "firstName",
@@ -511,14 +555,15 @@ export const postClients: RequestHandler = async (req, res, next) => {
                    created_at AS "createdAt", 0::int AS "loanCount",
                    '[]'::jsonb AS "activeCreditByCurrency"`,
         [
-          auth.tenantId, data.documentNumber, data.documentType,
-          data.documentType === 'PASSPORT' ? data.issuingCountry : null,
-          data.firstName, data.lastName, data.phone,
+          auth.tenantId, record.documentNumber, record.documentType,
+          record.issuingCountry,
+          record.firstName, record.lastName, data.phone,
           data.email, data.address, data.province, data.municipality,
-          data.sector, data.occupation, data.notes,
+          data.sector, record.occupation, data.notes,
           workflow.operationalStatus, workflow.approvalStatus, auth.userId,
           assignedTo, policyVersion.id, JSON.stringify(policy), branchId,
-          referenceNumber('CLI')
+          referenceNumber('CLI'),
+          record.partyType, record.legalName, record.tradeName
         ]
       );
       const newClient = result.rows[0];
@@ -546,6 +591,7 @@ export const postClients: RequestHandler = async (req, res, next) => {
         });
       }
       await audit(client, auth.tenantId, auth.userId, 'CLIENT_CREATED', 'client', newClient.id, {
+        partyType: record.partyType,
         approvalStatus: workflow.approvalStatus,
         assignedTo,
         originBranchId: branchId,
@@ -592,9 +638,14 @@ export const patchClientsById: RequestHandler = async (req, res, next) => {
   try {
     const auth = authOf(req);
     const clientId = uuid.parse(req.params.id);
-    const data = clientPatchSchema.extend({
-      status: z.enum(['ACTIVE', 'INACTIVE']).optional()
-    }).strict().parse(req.body);
+    /*
+     * K1: el cuerpo se valida con el esquema de la naturaleza del cliente, que se conoce al leerlo.
+     * Si no encaja con ninguna, responde con los errores de persona, como antes de K1.
+     */
+    const statusField = { status: z.enum(['ACTIVE', 'INACTIVE']).optional() };
+    const personPatch = clientPatchSchema.extend(statusField).strict().safeParse(req.body);
+    const companyPatch = companyClientPatchSchema.extend(statusField).strict().safeParse(req.body);
+    if (!personPatch.success && !companyPatch.success) throw personPatch.error;
     const assignedOnly = assignedPortfolioOnly(req);
     const updated = await repository.withTenant(auth.tenantId, async (client) => {
       const current = await client.query(
@@ -615,6 +666,11 @@ export const patchClientsById: RequestHandler = async (req, res, next) => {
       );
       if (!current.rowCount) return null;
       const row = current.rows[0];
+      const isCompanyRow = row.party_type === 'COMPANY';
+      if (isCompanyRow && !companyPatch.success) throw companyPatch.error;
+      if (!isCompanyRow && !personPatch.success) throw personPatch.error;
+      const data = (isCompanyRow ? companyPatch.data : personPatch.data) as
+        NonNullable<typeof personPatch.data> & NonNullable<typeof companyPatch.data>;
       if (assignedOnly && row.approval_status === 'APPROVED') {
         return { error: 'ASSIGNED_PORTFOLIO_READ_ONLY' } as const;
       }
@@ -625,7 +681,19 @@ export const patchClientsById: RequestHandler = async (req, res, next) => {
       const nextApprovalStatus = resubmitted
         ? 'PENDING_APPROVAL'
         : row.approval_status;
-      const merged = clientSchema.parse({
+      const merged = isCompanyRow ? companyRecord(companyClientSchema.parse({
+        partyType: 'COMPANY',
+        documentNumber: data.documentNumber ?? row.document_number,
+        legalName: data.legalName ?? row.legal_name,
+        tradeName: data.tradeName !== undefined ? data.tradeName : row.trade_name,
+        phone: data.phone ?? row.phone,
+        email: data.email !== undefined ? data.email : row.email,
+        address: data.address !== undefined ? data.address : row.address,
+        province: data.province !== undefined ? data.province : row.province,
+        municipality: data.municipality !== undefined ? data.municipality : row.municipality,
+        sector: data.sector !== undefined ? data.sector : row.sector,
+        notes: data.notes !== undefined ? data.notes : row.notes
+      })) : { ...clientSchema.parse({
         documentType: data.documentType ?? row.document_type,
         documentNumber: data.documentNumber !== undefined
           ? data.documentNumber
@@ -647,7 +715,7 @@ export const patchClientsById: RequestHandler = async (req, res, next) => {
         sector: data.sector !== undefined ? data.sector : row.sector,
         occupation: data.occupation !== undefined ? data.occupation : row.occupation,
         notes: data.notes !== undefined ? data.notes : row.notes
-      });
+      }), legalName: null, tradeName: null };
       const policy = await policyFor(client, auth.tenantId);
       const policyErrors = clientRequirementErrors(policy, merged);
       if (Object.keys(policyErrors).length) return { policyErrors };
@@ -664,7 +732,8 @@ export const patchClientsById: RequestHandler = async (req, res, next) => {
           approval_status = $17::client_approval_status,
           reviewed_by = CASE WHEN $18 THEN NULL ELSE reviewed_by END,
           reviewed_at = CASE WHEN $18 THEN NULL ELSE reviewed_at END,
-          review_notes = CASE WHEN $18 THEN NULL ELSE review_notes END
+          review_notes = CASE WHEN $18 THEN NULL ELSE review_notes END,
+          legal_name = $19, trade_name = $20
          WHERE tenant_id = $1 AND id = $2`,
         [
           auth.tenantId, clientId,
@@ -683,7 +752,9 @@ export const patchClientsById: RequestHandler = async (req, res, next) => {
           merged.notes,
           resubmitted ? 'INACTIVE' : (data.status ?? row.status),
           nextApprovalStatus,
-          resubmitted
+          resubmitted,
+          merged.legalName,
+          merged.tradeName
         ]
       );
       const changedFields = [
@@ -709,6 +780,10 @@ export const patchClientsById: RequestHandler = async (req, res, next) => {
         ...(data.occupation !== undefined
           && data.occupation !== row.occupation ? ['occupation'] : []),
         ...(data.notes !== undefined && data.notes !== row.notes ? ['notes'] : []),
+        ...(data.legalName !== undefined
+          && data.legalName !== row.legal_name ? ['legalName'] : []),
+        ...(data.tradeName !== undefined
+          && (data.tradeName || null) !== row.trade_name ? ['tradeName'] : []),
         ...(data.status !== undefined && data.status !== row.status ? ['status'] : [])
       ];
       await audit(
@@ -744,7 +819,8 @@ export const patchClientsById: RequestHandler = async (req, res, next) => {
         );
       }
       const complete = await client.query(
-        `SELECT c.id, c.document_type AS "documentType",
+        `SELECT c.id, c.party_type AS "partyType", c.legal_name AS "legalName",
+                c.trade_name AS "tradeName", c.document_type AS "documentType",
                 c.document_number AS "documentNumber",
                 c.issuing_country AS "issuingCountry",
                 c.first_name AS "firstName",
@@ -1217,7 +1293,7 @@ export const getClientDocumentAvailability: RequestHandler = async (req, res, ne
         id: string; name: string; status: string; isArchived: boolean; canRead: boolean;
       }>(
         `SELECT c.id,
-                btrim(first_name || ' ' || last_name) AS name,
+                ${clientNameSql('c')} AS name,
                 status::text AS status,
                 is_archived AS "isArchived",
                 ($6::boolean = false OR assigned_to = $7 OR EXISTS (

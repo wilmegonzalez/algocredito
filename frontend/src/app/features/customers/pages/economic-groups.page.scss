@@ -1,0 +1,16 @@
+:host { display: grid; gap: 1rem; }
+.group-panel { display: grid; gap: 1rem; padding: clamp(1rem, 3vw, 1.5rem); }
+.group-heading, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.group-heading { justify-content: space-between; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); align-items: end; gap: .75rem; }
+label, fieldset { display: grid; gap: .5rem; min-width: 0; }
+fieldset { border: 1px solid var(--border); border-radius: .625rem; padding: .875rem; }
+.members { display: grid; gap: .5rem; list-style: none; padding: 0; margin: 0; }
+.members li, .group-card { padding: .85rem 0; border-top: 1px solid var(--border); }
+.members li { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem; }
+.group-card { display: grid; gap: .65rem; }
+.group-status { font-weight: 600; }
+.grow { flex: 1 1 16rem; }
+.actions { align-items: end; }
+summary { cursor: pointer; font-weight: 600; }
+h2, h3, p { margin: 0; }

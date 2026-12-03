@@ -1,0 +1,257 @@
+<app-page-header eyebrow="Cumplimiento" title="Monitoreo transaccional"
+  description="Detecta actividad inusual con reglas versionadas. Cada hallazgo requiere revisión.">
+  <button type="button" class="button ghost" (click)="refresh()" [disabled]="loading()">Actualizar</button>
+</app-page-header>
+
+
+<app-compliance-tabs panelId="aml-panel" label="Vistas de monitoreo" [tabs]="[
+    {id:'findings',label:'Hallazgos',description:'Operaciones detectadas'},
+    {id:'rules',label:'Reglas',description:'Configuración y versiones'},
+    {id:'runs',label:'Procesamiento',description:'Ejecuciones de monitoreo'}
+  ]"
+  [selected]="tab" (tabChange)="openTab($event)" />
+
+<section class="compliance-view" id="aml-panel" role="tabpanel" tabindex="0"
+  [attr.aria-labelledby]="'aml-panel-' + tab">
+@if(error()){ <p class="notice error" role="alert">{{error()}}</p> }
+@if(success()){ <p class="notice success" role="status">{{success()}}</p> }
+@if(loading()){ <p class="compliance-loading" role="status">Consultando monitoreo…</p> }
+
+@if(data(); as dashboard) {
+    <app-compliance-report-download endpoint="/compliance/monitoring/report-file"
+    [payload]="{section: tab, page: page, runId: runId, before: before}" [disabled]="loading()"
+    label="Descargar página de monitoreo AML" />
+  @if(tab==='rules'){
+    <section class="surface panel" aria-labelledby="aml-rules">
+      <header class="actions between">
+        <h2 id="aml-rules">Versiones de reglas</h2>
+        @if(canManage && !editingRule){<button type="button" class="button primary" (click)="editingRule=true">Nueva regla</button>}
+      </header>
+      @if(editingRule){
+        <form class="form" (ngSubmit)="create()" #ruleForm="ngForm">
+          <div class="field-grid">
+            <label>Código <input name="code" [(ngModel)]="rule.code" required maxlength="40" /></label>
+            <label>Nombre de la regla <input name="title" [(ngModel)]="rule.title" required minlength="3" maxlength="180" /></label>
+            <label>Vigencia desde <input type="date" name="start" [(ngModel)]="rule.effectiveFrom" required /></label>
+            <label>Tipo de detección <select name="strategy" [(ngModel)]="rule.strategy">
+              @for(value of strategyKeys;track value){<option [value]="value">{{strategies[value]}}</option>}
+            </select></label>
+            <label>Moneda (código de tres letras) <input name="currency" [(ngModel)]="rule.currency" maxlength="3" pattern="[a-zA-Z]{3}" required /></label>
+            <label>Canal <select name="channel" [(ngModel)]="rule.channel">
+              <option value="">Todos</option><option value="CASH">Efectivo</option><option value="TRANSFER">Transferencia</option>
+              <option value="CHECK">Cheque</option><option value="CARD">Tarjeta</option><option value="INTERNAL">Interno</option>
+            </select></label>
+            <label>Importe mínimo autorizado <input name="minTotal" [(ngModel)]="rule.minTotal" inputmode="decimal" required /></label>
+            <label>Días operativos de la ventana <input type="number" name="windowDays" min="1" max="31" [(ngModel)]="rule.windowDays" required /></label>
+          </div>
+          <fieldset>
+            <legend>Operaciones que se evaluarán</legend>
+            <div class="options">
+              @for(kind of kinds;track kind){
+                <label class="inline"><input type="checkbox" [checked]="rule.kinds.includes(kind)"
+                  (change)="selectKind(kind,$any($event.target).checked)" />{{itemLabels[kind]}}</label>
+              }
+            </div>
+          </fieldset>
+          @if(rule.strategy==='REGULATORY_THRESHOLD'){
+            <label>Forma de medir el umbral <select name="aggregation" [(ngModel)]="rule.regulatoryAggregation" required>
+              <option value="">Selecciona una opción</option><option value="SINGLE">Por operación</option>
+              <option value="ACCUMULATED">Acumulado en la ventana</option>
+            </select></label>
+          }
+          @if(rule.strategy==='STRUCTURING'){
+            <div class="field-grid">
+              <label>Límite individual exclusivo <input name="maxIndividual" [(ngModel)]="rule.maxIndividual" inputmode="decimal" required /></label>
+              <label>Cantidad mínima de operaciones <input type="number" name="minCount" [(ngModel)]="rule.minCount" min="2" required /></label>
+            </div>
+          }
+          @if(rule.strategy==='ACTIVITY_SPIKE'){
+            <label>Factor frente a la ventana anterior <input name="multiplier" [(ngModel)]="rule.multiplier" inputmode="decimal" required /></label>
+          }
+          @if(rule.strategy==='PROFILE_DEVIATION'){
+            <fieldset>
+              <legend>Límite autorizado para cada banda del perfil</legend>
+              <p class="muted">Usa importes de la misma moneda y ventana. Las bandas sin límite quedan sin evaluar.</p>
+              <div class="field-grid">
+                @for(band of bands;track band){
+                  <label>{{bandLabels[band]}} <input [name]="band" [(ngModel)]="rule.bands[band]" inputmode="decimal" /></label>
+                }
+              </div>
+            </fieldset>
+          }
+          <label>Fundamento de la regla y referencia de la política
+            <textarea rows="3" name="basis" [(ngModel)]="rule.basis" minlength="10" maxlength="3000" required></textarea>
+          </label>
+          <label class="inline"><input type="checkbox" name="periodic" [(ngModel)]="rule.periodic" />Programar ejecuciones tras la aprobación</label>
+          @if(rule.periodic){
+            <div class="field-grid">
+              <label>Ejecutar cada cuántos días <input type="number" name="interval" [(ngModel)]="rule.intervalDays" min="1" max="31" required /></label>
+              <label>Días operativos a revisar en cada ejecución <input type="number" name="scanDays" [(ngModel)]="rule.scanDays" [min]="rule.intervalDays ?? 1" max="90" required /></label>
+            </div>
+          }
+          <div class="actions">
+            <button class="button primary" type="submit" [disabled]="ruleForm.invalid || !rule.kinds.length || working()">Guardar borrador</button>
+            <button class="button secondary" type="button" (click)="editingRule=false" [disabled]="working()">Cerrar formulario</button>
+          </div>
+        </form>
+      }
+      @for(rule of dashboard.rules;track rule.id){
+        <article class="record">
+          <header class="actions between">
+            <div><h3>{{rule.title}}</h3><span class="muted">{{rule.code}} · Versión {{rule.version}} · Vigencia {{rule.effectiveFrom}}</span></div>
+            <app-status-badge [value]="rule.status" [label]="labels[rule.status]" />
+          </header>
+          <details>
+            <summary>Ver condiciones y fundamento</summary>
+            <p>{{rule.basis}}</p>
+            <dl class="field-grid">
+              <div><dt>Detección</dt><dd>{{strategyLabel(rule.configuration['strategy'])}}</dd></div>
+              <div><dt>Moneda e importe mínimo</dt><dd>{{rule.configuration['currency']}} {{rule.configuration['minTotal']}}</dd></div>
+              <div><dt>Días operativos</dt><dd>{{rule.configuration['windowDays']}}</dd></div>
+              <div><dt>Operaciones</dt><dd>{{operationLabels(rule.configuration['kinds'])}}</dd></div>
+              @if(rule.configuration['maxIndividual']){
+                <div><dt>Límite individual exclusivo</dt><dd>{{rule.configuration['maxIndividual']}}</dd></div>
+                <div><dt>Cantidad mínima</dt><dd>{{rule.configuration['minCount']}}</dd></div>
+              }
+              @if(rule.configuration['multiplier']){<div><dt>Factor de incremento</dt><dd>{{rule.configuration['multiplier']}}</dd></div>}
+            </dl>
+            @if(rule.approvedAt){<p class="muted">Aprobada el {{rule.approvedAt | date:'short'}} · {{rule.approvalReason}}</p>}
+            @if(rule.disabledAt){<p class="muted">Desactivada el {{rule.disabledAt | date:'short'}}.</p>}
+          </details>
+          <div class="actions">
+            @if(canManage){<button class="button secondary small" type="button" (click)="editVersion(rule)">Preparar otra versión</button>}
+            @if(canApprove && rule.status==='DRAFT' && rule.preparedBy!==dashboard.actorId){
+              <button class="button primary small" type="button" (click)="decision={ruleId:rule.id,action:'APPROVE',text:''}">Aprobar regla</button>
+            }
+            @if(canApprove && rule.status==='ACTIVE'){
+              <button class="button secondary small" type="button" (click)="decision={ruleId:rule.id,action:'DISABLE',text:''}">Desactivar regla</button>
+            }
+          </div>
+          @if(decision;as current){
+            @if(current.ruleId===rule.id){
+              <form class="form" (ngSubmit)="saveDecision()">
+                <label>Justificación de la decisión
+                  <textarea name="justification" [(ngModel)]="current.text" minlength="10" rows="2" required></textarea>
+                </label>
+                <div class="actions">
+                  <button type="submit" class="button primary" [disabled]="working() || current.text.trim().length<10">Confirmar {{current.action==='APPROVE' ? 'aprobación' : 'desactivación'}}</button>
+                  <button type="button" class="button secondary" (click)="decision=null" [disabled]="working()">Cancelar</button>
+                </div>
+              </form>
+            }
+          }
+        </article>
+      } @empty {<p class="muted">Todavía no hay reglas de monitoreo.</p>}
+    </section>
+  }
+
+  @if(tab==='runs'){
+    <section class="surface panel" aria-labelledby="aml-runs">
+      <h2 id="aml-runs">Procesamiento</h2>
+      @if(canManage){
+        <form class="form" (ngSubmit)="queue()" #runForm="ngForm">
+          <div class="field-grid">
+            <label>Versión de regla <select name="rule" [(ngModel)]="newRun.ruleId" required>
+              <option value="">Selecciona una versión</option>
+              @for(rule of dashboard.rules;track rule.id){
+                <option [value]="rule.id">{{rule.title}} · v{{rule.version}} · {{labels[rule.status]}}</option>
+              }
+            </select></label>
+            <label>Modalidad <select name="mode" [(ngModel)]="newRun.mode">
+              <option value="SIMULATION">Simulación</option><option value="RETROSPECTIVE">Monitoreo retrospectivo</option>
+            </select></label>
+            <label>Desde <input type="date" required name="from" [(ngModel)]="newRun.fromDay" /></label>
+            <label>Hasta <input type="date" required name="to" [(ngModel)]="newRun.toDay" /></label>
+          </div>
+          <p class="muted">Máximo 90 días operativos anteriores a hoy. Consulta el resultado de una simulación desde esta ejecución.</p>
+          <button type="submit" class="button primary" [disabled]="runForm.invalid || working()">Programar ejecución</button>
+        </form>
+      }
+      @for(run of dashboard.runs;track run.id){
+        <article class="record">
+          <header class="actions between"><h3>{{run.code}} · v{{run.version}} · {{labels[run.mode]}}</h3><app-status-badge [value]="run.state" [label]="labels[run.state]" /></header>
+          <p>{{run.fromDay}} a {{run.toDay}} · {{run.processed}} grupos evaluados</p>
+          @if(run.state==='PENDING'){<p class="muted">Día en proceso {{run.workDay}} @if(run.failures){ · próximo intento {{run.nextAttemptAt | date:'short'}} }</p>}
+          <button type="button" class="button secondary small" (click)="showRun(run)">Ver resultados</button>
+        </article>
+      } @empty {<p class="muted">Todavía no hay ejecuciones.</p>}
+    </section>
+  }
+  @if(tab!=='findings' && (page>1 || dashboard.hasNext)){
+    <nav class="actions" aria-label="Páginas de reglas y ejecuciones">
+      <button class="button secondary" type="button" [disabled]="page===1" (click)="page=page-1;refresh()">Anterior</button>
+      <button class="button secondary" type="button" [disabled]="!dashboard.hasNext" (click)="page=page+1;refresh()">Siguiente</button>
+    </nav>
+  }
+
+  @if(tab==='findings'){
+    <section class="surface panel" aria-labelledby="aml-findings">
+      <header class="actions between"><h2 id="aml-findings">{{runId ? 'Resultados de la ejecución' : 'Historial de hallazgos'}}</h2>
+        @if(runId){<button type="button" class="button secondary small" (click)="openTab('findings')">Ver todo el historial</button>}
+      </header>
+      @for(item of dashboard.items;track item.id){
+        <article class="record">
+          <header class="actions between"><div><h3>{{item.title}} · v{{item.version}}</h3>
+            <p>{{item.day}} · {{item.currency}} {{item.measurements.total}} · {{item.operationCount}} operaciones</p></div>
+            <app-status-badge [label]="item.simulation ? 'Simulación' : item.decision ? labels[item.decision] : 'Pendiente de revisión'"
+              [tone]="item.simulation ? 'INFO' : item.decision ? 'NEUTRAL' : 'WARNING'" />
+          </header>
+          @if(item.reviewReason){<p>{{item.reviewReason}}</p>}
+          <div class="actions">
+            <button type="button" class="button secondary small" (click)="showFinding(item.id)">Ver operaciones relacionadas</button>
+            @if(item.canReview && canApprove){
+              <button type="button" class="button secondary small" (click)="review={findingId:item.id,decision:'FALSE_POSITIVE',text:''}">Revisar hallazgo</button>
+            }
+          </div>
+          @if(review;as current){
+            @if(current.findingId===item.id){
+              <form class="form" (ngSubmit)="saveReview()">
+                <label>Resultado de la revisión <select name="disposition" [(ngModel)]="current.decision">
+                  <option value="FALSE_POSITIVE">Falso positivo</option><option value="REFER">Remitir para revisión</option>
+                </select></label>
+                <label>Justificación de revisión <textarea name="reviewReason" [(ngModel)]="current.text" rows="2" minlength="10" required></textarea></label>
+                <div class="actions">
+                  <button type="submit" class="button primary" [disabled]="working() || current.text.trim().length<10">Guardar revisión</button>
+                  <button type="button" class="button secondary" (click)="review=null" [disabled]="working()">Cancelar</button>
+                </div>
+              </form>
+            }
+          }
+          @if(findingId===item.id){
+            @if(detailBusy()){<p class="compliance-loading" role="status">Consultando operaciones…</p>}
+            @if(detail();as record){
+              <section class="detail" aria-label="Detalle de operaciones relacionadas">
+                <p>{{item.subjectKind==='CLIENT' ? 'Cliente' : 'Sucursal'}} · <span class="identifier">{{item.subjectId}}</span></p>
+                <p><strong>Fundamento.</strong> {{record.basis}}</p>
+                <dl class="field-grid">
+                  <div><dt>Regla aplicada</dt><dd>{{strategyLabel(record.measurements['strategy'])}}</dd></div>
+                  <div><dt>Mínimo autorizado</dt><dd>{{item.currency}} {{record.measurements['threshold']}}</dd></div>
+                  @if(record.measurements['previousTotal']){<div><dt>Total de referencia</dt><dd>{{item.currency}} {{record.measurements['previousTotal']}}</dd></div>}
+                  @if(record.measurements['profileLimit']){<div><dt>Límite de perfil aplicado</dt><dd>{{item.currency}} {{record.measurements['profileLimit']}}</dd></div>}
+                </dl>
+                <p class="muted">Información evaluada hasta {{record.cutoffAt | date:'short'}}.</p>
+                <ul class="record-list" role="list">
+                  @for(operation of record.operations;track operation.key){
+                    <li><strong>{{itemLabels[operation.kind]}} · {{item.currency}} {{operation.amount}}</strong> · {{operation.day}}
+                      <small class="identifier">{{operation.id}}</small>
+                      @if(operation.window==='REFERENCE'){<small>Ventana de comparación</small>}
+                    </li>
+                  }
+                </ul>
+                <div class="actions">
+                  @if(detailPage>1){<button class="button secondary small" type="button" (click)="showFinding(item.id,detailPage-1)">Operaciones anteriores</button>}
+                  @if(record.total>detailPage*50){<button class="button secondary small" type="button" (click)="showFinding(item.id,detailPage+1)">Más operaciones</button>}
+                </div>
+              </section>
+            }
+          }
+        </article>
+      } @empty {<app-empty-state compact title="Sin hallazgos en esta vista" />}
+      <nav class="actions" aria-label="Páginas de hallazgos">
+        @if(before){<button class="button secondary" type="button" (click)="nextHistory()">Volver a los recientes</button>}
+        @if(dashboard.next){<button class="button secondary" type="button" (click)="nextHistory(dashboard.next)">Ver hallazgos anteriores</button>}
+      </nav>
+    </section>
+  }
+}
+</section>

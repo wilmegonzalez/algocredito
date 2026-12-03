@@ -23,7 +23,7 @@
     <form class="register-form" (ngSubmit)="submit()" data-testid="autodebit-form">
       <h3>{{ form.replacesMandateId ? 'Nueva autorización que reemplaza la anterior' : 'Autorización presencial del titular' }}</h3>
       <label>Cuenta a debitar *
-        <select name="accountId" [(ngModel)]="form.accountId" required>
+        <select name="accountId" [(ngModel)]="form.accountId" (ngModelChange)="loadBusiness($event)" required>
           <option value="">Selecciona una cuenta</option>
           @for (account of context.accounts; track account.accountId) {
             <option [value]="account.accountId" [disabled]="!account.eligible">
@@ -33,6 +33,18 @@
           }
         </select>
       </label>
+      @if (business.company) {
+        <label>Mandato aprobado por los firmantes de la empresa *
+          <select name="businessInstrumentId" [(ngModel)]="form.businessInstrumentId" required>
+            <option value="">Selecciona el mandato empresarial</option>
+            @for (item of business.mandates; track item.id) {
+              <option [value]="item.id">{{ item.title }} @if (item.maxAmount) { · hasta {{ money(item.maxAmount) }} }</option>
+            }
+          </select>
+        </label>
+        @if (!business.mandates.length) { <p class="muted">La empresa no tiene un mandato aprobado y vigente para este préstamo.</p> }
+        <p class="muted">El límite del débito es obligatorio y no puede superar el del mandato empresarial.</p>
+      }
       <div class="field-row">
         <label>Límite por débito ({{ context.currency }})
           <input name="maxAmount" inputmode="decimal" placeholder="Sin límite" [(ngModel)]="form.maxAmount" />

@@ -1,0 +1,141 @@
+<section class="structure">
+  @if (loading && !view) { <p class="notice info" role="status">Calculando…</p> }
+  @if (error) {
+    <div class="notice warning" role="alert">{{ error }}
+      <button type="button" class="button secondary small" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  @if (view; as v) {
+    <section class="surface">
+      <div class="section-heading">
+        <div>
+          <h2>Cálculo con la estructura vigente</h2>
+          <p>Persona física con 20 % o más, directo o por cadena; si nadie, control por otros medios; si tampoco, el cargo
+            gerencial de mayor rango (Ley 155-17 art. 2.5; Reglamento 408-17 arts. 4 y 38).</p>
+        </div>
+        @if (canPrepare && !preparing) {
+          <button type="button" class="button primary small" (click)="startPreparation()">Preparar determinación</button>
+        }
+      </div>
+
+      <p class="version-meta"><strong>{{ methodLabels[v.preview.method] }}</strong></p>
+
+      @if (blockingIssues.length || warnings.length) {
+        <ul class="issues" aria-label="Observaciones de la estructura">
+          @for (issue of blockingIssues; track issue.detail) {
+            <li class="issue blocking"><strong>{{ issueLabels[issue.code] }}.</strong> {{ issue.detail }} Debe corregirse antes de aprobar.</li>
+          }
+          @for (issue of warnings; track issue.detail) {
+            <li class="issue warning"><strong>{{ issueLabels[issue.code] }}.</strong> {{ issue.detail }}</li>
+          }
+        </ul>
+      }
+
+      @if (v.preview.owners.length) {
+        <ul class="owner-list" aria-label="Beneficiarios finales">
+          @for (owner of v.preview.owners; track owner.party.id) {
+            <li class="owner">
+              <div class="power-head">
+                <strong>{{ owner.party.name }}</strong>
+                @if (owner.effectivePercent) {
+                  <span class="share">{{ owner.exact ? '' : '≈ ' }}{{ owner.effectivePercent }} %</span>
+                }
+              </div>
+              @if (owner.detail) { <small class="muted">{{ owner.detail }}</small> }
+              @if (owner.paths.length) {
+                <ol class="path" aria-label="Cadenas de participación">
+                  @for (path of owner.paths; track $index) { <li>{{ pathText(owner, $index) }}</li> }
+                </ol>
+              }
+            </li>
+          }
+        </ul>
+      }
+
+      @if (belowThreshold.length) {
+        <details class="history">
+          <summary>Otras personas con participación ({{ belowThreshold.length }})</summary>
+          <ul>
+            @for (entry of belowThreshold; track entry.party.id) {
+              <li>{{ entry.party.name }} · {{ entry.exact ? '' : '≈ ' }}{{ entry.effectivePercent }} %</li>
+            }
+          </ul>
+        </details>
+      }
+
+      @if (preparing) {
+        <form #determinationForm="ngForm" class="form-grid add-form" (ngSubmit)="submit(determinationForm)">
+          <label class="full">Justificación *
+            <textarea name="justification" [(ngModel)]="justification" required minlength="10" maxlength="2000"
+              placeholder="Documentos revisados y razones de la determinación"></textarea>
+          </label>
+          <label class="full checkbox">
+            <input type="checkbox" name="noShareCapital" [ngModel]="noShareCapital" (ngModelChange)="toggleNoShareCapital($event)">
+            La empresa no tiene capital por acciones o cuotas (por ejemplo, fundación o asociación); queda en la determinación.
+          </label>
+          @if (v.preview.blocking) {
+            <p class="notice warning full">Con bloqueos la determinación se registra para dejar constancia, pero no podrá aprobarse.</p>
+          }
+          @if (saveError) { <app-api-error class="full" [error]="saveError" /> }
+          <div class="full actions">
+            <button type="button" class="button secondary small" (click)="preparing = false">Cancelar</button>
+            <button class="button primary small" [disabled]="saving || determinationForm.invalid">{{ saving ? 'Enviando…' : 'Enviar a revisión' }}</button>
+          </div>
+        </form>
+      }
+    </section>
+
+    @for (item of [v.pending, v.current]; track $index) {
+      @if (item; as d) {
+        <section class="surface">
+          <div class="section-heading">
+            <div>
+              <h2>{{ d.status === 'PENDING_REVIEW' ? 'Determinación pendiente' : 'Determinación aprobada' }} · versión {{ d.version }}</h2>
+              <p>Preparada por {{ d.preparedByName }}@if (d.reviewedByName) {, aprobada por {{ d.reviewedByName }}}.</p>
+            </div>
+            <app-status-badge [label]="statusLabels[d.status]" [tone]="statusTones[d.status]" />
+          </div>
+          @if (d.stale) {
+            <p class="notice warning">La estructura cambió después de esta determinación: prepara una nueva.</p>
+          }
+          <p><strong>{{ methodLabels[d.method] }}</strong>: {{ d.owners.length ? '' : 'sin beneficiarios.' }}
+            @for (owner of d.owners; track owner.party.id; let last = $last) {
+              {{ owner.party.name }}@if (owner.effectivePercent) { ({{ owner.effectivePercent }} %)}{{ last ? '' : ', ' }}
+            }
+          </p>
+          <p class="muted">{{ d.justification }}</p>
+          @if (d.status === 'PENDING_REVIEW') {
+            @if (canReview) {
+              <label>Motivo (obligatorio para rechazar)
+                <textarea [(ngModel)]="rejectNotes" maxlength="1000" name="rejectNotes"></textarea>
+              </label>
+              <div class="actions">
+                <button type="button" class="button primary small" [disabled]="reviewing || d.blocking || d.stale" (click)="review('APPROVE')">Aprobar</button>
+                <button type="button" class="button ghost small danger" [disabled]="reviewing" (click)="review('REJECT')">Rechazar</button>
+              </div>
+              @if (d.blocking) { <small class="muted">Tiene bloqueos de estructura: solo puede rechazarse.</small> }
+              @if (reviewError) { <app-api-error [error]="reviewError" /> }
+            } @else {
+              <p class="muted">La revisa una persona distinta de quien la preparó.</p>
+            }
+          }
+        </section>
+      }
+    }
+
+    @if (v.versions.length > 1) {
+      <details class="surface history">
+        <summary>Historial de determinaciones ({{ v.versions.length }})</summary>
+        <ul>
+          @for (d of v.versions; track d.id) {
+            <li>
+              <strong>Versión {{ d.version }}</strong> · {{ statusLabels[d.status] }} · {{ methodLabels[d.method] }}
+              <small class="muted">Preparada por {{ d.preparedByName }}@if (d.reviewedByName) {, decidida por {{ d.reviewedByName }}}@if (d.reviewNotes) {: {{ d.reviewNotes }}}</small>
+            </li>
+          }
+        </ul>
+      </details>
+    }
+  }
+</section>

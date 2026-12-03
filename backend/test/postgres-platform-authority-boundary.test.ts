@@ -23,6 +23,10 @@ const RUNTIME_DEFINER_ALLOWLIST = new Set([
   'accounting_settings_fiscal_year_139()',
   'audit_erase_client_147(uuid)',
   'audit_purge_expired_147(uuid)',
+  // K6.1: the canonical worker receives only a scoped eligibility result.
+  'business_savings_mandate_ok_211(uuid,uuid,uuid,uuid,numeric,text)',
+  // Predicado de RLS sobre stored_files; evalúa el tenant y el oficial vigente.
+  'compliance_investigation_file_visible_202(uuid,text)',
   'platform_installation_id_161()'
 ]);
 
@@ -104,10 +108,12 @@ test('frontera de autoridad de plataforma frente al runtime público', { skip: !
         AND has_function_privilege($1,p.oid,'EXECUTE') ORDER BY 1`, [runtimeRole])).rows as Array<{ fn: string; fixed: boolean }>;
     assert.deepEqual(rows.filter(r => !RUNTIME_DEFINER_ALLOWLIST.has(r.fn)).map(r => r.fn), []);
     assert.deepEqual(rows.filter(r => !r.fixed).map(r => r.fn), []);
-    // Ningún contrato privilegiado conserva EXECUTE para PUBLIC.
-    const publicDefiners = (await owner.query(`SELECT p.oid::regprocedure::text AS fn FROM pg_proc p
-      WHERE p.pronamespace='public'::regnamespace AND p.prosecdef
+    // Las rutinas propias del esquema pierden el EXECUTE por defecto tras restaurar sin ACL.
+    const publicRoutines = (await owner.query(`SELECT p.oid::regprocedure::text AS fn FROM pg_proc p
+      WHERE p.pronamespace='public'::regnamespace AND p.prokind IN ('f','a','w')
+        AND NOT EXISTS (SELECT 1 FROM pg_depend d
+          WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='e')
         AND EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')`)).rows;
-    assert.deepEqual(publicDefiners, []);
+    assert.deepEqual(publicRoutines, []);
   });
 });

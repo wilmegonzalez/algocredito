@@ -20,7 +20,7 @@
           @for (link of links; track link.id) {
             <tr data-testid="identity-link-row">
               <td>{{ link.userName }}</td>
-              <td>{{ link.clientFirstName }} {{ link.clientLastName }}
+              <td>{{ link | clientName }}
                 <small>{{ link.documentType }} {{ link.documentNumber }}@if (link.accountsAsParty) { · {{ link.accountsAsParty }} cuenta(s) }</small></td>
               <td>{{ basisLabels[link.basis] }}<small>{{ link.detectedAt | date:'dd/MM/yyyy' }}</small></td>
               <td><app-status-badge [label]="statusLabels[link.status]" [tone]="tone(link.status)" />

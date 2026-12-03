@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { repository } from '../../core/database/repository.js';
 import { CLOSED_DIFFERENCE_STATUSES } from './cash-differences.repository.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 export const cashRepository = repository;
 
@@ -467,6 +468,7 @@ export async function sessions(
     from?: string;
     to?: string;
     visibleUserId?: string | null;
+    includeLatestClosure?: boolean;
   }
 ) {
   const offset = (input.page - 1) * input.limit;
@@ -491,6 +493,9 @@ export async function sessions(
        session.reviewed_at AS "reviewedAt",
        session.closed_at AS "closedAt",
        session.last_activity_at AS "lastActivityAt",
+       ${input.includeLatestClosure ? `closure.status AS "closureStatus", closure.revision AS "closureRevision",
+         closure.expected_total::text AS "expectedTotal", closure.declared_total::text AS "declaredTotal",
+         closure.difference_total::text AS "differenceTotal",` : ''}
        count(*) OVER()::int AS total
      FROM cash_sessions AS session
      JOIN branches AS branch
@@ -501,6 +506,11 @@ export async function sessions(
       AND register.id = session.cash_register_id
      JOIN users AS opener ON opener.id = session.opened_by
      JOIN users AS responsible ON responsible.id = session.responsible_user_id
+     ${input.includeLatestClosure ? `LEFT JOIN LATERAL (
+       SELECT candidate.status, candidate.revision, candidate.expected_total, candidate.declared_total, candidate.difference_total
+       FROM cash_session_closures candidate WHERE candidate.tenant_id=session.tenant_id AND candidate.cash_session_id=session.id
+       ORDER BY candidate.revision DESC LIMIT 1
+     ) closure ON true` : ''}
      WHERE session.tenant_id = $1
        AND ($2::varchar IS NULL OR session.status = $2)
        AND ($3::uuid IS NULL OR session.branch_id = $3)
@@ -837,7 +847,7 @@ export async function sessionPayments(
        payment.created_at AS "createdAt",
        payment.cash_link_status AS "cashLinkStatus",
        loan.loan_number AS "loanNumber",
-       client.first_name || ' ' || client.last_name AS "clientName",
+       ${clientNameSql('client')} AS "clientName",
        collector.name AS "collectedBy",
        recorder.name AS "recordedBy"
      FROM payments AS payment
@@ -961,7 +971,7 @@ export async function createMovement(
     movementType: string;
     direction: string;
     category: string;
-    amount: number;
+    amount: number | string;
     currency: string;
     operationalDate: string;
     reason: string;
@@ -988,6 +998,8 @@ export async function createMovement(
       /** 164: salida de un retiro de cuenta de cliente. */
       | 'customer_account_withdrawal'
       | 'account_cash_reversal'
+      | 'savings_interest_cash'
+      | 'savings_interest_return'
       | null;
     sourceId?: string | null;
   }

@@ -258,6 +258,33 @@ export class CompanySettingsPage implements OnInit {
     });
   }
 
+  uploadingReportLogo = false;
+  reportLogoError = '';
+
+  uploadReportLogo(input: HTMLInputElement): void {
+    const file = input.files?.[0];
+    if (!this.canManage || this.uploadingReportLogo || !file) return;
+    this.reportLogoError = '';
+    input.value = '';
+    if (file.type !== 'image/jpeg' || file.size > 512 * 1024) {
+      this.reportLogoError = 'Selecciona una imagen JPEG de hasta 512 KB.';
+      return;
+    }
+    this.uploadingReportLogo = true;
+    this.organizationApi.uploadReportLogo(file).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        this.uploadingReportLogo = false;
+        this.cdr.markForCheck();
+      })
+    ).subscribe({
+      next: () => this.toast.success('El logotipo se usará en los próximos reportes PDF.'),
+      error: error => {
+        this.reportLogoError = companySettingsErrorMessage(error, 'No pudimos guardar el logotipo.');
+      }
+    });
+  }
+
   /**
    * Guarda la configuración.
    *

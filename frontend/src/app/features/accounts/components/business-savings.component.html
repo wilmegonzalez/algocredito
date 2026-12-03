@@ -1,0 +1,177 @@
+<section class="surface workspace" aria-labelledby="business-savings-heading">
+  <header class="heading">
+    <h2 id="business-savings-heading">Preparación de ahorro empresarial</h2>
+    @if (!clientId()) {
+      <a class="button secondary small" routerLink="/clientes">Buscar una empresa</a>
+    }
+  </header>
+  <p class="muted">Los expedientes, firmas y mandatos son preparatorios. La apertura y los movimientos de ahorro empresarial siguen bloqueados.</p>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+
+  <div class="fields">
+    <label>Versión de producto
+      <select [(ngModel)]="productVersionId" (ngModelChange)="changeProduct()" [disabled]="busy()">
+        <option value="">Selecciona</option>
+        @for (product of products(); track product.id) {
+          <option [value]="product.id">{{ product.name }} · v{{ product.version }} · {{ product.currency }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (!clientId() && selected; as product) {
+    <p>Tipo de cliente configurado: {{ product.partyTypes.includes('PERSON') ? 'Personas' : '' }}{{ product.partyTypes.length === 2 ? ' y ' : '' }}{{ product.partyTypes.includes('COMPANY') ? 'Empresas' : '' }}.</p>
+    @if (canConfigure) {
+      <form (ngSubmit)="saveEligibility()" class="record" aria-label="Elegibilidad del producto">
+        <div class="fields">
+          <label class="choice"><input type="checkbox" name="person" [(ngModel)]="eligibility.person" /> Personas naturales</label>
+          <label class="choice"><input type="checkbox" name="company" [(ngModel)]="eligibility.company" /> Empresas</label>
+          <label>Motivo<input name="reason" [(ngModel)]="eligibility.reason" required minlength="3" maxlength="1000" /></label>
+        </div>
+        <div class="actions"><button class="button primary" [disabled]="busy() || (!eligibility.person && !eligibility.company)">Guardar elegibilidad</button></div>
+      </form>
+    }
+  }
+
+  @if (clientId()) {
+    @if (loading()) { <p role="status">Consultando expediente…</p> }
+    @if (dossier(); as data) {
+      <details open>
+        <summary>Requisitos de apertura</summary>
+        <ul class="checks">@for (check of data.checks; track check.code) {
+          <li><strong>{{ check.ok ? 'Cumplido' : 'Pendiente' }}</strong> · {{ check.label }}</li>
+        }</ul>
+        <nav class="actions" aria-label="Expedientes de origen">
+          <a class="button secondary small" routerLink="/cumplimiento/kyb" [queryParams]="{cliente: clientId()}">Ver expediente KYB</a>
+          <a class="button secondary small" [routerLink]="['/clientes',clientId()]" [queryParams]="{seccion:'representation'}">Ver poderes</a>
+        </nav>
+      </details>
+      @if (data.canPrepare && selected && !edit && !readOnly()) {
+        <div class="actions"><button type="button" class="button primary" (click)="start()">Nuevo instrumento</button></div>
+      }
+      @if (edit) {
+        <form class="record" (ngSubmit)="saveDraft()" #draftForm="ngForm" aria-label="Preparar instrumento">
+          <div class="fields">
+            <label>Tipo
+              <select name="kind" [(ngModel)]="draft.kind" [disabled]="!!draft.prior">
+                @for (item of ['CONTRACT','SIGNER','MANDATE']; track item) { <option [value]="item">{{ $any(kinds)[item] }}</option> }
+              </select>
+            </label>
+            <label>Título<input name="title" [(ngModel)]="draft.title" required minlength="3" maxlength="180" /></label>
+            <label>Documento del expediente
+              <select name="evidence" [(ngModel)]="draft.evidenceId" required>
+                <option value="">Selecciona</option>
+                @for (doc of data.documents; track doc.id) { <option [value]="doc.id">{{ doc.title }}</option> }
+              </select>
+            </label>
+            <label>Vigente desde<input type="date" name="validFrom" [(ngModel)]="draft.validFrom" required /></label>
+            <label>Vigente hasta<input type="date" name="validUntil" [(ngModel)]="draft.validUntil" [required]="draft.kind==='MANDATE'" /></label>
+            @if (draft.kind === 'SIGNER') {
+              <label>Poder vigente
+                <select name="power" [(ngModel)]="draft.powerId" required>
+                  <option value="">Selecciona</option>
+                  @for (power of data.powers; track power.id) {
+                    <option [value]="power.id">{{ power.name }} · {{ power.signatureMode==='JOINT' ? power.requiredSignatures + ' firmas' : 'Individual' }}</option>
+                  }
+                </select>
+              </label>
+            }
+            @if (draft.kind === 'MANDATE') {
+              <label>Préstamo para las cuotas programadas
+                <select name="loan" [(ngModel)]="draft.loanId" required>
+                  <option value="">Selecciona</option>
+                  @for (loan of data.loans; track loan.id) { <option [value]="loan.id">{{ loan.number }} · {{ loan.currency }}</option> }
+                </select>
+              </label>
+            }
+            @if (draft.kind !== 'CONTRACT') {
+              <label>Importe máximo por operación<input name="maxAmount" inputmode="decimal" [(ngModel)]="draft.maxAmount" [required]="draft.kind==='MANDATE'" /></label>
+            }
+          </div>
+          @if (draft.kind === 'SIGNER') {
+            <fieldset><legend>Facultades</legend>
+              @for (act of acts; track act.code) {
+                <label class="choice"><input type="checkbox" [checked]="draft.acts.includes(act.code)"
+                  (change)="toggleAct(act.code,$any($event.target).checked)" /> {{ act.label }}</label>
+              }
+            </fieldset>
+          }
+          <div class="actions">
+            <button type="button" class="button ghost" (click)="edit=false">Cancelar</button>
+            <button class="button primary" [disabled]="busy() || draftForm.invalid || (draft.kind==='SIGNER' && !draft.acts.length)">Guardar borrador</button>
+          </div>
+        </form>
+      }
+      <h3>Historial de instrumentos</h3>
+      @for (item of data.items; track item.id) {
+        <article class="record">
+          <strong>{{ item.title }} · v{{ item.revision }}</strong>
+          <p>{{ kinds[item.kind] }} · {{ item.suspended ? 'Suspendido' : statuses[item.status] }} · {{ item.currency }}</p>
+          <p>Vigencia: {{ item.validFrom }} @if (item.validUntil) { a {{ item.validUntil }} } @else { · Sin fecha final registrada }</p>
+          @if (item.maxAmount) { <p>Importe máximo {{ item.maxAmount }} {{ item.currency }}</p> }
+          @if (documentTitle(data, item.evidenceId); as title) { <p>Documento: {{ title }}</p> }
+          @if (item.kind === 'SIGNER') { <p>Facultades: {{ actLabels(item.acts) }} · {{ signatureMode(data, item.powerId) }}</p> }
+          @if (item.kind !== 'SIGNER') { <p>Firmas registradas {{ item.signatures.length }} · {{ item.authorityCurrent ? 'Modo de firma satisfecho' : 'Facultades o firmas pendientes' }}</p> }
+          <div class="actions">
+            @if (data.canPrepare && !readOnly()) {
+              <button type="button" class="button secondary small" (click)="start(item)">Preparar nueva versión</button>
+              @if (item.status==='DRAFT' && item.kind!=='SIGNER') {
+                <button type="button" class="button secondary small" (click)="capture={item,powerId:'',evidenceId:''};review=null">Registrar firma</button>
+              }
+            }
+            @if (data.canReview && !readOnly() && item.status==='DRAFT' && !item.preparedByMe) {
+              <button type="button" class="button secondary small" (click)="review={item,action:'APPROVED',reason:''};capture=null">Revisar instrumento</button>
+            }
+            @if (data.canReview && !readOnly() && item.status==='APPROVED') {
+              <button type="button" class="button danger ghost small" (click)="review={item,action:'REVOKED',reason:''};capture=null">Revocar</button>
+            }
+          </div>
+          @if (capture?.item?.id===item.id && capture; as form) {
+            <form (ngSubmit)="saveSignature()" #signatureForm="ngForm" aria-label="Registrar evidencia de firma">
+              <div class="fields">
+                <label>Representante y poder
+                  <select name="signaturePower" [(ngModel)]="form.powerId" required>
+                    <option value="">Selecciona</option>
+                    @for (power of data.powers; track power.id) {
+                      <option [value]="power.id">{{ power.name }} · {{ power.signatureMode==='JOINT' ? power.requiredSignatures + ' firmas' : 'Individual' }}</option>
+                    }
+                  </select>
+                </label>
+                <label>Evidencia de firma
+                  <select name="signatureEvidence" [(ngModel)]="form.evidenceId" required>
+                    <option value="">Selecciona</option>
+                    @for (doc of data.documents; track doc.id) { <option [value]="doc.id">{{ doc.title }}</option> }
+                  </select>
+                </label>
+              </div>
+              <div class="actions"><button type="button" class="button ghost" (click)="capture=null">Cancelar</button>
+                <button class="button primary" [disabled]="busy() || signatureForm.invalid">Guardar firma</button></div>
+            </form>
+          }
+          @if (review?.item?.id===item.id && review; as form) {
+            <form (ngSubmit)="saveReview()" #reviewForm="ngForm" aria-label="Decidir instrumento">
+              <div class="fields">
+                @if (form.action!=='REVOKED') {
+                  <label>Decisión<select name="action" [(ngModel)]="form.action">
+                    <option value="APPROVED">Validar expediente</option><option value="REJECTED">Devolver</option>
+                  </select></label>
+                }
+                <label>Motivo<input name="decisionReason" [(ngModel)]="form.reason" required minlength="3" maxlength="1000" /></label>
+              </div>
+              <div class="actions"><button type="button" class="button ghost" (click)="review=null">Cancelar</button>
+                <button class="button primary" [disabled]="busy() || reviewForm.invalid">{{ form.action==='REVOKED' ? 'Confirmar revocación' : 'Registrar decisión' }}</button></div>
+            </form>
+          }
+        </article>
+      } @empty { <p>El expediente aún no tiene instrumentos.</p> }
+      @if (page > 1 || data.hasMore) {
+        <nav class="actions" aria-label="Páginas del expediente">
+          <button class="button secondary small" [disabled]="page===1 || loading()" (click)="page=page-1;load()">Anterior</button>
+          <span>Página {{ page }}</span>
+          <button class="button secondary small" [disabled]="!data.hasMore || loading()" (click)="page=page+1;load()">Siguiente</button>
+        </nav>
+      }
+    }
+  }
+</section>

@@ -173,3 +173,95 @@ test('conserva escenarios y versiones de evaluación sin persistencia en el nave
   await expect(history.getByRole('heading', { name: 'Versión 1', exact: true })).toBeVisible();
   await expect(history.getByText('Alta con presupuesto verificado')).toBeVisible();
 });
+
+test('trae el sueldo del perfil y conserva el importe histórico de la solicitud', async ({ page }, info) => {
+  test.skip(process.env['LOCAL_UI_CLIENT_INCOME'] !== '1', 'Requiere el candidato local 215.');
+  const account = accounts[info.project.name];
+  const database = new URL(process.env['APP_E2E_DISPOSABLE_DATABASE_URL'] ?? '');
+  if (database.hostname !== '127.0.0.1' || database.pathname !== '/onboarding_e2e_test') {
+    throw new Error('Solo la base desechable de este arnés.');
+  }
+  const db = new pg.Client({ connectionString: database.href });
+  const productId = randomUUID();
+  const clientId = account.accounts160.clientId;
+  await db.connect();
+  try {
+    await db.query(`INSERT INTO loan_products
+      (id,tenant_id,name,minimum_amount,maximum_amount,annual_interest_rate,calculation_method,
+       minimum_installments,maximum_installments,allowed_frequencies,created_by,updated_by)
+      SELECT $1,tenant_id,'Crédito con sueldo de perfil',100,100000,24,'FRENCH_AMORTIZATION',
+        1,60,ARRAY['MONTHLY']::text[],user_id,user_id
+      FROM memberships WHERE tenant_id=$2 AND role='OWNER'`, [productId, account.tenantId]);
+  } finally { await db.end(); }
+
+  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
+    ? route.continue() : route.abort());
+  await page.goto(uiOrigin + '/acceso');
+  await page.getByLabel(/Correo electrónico o usuario/i).fill(account.username);
+  await page.locator('input[name="password"]').fill(account.password);
+  await page.getByRole('button', { name: /Iniciar sesión/i }).click();
+  await page.waitForURL(/\/inicio/);
+  const profile = page.getByRole('region', { name: 'Ingresos', exact: true });
+  const incomePath = '/api/clients/' + clientId + '/income';
+  async function changeSalary(amount: string) {
+    await profile.getByRole('button', { name: /Registrar sueldo|Actualizar sueldo/ }).click();
+    await profile.getByLabel('Sueldo neto').fill(amount);
+    await profile.getByLabel('Moneda').fill('DOP');
+    await profile.getByLabel('Frecuencia').selectOption('SEMIMONTHLY');
+    await profile.getByLabel('Motivo del registro').fill('Actualización sintética de sueldo');
+    const saved = page.waitForResponse(response => new URL(response.url()).pathname === incomePath
+      && response.request().method() === 'POST');
+    await profile.getByRole('button', { name: 'Guardar sueldo' }).click();
+    expect((await saved).status()).toBe(201);
+    await expect(profile.getByRole('status')).toHaveText('Ingreso actualizado.');
+  }
+  await page.goto(uiOrigin + '/clientes/' + clientId);
+  await expect(profile).toContainText('Sin registrar');
+  await changeSalary('25000');
+  await expect(profile).toContainText('50,000');
+
+  await page.goto(uiOrigin + '/prestamos?clientId=' + clientId);
+  const form = page.getByRole('dialog', { name: 'Crear préstamo' });
+  await form.getByLabel('Producto de préstamo').selectOption(productId);
+  await form.getByLabel('Capital a prestar').fill('12000');
+  const simulated = page.waitForResponse(response => /\/api\/loans\/simulate$/.test(response.url()) && response.ok());
+  await form.getByLabel('Número de cuotas').fill('6');
+  const { operationalDate, firstPaymentDate } = await (await simulated).json();
+  await form.getByLabel('Primera cuota *').fill(firstPaymentDate);
+  await form.getByRole('button', { name: 'Evaluar capacidad de pago' }).click();
+  const assessment = form.getByRole('region', { name: 'Capacidad de pago' });
+  const salary = assessment.getByTestId('assessment-profile-income');
+  await expect(salary).toContainText('25,000');
+  await expect(salary).toContainText('50,000');
+  await expect(salary.locator('input')).toHaveCount(0);
+  await expect(assessment.locator('select option[value="income"]')).toHaveCount(0);
+  await assessment.getByLabel('Importe mensual, partida 1').fill('5000');
+  await assessment.getByLabel('Importe mensual, partida 2').fill('2000');
+  await assessment.getByLabel('Fuentes consultadas').fill('Presupuesto sintético');
+  await assessment.getByLabel('Fecha de revisión').fill(operationalDate);
+
+  await form.getByLabel('Guardar evaluación con la solicitud').check();
+  await form.getByLabel('Motivo de la evaluación').fill('Evaluación con sueldo del perfil');
+  await form.getByRole('button', { name: 'Crear solicitud de préstamo' }).click();
+  const saving = page.waitForResponse(response => /\/api\/loans$/.test(response.url()) && response.request().method() === 'POST');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Crear préstamo' }).click();
+  const saved = await saving;
+  expect(saved.status()).toBe(201);
+  const payload = saved.request().postDataJSON().creditAssessment;
+  expect(payload.profileIncomeRef).toEqual({ clientId, version: 1 });
+  expect(payload.entries.some((entry: { kind: string }) => entry.kind === 'income')).toBe(false);
+  const { id: loanId } = await saved.json();
+
+  await page.goto(uiOrigin + '/clientes/' + clientId);
+  await changeSalary('31000');
+  await expect(profile).toContainText('62,000');
+  await profile.getByText('Historial reciente de sueldos').click();
+  await expect(profile).toContainText('25,000');
+
+  await page.goto(uiOrigin + '/prestamos/' + loanId);
+  await page.getByRole('tab', { name: /^Evaluación/ }).click();
+  const history = page.getByRole('region', { name: 'Evaluación crediticia' });
+  await expect(history.getByRole('heading', { name: 'Versión 1', exact: true })).toBeVisible();
+  await expect(history).toContainText('50,000');
+  await expect(history).not.toContainText('62,000');
+});

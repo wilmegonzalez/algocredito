@@ -35,6 +35,38 @@ import type {
   PortfolioReconciliationLoanRow
 } from '../models/accounting.models';
 
+export interface BankStatementSummary {
+  id: string;
+  from: string;
+  to: string;
+  opening: string;
+  closing: string;
+  count: number;
+  currency: string;
+  importedAt: string;
+}
+
+export interface BankMatchEvent {
+  id: string;
+  proposalId: string | null;
+  action: 'MANUAL' | 'AUTO' | 'APPROVE' | 'REJECT' | 'REVERSE';
+  actor: string;
+  bankIds: string[];
+  ledgerIds: string[];
+  reason: string;
+  createdAt: string;
+}
+
+export interface BankMatchWorkspace {
+  userId: string;
+  currency: string;
+  movements: { transactionId: string; date: string; reference: string; debit: string; credit: string }[];
+  ledger: { id: string; date: string; reference: string; amount: string; source: string; legacyMatched: boolean }[];
+  ledgerTruncated: boolean;
+  history: BankMatchEvent[];
+  suggestions: { transactionId: string; ledgerId: string }[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class AccountingApiService extends ApiClient {
   bankAccounts() {
@@ -63,6 +95,27 @@ export class AccountingApiService extends ApiClient {
 
   payPayrollFromBank(periodId:string,body:{bankAccountId:string;businessDate:string;idempotencyKey:string}) {
     return this.http.post<unknown>(`${this.base}/accounting/payroll-periods/${periodId}/bank-payment`,body);
+  }
+
+  bankStatementMatches(statementId: string) {
+    return this.http.get<BankMatchWorkspace>(`${this.base}/accounting/bank-statements/${statementId}/matches`);
+  }
+
+  bankStatementMatchCommand(statementId: string, endpoint: 'matches' | 'decisions', command: Record<string, unknown>) {
+    return this.http.post<{ id: string; replayed: boolean }>(
+      `${this.base}/accounting/bank-statements/${statementId}/${endpoint}`, command);
+  }
+
+  integralBankStatements(bankAccountId: string) {
+    return this.http.get<{available: boolean; statements: BankStatementSummary[]}>(`${this.base}/accounting/bank-statements`,
+      { params: { bankAccountId } });
+  }
+
+  importIntegralBankStatement(body: {
+    bankAccountId: string; csv: string; from: string; to: string;
+    opening: string; closing: string; delimiter: string; columns: Record<string, string>;
+  }) {
+    return this.http.post<{id: string; replayed: boolean}>(`${this.base}/accounting/bank-statements`, body);
   }
 
   bankReconciliations(bankAccountId:string) {

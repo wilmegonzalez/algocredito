@@ -51,6 +51,8 @@
 .list-description { grid-column: 2; margin: 3px 0 0; color: var(--text-neutral-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .role-modal { width: min(94vw,850px); }
 .role-form-body { padding: 22px 26px 12px; }
+.role-modal .modal-actions:has(.role-form-feedback) { flex-wrap: wrap; }
+.role-form-feedback { flex: 0 0 100%; max-height: 24vh; overflow: auto; overflow-wrap: anywhere; }
 .modal-backdrop > .role-detail-modal { width: min(100%,960px); max-height: calc(100dvh - 40px); }
 .role-detail-header { display: flex; align-items: start; justify-content: space-between; gap: 16px; padding: 22px 24px 18px; border-bottom: 0; }
 .role-detail-header > div { min-width: 0; }

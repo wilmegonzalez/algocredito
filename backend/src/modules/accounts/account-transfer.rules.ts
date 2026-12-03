@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { businessInstructionSchema, instructionKey } from '../business-savings/business-savings-operations.js';
 import { amountText, fingerprint } from './account-ledger.rules.js';
 
 /**
@@ -25,7 +26,9 @@ export const transferCreateSchema = z.object({
   destinationAccountId: z.string().guid('Invalid uuid'),
   amount: amountText,
   concept: z.string().trim().min(3, 'Indica el concepto de la transferencia.').max(300),
-  idempotencyKey: z.string().guid('Invalid uuid')
+  idempotencyKey: z.string().guid('Invalid uuid'),
+  /** K5-B: firmantes autorizados de una empresa titular y su evidencia. */
+  businessInstruction: businessInstructionSchema.nullable().default(null)
 }).strict();
 export type TransferCreate = z.infer<typeof transferCreateSchema>;
 
@@ -64,7 +67,7 @@ export const transferReversalListSchema = z.object({
 /** Huella de la solicitud: repetirla es un replay; otro contenido con la misma clave, un conflicto. */
 export function transferFingerprint(originAccountId: string, actorId: string, data: TransferCreate): string {
   return fingerprint(['ACCOUNT_TRANSFER', originAccountId, actorId, data.holderClientId, data.destinationAccountId,
-    data.amount, data.concept]);
+    data.amount, data.concept, ...(data.businessInstruction ? [instructionKey(data.businessInstruction)] : [])]);
 }
 
 export function transferReversalFingerprint(transferId: string, actorId: string, data: TransferReversalRequest): string {

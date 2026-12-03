@@ -17,6 +17,7 @@ import {
   TECHNICAL_ALERT_THRESHOLD, TECHNICAL_OUTCOMES, alertAcknowledgeSchema, alertListSchema, alertResolveSchema, recommendedAction,
   type AlertKind
 } from './account-autodebit-alerts.rules.js';
+import { clientDisplayName } from '../../shared/client-display-name.js';
 
 /**
  * Alertas operativas de débitos automáticos (cierre 2H-03, schema 172).
@@ -302,7 +303,7 @@ function present(row: Record<string, unknown>, auth: ReturnType<typeof authOf>) 
   const { holderFirstName, holderLastName, ...rest } = row;
   return {
     ...rest,
-    holderName: showHolder ? [holderFirstName, holderLastName].filter(Boolean).join(' ') || null : null,
+    holderName: showHolder ? clientDisplayName({ firstName: holderFirstName, lastName: holderLastName }) || null : null,
     recommendedAction: recommendedAction(row.kind as AlertKind, (row.outcome as string | null) ?? null),
     capabilities: {
       canAcknowledge: manage && row.status === 'OPEN',

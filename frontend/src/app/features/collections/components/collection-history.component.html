@@ -4,6 +4,9 @@
       <small>{{ action.operationalDate }} · {{ action.recordedBy }} · {{ action.occurredAt | appDate:'dateTime' }}</small>
       @if (action.notes) { <p>{{ action.notes }}</p> }
       @if (action.nextFollowUpDate) { <small>Próximo seguimiento: {{ action.nextFollowUpDate }}</small> }
+      @if (paymentLoanId) {
+        <a routerLink="/pagos" [queryParams]="{ loanId: paymentLoanId, collectionActionId: action.id }">Registrar pago de esta gestión</a>
+      }
     </article>
   }
   @for (promise of history?.promises || []; track promise.id) {

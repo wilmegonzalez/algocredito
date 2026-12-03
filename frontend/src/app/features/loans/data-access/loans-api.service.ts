@@ -2,7 +2,7 @@ import { HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { tap } from 'rxjs';
 import { ApiClient, type AuditFilters } from '../../../core/http/api-client';
-import type { LoansPage, LoanContractTemplate, AmortizationResponse, AmortizationStatus, AmortizationView, Loan, LoanClientOptionsResponse, LoanContract, LoanDetail, LoanDocument, LoanGuarantees, LoanProduct, LoanWorkout, LoanInterestRateChange, LoanInterestRateChangeResult,
+import type { LoansPage, LoanContractTemplate, AmortizationResponse, AmortizationStatus, AmortizationView, Loan, LoanClientOptionsResponse, LoanContract, LoanDetail, LoanDocument, LoanGuarantees, LoanProduct, LoanProductEligibility, BusinessGatesReadiness, BusinessContractSignatures, LoanWorkout, LoanInterestRateChange, LoanInterestRateChangeResult,
   LoanSimulation,
   LoanSimulationRequest, GuaranteeKind, GuaranteeOption, GuaranteeObligation, GuaranteePage
 } from '../models/loans.models';
@@ -59,6 +59,19 @@ export class LoansApiService extends ApiClient {
    * rara vez, así que se sirve de la caché unos minutos. Crear, editar o
    * desactivar un producto la invalida.
    */
+  /** K4-A: elegibilidad por tipo de cliente; no cambia el producto ni las solicitudes. */
+  loanProductEligibility(productId: string) {
+    return this.http.get<LoanProductEligibility>(`${this.base}/loan-products/${productId}/party-eligibility`);
+  }
+  /** K4-B: requisitos de una empresa para el producto, monto y plazo; su huella acompaña la solicitud. */
+  businessLendingReadiness(clientId: string, query: { productId: string; amount: string; currency: string; termMonths: number }) {
+    return this.http.get<BusinessGatesReadiness>(`${this.base}/clients/${clientId}/business-lending/readiness`,
+      { params: { ...query, termMonths: String(query.termMonths) } });
+  }
+  setLoanProductEligibility(productId: string, partyTypes: ('PERSON' | 'COMPANY')[], expectedRevision: number, reason: string) {
+    return this.http.post(`${this.base}/loan-products/${productId}/party-eligibility`, { partyTypes, expectedRevision, reason });
+  }
+
   loanProducts(includeInactive = false) {
       return this.catalogs.read<LoanProduct[]>({
         catalog: 'loan-products',
@@ -253,6 +266,18 @@ export class LoansApiService extends ApiClient {
       );
     }
 
+  /** K4-B: firmas de los representantes de una empresa sobre la versión vigente de su contrato. */
+  businessSignatures(contractId: string) {
+    return this.http.get<BusinessContractSignatures>(`${this.base}/loan-contracts/${contractId}/business-signatures`);
+  }
+  recordBusinessSignature(contractId: string, input: { powerId: string; method: string; signedAt: string; idempotencyKey: string }, file: File) {
+    return this.http.put<{ signatureId: string; contractSigned: boolean; signers: number; required: number }>(
+      `${this.base}/loan-contracts/${contractId}/business-signatures`, file, {
+        params: { powerId: input.powerId, method: input.method, signedAt: input.signedAt },
+        headers: new HttpHeaders({ 'Content-Type': file.type, 'X-Original-File-Name': file.name, 'Idempotency-Key': input.idempotencyKey })
+      });
+  }
+
   uploadSignedContractCopy(contractId: string, file: File) {
       return this.http.put(
         `${this.base}/loan-contracts/${contractId}/signed-copy`,
@@ -345,6 +370,11 @@ export class LoansApiService extends ApiClient {
 
   updateGuarantorContact(id: string, contact: { phone: string; email: string | null; address: string; occupation: string }) {
     return this.http.patch<{ id: string }>(`${this.base}/guarantors/${id}/contact`, contact);
+  }
+
+  /** K4-B (FC-5): aval corporativo de una empresa cliente. */
+  createCompanyGuarantor(clientId: string, companyClientId: string) {
+    return this.http.post<{ id: string }>(`${this.base}/clients/${clientId}/company-guarantors`, { companyClientId });
   }
 
   createGuarantor(clientId: string, body: Record<string, unknown>) {

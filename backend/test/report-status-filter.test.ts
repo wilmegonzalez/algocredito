@@ -29,10 +29,13 @@ test('catálogo: los reportes con estado son los que la consulta filtra', () => 
     'client.status::text=$5', 'disbursement.status=$5', 'register.status=$5', 'status=$5)']) {
     assert.ok(repository.includes(fragment), fragment);
   }
+  const collections = readFileSync(new URL('../src/modules/reports/report-credit-source.ts', import.meta.url), 'utf8');
+  assert.ok(collections.includes("($10='' OR a.status=$10)"), 'Acuerdos filtra por estado.');
   const withStatus = REPORT_CATALOG.filter((report) => report.supportsStatus).map((report) => report.code).sort();
   assert.deepEqual(withStatus, [
-    'CASH_MOVEMENTS', 'CASH_REGISTERS', 'CLIENTS', 'COLLECTIONS_PERIOD', 'COLLECTION_PROJECTION',
-    'DELINQUENT_CLIENTS', 'DISBURSEMENTS', 'ENDING_SOON', 'INSTALLMENTS', 'LOANS', 'LOAN_WORKOUTS',
-    'OVERDUE_LOANS', 'PAYMENTS_RECEIVED', 'PAYMENT_PROMISES', 'PORTFOLIO'
+    'ACCOUNT_BALANCES', 'ACCOUNT_LIFECYCLE', 'ACCOUNT_MOVEMENTS', 'CASH_MOVEMENTS', 'CASH_REGISTERS', 'CLIENTS', 'COLLECTIONS_PERIOD', 'COLLECTION_COHORT_EFFECTIVENESS', 'COLLECTION_PROJECTION',
+    'DELINQUENT_CLIENTS', 'DISBURSEMENTS', 'ECONOMIC_GROUP_EXPOSURE', 'ENDING_SOON', 'INSTALLMENTS', 'LOANS', 'LOAN_WORKOUTS',
+    'OVERDUE_LOANS', 'PAYMENTS_RECEIVED', 'PAYMENT_AGREEMENTS', 'PAYMENT_PROMISES', 'PAYMENT_RECONCILIATION', 'PORTFOLIO',
+    'PORTFOLIO_LEDGER_OBSERVATIONS', 'PORTFOLIO_OBSERVATION_SERIES'
   ]);
 });

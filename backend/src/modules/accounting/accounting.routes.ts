@@ -12,6 +12,11 @@ accountingRouter.post('/accounting/operational-expenses',allowPermission('accoun
 accountingRouter.post('/accounting/operational-expenses/:expenseId/bank-payment',allowPermission('accounting.journal.post'),controller.postOperationalExpenseBankPayment);
 accountingRouter.get('/accounting/payroll-payables',allowPermission('payroll.view'),controller.getPayrollPayables);
 accountingRouter.post('/accounting/payroll-periods/:periodId/bank-payment',allowPermission('payroll.approve'),allowPermission('accounting.journal.post'),controller.postPayrollBankPayment);
+accountingRouter.get('/accounting/bank-statements/:statementId/matches',allowPermission('accounting.view'),controller.getIntegralStatementMatches);
+accountingRouter.post('/accounting/bank-statements/:statementId/matches',allowPermission('accounting.view'),allowPermission('accounting.journal.post'),controller.postIntegralStatementMatch);
+accountingRouter.post('/accounting/bank-statements/:statementId/decisions',allowPermission('accounting.view'),allowPermission('accounting.period.manage'),controller.postIntegralStatementDecision);
+accountingRouter.get('/accounting/bank-statements',allowPermission('accounting.view'),controller.getIntegralBankStatements);
+accountingRouter.post('/accounting/bank-statements',allowPermission('accounting.view'),allowPermission('accounting.journal.create'),controller.postIntegralBankStatement);
 accountingRouter.get('/accounting/bank-reconciliations',allowPermission('accounting.view'),controller.getBankReconciliations);
 accountingRouter.post('/accounting/bank-reconciliations',allowPermission('accounting.journal.create'),controller.postBankReconciliation);
 accountingRouter.get('/accounting/bank-reconciliations/:reconciliationId',allowPermission('accounting.view'),controller.getBankReconciliation);

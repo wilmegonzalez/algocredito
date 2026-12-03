@@ -51,6 +51,7 @@ import type {
   CustomerAccount, DueDiligenceLevel, InterestTerms, PendingInterestReversal, AccountOpeningContext, ProductInterestTermsView,
   FeeTerms, PendingFeeRefund, BankDeposit, PendingBankDepositReversal
 } from '../accounts.models';
+import { clientDisplayName, ClientNamePipe } from '../../../shared/format/client-name';
 
 export type AccountsTab = 'dashboard' | 'accounts' | 'movements' | 'requests' | 'alerts' | 'products' | 'configuration' | 'names' | 'autodebit' | 'conflicts';
 const TABS: AccountsTab[] = ['dashboard', 'accounts', 'movements', 'requests', 'alerts', 'products', 'configuration', 'names', 'autodebit', 'conflicts'];
@@ -88,7 +89,7 @@ interface ProductForm {
 @Component({
   selector: 'app-accounts-page',
   standalone: true,
-  imports: [BankEvidenceComponent,BankStatementReviewComponent, AccountMovementsReportComponent, AccountsDashboardComponent, ClientAccountsPanelComponent, UnsavedChangesDirective, AccountEnablementComponent, AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, AutoDebitExceptionsComponent, ProductInterestTermsComponent, ProductFeeTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
+  imports: [ClientNamePipe, BankEvidenceComponent,BankStatementReviewComponent, AccountMovementsReportComponent, AccountsDashboardComponent, ClientAccountsPanelComponent, UnsavedChangesDirective, AccountEnablementComponent, AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, AutoDebitExceptionsComponent, ProductInterestTermsComponent, ProductFeeTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
     EmptyStateComponent, AccessibleDialogDirective, IdentityConflictsComponent],
   templateUrl: './accounts.page.html',
   styleUrl: './accounts.page.scss'
@@ -192,6 +193,20 @@ export class AccountsPage implements OnInit {
   productStale = false;
   productError = '';
 
+  get canViewSavingsHistory() {
+    return this.session.hasPermission('reports.view') && this.session.hasPermission('accounts.view')
+      && this.session.session()?.roleCode !== 'COLLECTOR' && !this.session.session()?.permissions.includes('portfolio.assigned');
+  }
+
+  get canViewSavingsGroupConcentration() {
+    return this.canViewSavingsHistory && this.session.hasPermission('clients.view')
+      && this.session.hasPermission('clients.compliance.view') && this.session.hasPermission('branches.view-all');
+  }
+  get canViewSavingsConcentration() { return this.canViewSavingsHistory && this.session.hasPermission('clients.view'); }
+  get canViewDepositCoverage() {
+    return this.canViewSavingsHistory && this.session.hasPermission('clients.view')
+      && this.session.hasPermission('accounting.view') && this.session.hasPermission('branches.view-all');
+  }
   get canOpen() { return this.session.hasPermission('accounts.open') && this.session.hasPermission('clients.view'); }
   get canApprove() { return this.session.hasPermission('accounts.approve'); }
   get canManageProducts() { return this.session.hasPermission('accounts.products.manage'); }
@@ -240,7 +255,7 @@ export class AccountsPage implements OnInit {
       type => type.code === product.productType && type.isAvailable && type.authorized));
   }
   get canCreateOpeningClient() { return this.session.hasPermission('clients.create'); }
-  get openingClientName(){const client=this.opening.clients.find(c=>c.id===this.opening.clientId);return this.openingContext?.clientName ?? (client ? `${client.firstName} ${client.lastName}` : 'Cliente seleccionado');}
+  get openingClientName(){const client=this.opening.clients.find(c=>c.id===this.opening.clientId);return this.openingContext?.clientName ?? (client ? clientDisplayName(client) : 'Cliente seleccionado');}
   get selectedOpeningProduct() { return this.openableProducts.find(p => p.id === this.opening.productId); }
   get eligibleOpeningProducts() {
     return this.openableProducts.filter(p => this.openingContext?.items.some(i => i.productId === p.id && i.eligible));
@@ -333,7 +348,7 @@ export class AccountsPage implements OnInit {
     this.opening.clientId = ''; this.opening.productId = ''; this.opening.clients = []; this.opening.error = '';
     this.openingContext = null; this.openingInterest = null; this.openingChecking = false;
     if (client.approvalStatus !== 'APPROVED') {
-      this.pendingOpeningClient = client; this.opening.clientSearch = client.documentNumber || `${client.firstName} ${client.lastName}`;
+      this.pendingOpeningClient = client; this.opening.clientSearch = client.documentNumber || clientDisplayName(client);
       return;
     }
     this.opening.clients = [{id:client.id,firstName:client.firstName,lastName:client.lastName,documentNumber:client.documentNumber ?? undefined}]; this.pendingOpeningClient = null; this.selectOpeningClient(client.id);
@@ -341,7 +356,7 @@ export class AccountsPage implements OnInit {
   refreshOpeningClient() {
     const pending = this.pendingOpeningClient;
     if (!pending) return;
-    this.api.approvedClients(pending.documentNumber || `${pending.firstName} ${pending.lastName}`)
+    this.api.approvedClients(pending.documentNumber || clientDisplayName(pending))
       .pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: result => {
         if (this.pendingOpeningClient?.id !== pending.id) return;
         const client = result.items.find(c => c.id === pending.id);

@@ -11,6 +11,26 @@ se explican en la evidencia; no cuentan como PASS. Alcance local protegido tras
 estas regresiones; no certifica producción ni aplica194 a una base persistente.
 [Pruebas y límites](../deployment/reports/holder-branch-transfers-194-2026-11-14.md).
 
+## Extensión autorizada — operaciones de ahorro de empresas (211) —2026-11-27
+
+Autorización expresa del propietario limitada a FC-K5-1 (admisión, apertura y activación), FC-K5-2 (facultades al
+ejecutar) y FC-K5-3 (mandatos y reintentos), apagado por omisión. 211 añade vínculos y constancias de facultades,
+sustituye la función de 201 en cuentas (los disparadores se conservan) y, solo para el cierre de empresas, las guardas de
+solicitud de retiro (164) y transferencia (194) para admitir la aprobación independiente de la devolución. Intereses,
+comisiones, saldos, Caja, asientos, reversos y numeración no cambian; cuentas de personas sin cambios observables.
+PostgreSQL completo 1847 PASS/0 FAIL/10 SKIP (condicionales documentadas), P0 y Financial E2E incluidos; focal 15/15.
+Alcance local; no certifica producción. [Contrato y pruebas](customers/K5B_BUSINESS_SAVINGS_OPERATIONS.md).
+
+## Extensión autorizada — financiamiento a empresas (209) —2026-11-26
+
+Autorización expresa del propietario: FC-1 a FC-5, apagado por omisión. En `loans` se sustituye solo la función del
+bloqueo de 201 (los nombres de los disparadores se conservan) y se añaden constancias de puertas de la misma transacción
+para originar y desembolsar, firmas por modo de firma antes de `SIGNED`, readiness documental de empresa y aval
+corporativo con KYB y poder. Cuotas, interés, mora, reparto, pagos, Caja, asientos, reversos, cierres y numeración no
+cambian; préstamos de persona sin cambios observables. PostgreSQL completo 1825 PASS/0 FAIL/10 SKIP (condicionales
+documentadas), P0 y Financial E2E incluidos; focal 8/8. Alcance local; no certifica producción.
+[Contrato y pruebas](customers/K4B_BUSINESS_LENDING_GATES.md).
+
 ## Extensión autorizada — cierres de Caja con arqueos activos (195) —2026-11-22
 
 Petición expresa del propietario: ningún cierre de Caja (jornada, custodia, día de bóveda) termina con un

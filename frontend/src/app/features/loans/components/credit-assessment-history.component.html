@@ -147,6 +147,9 @@
           <div><dt>Fuentes</dt><dd>{{ snapshot.sources || 'Sin fuentes registradas' }}</dd></div>
           <div><dt>Observaciones</dt><dd>{{ snapshot.observations || 'Sin observaciones' }}</dd></div>
         </dl>
+        @if (snapshot.profileIncome; as salary) {
+          <p>Sueldo del perfil · versión {{ salary.version }} · vigente desde {{ salary.effectiveOn | appDate }}</p>
+        }
         @if (snapshot.indicators.budgets.length) {
           <div class="table-wrap">
             <table class="data-table compact">

@@ -1,0 +1,729 @@
+{
+  "formatVersion": 1,
+  "target": {
+    "schemaSha256": "a7fd28331f2c04c7321aee8f053d96d5f2c046e06821a1063817bab37174e72b",
+    "dataSha256": "50744d83a551661a60a584cf4b4631df4ac4cbb1035af07426690634ff2f6dfa",
+    "baselineVersion": 219
+  },
+  "assessedAt": "2026-11-30",
+  "validationCandidates": [
+    140,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146,
+    147,
+    148,
+    149,
+    150,
+    151,
+    152,
+    153,
+    154,
+    155,
+    156,
+    157,
+    158,
+    159,
+    160,
+    161,
+    162,
+    163,
+    164,
+    165,
+    166,
+    167,
+    168,
+    169,
+    170,
+    171,
+    172,
+    173,
+    175,
+    176,
+    177,
+    178,
+    179,
+    180,
+    181,
+    182,
+    183,
+    184,
+    185,
+    186,
+    187,
+    188,
+    189,
+    190,
+    191,
+    192,
+    193,
+    194,
+    195,
+    196,
+    197,
+    198,
+    199,
+    200,
+    202,
+    203,
+    204,
+    207,
+    208,
+    209,
+    210,
+    211,
+    212,
+    213,
+    214,
+    215,
+    216,
+    217,
+    218,
+    219
+  ],
+  "baselines": {
+    "91": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "92": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "93": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "94": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "95": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "96": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "103": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "104": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "105": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "106": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "107": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "108": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "109": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "110": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "111": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "112": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "116": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "117": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "118": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "119": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "120": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "121": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "122": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "123": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "124": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "125": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "126": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "127": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "128": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "129": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "130": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "131": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "132": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "133": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "134": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "135": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "136": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "137": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "140": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "141": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "142": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "143": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "144": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "145": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "146": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "147": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "148": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "149": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "150": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "151": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "152": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "153": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "154": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "155": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "156": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "157": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "158": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "159": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "160": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "161": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "162": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "163": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "164": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "165": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "166": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "167": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "168": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "169": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "170": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "171": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "172": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "173": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "174": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "175": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "176": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "177": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "178": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "179": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "180": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Current canonical baseline; no-op repetition and fresh install verified,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "181": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical history build/restore and official compatibility runner to181, disposable PostgreSQL17,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "182": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical build/restore and original archive ->183 via official migrator, runtime/RLS/data/repetition verified in disposable PG17,2026-11-01. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "183": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical build/restore and original archive ->183 via official migrator, runtime/RLS/data/repetition verified in disposable PG17,2026-11-01. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "184": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical build/restore184, clean install and original184 idempotent official migrator verified in disposable PG17. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "185": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical185 build/restore, official184→185 and185→185 with historical data, nonowner runtime/RLS, idempotence and all negative guards PASS in disposable PG17,2026-11-02. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "186": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical186 build/restore, official185→186 and186→186 with historical data, nonowner runtime/RLS, idempotence and negative guards PASS in disposable PG17,2026-11-03. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "187": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical187 build/restore, official186→187 and187→187 with historical data, nonowner runtime/RLS, idempotence and negative guards PASS in disposable PG17,2026-11-10. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "188": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical188 build/restore, official187→188 and188→188 with historical data, nonowner runtime/RLS, idempotence and negative guards PASS in disposable PG17,2026-11-10. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "189": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical189 build/restore, official188→189 and189→189 with historical data, nonowner runtime/RLS, idempotence and negative guards PASS in disposable PG17,2026-11-10. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "190": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical190 history build/restore and official current-baseline route, matrix, runtime/RLS and idempotency PASS. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "191": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical191 history build/restore; original baseline191 and 190->191 official migrator, runtime/RLS and idempotence PASS. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "192": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical192 history build and restore; official191->192 with297 old tables unchanged; runtime/RLS and idempotence PASS. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "193": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical193 history build and restore; official192->193 with298 old tables unchanged; guards replaced, runtime/RLS and idempotence PASS. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "194": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical original194 restored, runtime/RLS and idempotent official migration verified. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "195": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Baseline original verificado. Actualización al esquema 196, con datos previos y reejecución, sin cambios en la política de Caja. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "196": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Reconstrucción canónica, instalación y restauración desechables; reejecución sobre el destino actual verificada. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "197": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Reconstrucción canónica, instalación y restauración desechables; reejecución sobre el destino actual verificada. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "198": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Baseline vigente 198 con artefacto sellado. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "199": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Baseline 199 sellado y restaurado en PostgreSQL desechable. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "200": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Ruta focal de consolidación y restauración desechable a v203. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "202": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Ruta focal de consolidación y restauración desechable a v203. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "203": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Ruta focal de consolidación y restauración desechable a v203. Continúa por el tramo focal desde el baseline 203. Hacia 207: continúa por el tramo ejecutado desde el baseline 204 (205–207). Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "204": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Ruta ejecutada 204 → 207 (205 RLS, 206 K2, 207 K3) con migrate.sh, datos y RLS. Hacia 208: continúa por el tramo ejecutado desde el baseline 207. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "207": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Ruta ejecutada 207 → 208 (K4-A) con migrate.sh, datos, RLS y rol runtime. Hacia 209: continúa por el tramo ejecutado desde el baseline 208."
+    },
+    "208": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Ruta ejecutada 208 → 209 (K4-B) con migrate.sh, datos, RLS y rol runtime."
+    },
+    "209": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Instalación y restauración local del baseline 209 construido desde la historia."
+    },
+    "210": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical migration history rebuilt and restored v210; focal official migration and reapplication evidence for v209–v210."
+    },
+    "211": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Historia canónica reconstruida y restaurada en v211; migración oficial y repetición focal de v210–v211."
+    },
+    "212": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS"
+    },
+    "213": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS"
+    },
+    "214": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS"
+    },
+    "215": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS"
+    },
+    "216": {
+      "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
+      "upgrade": "PASS",
+      "reason": "Restauración del artefacto original y regeneración desde baseline 215 verificadas. build-baseline-from-history.sh queda bloqueado por verify135 sobre dos políticas RLS de 216."
+    },
+    "217": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Historial completo hasta 217, verify 135, instalación limpia, migración oficial y repetición verificados."
+    },
+    "218": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Reconstrucción canónica, restauración limpia y repetición oficial en PostgreSQL desechable."
+    },
+    "219": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Baseline 219 reconstruido y restaurado en PostgreSQL desechable."
+    }
+  },
+  "historyRoutes": {
+    "1": "PASS",
+    "2": "PASS",
+    "153": "PASS",
+    "156": "PASS",
+    "157": "PASS",
+    "158": "PASS",
+    "159": "PASS",
+    "160": "PASS",
+    "161": "PASS",
+    "162": "PASS",
+    "163": "PASS",
+    "164": "PASS",
+    "167": "PASS",
+    "168": "PASS",
+    "165": "PASS",
+    "166": "PASS",
+    "169": "PASS",
+    "170": "PASS",
+    "171": "PASS",
+    "172": "PASS",
+    "173": "PASS",
+    "175": "PASS",
+    "176": "PASS",
+    "177": "PASS",
+    "178": "PASS",
+    "179": "PASS",
+    "180": "PASS",
+    "181": "PASS",
+    "182": "PASS",
+    "183": "PASS",
+    "184": "PASS",
+    "185": "PASS",
+    "186": "PASS",
+    "187": "PASS",
+    "188": "PASS",
+    "189": "PASS",
+    "190": "PASS",
+    "191": "PASS",
+    "192": "PASS",
+    "193": "PASS",
+    "194": "PASS",
+    "195": "PASS",
+    "196": "PASS",
+    "197": "PASS",
+    "198": "PASS",
+    "207": "PASS",
+    "208": "PASS",
+    "209": "PASS",
+    "210": "PASS",
+    "211": "PASS",
+    "212": "PASS",
+    "213": "PASS",
+    "214": "PASS",
+    "215": "PASS",
+    "216": "PASS",
+    "217": "PASS",
+    "218": "PASS",
+    "219": "PASS"
+  },
+  "freshInstall": "PASS",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v219.json",
+  "migrationInventorySha256": "5d784acdb71ac198329aa25fc9fb4d3d45ff0987fddbd352a1f66413a5b0e94e",
+  "evidenceTests": [
+    "baseline-compatibility.test.sh",
+    "build-clean-install-backup.sh",
+    "fresh-install.test.sh"
+  ],
+  "priorTargetEvidence": "deployment/reports/baseline-compatibility-evidence-v218.json"
+}

@@ -33,6 +33,7 @@ import {
   supportingDocumentHeadersSchema
 } from './contracts.schemas.js';
 import { operationalDate as tenantOperationalDate } from '../cash/cash.repository.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 function iso(value: unknown): string {
   if (value instanceof Date) return value.toISOString();
@@ -201,7 +202,7 @@ export const postLoanContract: RequestHandler = async (req, res, next) => {
                 loan.purpose, loan.guarantees, loan.charges,
                 loan.status::text AS status,
                 loan.terms_revision AS "termsRevision",
-                customer.first_name || ' ' || customer.last_name AS "clientName",
+                ${clientNameSql('customer')} AS "clientName",
                 customer.document_type AS "clientDocumentType",
                 customer.document_number AS "clientDocumentNumber",
                 customer.issuing_country AS "clientIssuingCountry",
@@ -479,11 +480,13 @@ export const postLoanContractSignature: RequestHandler = async (req, res, next) 
       const current = await client.query(
         `SELECT contract.id, contract.loan_id, contract.status,
                 contract.signature_due_on,
-                contract.terms_revision, loan.terms_revision AS loan_terms_revision
+                contract.terms_revision, loan.terms_revision AS loan_terms_revision,
+                customer.party_type AS party_type
          FROM loan_contracts contract
          JOIN loans loan
            ON loan.tenant_id = contract.tenant_id
           AND loan.id = contract.loan_id
+         JOIN clients customer ON customer.tenant_id = loan.tenant_id AND customer.id = loan.client_id
          WHERE contract.tenant_id = $1
            AND contract.id = $2
            AND contract.is_archived = false
@@ -493,6 +496,8 @@ export const postLoanContractSignature: RequestHandler = async (req, res, next) 
       );
       if (!current.rowCount) return { error: 'NOT_FOUND' } as const;
       const row = current.rows[0];
+      // K4-B: el contrato de una empresa lo firman sus representantes, uno a uno, con evidencia.
+      if (row.party_type === 'COMPANY') return { error: 'BUSINESS_SIGNATURES_REQUIRED' } as const;
       if (row.status !== 'GENERATED' || row.terms_revision !== row.loan_terms_revision) {
         return { error: 'STALE' } as const;
       }
@@ -552,8 +557,11 @@ export const postLoanContractSignature: RequestHandler = async (req, res, next) 
         ? 'Contrato no encontrado.'
         : signed.error === 'EXPIRED'
           ? 'El plazo para firmar este contrato ya venció.'
-          : 'El contrato ya fue firmado, reemplazado o sus términos cambiaron.';
-      res.status(signed.error === 'NOT_FOUND' ? 404 : 409).json({ message: mensaje });
+          : signed.error === 'BUSINESS_SIGNATURES_REQUIRED'
+            ? 'El contrato de una empresa lo firman sus representantes: registra cada firma con su evidencia.'
+            : 'El contrato ya fue firmado, reemplazado o sus términos cambiaron.';
+      res.status(signed.error === 'NOT_FOUND' ? 404 : 409).json({
+        ...(signed.error === 'BUSINESS_SIGNATURES_REQUIRED' ? { code: signed.error } : {}), message: mensaje });
       return;
     }
     res.json(signed);

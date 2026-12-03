@@ -40,6 +40,7 @@ export interface CashAccountDepositInput {
   cashSessionId: string | null;
   /** Internal compensation command, never taken from the cash API payload. */
   reversal?: { evidence: string };
+  savingsInterestReturn?: boolean;
   receivedLines: ReadonlyArray<DenominationLine>;
   changeLines: ReadonlyArray<DenominationLine>;
 }
@@ -132,18 +133,21 @@ export async function receiveAccountDeposit(
     tenantId: input.tenantId,
     branchId: session.branch_id,
     sessionId: session.id,
-    movementType: input.reversal ? 'ACCOUNT_WITHDRAWAL_REVERSAL' : 'CUSTOMER_ACCOUNT_DEPOSIT',
+    movementType: input.savingsInterestReturn ? 'SAVINGS_INTEREST_RETURN'
+      : input.reversal ? 'ACCOUNT_WITHDRAWAL_REVERSAL' : 'CUSTOMER_ACCOUNT_DEPOSIT',
     direction: 'INFLOW',
-    category: 'Depósito a cuenta de cliente',
-    amount: Number(input.amount),
+    category: input.savingsInterestReturn ? 'Restitución de intereses de ahorro' : 'Depósito a cuenta de cliente',
+    amount: input.savingsInterestReturn ? input.amount : Number(input.amount),
     currency: input.currency,
     operationalDate,
-    reason: `Depósito en efectivo a la cuenta ${input.accountNumber}.`,
+    reason: input.savingsInterestReturn ? 'Restitución de intereses de ahorro pagados en efectivo.'
+      : `Depósito en efectivo a la cuenta ${input.accountNumber}.`,
     evidenceUrls: [],
     actorId: input.actorId,
     idempotencyKey: input.depositId,
     sequenceCode,
-    sourceType: input.reversal ? 'account_cash_reversal' : 'customer_account_deposit',
+    sourceType: input.savingsInterestReturn ? 'savings_interest_return'
+      : input.reversal ? 'account_cash_reversal' : 'customer_account_deposit',
     sourceId: input.depositId
   });
   if (!movement.inserted) {
@@ -170,7 +174,9 @@ export async function receiveAccountDeposit(
     actorId: input.actorId
   };
   await denominationRepository.recordDenominationMovements(client, {
-    ...book, direction: 'IN', sourceType: input.reversal ? 'ACCOUNT_CASH_REVERSAL' : 'CUSTOMER_ACCOUNT_DEPOSIT', lines: [...input.receivedLines]
+    ...book, direction: 'IN', lines: [...input.receivedLines],
+    sourceType: input.savingsInterestReturn ? 'SAVINGS_INTEREST_RETURN'
+      : input.reversal ? 'ACCOUNT_CASH_REVERSAL' : 'CUSTOMER_ACCOUNT_DEPOSIT'
   });
   if (input.changeLines.length) {
     await denominationRepository.recordDenominationMovements(client, {

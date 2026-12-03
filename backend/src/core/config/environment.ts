@@ -160,6 +160,12 @@ const envSchema = z.object({
   MFA_MAX_ATTEMPTS: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(3).max(20).default(5),
   MFA_LOCK_BASE_SECONDS: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(30).max(3600).default(60),
   FILE_STORAGE_ROOT: z.string().trim().min(1).default('./var/private-files'),
+  REPORT_EXPORT_ASYNC_ENABLED: z.stringbool().default(true),
+  REPORT_EXPORT_MAX_ROWS: z.coerce.number().int().min(5001).max(20000).default(12000),
+  REPORT_EXPORT_MAX_BYTES: z.coerce.number().int().min(1024).max(12 * 1024 * 1024).default(6 * 1024 * 1024),
+  REPORT_EXPORT_TTL_MINUTES: z.coerce.number().int().min(5).max(120).default(30),
+  REPORT_EXPORT_SQL_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(12000),
+  REPORT_EXPORT_TENANT_ACTIVE: z.coerce.number().int().min(1).max(3).default(2),
   // Private, local health signal for the independent OS supervisor. Off unless configured.
   OPERATIONAL_SNAPSHOT_PATH: z.preprocess(emptyAsUndefined, z.string().trim().refine(path.isAbsolute, 'Absolute snapshot path required').optional()),
   MAX_UPLOAD_BYTES: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1024).max(25 * 1024 * 1024)
@@ -234,7 +240,7 @@ const envSchema = z.object({
   GOOGLE_PLAY_PUBSUB_AUDIENCE: z.string().trim().min(3).max(500).optional(),
   GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL: z.string().trim().email().optional(),
   /** Versión del esquema que esta release espera encontrar aplicada. */
-  EXPECTED_SCHEMA_VERSION: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(196),
+  EXPECTED_SCHEMA_VERSION: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).default(217),
   /** 189: días que un depósito por transferencia o cheque espera su confirmación antes de vencer sin efecto (D11). */
   ACCOUNT_BANK_DEPOSIT_PENDING_DAYS: z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(90).default(30),
   /**

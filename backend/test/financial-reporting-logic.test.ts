@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  allocate, buildBalanceSheet, buildCashFlow, buildIncomeStatement, classifyCounterpart, comparativeRange,
+  allocate, buildBalanceSheet, buildCashFlow, buildIncomeStatement, classifyCounterpart, compareCashFlowRows, comparativeRange,
   fiscalYearStart, minusYears, natural, resolveAccountLines, roundToScale, subtree,
-  type AccountNode, type CashFlowRule, type ReportLine, type StatementColumn
+  type AccountNode, type CashFlowRule, type ReportLine, type StatementColumn, type StatementRow
 } from '../src/modules/financial-reporting/financial-reporting.logic.js';
 
 const account = (id: string, parentId: string | null, accountType: AccountNode['accountType'], normalBalance: 'DEBIT' | 'CREDIT' = 'DEBIT'): AccountNode =>
@@ -152,4 +152,16 @@ test('contrato: sin códigos de cuenta fijos, sin float para dinero, solo asient
   const migration = readFileSync(new URL('../../database/algocredito_upgrade_143_financial_reporting.sql', import.meta.url), 'utf8');
   assert.doesNotMatch(migration, /numeric\(/, 'la configuración de reportes no guarda saldos');
   assert.match(migration, /'SEED_' \|\| grupo\.code/, 'la siembra sale del árbol de la empresa');
+});
+
+
+test('el comparativo de flujo alinea la misma línea y conserva saldos solo presentes en un período', () => {
+  const net = { kind:'TOTAL',section:'NET',lineId:null,lineKey:null,label:'Variación',amounts:{current:'100.01'} } satisfies StatementRow;
+  const charges = { kind:'UNMAPPED',section:'UNCLASSIFIED',lineId:null,lineKey:null,label:'Sin clasificar',
+    amounts:{current:'-25.09'} } satisfies StatementRow;
+  const rows = compareCashFlowRows([net],[charges,{...net,amounts:{current:'75.00'}}]);
+  assert.deepEqual(rows.map(row=>[row.section,row.amounts]),[
+    ['UNCLASSIFIED',{current:'0.00',comparative:'-25.09'}],
+    ['NET',{current:'100.01',comparative:'75.00'}]
+  ]);
 });

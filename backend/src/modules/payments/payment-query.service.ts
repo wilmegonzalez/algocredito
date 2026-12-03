@@ -12,6 +12,7 @@ import {
 } from '../../shared/http/request-helpers.js';
 import { paymentsRepository as repository } from './payments.repository.js';
 import { redactedRecord } from '../geolocation/geolocation.service.js';
+import { clientNameSql, clientSearchTextSql } from '../../shared/client-display-name.js';
 
 export const getPayments: RequestHandler = async (req, res, next) => {
   try {
@@ -61,7 +62,7 @@ export const getPayments: RequestHandler = async (req, res, next) => {
                 p.latitude::float, p.longitude::float,
                 p.evidence_urls AS "evidenceUrls",
                 l.id AS "loanId", l.loan_number AS "loanNumber",
-                c.first_name || ' ' || c.last_name AS "clientName",
+                ${clientNameSql('c')} AS "clientName",
                 recorder.name AS "receivedBy",
                 recorder.name AS "recordedBy",
                 collector.name AS "collectedBy",
@@ -97,7 +98,7 @@ export const getPayments: RequestHandler = async (req, res, next) => {
              $4 = ''
              OR p.receipt_number ILIKE '%' || $4 || '%'
              OR l.loan_number ILIKE '%' || $4 || '%'
-             OR concat_ws(' ', c.first_name, c.last_name, c.document_number)
+             OR ${clientSearchTextSql('c')}
                 ILIKE '%' || $4 || '%'
            )
            AND ($9 = '' OR p.status::text = $9)
@@ -153,7 +154,7 @@ export const getPayments: RequestHandler = async (req, res, next) => {
                WHERE l.tenant_id = p.tenant_id AND l.id = p.loan_id
                  AND (
                    l.loan_number ILIKE '%' || $4 || '%'
-                   OR concat_ws(' ', c.first_name, c.last_name, c.document_number)
+                   OR ${clientSearchTextSql('c')}
                       ILIKE '%' || $4 || '%'
                  )
              )

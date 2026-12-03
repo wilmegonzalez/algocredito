@@ -40,6 +40,8 @@ export class NotificationBellComponent {
   readonly icons = { Bell, CheckCheck, ExternalLink, Settings2 };
   open = false;
   loading = false;
+  hasComplianceTasks = false;
+  hasCollateralTasks = false;
   items: AppNotification[] = [];
   private request?: Subscription;
 
@@ -77,6 +79,8 @@ export class NotificationBellComponent {
     this.request?.unsubscribe();
     if (!this.open) return;
     this.loading = true;
+    this.hasComplianceTasks = false;
+    this.hasCollateralTasks = false;
     this.request = this.notificationsApi.notifications(1, 8).pipe(
       finalize(() => {
         this.loading = false;
@@ -85,6 +89,8 @@ export class NotificationBellComponent {
     ).subscribe({
       next: (response) => {
         this.items = response.items;
+        this.hasComplianceTasks = response.hasComplianceTasks === true;
+        this.hasCollateralTasks = response.hasCollateralTasks === true;
         this.state.setFromServer(response.unreadCount, response.actionCount);
       },
       error: () => this.toast.error('No pudimos cargar las notificaciones.')

@@ -30,8 +30,8 @@
           class="button secondary"
           type="button"
           [disabled]="!canExportCurrentResult"
-          (click)="export(format === 'pdf' ? 'pdf' : 'xlsx')"
-          [title]="!rows.length ? 'No hay filas que exportar' : 'Exporta todas las filas con los filtros aplicados, no solo esta página'"
+          (click)="export(format)"
+          [title]="!rows.length ? 'No hay filas que exportar' : 'Exporta el resultado filtrado'"
           [attr.aria-label]="'Exportar ' + format.toUpperCase() + ' con los filtros aplicados'"
         >
           <lucide-icon
@@ -43,6 +43,50 @@
       }
     }
   </app-page-header>
+
+  @if (definition?.code === 'BRANCH_INSTITUTIONAL_GOALS' && data) {
+    <app-report-governance kind="GOAL" (updated)="load()" />
+  }
+  @if (definition?.code === 'BRANCH_PERFORMANCE') {
+    <a class="button secondary" routerLink="/reportes/branch-institutional-goals">Metas institucionales por sucursal</a>
+  }
+
+  @if (definition?.code === 'INSTITUTIONAL_PROFITABILITY' && data) {
+    <app-profitability-methodology />
+  }
+
+  @if (definition?.code === 'COLLECTION_COHORT_EFFECTIVENESS' && data) {
+    <app-collection-methodology />
+  }
+
+  @if (data) {
+    @switch (definition?.code) {
+      @case ('SAVINGS_CONCENTRATION') { <app-report-risk-evidence section="OWNERSHIP" (updated)="load()" /> }
+      @case ('SAVINGS_GROUP_CONCENTRATION') { <app-report-risk-evidence section="OWNERSHIP" (updated)="load()" /> }
+      @case ('SAVINGS_INSURED_COVERAGE') { <app-report-risk-evidence section="COVERAGE" (updated)="load()" /> }
+      @case ('CROSS_LOAN_RECOVERY') { <app-report-risk-evidence section="RECOVERY" (updated)="load()" /> }
+    }
+  }
+
+  @if (exportJob; as job) {
+    <section class="surface report-export-job" aria-label="Exportación en segundo plano">
+      <div role="status">
+        @switch (job.status) {
+          @case ('PENDING') { Exportación en espera. }
+          @case ('RUNNING') { Preparando la exportación. }
+          @case ('SUCCEEDED') { Archivo {{ job.format.toUpperCase() }} disponible hasta {{ job.expiresAt | date:'short' }}. }
+          @case ('FAILED') { {{ job.message || 'La exportación no pudo completarse.' }} }
+          @case ('CANCELED') { Exportación cancelada. }
+        }
+      </div>
+      @if (job.status === 'PENDING' || job.status === 'RUNNING') {
+        <button type="button" class="button secondary small" [disabled]="!!exporting" (click)="cancelQueuedExport()">Cancelar exportación</button>
+      }
+      @if (job.status === 'SUCCEEDED') {
+        <button type="button" class="button secondary small" [disabled]="!!exporting" (click)="downloadQueuedExport()">Descargar archivo</button>
+      }
+    </section>
+  }
 
   <!--
     Los filtros van plegados por omisión. Desplegados ocupan la mitad de la
@@ -61,8 +105,12 @@
         <lucide-icon [img]="icons.SlidersHorizontal" [size]="16" />
         <span>Filtros</span>
         @if (appliedCount) { <em [attr.aria-label]="appliedCount + ' filtros aplicados'">{{ appliedCount }}</em> }
-        @if (data && shows('dates')) {
-          <small>Período: {{ periodLabel }}</small>
+        @if (data) {
+          @if (definition.supportsDateRange) {
+            <small>Período: {{ periodLabel }}</small>
+          } @else {
+            <small>Consulta de datos vigentes</small>
+          }
         }
       </button>
 
@@ -104,10 +152,21 @@
             @if (shows('status') && statusOptions.length) {
               <label>{{ statusFilterLabel }}
                 <select name="status" [(ngModel)]="draft.status">
-                  <option value="">Todos</option>
+                  <option value="">{{ definition.statusFilter?.defaultValue ? label(definition.statusFilter!.defaultValue!) : 'Todos' }}</option>
                   @for (status of statusOptions; track status) {
-                    <option [value]="status">{{ label(status) }}</option>
+                    @if (status !== definition.statusFilter?.defaultValue) {
+                      <option [value]="status">{{ label(status) }}</option>
+                    }
                   }
+                </select>
+              </label>
+            }
+            @if (shows('partyType')) {
+              <label>Tipo de cliente
+                <select name="partyType" [ngModel]="draft.partyType || ''" (ngModelChange)="draft.partyType = $event">
+                  <option value="">Todos</option>
+                  <option value="PERSON">Persona natural</option>
+                  <option value="COMPANY">Empresa</option>
                 </select>
               </label>
             }
@@ -256,6 +315,16 @@
     </section>
   } @else if (rows.length) {
     <section class="surface report-results" [class.refreshing]="loading" [attr.aria-busy]="loading">
+      <details class="report-columns">
+        <summary>Columnas visibles <span>({{ columns.length }})</span></summary>
+        <div role="group" aria-label="Columnas de la tabla y de la exportación">
+          @for (column of definition?.columns ?? []; track column.key) {
+            <label><input #columnToggle type="checkbox" [checked]="!hiddenColumns.has(column.key)"
+              [disabled]="(!hiddenColumns.has(column.key) && columns.length === 1) || !!exporting"
+              (change)="setColumnVisible(column.key, columnToggle.checked)"> {{ column.label }}</label>
+          }
+        </div>
+      </details>
       <div class="table-wrap">
         <table class="data-table">
           <caption class="visually-hidden">{{ definition?.title }}</caption>

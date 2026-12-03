@@ -1,0 +1,276 @@
+<app-page-header eyebrow="Cumplimiento" title="Alertas e investigaciones"
+  description="Revisa hallazgos de Screening y Monitoreo AML y documenta las decisiones de investigación.">
+  <button type="button" class="button ghost" (click)="refresh()" [disabled]="loading() || busy()">Actualizar</button>
+</app-page-header>
+
+
+<app-compliance-tabs panelId="investigations-panel" label="Alertas e investigaciones" [tabs]="[
+    {id:'alerts',label:'Alertas',description:'Hallazgos por revisar'},
+    {id:'cases',label:'Expedientes',description:'Investigaciones y decisiones'}
+  ]"
+  [selected]="tab" [disabled]="busy() || !!editing" (tabChange)="selectTab($event)" />
+
+<section class="compliance-view" id="investigations-panel" role="tabpanel" tabindex="0"
+  [attr.aria-labelledby]="'investigations-panel-' + tab">
+@if(error()) { <p class="notice error" role="alert">{{error()}}</p> }
+@if(success()) { <p class="notice success" role="status">{{success()}}</p> }
+@if(loading()) { <p class="compliance-loading" role="status">Cargando información confidencial…</p> }
+
+@if(overview(); as data) {
+  <div class="workspace" [class.with-detail]="selectedId">
+    <section class="surface panel" [attr.aria-busy]="loading()" aria-labelledby="work-list">
+      <h2 id="work-list">{{tab==='alerts' ? 'Bandeja de alertas' : 'Expedientes'}}</h2>
+      <form class="filters" (ngSubmit)="applyFilters()">
+        @if(tab==='alerts') {
+          <label>Origen <select name="source" [(ngModel)]="filters.source">
+            <option value="">Todos</option><option value="SCREENING">Screening</option><option value="AML">Monitoreo AML</option>
+          </select></label>
+          <label>Estado <select name="state" [(ngModel)]="filters.state">
+            <option value="">Todos</option>
+            @for(value of ['PENDING','REFERRED','LINKED','FALSE_POSITIVE']; track value) { <option [value]="value">{{labels[value]}}</option> }
+          </select></label>
+          @if(severityCodes().length) {
+            <label>Severidad <select name="severityFilter" [(ngModel)]="filters.severity">
+              <option value="">Todas</option>
+              @for(value of severityCodes(); track value) { <option [value]="value">{{severityLabel(value)}}</option> }
+            </select></label>
+          }
+        } @else {
+          <label>Estado <select name="status" [(ngModel)]="filters.status">
+            <option value="">Todos</option>
+            @for(value of ['INVESTIGATING','ESCALATED','DISMISSED','CLOSED']; track value) { <option [value]="value">{{labels[value]}}</option> }
+          </select></label>
+        }
+        <label>Responsable <select name="assigneeFilter" [(ngModel)]="filters.assigneeId">
+          <option value="">Todos</option>
+          @for(officer of data.officers; track officer.id) { <option [value]="officer.id">{{officer.name}}</option> }
+        </select></label>
+        <button type="submit" class="button secondary" [disabled]="loading() || busy() || !!editing">Aplicar filtros</button>
+      </form>
+
+      @if (!loading() && (tab === 'alerts' ? queue() : cases())) {
+        <app-compliance-report-download endpoint="/compliance/investigations/queue-file"
+          [payload]="queueFileScope" label="Descargar página de la bandeja confidencial" />
+      }
+      @if(tab==='alerts' && queue(); as result) {
+        @for(alert of result.items; track alert.source+alert.sourceId+alert.candidate) {
+          <article class="record">
+            <div>
+              <h3>{{alert.label}}</h3>
+              <p class="muted">{{alert.subjectName || 'Sujeto reservado'}} · {{labels[alert.source]}} · {{alert.detectedAt | date:'short'}}</p>
+            </div>
+            <div class="facts">
+              <app-status-badge [value]="alertState(alert)" [label]="labels[alertState(alert)]" />
+              <span>{{alert.severityLabel || severityLabel(alert.severity)}}</span>
+              <span>{{alert.assigneeName || 'Sin responsable'}}</span>
+            </div>
+            <div class="actions">
+              <button type="button" class="button secondary" (click)="showSource(alert)">Ver hallazgo</button>
+              @if(alert.investigationId) {
+                <button type="button" class="button secondary" (click)="showCase(alert.investigationId)" [disabled]="busy()">Ver expediente</button>
+              }
+              @if(data.canManage && alert.sourceDecision!=='FALSE_POSITIVE' && !editing) {
+                <button type="button" class="button ghost" (click)="startTriage(alert)">Gestionar alerta</button>
+              }
+            </div>
+          </article>
+        } @empty { <app-empty-state compact title="Sin alertas para estos filtros" /> }
+        <div class="actions" aria-label="Páginas de alertas">
+          <button type="button" class="button secondary" (click)="movePage(null,true)" [disabled]="!canGoBack() || !!editing">Anterior</button>
+          <button type="button" class="button secondary" (click)="movePage(result.next)" [disabled]="!result.next || !!editing">Siguiente</button>
+        </div>
+      }
+      @if(tab==='cases' && cases(); as result) {
+        @for(item of result.items; track item.id) {
+          <article class="record">
+            <div><h3>{{item.title}}</h3><p class="muted">{{item.subjectName || 'Sujeto reservado'}} · {{item.assigneeName || 'Sin responsable'}}</p></div>
+            <div class="facts"><app-status-badge [value]="item.status" [label]="labels[item.status]" />
+              @if(item.dueOn) { <span>Plazo {{item.dueOn | date:'mediumDate':'UTC'}}</span> }
+              @if(item.pendingId) { <span>Revisión pendiente</span> }
+            </div>
+            <button type="button" class="button secondary" (click)="showCase(item.id)" [disabled]="busy()">Ver expediente</button>
+          </article>
+        } @empty { <app-empty-state compact title="Sin expedientes para estos filtros" /> }
+        <div class="actions" aria-label="Páginas de expedientes">
+          <button type="button" class="button secondary" (click)="movePage(null,true)" [disabled]="!canGoBack()">Anterior</button>
+          <button type="button" class="button secondary" (click)="movePage(result.next)" [disabled]="!result.next">Siguiente</button>
+        </div>
+      }
+
+      @if(editing; as alert) {
+        <form class="form" (ngSubmit)="saveTriage()" #triageForm="ngForm" aria-labelledby="triage-title">
+          <h3 id="triage-title">Gestionar alerta · {{alert.label}}</h3>
+          <fieldset [disabled]="busy()" class="field-grid">
+            @if(!alert.investigationId) {
+              <label>Expediente <select name="mode" [(ngModel)]="editMode">
+                <option value="triage">Solo gestionar la alerta</option>
+                @if(related().length) { <option value="link">Vincular expediente existente</option> }
+                <option value="new">Abrir expediente</option>
+              </select></label>
+            }
+            @if(editMode==='link') {
+              <label>Expediente relacionado <select name="caseLink" [(ngModel)]="form.investigationId" required>
+                <option value="">Seleccionar</option>
+                @for(item of related(); track item.id) { <option [value]="item.id">{{item.title}}</option> }
+              </select></label>
+            }
+            @if(editMode==='new') {
+              <label>Título del expediente <input name="title" [(ngModel)]="form.title" minlength="3" maxlength="180" required></label>
+              <label>Usuario interno investigado, si aplica
+                <input name="internalUser" [(ngModel)]="form.internalUserId"
+                  pattern="[0-9a-fA-F-]{36}" aria-describedby="internal-help">
+                <small id="internal-help">Indica el identificador de usuario de la institución para excluirle el acceso al expediente.</small>
+              </label>
+            }
+            <label>Responsable de la alerta <select name="alertAssignee" [(ngModel)]="form.assigneeId">
+              <option value="">Sin responsable</option>
+              @for(officer of data.officers; track officer.id) { <option [value]="officer.id">{{officer.name}}</option> }
+            </select></label>
+            @if(severityCodes().length) {
+              <label>Severidad <select name="alertSeverity" [(ngModel)]="form.severity">
+                <option value="">Sin clasificar</option>
+                @if(form.severity && !severityCodes().includes(form.severity)) { <option [value]="form.severity">{{form.severity}}</option> }
+                @for(value of severityCodes(); track value) { <option [value]="value">{{severityLabel(value)}}</option> }
+              </select></label>
+            }
+            <label class="full">Justificación <textarea name="alertReason" [(ngModel)]="form.reason" rows="3" minlength="10" maxlength="2000" required></textarea></label>
+          </fieldset>
+          <div class="actions">
+            <button type="submit" class="button primary" [disabled]="triageForm.invalid || busy()">Guardar alerta</button>
+            <button type="button" class="button secondary" (click)="cancelTriage()" [disabled]="busy()">Cancelar</button>
+          </div>
+        </form>
+      }
+    </section>
+
+    @if(selectedId) {
+      <section class="surface panel" aria-labelledby="case-title" [attr.aria-busy]="detailLoading()">
+        <div class="actions between">
+          <h2 id="case-title">{{detail()?.title || 'Expediente'}}</h2>
+          <button type="button" class="button secondary" (click)="closeCase()" [disabled]="busy()">Volver a la bandeja</button>
+        </div>
+        @if(detailLoading()) { <p class="compliance-loading" role="status">Cargando expediente…</p> }
+        @if(detail(); as current) {
+    <app-compliance-report-download endpoint="/compliance/investigations/report-file"
+    [payload]="investigationFileScope(current.id)" [disabled]="detailLoading()"
+    label="Descargar expediente de investigación" />
+          <dl class="summary">
+            <div><dt>Sujeto</dt><dd>{{current.subjectName || 'Sujeto reservado'}}</dd></div>
+            <div><dt>Estado</dt><dd>{{labels[current.status]}}</dd></div>
+            <div><dt>Responsable</dt><dd>{{current.assigneeName || 'Sin responsable'}}</dd></div>
+            @if(current.dueOn) { <div><dt>Plazo</dt><dd>{{current.dueOn | date:'mediumDate':'UTC'}}</dd></div> }
+          </dl>
+          @if(current.pendingId) {
+            <div class="notice info">
+              <strong>Por revisar · {{labels[current.pendingDecision || '']}}</strong>
+              <p>{{current.pendingReason}}</p>
+            </div>
+          }
+          @if(!data.policy) {
+            <p class="notice info">La institución aún no tiene un procedimiento vigente y respaldado para clasificar severidades, fijar plazos o resolver casos.</p>
+          }
+          @if(data.canManage || data.canDecide) {
+            <form class="form" (ngSubmit)="saveEvent(current)" #eventFormRef="ngForm">
+              <div class="field-grid">
+                <label>Acción <select name="action" [(ngModel)]="action" [disabled]="busy()">
+                  <option value="">Seleccionar</option>
+                  @if(data.canManage && ['INVESTIGATING','ESCALATED'].includes(current.status)) {
+                    <option value="NOTE">Registrar nota</option><option value="ASSIGN">Asignar expediente</option>
+                    @if(data.policy?.allowDeadline) { <option value="DEADLINE">Definir o quitar plazo</option> }
+                  }
+                  @if(data.canManage && !current.pendingId && availableDecisions(current).length) { <option value="PROPOSE">Proponer decisión</option> }
+                  @if(current.pendingId && current.proposerId===data.actorId && data.canManage) { <option value="WITHDRAW">Retirar propuesta</option> }
+                  @if(current.pendingId && current.proposerId!==data.actorId && data.canDecide) {
+                    @if(data.policy) { <option value="CONFIRM">Confirmar propuesta</option> }
+                    <option value="DECLINE">Rechazar propuesta</option>
+                  }
+                </select></label>
+                @if(action==='ASSIGN') {
+                  <label>Responsable del expediente <select name="caseAssignee" [(ngModel)]="eventForm.assigneeId">
+                    <option value="">Sin asignar</option>
+                    @for(officer of data.officers; track officer.id) { <option [value]="officer.id">{{officer.name}}</option> }
+                  </select></label>
+                }
+                @if(action==='DEADLINE') { <label>Fecha límite <input type="date" name="dueOn" [(ngModel)]="eventForm.dueOn"></label> }
+                @if(action==='PROPOSE') {
+                  <label>Decisión <select name="decision" [(ngModel)]="eventForm.decision" required>
+                    <option value="">Seleccionar</option>
+                    @for(value of availableDecisions(current); track value) { <option [value]="value">{{labels[value]}}</option> }
+                  </select></label>
+                }
+                @if(action) {
+                  <label class="full">{{action==='NOTE' ? 'Nota' : 'Justificación'}}
+                    <textarea name="caseReason" rows="3" minlength="10" maxlength="2000" [(ngModel)]="eventForm.reason" [disabled]="busy()" required></textarea>
+                  </label>
+                }
+              </div>
+              <button type="submit" class="button primary" [disabled]="!action || busy() || detailLoading() || eventFormRef.invalid">Registrar acción</button>
+            </form>
+          }
+          <section aria-labelledby="sources-title" class="section">
+            <h3 id="sources-title">Alertas vinculadas</h3>
+            @for(item of linked()?.items; track item.source+item.sourceId+item.candidate) {
+              <div class="actions between"><span>{{item.label}} · {{labels[item.source]}}</span>
+                <button type="button" class="button secondary" (click)="showSource(item)">Ver hallazgo original</button>
+              </div>
+            } @empty { <app-empty-state compact title="Sin alertas vinculadas" /> }
+            @if(linked()?.next || linkedBefore) {
+              <div class="actions">
+                @if(linkedBefore) { <button class="button secondary" type="button" (click)="pageDetail('linkedBefore',null)">Inicio</button> }
+                @if(linked()?.next; as next) { <button class="button secondary" type="button" (click)="pageDetail('linkedBefore',next)">Más alertas</button> }
+              </div>
+            }
+          </section>
+          @for(caseId of [current.id]; track caseId) {
+            <app-compliance-evidence target="INVESTIGATION" [targetId]="caseId" label="la investigación"
+              (activityRecorded)="pageDetail('historyBefore',null)" [readOnly]="!data.canManage || !['INVESTIGATING','ESCALATED'].includes(current.status)" />
+          }
+          <section aria-labelledby="timeline-title" class="section">
+            <h3 id="timeline-title">Cronología</h3>
+            <ol class="timeline" role="list">
+              @for(item of history()?.items; track item.id) {
+                <li><strong>{{labels[item.action]}}</strong><p>{{item.reason}}</p>
+                  <p class="muted">{{item.actorName}} · {{item.createdAt | date:'short'}}</p>
+                  @if(item.policyVersionId) { <small class="muted">Versión de política {{item.policyVersionId}}</small> }
+                </li>
+              }
+            </ol>
+            <div class="actions">
+              @if(historyBefore) { <button class="button secondary" type="button" (click)="pageDetail('historyBefore',null)">Eventos recientes</button> }
+              @if(history()?.next; as next) { <button class="button secondary" type="button" (click)="pageDetail('historyBefore',next)">Eventos anteriores</button> }
+            </div>
+          </section>
+        }
+      </section>
+    }
+  </div>
+
+  @if(sourceRef) {
+    <section class="surface panel" aria-labelledby="source-title" [attr.aria-busy]="sourceLoading()">
+      <div class="actions between"><h2 id="source-title">Hallazgo original</h2>
+        <button type="button" class="button secondary" (click)="closeSource()">Cerrar detalle del hallazgo</button>
+      </div>
+      @if(sourceLoading()) { <p class="compliance-loading" role="status">Consultando hallazgo…</p> }
+      @if(sourceInfo(); as original) {
+        @if(sourceRef.source==='SCREENING') {
+          @if(original.incomplete) { <p class="notice warning">La consulta original fue incompleta.</p> }
+          <details open><summary>Coincidencia registrada</summary><pre>{{original.candidate | json}}</pre></details>
+          <details><summary>Cobertura y versiones de listas</summary><pre>{{original.coverage | json}}</pre></details>
+          @if(original.policyVersionId) { <p class="muted">Versión de política {{original.policyVersionId}}</p> }
+        } @else {
+          <p><strong>{{original.code}} · versión {{original.version}}</strong> · {{original.operationalDate | date:'mediumDate':'UTC'}} · {{original.currency}}</p>
+          <details><summary>Valores evaluados</summary><pre>{{original.measurements | json}}</pre></details>
+          <h3>Operaciones de referencia</h3>
+          @for(item of original.operations; track item.key || $index) {
+            <div class="record"><strong>{{item.kind}}</strong><span>{{item.day}} · {{item.amount}} {{original.currency}}</span><small>{{item.id}}</small></div>
+          }
+          <div class="actions">
+            <button class="button secondary" type="button" (click)="showSource(sourceRef,sourceOffset-25)" [disabled]="sourceOffset===0">Anteriores</button>
+            <button class="button secondary" type="button" (click)="showSource(sourceRef,sourceOffset+25)" [disabled]="sourceOffset+25>=(original.total||0)">Siguientes</button>
+          </div>
+        }
+      }
+    </section>
+  }
+}
+</section>

@@ -216,7 +216,7 @@ interface ExecutionRow {
 }
 interface MandateRow {
   id: string; status: string; start_date: string; end_date: string | null; max_amount: string | null; branch_id: string;
-  client_id: string; consent_reference: string; today: string;
+  client_id: string; consent_reference: string; today: string; business_instrument_id: string | null;
 }
 
 const minor = (text: string) => moneyToMinor(text);
@@ -237,7 +237,8 @@ async function processNext(client: PoolClient, tenantId: string, asOf: Date | nu
 
   // El mandato no cambia mientras se cobra: una revocación espera o llega antes y se respeta.
   const mandate = (await client.query<MandateRow>(`SELECT m.id, m.status, m.start_date::text, m.end_date::text,
-      m.max_amount::text, m.branch_id, m.client_id, m.consent_reference, customer_account_autodebit_today_171(m.tenant_id)::text AS today
+      m.max_amount::text, m.branch_id, m.client_id, m.consent_reference, m.business_instrument_id,
+      customer_account_autodebit_today_171(m.tenant_id)::text AS today
      FROM customer_account_autodebit_mandates m WHERE m.tenant_id=$1 AND m.id=$2 FOR SHARE`, [tenantId, execution.mandate_id])).rows[0]!;
   if (mandate.status !== 'ACTIVE') return record('MANDATE_INACTIVE', { detail: `Mandato ${mandate.status}` });
   if (mandate.start_date > mandate.today || (mandate.end_date && mandate.end_date < mandate.today)) return record('MANDATE_EXPIRED');
@@ -295,6 +296,13 @@ async function processNext(client: PoolClient, tenantId: string, asOf: Date | nu
   if (mandate.max_amount && minor(amount) > minor(mandate.max_amount)) {
     return record('LIMIT_EXCEEDED', { amountDue: amount, detail: `Límite autorizado ${mandate.max_amount}` });
   }
+  // K5-B (FC-K5-3): una cuenta de empresa cobra solo con su instrumento vigente y la política habilitada.
+  if (mandate.business_instrument_id) {
+    const allowed = (await client.query<{ ok: boolean }>(`SELECT business_savings_enabled_211($1)
+        AND business_savings_mandate_ok_211($1,$2,$3,$4,$5::numeric,$6) AS ok`,
+    [tenantId, mandate.client_id, mandate.business_instrument_id, execution.loan_id, amount, account.currency])).rows[0]!.ok;
+    if (!allowed) return record('MANDATE_INACTIVE', { amountDue: amount, detail: 'Instrumento empresarial no vigente o política deshabilitada.' });
+  }
   const available = await availableFor(client, tenantId, execution.account_id, null);
   // Cobro completo o ninguno: nunca un débito parcial ni un sobregiro.
   if (minor(available) < minor(amount)) return record('INSUFFICIENT_FUNDS', { amountDue: amount, available });
@@ -303,7 +311,8 @@ async function processNext(client: PoolClient, tenantId: string, asOf: Date | nu
   try {
     const result = await executeMandateDebit(client, {
       tenantId, accountId: execution.account_id, loanId: execution.loan_id, amount, collectionBranchId: mandate.branch_id,
-      mandate: { id: mandate.id, consentReference: mandate.consent_reference }, executionId: execution.id, attemptNo
+      mandate: { id: mandate.id, consentReference: mandate.consent_reference, businessInstrumentId: mandate.business_instrument_id },
+      executionId: execution.id, attemptNo
     });
     await recordAttempt(client, tenantId, execution, attemptNo, 'SUCCEEDED', asOf, { amountDue: amount, available,
       success: { loanPaymentId: result.loanPaymentId, paymentId: result.paymentId, receiptNumber: result.receiptNumber,

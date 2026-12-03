@@ -46,10 +46,16 @@ SOURCE_DATABASE_URL="${SOURCE_DATABASE_URL:-}"
 # técnicos): sin ellos ninguna empresa podría configurar un producto.
 # `account_movement_types` (162) es el catálogo de tipos de movimiento del
 # subledger de cuentas: sin él ningún movimiento futuro tendría tipo.
+# Los cuatro catálogos de Cumplimiento (197) —autoridades, tipos de
+# institución, obligaciones y reglas de conservación— los publica la migración:
+# sin ellos el perfil regulatorio no tendría catálogo y la bitácora de
+# cumplimiento no podría registrar su clase de conservación.
 KEEP_DATA_TABLES=(plans currency_denominations algoback_plan_mappings
   accounting_chart_templates accounting_chart_template_accounts
   accounting_chart_template_roles fiscal_document_types accounting_retention_classes
-  account_regulatory_classes account_product_types account_movement_types)
+  account_regulatory_classes account_product_types account_movement_types
+  compliance_supervisors compliance_institution_types compliance_obligation_catalog
+  compliance_retention_rules)
 
 log() { printf '[clean-install] %s\n' "$*" >&2; }
 fail() { log "ERROR: $*"; exit 1; }
@@ -357,8 +363,10 @@ CATALOGS="$(psql -h "$TEMP_SOCKET" -p "$TEMP_PORT" -d app_clean_restore -AtXq \
      (SELECT CASE WHEN to_regclass('public.account_regulatory_classes') IS NULL THEN -1
              ELSE pg_temp.optional_count('account_regulatory_classes') END),
      (SELECT CASE WHEN to_regclass('public.account_movement_types') IS NULL THEN -1
-             ELSE pg_temp.optional_count('account_movement_types') END)")"
-IFS='|' read -r denominations mappings remote_catalog pristine_state chart_templates template_roles fiscal_types retention_classes account_types account_classes movement_types <<< "$CATALOGS"
+             ELSE pg_temp.optional_count('account_movement_types') END),
+     (SELECT CASE WHEN to_regclass('public.compliance_retention_rules') IS NULL THEN -1
+             ELSE pg_temp.optional_count('compliance_retention_rules') END)")"
+IFS='|' read -r denominations mappings remote_catalog pristine_state chart_templates template_roles fiscal_types retention_classes account_types account_classes movement_types compliance_retention <<< "$CATALOGS"
 [[ "$denominations" -gt 0 ]] \
   || fail "El baseline no trae denominaciones: el módulo de caja nacería inoperable."
 # -1: esquema anterior a la 138, sin plantillas que conservar.
@@ -381,6 +389,9 @@ IFS='|' read -r denominations mappings remote_catalog pristine_state chart_templ
 # -1: esquema anterior a la 162, sin catálogo de tipos de movimiento.
 [[ "$movement_types" == -1 || "$movement_types" -gt 0 ]] \
   || fail "El baseline no trae los tipos de movimiento de Cuentas de Clientes."
+# -1: esquema anterior a la 197, sin catálogos de Cumplimiento.
+[[ "$compliance_retention" == -1 || "$compliance_retention" -gt 0 ]] \
+  || fail "El baseline no trae el catálogo de conservación de Cumplimiento: su bitácora no podría registrar eventos."
 [[ "$mappings" -gt 0 ]] \
   || fail "El baseline no trae mapeos de planes: el catálogo comercial saldría vacío."
 # Y lo contrario: nada que finja una sincronización que nunca ocurrió.

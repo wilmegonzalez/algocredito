@@ -2,6 +2,7 @@ import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
+import { SessionService } from '../../core/session.service';
 import { ToastService } from '../../core/toast.service';
 import { AccountsApi } from './accounts-api.service';
 import type { IssuedStatement, StatementView } from './accounts.models';
@@ -47,13 +48,16 @@ describe('Cuentas de Clientes — estados de cuenta', () => {
   const refresh = (f: ReturnType<typeof mount>) => { f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges(); };
   const text = (f: ReturnType<typeof mount>, id: string) => (f.nativeElement.querySelector(`[data-testid="${id}"]`)?.textContent ?? '') as string;
 
+  let canExport = false;
   beforeEach(() => {
-    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['statement', 'issuedStatements', 'issueStatement', 'statementPdf']);
+    canExport = false;
+    api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['statement', 'issuedStatements', 'issueStatement', 'statementPdf', 'statementData']);
     api.statement.and.returnValue(of(view()));
     api.issuedStatements.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 10 }));
     toast.success.calls.reset(); toast.error.calls.reset();
     TestBed.configureTestingModule({ imports: [AccountStatementsComponent], providers: [provideRouter([]),
-      { provide: AccountsApi, useValue: api }, { provide: ToastService, useValue: toast }] });
+      { provide: AccountsApi, useValue: api }, { provide: ToastService, useValue: toast },
+      { provide: SessionService, useValue: { hasPermission: () => canExport } }] });
   });
   afterEach(() => TestBed.resetTestingModule());
 
@@ -85,7 +89,8 @@ describe('Cuentas de Clientes — estados de cuenta', () => {
     expect(blocked.nativeElement.querySelector('[data-testid="statement-generate"]')).toBeNull();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ imports: [AccountStatementsComponent], providers: [provideRouter([]),
-      { provide: AccountsApi, useValue: api }, { provide: ToastService, useValue: toast }] });
+      { provide: AccountsApi, useValue: api }, { provide: ToastService, useValue: toast },
+      { provide: SessionService, useValue: { hasPermission: () => canExport } }] });
     const f = mount();
     const listed = api.issuedStatements.calls.count();
     const c = f.componentInstance;
@@ -136,5 +141,18 @@ describe('Cuentas de Clientes — estados de cuenta', () => {
     spyOn(document.body, 'appendChild').and.callFake(<T extends Node>(node: T) => node);
     (f.nativeElement.querySelector('[data-testid="statement-print"]') as HTMLButtonElement).click();
     expect(api.statementPdf).toHaveBeenCalledWith('acc-1', 's-1', 'inline', false);
+  });
+
+  it('ofrece los datos complementarios al personal con acceso de reportes', () => {
+    canExport = true;
+    api.issuedStatements.and.returnValue(of({ items: [issued], total: 1, page: 1, pageSize: 10 }));
+    api.statementData.and.returnValue(of(new Blob(['datos'], { type: 'text/csv' })));
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:statement-data');
+    spyOn(HTMLAnchorElement.prototype, 'click');
+    const f = mount();
+    const buttons = Array.from(f.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>);
+    buttons.find(button => button.textContent?.trim() === 'CSV')!.click();
+    expect(api.statementData).toHaveBeenCalledWith('s-1', 'csv');
+    expect(HTMLAnchorElement.prototype.click).toHaveBeenCalled();
   });
 });

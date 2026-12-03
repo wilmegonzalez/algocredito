@@ -26,7 +26,7 @@ const VIEW_STORAGE_KEY = 'algocredito.compliance-reviews.view';
 /**
  * Bandeja de revisión de cumplimiento: tabla estándar con búsqueda y paginación en el servidor.
  * El API solo admite búsqueda por nombre y paginación; no se filtran páginas en el navegador.
- * El expediente se abre en su propia vista (`/clientes/cumplimiento/:clienteId`).
+ * El expediente se abre en su propia vista (`/cumplimiento/expedientes/:clienteId`).
  */
 @Component({
   standalone: true,
@@ -90,6 +90,7 @@ export class ComplianceReviewsPage implements OnInit {
     return this.sort === column ? (this.order === 'asc' ? 'ascending' : 'descending') : 'none';
   }
   get totalPages(): number { return Math.max(1, Math.ceil((this.data?.total ?? 0) / this.pageSize)); }
+  get canViewComplianceHome(): boolean { return this.session.hasPermission('compliance.view'); }
   get canReviewPermission(): boolean { return this.session.hasPermission('clients.compliance.review'); }
   canReview(item: { preparedByMe: boolean }): boolean { return this.canReviewPermission && !item.preparedByMe; }
   /** «Revisar» solo cuando esta persona puede decidir; si no, el expediente se consulta. */
@@ -102,7 +103,7 @@ export class ComplianceReviewsPage implements OnInit {
     const selected = this.route.snapshot.queryParamMap.get('cliente');
     if (selected) {
       if (this.validId(selected)) {
-        void this.router.navigate(['/clientes/cumplimiento', selected], { replaceUrl: true, state: this.openingNavigation.encode(this.openingReturn) });
+        void this.router.navigate(['/cumplimiento/expedientes', selected], { replaceUrl: true, state: this.openingNavigation.encode(this.openingReturn) });
         return;
       }
       this.selectionError = 'La referencia del cliente no es válida. Busca y selecciona el expediente en la bandeja.';

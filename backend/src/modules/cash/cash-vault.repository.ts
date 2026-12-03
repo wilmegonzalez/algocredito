@@ -3,6 +3,8 @@ import { repository } from '../../core/database/repository.js';
 
 export const cashVaultRepository = repository;
 
+const VAULT_NET_SQL = "sum(CASE WHEN direction = 'INFLOW' THEN amount ELSE -amount END)";
+
 // --- Política de custodia --------------------------------------------------
 
 export async function currentCustodyPolicy(client: PoolClient, tenantId: string) {
@@ -131,14 +133,35 @@ export async function vaultBalance(
   vaultId: string
 ): Promise<string> {
   const result = await client.query(
-    `SELECT coalesce(sum(
-       CASE WHEN direction = 'INFLOW' THEN amount ELSE -amount END
-     ), 0)::text AS balance
+    `SELECT coalesce(${VAULT_NET_SQL}, 0)::text AS balance
      FROM cash_vault_movements
      WHERE tenant_id = $1 AND vault_id = $2 AND status = 'POSTED'`,
     [tenantId, vaultId]
   );
   return result.rows[0].balance;
+}
+
+export async function readVaultReport(client: PoolClient, input: {
+  tenantId: string; branchId: string | null; from: string; to: string; offset: number; limit: number;
+}) {
+  const source = `FROM cash_vault_movements movement
+    JOIN cash_branch_vaults vault ON vault.tenant_id=movement.tenant_id AND vault.id=movement.vault_id
+    JOIN branches branch ON branch.tenant_id=vault.tenant_id AND branch.id=vault.branch_id
+    WHERE movement.tenant_id=$1 AND ($2::uuid IS NULL OR vault.branch_id=$2)`;
+  const scoped = [input.tenantId, input.branchId];
+  const period = `${source} AND movement.operational_date BETWEEN $3::date AND $4::date`;
+  const rows = await client.query(`SELECT movement.id, branch.name AS "branchName", vault.currency,
+      movement.operational_date::text AS "operationalDate", movement.movement_type AS "movementType",
+      movement.direction, movement.status, movement.amount::text AS amount,
+      count(*) OVER()::int AS "totalCount" ${period}
+    ORDER BY movement.operational_date DESC, movement.created_at DESC, movement.id LIMIT $5 OFFSET $6`,
+  [...scoped, input.from, input.to, input.limit, input.offset]);
+  const current = await client.query<{ currency: string; value: string }>(
+    `SELECT vault.currency, ${VAULT_NET_SQL}::text AS value ${source}
+      AND movement.status='POSTED' GROUP BY vault.currency ORDER BY vault.currency`, scoped);
+  const total = rows.rows[0]?.totalCount ?? (input.offset
+    ? (await client.query(`SELECT count(*)::int AS total ${period}`, [...scoped, input.from, input.to])).rows[0]?.total ?? 0 : 0);
+  return { rows: rows.rows.map(({ totalCount: _totalCount, ...row }) => row), total, current: current.rows };
 }
 
 export type VaultSourceType =

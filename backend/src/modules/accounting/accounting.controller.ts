@@ -3,6 +3,8 @@ import * as service from './accounting.service.js';
 import * as journal from './accounting-journal.service.js';
 import * as manualReversal from './accounting-manual-reversal.service.js';
 import * as loans from './loan-accounting.service.js';
+import * as integralMatches from './integral-bank-matches.service.js';
+import * as integralBank from './integral-bank-statement.service.js';
 import * as operational from './operational-accounting.service.js';
 
 const handler = (
@@ -24,6 +26,11 @@ export const postOperationalExpense = handler(operational.createExpense, 201);
 export const postOperationalExpenseBankPayment = handler(operational.payExpenseFromBank, 201);
 export const getPayrollPayables = handler(operational.listPayrollPayables);
 export const postPayrollBankPayment = handler(operational.payPayrollFromBank, 201);
+export const getIntegralStatementMatches = handler(integralMatches.getIntegralStatementMatches);
+export const postIntegralStatementMatch = handler(integralMatches.proposeIntegralStatementMatch, 201);
+export const postIntegralStatementDecision = handler(integralMatches.decideIntegralStatementMatch, 201);
+export const getIntegralBankStatements = handler(integralBank.listIntegralStatements);
+export const postIntegralBankStatement = handler(integralBank.importIntegralStatement, 201);
 export const getBankReconciliations = handler(operational.listBankReconciliations);
 export const postBankReconciliation = handler(operational.createBankReconciliation, 201);
 export const getBankReconciliation = handler(operational.getBankReconciliation);

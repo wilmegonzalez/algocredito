@@ -1,5 +1,254 @@
 # Decisiones arquitectónicas vigentes
 
+## Candidato 230 · Cierre de metas y mapeos
+
+Se reutilizan los hechos, permisos y reservas de acceso de Cobranza, Ahorros,
+Cartera y Contabilidad. Las metas nuevas leen las fuentes autorizadas en la
+misma vista. Eficiencia usa la metodología 214. Los estados 36 y 37 aplican
+una versión conjunta independiente a cada corte. Las correcciones se registran
+prospectivamente en una nueva versión.
+
+## Registros independientes para reportar titularidad, cobertura y recuperaciones
+
+229 conserva evidencia de reporte en RLS con autorización institucional.
+Los lectores usan versiones aprobadas. Una corrección de imputación se
+representa con un reverso independiente y, cuando corresponde, una nueva
+propuesta. La base canónica sigue siendo el saldo del mayor de Ahorros y el
+capital aplicado al recibo original. La cobertura aplica una política por
+moneda y un límite por persona. No se precarga una política de cobertura.
+
+## R4 · Orígenes de las ampliaciones de reportes
+
+El informe de altas usa el registro canónico de clientes. El auxiliar
+histórico de Préstamos cruza la captura 216 con el mayor hasta la hora
+registrada. Las tablas de reportes mantienen las mismas fuentes en el visor
+y en las tres salidas. Se exponen por separado los indicadores que dependen
+de evidencia de apertura, de toda una cohorte o de un vínculo atribuible.
+[Implementación por reporte](REPORTS_R4_INSTITUTIONAL_CATALOG.md#cierre-funcional-de-los-12-reportes-revisados).
+
+## R4.1-B · Resolución común de cortes y ampliación de lectores
+
+Se centraliza la resolución del período efectivo en las consultas y
+exportaciones de reportes genéricos y en el registro de entregas. El mes
+se deriva de la fecha final efectiva. Se incorporan 15 lectores cuyas
+consultas existentes aplican el ámbito de sucursal y se reutilizan sus
+permisos de lectura y exportación. Los paquetes nativos, las consultas
+institucionales y los canales protegidos conservan sus flujos autorizados.
+[Alcance y pruebas](R41B_CERTIFICATION.md#remediación-del-2-de-diciembre-de-2026).
+
+## R4.1-B · Entorno y alcance de certificación
+
+La certificación pendiente se ejecutará en una VM Linux local autorizada y
+separada con datos sintéticos. Se eligió esa opción para validar memoria
+compartida, socket Unix, HTTP y navegadores dentro de un mismo entorno
+reproducible. Los perfiles 220 y 227 parten del dump limpio 217 verificado.
+El artefacto candidato 227 se generará fuera del historial para preservar
+los baselines y verificadores existentes. La recertificación se registra
+solo cuando todas las compuertas obligatorias aprueben sobre el consolidado.
+[Dictamen, evidencia y pendientes](R41B_CERTIFICATION.md).
+
+## R4.2-A.3 · Evidencia separada del asiento
+
+La emisión y la evidencia del simulador se conservan por separado de la
+aplicación contable. La conciliación usa las líneas del mayor con el
+contrato 221. El candidato queda sujeto a prueba transaccional y solo
+admite cuentas bancarias sintéticas habilitadas por el dueño de la base.
+[Alcance, fórmulas y límites](R42A3_BANK_INTEREST_SETTLEMENT.md).
+
+## R4.2-A.2.1 · Regla ejecutable y asientos del efectivo
+
+Las reglas se aprueban por producto, modalidad, moneda y vigencia. El
+pago fija bruto, retención y neto en el libro 226. La devolución usa el
+asiento inverso del original y una entrada canónica de Caja nueva. La
+retención remitida requiere regularización fiscal separada. El canal queda
+deshabilitado sin una regla aprobada y vigente. [Alcance autorizado](R42A21_CASH_INTEREST_SETTLEMENT.md).
+
+## R4.2-A.2 · Separación entre reserva y ejecución
+
+Se agrega la guarda candidata en 225 a partir de la solicitud aprobada de
+224. El runtime tiene solo lectura de reservas. La habilitación exige un
+contrato contable y fiscal ejecutable, origen canónico de egreso y reverso,
+y pruebas PostgreSQL y E2E de la transacción completa. Se conserva el
+criterio fiscal vigente de capitalización. Transferencias quedan para R4.2-A.3.
+
+## R4.1-A · Lectores complementarios y programación sobre 223
+
+Se reutilizan lectores y el motor común de formatos. Caja y Ahorros usan
+fechas de operación de sus libros. Préstamos conserva el instante de la
+observación sin imputar un mayor de cierre. Provisiones consulta los movimientos
+de sus cuentas clasificadas, sin recontabilizar ni asignar asientos manuales
+a préstamos. Los estados de 221 se reconstruyen con los hechos de conciliación
+registrados dentro del corte local.
+
+La selección múltiple crea programaciones separadas en una sola transacción.
+Cada una conserva su propio control de ejecución, archivo y revocación. El
+contrato de creación individual de 223 se conserva. Se deja libre 224.
+
+## R4 · Cadena candidata y certificación separada
+
+Se incorporan copias íntegras del SQL 223 a la cadena que consume el generador
+por historial, conservando el staging original. El manifiesto 217 y los
+verificadores SQL históricos conservan sus bytes. Se amplía la programación
+candidata a tres lectores con sucursal y cartera explícitas. La activación y la
+recertificación exigen aprobar los controles obligatorios de R4.
+[Dictamen](REPORTS_R4_INSTITUTIONAL_CATALOG.md).
+
+## R3.1-C · Autorización de la entrega programada
+
+Se reutiliza `REPORT_EXPORT` con una entrega ligada a membresías y sucursal,
+sin credenciales delegadas de sesión. Cada destinatario recibe su propia
+proyección. Se conserva un catálogo explícito de reportes automatizables.
+Los cambios de autorización se resuelven de forma restrictiva y requieren
+crear otra programación con el acceso vigente. El candidato 223 queda
+aislado de la base persistente y de los candidatos anteriores.
+[Contrato y justificación](REPORTS_R31C_SCHEDULING.md).
+
+## R3.1-A · Conciliación, fiscal y auditoría
+
+Los reportes 42, 43 y 50 usan consultas y exportaciones de lectura sobre 217. El saldo conjunto del 42 se muestra al corte operativo vigente, con detalle de hechos filtrado por fecha. El registro fiscal interno y la supervisión C-07 usan sus canales y permisos nativos.
+[Matriz y fuentes](REPORTS_R3_INSTITUTIONAL_MATRIX.md#r31-a--fuentes-verificadas-y-límites).
+
+## R2.4-E · Consolidación del candidato 222
+
+Adoptar el orden 218 → 219 → 220 → 221 → 222 en la integración desechable.
+Reutilizar el historial íntegro para producir la línea base. Conservar
+el destino predeterminado en 217 hasta contar con el artefacto 222
+reconstruido, restaurado y certificado. Admin conserva su esquema 004
+y el alcance de los nuevos esquemas requiere validar sus privilegios
+con roles reales. [Dictamen pendiente](REPORTS_R24E_INTEGRATION.md).
+
+
+## R2.3 · Observaciones prospectivas con fecha efectiva de captura
+
+Reportes registra su histórico fuera del Financial Core. Una observación
+diaria recoge capital y antigüedad con la fuente de PAR vigente y agrega
+componentes de contabilización del préstamo. La última observación dentro
+del rango representa cada período consultado. No se rellenan huecos con saldos
+posteriores ni se denominan cierres contables a las capturas. La migración
+216 se mantiene como candidato separado de 215. [Método y pendientes](REPORTS_R2_INSTITUTIONAL_MATRIX.md#observaciones-históricas-r23).
+
+## R2.2-A · Vigencia de la clasificación de rentabilidad
+
+La clasificación gerencial se registra fuera del motor financiero. Requiere versión inmutable, clasificación explícita por cuenta, aprobación independiente y vigencia posterior a la decisión. Una versión no se aplica a períodos que crucen su fecha efectiva. Se conserva 213 como destino vigente y se reserva 214 hasta integrar la secuencia con R2.2-B. [Criterios y alcance](REPORTS_R2_INSTITUTIONAL_MATRIX.md#gobierno-de-la-metodología-de-rentabilidad).
+
+## Reportes R2.1 · Descarga con alcance dinámico y custodia
+
+La cola conserva artefactos temporales y acotados bajo RLS. Una huella de la proyección autorizada vincula el conjunto, sus filtros y la selección de columnas al archivo. Se vuelve a obtener esa proyección dentro del alcance original al publicar y descargar. Si la proyección cambia, se descarta el archivo. El logotipo usa un espacio de almacenamiento separado de las evidencias accesibles por el puente y los avisos de estado llegan únicamente a la bandeja del solicitante. [Decisión y límites operativos](REPORTS_R2_INSTITUTIONAL_MATRIX.md#exportación-diferida).
+
+## Delegación del Propietario y ejercicio de permisos explícitos
+
+El Propietario efectivo de la empresa puede configurar y asignar roles con permisos explícitos que su sesión no puede ejercer. La API aplica esta autoridad únicamente en la administración de roles y membresías, a partir del rol principal autenticado. Los administradores delegados conservan el techo de sus permisos y las restricciones de concesión reservadas. Las rutas operativas de Cumplimiento siguen comprobando permiso explícito, designación, alcance y separación de funciones según cada procedimiento.
+
+## K6.1 · Identidad de guardas, referencia de la orden y canal de sesión
+
+La autorización empresarial utiliza el identificador canónico y la huella inmutable de la solicitud, junto con las comprobaciones de versión y de facultades bajo bloqueo. PostgreSQL valida la correspondencia al confirmar la transacción porque ciertos enlaces se completan después del movimiento. El endurecimiento se instala con 212. Las constancias de esquemas anteriores conservan su historial.
+
+El canal operativo se toma del registro de sesión validado por el servidor. El canal no sustituye RBAC, RLS ni SoD. Las rutas empresariales exclusivas pueden rechazar el canal antes de recibir evidencias; las rutas compartidas comprueban el recurso subyacente. [Evidencia y límites](customers/K61_BUSINESS_AUTHORIZATION.md).
+
+## Expediente empresarial K6 · lectura y alcance
+
+La consulta de Ahorros comprueba el alcance antes de resolver el estado comercial. Una segunda transacción, de solo lectura y con snapshot consistente, revalida el alcance y carga el expediente. La resolución comercial y los flujos de escritura conservan sus contratos. No se considera satisfecha la frontera de privilegio del esquema 211 hasta sustituir el ajuste de sesión por una autoridad verificable. [Condiciones de cierre de K6](customers/K6_BUSINESS_CUSTOMERS_CONSOLIDATION.md).
+
+## Facultades de empresas como constancias de la misma transacción (K5-B / 211)
+
+Autorizado por el propietario (FC-K5-1 a FC-K5-3, apagado por omisión). Igual que K4-B, el servicio deja la constancia y
+la base la exige al ejecutar: así SQL directo, otro servicio o un reintento no saltan firmantes ni límites. Se eligió
+consumir la constancia desde el disparador del movimiento (un débito, una constancia) en lugar de comprobar en cada
+servicio, porque cubre todos los caminos que debitan la cuenta. La lectura de instrumentos de 210 dentro de las guardas
+se habilita con una marca de transacción que la guarda pone y restaura, para que un cajero o el motor de débitos sin
+permisos de Cumplimiento no queden sin evaluación; se prefirió a funciones definidoras, que siguen sujetas a FORCE RLS.
+La aprobación independiente del cierre reutiliza la solicitud aprobada de retiro o transferencia: 211 sustituye esas
+guardas solo para admitirla cuando existe la solicitud `ACCOUNT_CLOSE`, sin cambiar la regla del producto para personas.
+La suspensión de mandatos al revocar se hace en el servicio, bloqueando mandatos antes que el instrumento como el motor,
+para no invertir el orden de bloqueos con un cobro en curso.
+
+## Puertas de empresa como constancias de la misma transacción (K4-B / 209)
+
+Autorizado por el propietario (FC-1 a FC-5, apagado por omisión). La evaluación de KYB, poderes y análisis vive en el
+backend; la base no la repite, pero exige su constancia sin FAIL creada en la misma transacción (`pg_current_xact_id`),
+así ni otro servicio ni SQL directo originan o desembolsan sin revalidar. Se conservan los nombres de los disparadores
+de 201 y solo se sustituye su función, porque los verificadores históricos inmutables los exigen. Las firmas se
+registran una a una con evidencia y el contrato pasa a firmado al cumplirse el modo de firma; se descartó la firma
+única con varios nombres. El aval corporativo reutiliza `guarantors` con columnas nuevas en lugar de otra tabla. Mobile
+queda fuera por un contrato de capacidad en el cuerpo (la huella de requisitos), nunca por cabeceras.
+
+## Financiamiento empresarial sin tocar el producto (K4-A / 208)
+
+La elegibilidad por tipo de cliente vive en una tabla de solo añadir y no en `loan_products`, para no alterar el
+`product_snapshot` del Financial Core: sin fila, el producto es solo para personas. El análisis se ancla al cliente
+porque no puede existir un préstamo de empresa bajo K1; `loan_id` queda reservado por CHECK para K4-B. La política
+reutiliza el motor C1 (categoría `GOVERNANCE`) y su esquema vive en Cumplimiento para evitar un ciclo de módulos. Los
+indicadores se calculan con centavos exactos y un único redondeo; el sistema no inventa mínimos. Las firmas se modelan
+pero se rechazan en la base hasta que K4-B defina la evidencia jurídica aceptable.
+
+## KYB sin expediente nuevo (K3 / 205–207)
+
+**Correcciones de numeración y verificación:**
+- La verificación 135 fallaba desde la 198 por políticas con `EXISTS` directo, y 198–204 no se pueden editar.
+- La 205 traslada esas condiciones a funciones SQL de invocador, sin `SET`. El planificador las incorpora y el RLS
+  de la tabla consultada sigue aplicándose.
+
+**Screening y perfil:**
+- La contraparte no cliente se verifica con el motor C3, anclada al cliente empresa. Así hereda alcance, RLS,
+  revisión y bitácora, en lugar de crear sujetos de screening sin expediente.
+- El perfil KYB es el perfil 160/198 de la empresa, servido desde Cumplimiento sin la licencia de cuentas: la
+  debida diligencia no depende del plan.
+
+**Matriz de riesgo:**
+- La matriz KYB tiene factores definidos por la institución, porque la norma no fija ponderaciones.
+- La diligencia reforzada con una PEP en la estructura extiende la regla que C2 ya aplica a personas PEP.
+
+**Identidad entre sucursales:** se resuelve con `companyWideRead`, que devuelve solo su existencia: `FORCE RLS`
+impide que una función de la base la consulte.
+
+## Cumplimiento C4 (200)
+
+El motor usa importes originales de una moneda, ventanas por día operativo,
+configuración institucional y aprobación independiente. El alcance no comprende
+umbrales preconfigurados, conversiones automáticas ni presentación de reportes
+regulatorios. El solicitante puede simular un borrador y consultar su progreso.
+[Condiciones y decisiones pendientes](compliance/COMPLIANCE_C4_MONITORING.md).
+
+## Cumplimiento C3 (199)
+
+Las publicaciones se importan por origen y archivo autorizado. Una huella
+local identifica los bytes recibidos. Las fuentes sin derecho de reutilización
+verificado siguen deshabilitadas. La tarea periódica y la revisión PEP de
+alta gerencia reutilizan políticas versionadas de C1 con aprobación
+independiente, evidencia y vigencia.
+[Fuentes, autorización y cobertura](compliance/COMPLIANCE_C3_SCREENING.md).
+
+## Cumplimiento C2 (198)
+
+Una metodología de riesgo reutiliza la política versionada de C1 y requiere
+aprobación independiente. Cada evaluación referencia la versión inmutable
+del KYC y de la política. Los intervalos y puntos los aprueba la institución;
+el expediente no interviene en transiciones financieras. La alta gerencia PEP
+requiere una acreditación propia y KYB necesita un modelo de contraparte jurídica.
+[Decisiones detalladas](compliance/COMPLIANCE_C2_DUE_DILIGENCE.md).
+
+## Cumplimiento C1: barrera por designación, no por permiso —2026-11-25
+
+La confidencialidad de casos y ROS (arts. 63 y 69.h) no puede depender de un permiso: el propietario tiene `*` y
+concede roles. Por eso el acceso lo concede una designación confirmada por otra persona distinta de la designada,
+verificada en backend y por PostgreSQL. Desde el esquema 213, quien propuso el nombramiento puede confirmarlo si la
+persona designada es otra. El permiso de propuesta permite confirmar únicamente las propuestas propias para terceros.
+El permiso de confirmación sigue habilitando las propuestas ajenas. Las comparaciones de cuentas no prueban
+independencia entre personas.
+
+- **Se descartó un permiso excluido del comodín:** el propietario seguiría pudiendo concedérselo con otra cuenta.
+- **Identidad de sesión en la base:** las guardas comparan con `app.compliance_actor`. Frena SQL directo sin esa
+  identidad, no al administrador del servidor (límite documentado).
+- **Bitácora propia en dos cadenas:** la general y la confidencial. Una sola cadena dejaba al no oficial huecos de
+  secuencia que delataban actividad confidencial.
+- **Sin `audit()` general:** los eventos de Cumplimiento van solo a su bitácora de 10 años, para no duplicarlos ni
+  someterlos a la depuración de 24 meses.
+- **Prestamistas:** quedan `NOT_LISTED` y pendientes de confirmación. La institución declara su condición con
+  fundamento y, si es determinada, con evidencia.
+- **Fuera del plan comercial:** Cumplimiento no se condiciona al plan, porque incluye controles obligatorios.
+
+[Detalle](compliance/COMPLIANCE_C1_FOUNDATION.md).
+
 ## Excepciones de conciliación sin migración —2026-11-23
 
 Se reutilizan el detector 067, la revisión y la bitácora (147, de solo añadir) para el historial,

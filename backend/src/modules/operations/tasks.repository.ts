@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 /**
  * Hechos de Caja y de la agenda que esperan acción, con nombre y ruta.
@@ -273,7 +274,7 @@ export async function agendaTasks(
             (task.scheduled_for AT TIME ZONE organization.timezone)::date::text AS "localDate",
             task.client_id AS "clientId",
             CASE WHEN customer.id IS NULL THEN NULL
-                 ELSE btrim(customer.first_name || ' ' || customer.last_name) END AS "clientName",
+                 ELSE ${clientNameSql('customer')} END AS "clientName",
             task.loan_id AS "loanId", loan.loan_number AS "loanNumber",
             task.branch_id AS "branchId", branch.name AS "branchName",
             task.completed_at AS "completedAt"

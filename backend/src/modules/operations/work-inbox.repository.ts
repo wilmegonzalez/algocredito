@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { loanReviewRestrictionSql } from '../loans/loan-review-restriction.sql.js';
 import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 /**
  * Los expedientes concretos que esperan trabajo, no sus contadores.
@@ -140,7 +141,7 @@ const INSTALLMENT_COLUMNS = (code: string) => `
            'INSTALLMENT' AS "entityKind",
            i.id AS "entityId",
            loan.client_id AS "clientId",
-           btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+           ${clientNameSql('customer')} AS "clientName",
            loan.id AS "loanId",
            loan.loan_number AS "loanNumber",
            loan.servicing_branch_id AS "branchId",
@@ -204,7 +205,7 @@ export function brokenPromises(
            'PROMISE' AS "entityKind",
            promise.id AS "entityId",
            promise.client_id AS "clientId",
-           btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+           ${clientNameSql('customer')} AS "clientName",
            loan.id AS "loanId",
            loan.loan_number AS "loanNumber",
            loan.servicing_branch_id AS "branchId",
@@ -237,7 +238,7 @@ const LOAN_COLUMNS = (code: string, referenceColumn: string, extraColumns = '') 
            'LOAN' AS "entityKind",
            loan.id AS "entityId",
            loan.client_id AS "clientId",
-           btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+           ${clientNameSql('customer')} AS "clientName",
            loan.id AS "loanId",
            loan.loan_number AS "loanNumber",
            loan.servicing_branch_id AS "branchId",
@@ -288,7 +289,7 @@ export function clientsPendingApproval(
            'CLIENT' AS "entityKind",
            customer.id AS "entityId",
            customer.id AS "clientId",
-           btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+           ${clientNameSql('customer')} AS "clientName",
            NULL::uuid AS "loanId",
            NULL::varchar AS "loanNumber",
            customer.servicing_branch_id AS "branchId",

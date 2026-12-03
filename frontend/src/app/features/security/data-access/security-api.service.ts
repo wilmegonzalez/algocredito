@@ -192,6 +192,13 @@ export class SecurityApiService extends ApiClient {
       });
     }
 
+  exportAuditLogs(filters: AuditFilters, format: 'pdf' | 'xlsx' | 'csv') {
+    return this.http.get(`${this.base}/audit-logs/export`, {
+      params: this.auditParams(filters).set('format', format),
+      responseType: 'blob'
+    });
+  }
+
   userAuditLogs(userId: string, filters: Omit<AuditFilters, 'actorId'>) {
       return this.http.get<AuditResponse>(
         `${this.base}/users/${userId}/audit-logs`,
@@ -384,6 +391,12 @@ export class SecurityApiService extends ApiClient {
   }
 
   /** Todo el resultado filtrado en CSV; el servidor lo rechaza si es demasiado grande. */
+  sodOperationsReport(params: Record<string, string>, format: 'pdf' | 'xlsx') {
+    return this.http.get(`${this.base}/sod-supervision/export/report`, {
+      params: { ...params, format }, responseType: 'blob'
+    });
+  }
+
   sodOperationsCsv(params: Record<string, string>) {
     return this.http.get(`${this.base}/sod-supervision/export`, { params, responseType: 'blob' });
   }

@@ -127,6 +127,10 @@
                 <lucide-icon [img]="icons.Download" [size]="14" aria-hidden="true" /> Descargar</button>
               <button type="button" class="button ghost small" [disabled]="!!busyDocument" (click)="print(statement)" data-testid="statement-print">
                 <lucide-icon [img]="icons.Printer" [size]="14" aria-hidden="true" /> Imprimir</button>
+              @if (canExportData) {
+                <button type="button" class="button ghost small" [disabled]="!!busyDocument" (click)="downloadData(statement, 'xlsx')">Excel</button>
+                <button type="button" class="button ghost small" [disabled]="!!busyDocument" (click)="downloadData(statement, 'csv')">CSV</button>
+              }
             </span>
           </li>
         }

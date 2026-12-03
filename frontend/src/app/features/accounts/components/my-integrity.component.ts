@@ -11,6 +11,7 @@ import { AccountsApi } from '../accounts-api.service';
 import { AccountStatementsComponent } from './account-statements.component';
 import { ACCOUNT_STATUS_LABELS, ACCOUNT_RESTRICTION_LABELS, RELATIONSHIP_LABELS, accountStatusTone, formatMoneyText } from '../accounts.labels';
 import type { ApprovedClientOption, DeclarationInput, MyAccount, MyDeclaration, Relationship } from '../accounts.models';
+import { clientDisplayName, ClientNamePipe } from '../../../shared/format/client-name';
 
 interface RelationDraft { relationship: Relationship; clientId: string | null; clientLabel: string; description: string; search: string; options: ApprovedClientOption[] }
 
@@ -22,7 +23,7 @@ interface RelationDraft { relationship: Relationship; clientId: string | null; c
 @Component({
   selector: 'app-my-integrity',
   standalone: true,
-  imports: [CommonModule, FormsModule, StatusBadgeComponent, AccountStatementsComponent],
+  imports: [ClientNamePipe, CommonModule, FormsModule, StatusBadgeComponent, AccountStatementsComponent],
   templateUrl: './my-integrity.component.html',
   styleUrl: './my-integrity.component.scss'
 })
@@ -82,7 +83,7 @@ export class MyIntegrityComponent implements OnInit {
       .subscribe({ next: page => { relation.options = page.items; this.cdr.markForCheck(); } });
   }
   pick(relation: RelationDraft, option: ApprovedClientOption) {
-    relation.clientId = option.id; relation.clientLabel = `${option.firstName} ${option.lastName}`; relation.options = [];
+    relation.clientId = option.id; relation.clientLabel = clientDisplayName(option); relation.options = [];
   }
   get draftValid() {
     if (this.draft.statement === 'NO_RELEVANT_RELATIONSHIPS') return this.draft.relations.length === 0;

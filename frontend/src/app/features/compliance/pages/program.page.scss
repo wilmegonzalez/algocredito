@@ -1,0 +1,4 @@
+.summary-grid { display: grid; gap: .65rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.summary-card { display: grid; gap: .25rem; padding: .8rem; border: 1px solid var(--line); border-radius: .65rem; }
+.summary-card strong { font-size: 1.4rem; }
+.narrative { white-space: pre-wrap; }

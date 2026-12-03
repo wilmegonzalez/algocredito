@@ -1,5 +1,12 @@
 # Contexto rápido de IA — AlgoCrédito
 
+## Integración final de los reportes · Candidato 230
+
+El cierre funcional de los reportes se integra en el principal con 50 fichas,
+150 formatos y 53 lectores programables. La cadena 218–230 continúa después
+del baseline 217. Admin004 admite el candidato mediante un parche de revisión.
+[Continuidad y procedimiento](REPORTS_R4_INTEGRATION_230.md).
+
 ## Panel Admin: proyecto independiente —2026-10-31
 
 El frontend, backend y schema propios del panel se mantienen exclusivamente en

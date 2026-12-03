@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import pg from 'pg';
-import { REPORT_CODES } from '../src/modules/reports/report-catalog.js';
+import { SQL_REPORT_CODES } from '../src/modules/reports/report-catalog.js';
 import {
   detailedReportData,
   detailedReportOptions
@@ -35,7 +35,7 @@ test('PostgreSQL executes every paginated report under tenant RLS', {
   const userId = randomUUID();
   try {
     await client.query(`SELECT set_config('app.tenant_id', $1, false)`, [tenantId]);
-    for (const code of REPORT_CODES) {
+    for (const code of SQL_REPORT_CODES) {
       const result = await detailedReportData(client, tenantId, {
         from: '2026-08-01',
         to: '2026-08-22',

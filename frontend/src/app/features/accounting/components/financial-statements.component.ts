@@ -1,7 +1,10 @@
+import { ReportGovernanceComponent } from '../../../shared/components/report-governance.component';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { Subscription } from 'rxjs';
 import { OperationalContextService } from '../../../core/operational-context.service';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
@@ -26,11 +29,15 @@ import type {
 @Component({
   selector: 'app-financial-statements',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [ReportGovernanceComponent, CommonModule, FormsModule, RouterLink],
   templateUrl: './financial-statements.component.html',
   styleUrls: ['../pages/accounting.page.scss', './accounting-books.component.scss', './financial-statements.component.scss']
 })
 export class FinancialStatementsComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly life = inject(DestroyRef);
+  private reportRequest?: Subscription;
+  private appliedFilters?: FinancialFilters;
   private readonly api = inject(FinancialReportingApiService);
   private readonly loans = inject(LoansApiService);
   private readonly session = inject(SessionService);
@@ -88,7 +95,15 @@ export class FinancialStatementsComponent implements OnInit {
     this.filters.from = `${today.slice(0, 7)}-01`;
     this.loans.loanProducts().subscribe({ next: (rows) => this.products.set(rows.map((row) => ({ id: row.id, name: row.name }))),
       error: () => this.products.set([]) });
-    this.load();
+    if (!this.route) {
+      this.load();
+      return;
+    }
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.life)).subscribe(params => {
+      const requested = FINANCIAL_STATEMENTS.find(item => item.code === params.get('estado'));
+      if (requested) this.statement.set(requested.code);
+      this.load();
+    });
   }
 
   private query(): FinancialFilters {
@@ -107,16 +122,18 @@ export class FinancialStatementsComponent implements OnInit {
   }
 
   load(): void {
-    if (this.statement() === 'GENERAL_LEDGER' && !this.filters.accountId) {
-      this.report.set(null);
-      return;
-    }
-    this.loading.set(true);
+    this.reportRequest?.unsubscribe();
+    this.appliedFilters = undefined;
+    this.report.set(null);
     this.error.set('');
     this.lineAccounts.set(null);
     this.accountLines.set(null);
-    this.api.statement(this.statement(), this.query()).subscribe({
-      next: (report) => { this.report.set(report); this.loading.set(false); },
+    const ready = this.statement() !== 'GENERAL_LEDGER' || Boolean(this.filters.accountId);
+    this.loading.set(ready);
+    if (!ready) return;
+    const filters = this.query();
+    this.reportRequest = this.api.statement(this.statement(), filters).pipe(takeUntilDestroyed(this.life)).subscribe({
+      next: (report) => { this.appliedFilters = filters; this.report.set(report); this.loading.set(false); },
       error: (error: unknown) => { this.loading.set(false); this.error.set(apiErrorMessage(error, 'No fue posible generar el estado.')); }
     });
   }
@@ -125,23 +142,25 @@ export class FinancialStatementsComponent implements OnInit {
     const lineId = drillLineId(row);
     if (!lineId || !this.drillable()) return;
     this.accountLines.set(null);
-    this.api.lineAccounts(this.statement(), lineId, this.query()).subscribe({
+    this.api.lineAccounts(this.statement(), lineId, this.appliedFilters ?? this.query()).subscribe({
       next: (value) => this.lineAccounts.set(value),
       error: (error: unknown) => this.error.set(apiErrorMessage(error, 'No fue posible abrir la línea.'))
     });
   }
 
   openAccount(accountId: string): void {
-    this.api.accountLines(accountId, this.query()).subscribe({
+    this.api.accountLines(accountId, this.appliedFilters ?? this.query()).subscribe({
       next: (value) => this.accountLines.set(value),
       error: (error: unknown) => this.error.set(apiErrorMessage(error, 'No fue posible abrir la cuenta.'))
     });
   }
 
-  download(format: 'pdf' | 'xlsx'): void {
-    if (!this.canExport) return;
-    this.api.export(this.statement(), this.query(), format).subscribe({
-      next: (blob) => this.files.download(blob, `${this.statement().toLowerCase()}-${this.filters.to}.${format}`),
+  download(format: 'pdf' | 'xlsx' | 'csv'): void {
+    const filters = this.appliedFilters;
+    if (!this.canExport || !filters) return;
+    const statement = this.statement();
+    this.api.export(statement, filters, format).pipe(takeUntilDestroyed(this.life)).subscribe({
+      next: (blob) => this.files.download(blob, `${statement.toLowerCase()}-${filters['to']}.${format}`),
       error: (error: unknown) => this.error.set(apiErrorMessage(error, 'No fue posible exportar.'))
     });
   }

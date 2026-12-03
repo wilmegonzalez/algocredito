@@ -1,9 +1,17 @@
 import express, { Router } from 'express';
 import { config } from '../../core/config/environment.js';
 import { allowPermission } from '../../core/security/auth.middleware.js';
+import * as valuation from './collateral-valuation.service.js';
 import * as controller from './guarantees.controller.js';
 
 export const guaranteesRouter = Router();
+
+guaranteesRouter.get('/collateral-valuations', allowPermission('guarantees.view'), valuation.getCollateralValuations);
+guaranteesRouter.get('/collateral-coverage', allowPermission('guarantees.view'), valuation.getCollateralCoverage);
+guaranteesRouter.post('/collateral-valuation-methods', allowPermission('guarantees.create'), valuation.proposeCollateralMethod);
+guaranteesRouter.post('/collateral-valuation-methods/:versionId/review', allowPermission('guarantees.validate'), valuation.decideCollateralMethod);
+guaranteesRouter.post('/collateral/:collateralId/valuations', allowPermission('guarantees.create'), valuation.proposeCollateralValue);
+guaranteesRouter.post('/collateral-valuations/:versionId/review', allowPermission('guarantees.validate'), valuation.decideCollateralValue);
 
 guaranteesRouter.get('/loans/:loanId/guarantees', allowPermission('guarantees.view'), controller.getLoanGuarantees);
 guaranteesRouter.get('/loans/:loanId/guarantees/options', allowPermission('guarantees.view'), allowPermission('guarantees.create'), controller.getGuaranteeOptions);
@@ -12,6 +20,7 @@ guaranteesRouter.patch('/guarantors/:id/contact', allowPermission('guarantees.vi
 guaranteesRouter.get('/clients/:clientId/guarantees', allowPermission('clients.view'),
   allowPermission('guarantees.view'), allowPermission('loans.view'), controller.getClientGuarantees);
 guaranteesRouter.post('/clients/:clientId/guarantors', allowPermission('guarantees.create'), controller.postGuarantor);
+guaranteesRouter.post('/clients/:clientId/company-guarantors', allowPermission('guarantees.create'), controller.postCompanyGuarantor);
 guaranteesRouter.post('/loans/:loanId/guarantors/:guarantorId', allowPermission('guarantees.create'), controller.postLoanGuarantor);
 guaranteesRouter.post('/clients/:clientId/collateral', allowPermission('guarantees.create'), controller.postCollateral);
 guaranteesRouter.post('/loans/:loanId/collateral/:collateralId', allowPermission('guarantees.create'), controller.postLoanCollateral);

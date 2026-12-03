@@ -1,3 +1,4 @@
+import { ProductPartyEligibilityComponent } from '../components/product-party-eligibility.component';
 import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
 import { UnsavedChangesDirective } from '../../../shared/ui/unsaved-changes.directive';
 import { CommonModule } from '@angular/common';
@@ -40,7 +41,7 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   standalone: true,
-  imports: [UnsavedChangesDirective, PageHeaderComponent, CommonModule, FormsModule, IconComponent, AccessibleDialogDirective],
+  imports: [ProductPartyEligibilityComponent, UnsavedChangesDirective, PageHeaderComponent, CommonModule, FormsModule, IconComponent, AccessibleDialogDirective],
   templateUrl: './loan-products.page.html',
   styleUrl: './loan-products.page.scss'
 })

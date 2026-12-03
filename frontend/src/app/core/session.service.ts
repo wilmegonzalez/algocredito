@@ -9,6 +9,7 @@ const STORAGE_KEY = 'app_session';
 const WRITE_PERMISSIONS = new Set([
   'clients.create',
   'clients.edit',
+  'clients.income.edit',
   'clients.approve',
   'clients.assign',
   'loans.create',
@@ -145,7 +146,7 @@ export class SessionService {
   /** RBAC puro; útil para mostrar una acción bloqueada sin concederla. */
   hasRolePermission(permission: string): boolean {
     const permissions = this.state()?.permissions ?? [];
-    return permissions.includes('*') || permissions.includes(permission);
+    return permissions.includes(permission) || (!permission.startsWith('compliance.investigations.') && !permission.startsWith('compliance.reports.') && !permission.startsWith('compliance.program.') && permissions.includes('*'));
   }
 
   /** Caja es capacidad de empresa, además de permiso individual. */

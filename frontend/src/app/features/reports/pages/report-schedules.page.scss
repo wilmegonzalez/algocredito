@@ -1,0 +1,28 @@
+:host { display: block; }
+.schedule-section { border: 1px solid var(--border); border-radius: 13px; background: var(--bg-neutral-surface); padding: clamp(1rem, 3vw, 1.5rem); margin-block-end: 1rem; }
+.section-heading, .schedule-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.section-heading { justify-content: space-between; }
+.schedule-section h2 { margin-block: .25rem .75rem; }
+.schedule-section h3 { margin: 0; }
+.schedule-section p { margin: .375rem 0; overflow-wrap: anywhere; }
+fieldset { border: 0; padding: .75rem 0; margin: 0; min-inline-size: 0; }
+legend { font-weight: 650; padding: 0; }
+label { display: grid; gap: .35rem; }
+.checkbox-label { display: flex; flex-wrap: wrap; align-items: center; min-block-size: 2.5rem; }
+.checkbox-label input { inline-size: 1.1rem; block-size: 1.1rem; }
+.hint { color: var(--text-muted); }
+.form-grid, .recipient-search { display: grid; gap: .75rem; }
+.form-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.recipient-search { grid-template-columns: minmax(0, 24rem) auto; justify-content: start; align-items: end; }
+.schedule-row, .file-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: .75rem;
+  align-items: start;
+  padding-block: .875rem;
+  border-block-start: 1px solid var(--border);
+}
+@media (max-width: 850px) {
+  .schedule-row, .file-row { grid-template-columns: minmax(0, 1fr); }
+  .recipient-search { grid-template-columns: minmax(0, 1fr); }
+}

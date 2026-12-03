@@ -1,3 +1,4 @@
+import { CollateralValuationLinkComponent } from '../../../shared/components/collateral-valuation-link.component';
 import { CollectionHistoryComponent } from '../../collections/components/collection-history.component';
 import { UnsavedChangesDirective } from '../../../shared/ui/unsaved-changes.directive';
 import { IdempotencyKeysService } from '../../../shared/services/idempotency-keys.service';
@@ -75,7 +76,7 @@ import type {
 
 @Component({
   standalone: true,
-  imports: [CollectionHistoryComponent, UnsavedChangesDirective, PageHeaderComponent, StatusBadgeComponent,
+  imports: [CollateralValuationLinkComponent, CollectionHistoryComponent, UnsavedChangesDirective, PageHeaderComponent, StatusBadgeComponent,
     AppDatePipe, QuantityPipe, LabelPipe, CommonModule, FormsModule, RouterLink, IconComponent,
     GeolocationCaptureComponent, LoanGuaranteeRelatedComponent],
   templateUrl: './loan-operations.page.html',
@@ -214,6 +215,37 @@ export class LoanOperationsPage implements OnInit {
         error,
         'No pudimos cargar las operaciones.'
       )
+    });
+  }
+
+  /** K4-B (FC-5): empresa garante. Solo aparecen empresas si la política K4 lo habilita. */
+  companySearch = '';
+  companyOptions: { id: string; name: string; documentNumber: string | null }[] = [];
+  companyGuarantorId = '';
+  companyRelationship = '';
+  searchCompanies(): void {
+    const term = this.companySearch.trim();
+    if (!this.loan || term.length < 2) { this.companyOptions = []; return; }
+    this.loansApi.loanClientOptions(term, 1, 20).subscribe({
+      next: (page) => {
+        this.companyOptions = page.items.filter((c) => c.partyType === 'COMPANY' && c.id !== this.loan?.clientId)
+          .map((c) => ({ id: c.id, name: c.name ?? c.legalName ?? '', documentNumber: c.documentNumber ?? null }));
+        this.cdr.markForCheck();
+      }
+    });
+  }
+  saveCompanyGuarantor(form: NgForm): void {
+    if (!this.loan || !this.canCreateGuarantees || form.invalid || this.saving || !this.companyGuarantorId) {
+      form.control.markAllAsTouched();
+      return;
+    }
+    const link = loanGuarantorLinkPayload({ ...createEmptyLoanGuarantorForm(), relationshipToClient: this.companyRelationship });
+    this.runGuaranteeAction(this.loansApi.createCompanyGuarantor(this.loan.clientId, this.companyGuarantorId).pipe(
+      switchMap(({ id }) => this.loansApi.linkLoanGuarantor(this.loanId, id, link))), 'Empresa garante vinculada.', () => {
+      this.companyGuarantorId = '';
+      this.companyRelationship = '';
+      this.companyOptions = [];
+      this.companySearch = '';
     });
   }
 

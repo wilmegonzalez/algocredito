@@ -3,6 +3,7 @@ import {
   Input, OnInit, Output, afterNextRender, inject
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom, forkJoin, of, finalize, Subject, debounceTime, map, type Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LucidePlus as Plus, LucideSearch as Search, LucideX as X } from '@lucide/angular';
@@ -24,7 +25,7 @@ type CandidateFilter = Exclude<RolePeopleGroup, 'MEMBERS'>;
 /** Presenta la relación canónica desde cualquiera de sus extremos, sin decidir autorizaciones. */
 @Component({
   selector: 'app-role-memberships', standalone: true,
-  imports: [FormsModule, IconComponent, RowActionsMenuComponent, StatusBadgeComponent, AccessibleTablesDirective, PaginationBarComponent],
+  imports: [FormsModule, RouterLink, IconComponent, RowActionsMenuComponent, StatusBadgeComponent, AccessibleTablesDirective, PaginationBarComponent],
   templateUrl: './role-memberships.component.html', styleUrl: './role-memberships.component.scss'
 })
 export class RoleMembershipsComponent implements OnInit {
@@ -74,8 +75,28 @@ export class RoleMembershipsComponent implements OnInit {
     return [...this.selectedCandidates.values()].map(member => member.name);
   }
   get canAssignToRole() {
-    return this.canManage && !!this.role && !this.role.isOwner
-      && this.role.permissions.every(permission => this.session.hasRolePermission(permission));
+    return !!this.role && !this.role.isOwner && !this.assignmentBlockReason;
+  }
+  get assignmentBlockReason(): string {
+    if (!this.role || this.role.isOwner) return '';
+    if (!this.canManage) return 'Para agregar usuarios a este rol necesitas el permiso Administrar usuarios.';
+    if (!this.canManagePermissions(this.role.permissions)) return 'Tu rol permite consultar estos usuarios. Para asignar este rol se requiere autoridad sobre sus permisos.';
+    return '';
+  }
+  get needsDesignationGuidance(): boolean {
+    return !!this.role?.permissions.some(permission =>
+      permission.startsWith('compliance.officer.')
+      || permission.startsWith('compliance.investigations.')
+      || permission.startsWith('compliance.reports.')
+      || permission.startsWith('compliance.program.')
+    );
+  }
+  get canViewDesignation(): boolean {
+    return this.session.hasPermission('compliance.view');
+  }
+  private canManagePermissions(permissions: readonly string[]): boolean {
+    return this.session.session()?.roleCode === 'OWNER'
+      || permissions.every(permission => this.session.hasRolePermission(permission));
   }
   roleDescription(id: string) {
     const r = this.catalog.find(role => role.id === id);
@@ -86,8 +107,8 @@ export class RoleMembershipsComponent implements OnInit {
   }
   canChange(member: TeamMember, role?: RoleDefinition) {
     return this.canManage && member.id !== this.sessionId && member.roleCode !== 'OWNER'
-      && (member.effectivePermissions ?? member.permissions).every(p => this.session.hasRolePermission(p))
-      && (!role || (!role.isOwner && role.permissions.every(p => this.session.hasRolePermission(p))));
+      && this.canManagePermissions(member.effectivePermissions ?? member.permissions)
+      && (!role || (!role.isOwner && this.canManagePermissions(role.permissions)));
   }
   get assignedMembers() { return this.loading ? [] : this.members; }
   get totalPages() {

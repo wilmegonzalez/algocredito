@@ -6,6 +6,7 @@ import { ClientAccountsPanelComponent } from './components/client-accounts-panel
 import { SessionService } from '../../core/session.service';
 import { AccountsApi } from './accounts-api.service';
 import type { ComplianceProfile } from './accounts.models';
+import { ComplianceApiService } from '../compliance/data-access/compliance-api.service';
 import { ComplianceReviewDetailPage } from './pages/compliance-review-detail.page';
 import { ComplianceReviewsPage } from './pages/compliance-reviews.page';
 
@@ -31,6 +32,7 @@ describe('Revisión de cumplimiento: bandeja y expediente', () => {
       imports: [ComplianceReviewsPage, ComplianceReviewDetailPage],
       providers: [provideRouter([]),
         { provide: AccountsApi, useValue: api },
+        { provide: ComplianceApiService, useValue: { riskDossier: () => of({matrix:null,profile:null,history:[],documents:[]}) } },
         { provide: SessionService, useValue: { hasPermission: (p: string) => permissions.includes(p) } },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: (k: string) => query[k] ?? null }, paramMap: convertToParamMap({ clienteId: ID }) } } }]
     });
@@ -119,7 +121,7 @@ describe('Revisión de cumplimiento: bandeja y expediente', () => {
     const actions = [...f.nativeElement.querySelectorAll('td.actions a')] as HTMLAnchorElement[];
     expect(actions.map(a => a.textContent!.trim())).toEqual(['Revisar', 'Consultar']);
     expect(actions[0]!.classList).toContain('primary'); expect(actions[1]!.classList).not.toContain('primary');
-    expect(actions[0]!.getAttribute('href')).toContain('/clientes/cumplimiento/');
+    expect(actions[0]!.getAttribute('href')).toContain('/cumplimiento/expedientes/');
     TestBed.resetTestingModule();
     permissions = ['clients.compliance.view'];
     TestBed.configureTestingModule({ imports: [ComplianceReviewsPage], providers: [provideRouter([]), { provide: AccountsApi, useValue: api },
@@ -152,7 +154,7 @@ describe('Revisión de cumplimiento: bandeja y expediente', () => {
   it('?cliente= válido abre el expediente; uno inválido lo explica y mantiene la bandeja', () => {
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     query = { cliente: ID }; let f = list();
-    expect(navigate).toHaveBeenCalledWith(['/clientes/cumplimiento', ID], jasmine.objectContaining({ replaceUrl: true }));
+    expect(navigate).toHaveBeenCalledWith(['/cumplimiento/expedientes', ID], jasmine.objectContaining({ replaceUrl: true }));
     expect(api.complianceQueue).not.toHaveBeenCalled();
     query = { cliente: 'a' }; f = list();
     expect(f.nativeElement.querySelector('[role="alert"]').textContent).toContain('La referencia del cliente no es válida');
@@ -166,7 +168,7 @@ describe('Revisión de cumplimiento: bandeja y expediente', () => {
     // La respuesta real llega fuera del ciclo de renderizado: se repite la carga ya montado el panel.
     f.debugElement.query(By.directive(ClientAccountsPanelComponent)).componentInstance.load(); f.detectChanges();
     expect(f.nativeElement.querySelector('h1').textContent).toContain('Ana Díaz');
-    expect(f.nativeElement.querySelector('a.back-link').getAttribute('href')).toBe('/clientes/cumplimiento');
+    expect(f.nativeElement.querySelector('a.back-link').getAttribute('href')).toBe('/cumplimiento/expedientes');
     expect(f.nativeElement.querySelector('a[href="/usuarios"]')).toBeNull();
     expect(api.compliance).toHaveBeenCalledWith(ID);
   });

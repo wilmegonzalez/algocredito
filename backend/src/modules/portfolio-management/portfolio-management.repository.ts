@@ -10,6 +10,7 @@ import type {
   PortfolioCriteria
 } from './portfolio-management.schemas.js';
 import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 export const portfolioManagementRepository = repository;
 export { organizationContext };
@@ -616,7 +617,7 @@ export async function assignmentHistory(
   const result = await client.query(
     `SELECT assignment.id, assignment.loan_id AS "loanId",
             loan.loan_number AS "loanNumber",
-            client_account.first_name || ' ' || client_account.last_name
+            ${clientNameSql('client_account')}
               AS "clientName",
             assignment.assignment_type AS "assignmentType",
             assignment.responsible_user_id AS "responsibleUserId",

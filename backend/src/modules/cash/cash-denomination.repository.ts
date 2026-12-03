@@ -61,7 +61,8 @@ export async function recordDenominationMovements(
       | 'CUSTOMER_ACCOUNT_DEPOSIT'
       | 'CUSTOMER_DEPOSIT_CHANGE'
       /** 164: billetes entregados en un retiro de cuenta. */
-      | 'CUSTOMER_ACCOUNT_WITHDRAWAL' | 'ACCOUNT_CASH_REVERSAL';
+      | 'CUSTOMER_ACCOUNT_WITHDRAWAL' | 'ACCOUNT_CASH_REVERSAL'
+      | 'SAVINGS_INTEREST_CASH' | 'SAVINGS_INTEREST_RETURN';
     sourceId: string;
     operationalDate: string;
     actorId: string;

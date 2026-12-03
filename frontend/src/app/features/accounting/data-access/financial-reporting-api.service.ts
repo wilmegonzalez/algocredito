@@ -29,7 +29,7 @@ export class FinancialReportingApiService extends ApiClient {
     return this.http.get<FinancialAccountLines>(
       `${this.base}/accounting/financial-statements/accounts/${accountId}/lines`, { params: this.params(filters) });
   }
-  export(statement: FinancialStatementCode, filters: FinancialFilters, format: 'pdf' | 'xlsx') {
+  export(statement: FinancialStatementCode, filters: FinancialFilters, format: 'pdf' | 'xlsx' | 'csv') {
     return this.http.get(`${this.base}/accounting/financial-statements/${statement}/export`,
       { params: this.params({ ...filters, format }), responseType: 'blob' });
   }

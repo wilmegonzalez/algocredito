@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { authorize, companyHolder, requireInstruction, type BusinessInstruction } from '../business-savings/business-savings-operations.js';
 import type { Request } from 'express';
 import type { PoolClient } from 'pg';
 import { accountsRepository as repository } from './accounts.repository.js';
@@ -292,12 +293,16 @@ export async function createClosing(req: Request) {
     const zero = minor(amount) === 0n;
     const method = zero ? 'NONE' : data.method;
     let requiresApproval = false;
+    // K5-B: una empresa cierra con el acto expreso ACCOUNT_CLOSE de sus firmantes y, si devuelve fondos,
+    // siempre con aprobación de otra persona.
+    const company = await companyHolder(client, auth.tenantId, accountId);
+    const instruction = company ? requireInstruction(data.businessInstruction) : null;
     let withdrawalAccount: withdrawals.WithdrawalAccount | null = null;
     let origin: transfers.TransferAccount | null = null, destination: transfers.TransferAccount | null = null;
     if (!zero && method === 'CASH') {
       withdrawalAccount = await withdrawals.readAccount(client, auth.tenantId, accountId);
       await withdrawals.assertWithdrawable(client, auth.tenantId, withdrawalAccount, data.holderClientId, amount);
-      requiresApproval = withdrawals.requiresApproval(withdrawalAccount, amount);
+      requiresApproval = !!company || withdrawals.requiresApproval(withdrawalAccount, amount);
     } else if (!zero && method === 'TRANSFER') {
       origin = await transfers.readAccount(client, auth.tenantId, accountId);
       destination = await transfers.readAccount(client, auth.tenantId, data.destinationAccountId!);
@@ -305,7 +310,7 @@ export async function createClosing(req: Request) {
         fail(422, 'ACCOUNT_CLOSING_DESTINATION_NOT_HOLDER', 'El saldo solo se transfiere a otra cuenta del mismo titular.');
       }
       await transfers.assertTransferable(client, auth.tenantId, origin, destination, data.holderClientId, amount);
-      requiresApproval = transfers.requiresApproval(origin, amount);
+      requiresApproval = !!company || transfers.requiresApproval(origin, amount);
     }
     const account = withdrawalAccount ?? origin ?? await withdrawals.readAccount(client, auth.tenantId, accountId);
     await client.query(`INSERT INTO customer_account_closings(id,tenant_id,account_id,branch_id,currency,method,
@@ -313,24 +318,30 @@ export async function createClosing(req: Request) {
       VALUES($1,$2,$3,$4,$5,$6,$7,$8::numeric,$9,'PROCESSING',$10,$11,$12,$13,$14)`,
     [id, auth.tenantId, accountId, account.branch_id, account.currency, method, method === 'TRANSFER' ? data.destinationAccountId : null,
       amount, requiresApproval, interestPostingId, data.reason, data.idempotencyKey, print, auth.userId]);
+    if (company) {
+      await authorize(client, { tenantId: auth.tenantId, actorId: auth.userId, accountId, clientId: company, act: 'ACCOUNT_CLOSE',
+        stage: 'REQUEST', operationRef: `closing:${id}`, operationFingerprint: print, amount, currency: account.currency,
+        destinationAccountId: method === 'TRANSFER' ? data.destinationAccountId : null, instruction });
+    }
 
     let withdrawalId: string | null = null, transferId: string | null = null;
     if (method === 'CASH') {
       withdrawalId = randomUUID();
       const request = { holderClientId: data.holderClientId, amount, description: 'Entrega del saldo al cerrar la cuenta.',
         idempotencyKey: derivedKey(`${auth.tenantId}:closing-withdrawal:${data.idempotencyKey}`),
-        cashSessionId: requiresApproval ? null : data.cashSessionId, deliveredLines: requiresApproval ? [] : data.deliveredLines };
+        cashSessionId: requiresApproval ? null : data.cashSessionId, deliveredLines: requiresApproval ? [] : data.deliveredLines,
+        businessInstruction: instruction };
       const wprint = withdrawalFingerprint(accountId, auth.userId, request);
-      if (requiresApproval) await withdrawals.requestApproval(client, auth, withdrawalAccount!, request, withdrawalId, wprint);
-      else await withdrawals.withdrawDirect(client, auth, withdrawalAccount!, request, withdrawalId, wprint);
+      if (requiresApproval) await withdrawals.requestApproval(client, auth, withdrawalAccount!, request, withdrawalId, wprint, 'ACCOUNT_CLOSE');
+      else await withdrawals.withdrawDirect(client, auth, withdrawalAccount!, request, withdrawalId, wprint, 'ACCOUNT_CLOSE');
     } else if (method === 'TRANSFER') {
       transferId = randomUUID();
       const request = { holderClientId: data.holderClientId, destinationAccountId: data.destinationAccountId!, amount,
         concept: 'Traspaso del saldo al cerrar la cuenta.',
-        idempotencyKey: derivedKey(`${auth.tenantId}:closing-transfer:${data.idempotencyKey}`) };
+        idempotencyKey: derivedKey(`${auth.tenantId}:closing-transfer:${data.idempotencyKey}`), businessInstruction: instruction };
       const tprint = transferFingerprint(accountId, auth.userId, request);
-      if (requiresApproval) await transfers.requestApproval(client, auth, origin!, destination!, request, transferId, tprint);
-      else await transfers.transferDirect(client, auth, origin!, destination!, request, transferId, tprint);
+      if (requiresApproval) await transfers.requestApproval(client, auth, origin!, destination!, request, transferId, tprint, 'ACCOUNT_CLOSE');
+      else await transfers.transferDirect(client, auth, origin!, destination!, request, transferId, tprint, 'ACCOUNT_CLOSE');
     }
     if (requiresApproval) {
       const hold = await client.query<{ hold_id: string }>(method === 'CASH'
@@ -341,6 +352,7 @@ export async function createClosing(req: Request) {
       await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_CLOSING_REQUESTED', 'customer-account', accountId,
         { closingId: id, method, amount, currency: account.currency, withdrawalId, transferId, interestPostingId });
     } else {
+      if (company) await finalCloseAuthorization(client, auth, accountId, company, id, account.currency, print, instruction!);
       await closeAccountInTransaction(client, auth.tenantId, accountId, auth.userId, data.reason, id);
       await client.query(`UPDATE customer_account_closings SET status='COMPLETED', withdrawal_id=$3, transfer_id=$4,
           completed_by=$5, version=version+1 WHERE tenant_id=$1 AND id=$2`, [auth.tenantId, id, withdrawalId, transferId, auth.userId]);
@@ -406,6 +418,14 @@ export async function completeClosing(req: Request) {
       fail(409, 'ACCOUNT_CLOSING_BALANCE_CHANGED',
         `La cuenta recibió movimientos después de pedir el cierre y conserva ${balance.ledgerBalance}: entrégalos antes de cerrarla.`);
     }
+    const company = await companyHolder(client, auth.tenantId, row.account_id);
+    if (company) {
+      const request = (await client.query<{ signers: string[]; evidence: string }>(`SELECT signer_instrument_ids AS signers, evidence_id AS evidence
+          FROM business_savings_authorizations WHERE tenant_id=$1 AND stage='REQUEST' AND operation_ref=$2`,
+      [auth.tenantId, `closing:${closingId}`])).rows[0];
+      await finalCloseAuthorization(client, auth, row.account_id, company, closingId, row.currency, row.request_fingerprint,
+        requireInstruction(request ? { signerInstrumentIds: request.signers, evidenceId: request.evidence } : null));
+    }
     await closeAccountInTransaction(client, auth.tenantId, row.account_id, auth.userId, row.reason, closingId);
     await client.query(`UPDATE customer_account_closings SET status='COMPLETED', completed_by=$3, version=version+1
       WHERE tenant_id=$1 AND id=$2`, [auth.tenantId, closingId, auth.userId]);
@@ -438,4 +458,11 @@ export async function cancelClosing(req: Request) {
       { closingId, reason: data.reason });
   });
   return repository.withTenant(auth.tenantId, client => closingById(client, auth, closingId));
+}
+
+/** K5-B: el cierre de la cuenta de una empresa revalida el acto ACCOUNT_CLOSE en la transacción que la cierra. */
+async function finalCloseAuthorization(client: PoolClient, auth: ReturnType<typeof authOf>, accountId: string, company: string,
+  closingId: string, currency: string, operationFingerprint: string, instruction: BusinessInstruction) {
+  await authorize(client, { tenantId: auth.tenantId, actorId: auth.userId, accountId, clientId: company, act: 'ACCOUNT_CLOSE',
+    stage: 'EXECUTION', operationRef: `closing-final:${closingId}`, operationFingerprint, amount: '0.00', currency, instruction });
 }

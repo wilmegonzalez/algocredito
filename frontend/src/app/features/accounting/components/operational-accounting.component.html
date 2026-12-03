@@ -114,7 +114,11 @@
 
 <section class="surface">
   <div class="surface-header"><div><h2>Conciliación bancaria</h2>
-    <p>Compara saldo del mayor con extracto y enlaza cada línea por fecha y referencia bancaria.</p></div></div>
+    <p>Compara saldo del mayor con extracto y enlaza cada línea por fecha y referencia bancaria.</p></div>
+    @if (canViewBankReport) {
+      <a class="button secondary" routerLink="/reportes/bank-reconciliation">Reporte de conciliación</a>
+    }
+  </div>
   <div class="surface-body form-grid">
     <label>Banco
       <select name="reconciliationBank" [(ngModel)]="selectedBankId" (ngModelChange)="loadReconciliations()">
@@ -135,6 +139,9 @@
       </label>
     }
   </div>
+  @if (selectedBankId) {
+    <app-integral-bank-statements [bankAccountId]="selectedBankId"></app-integral-bank-statements>
+  }
   @if (selected; as report) {
     <app-bank-evidence targetType="RECONCILIATION" [targetId]="report.id" />
     <div class="surface-body">

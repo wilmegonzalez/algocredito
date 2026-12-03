@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import type { Request, RequestHandler, Response } from 'express';
 import { strFromU8, unzipSync } from 'fflate';
 import { fakeRequest, seedCashTenant, withBranch, type CashFixture } from './helpers/cash-fixture.js';
+import { makeBusinessOfficer } from './helpers/business-officer.js';
 import { purgeTenant } from './helpers/purge-tenant.js';
 
 /*
@@ -35,6 +37,7 @@ function capture(handler: RequestHandler, req: Request): Promise<Sent> {
     const res = {
       status(value: number) { status = value; return res; },
       setHeader(name: string, value: string) { headers[name.toLowerCase()] = String(value); return res; },
+      attachment(name: string) { headers['content-disposition'] = name; return res; },
       send(body: Buffer | string) { resolve({ status, headers, body }); return res; },
       json(body: unknown) { resolve({ status, headers, body: JSON.stringify(body) }); return res; }
     } as unknown as Response;
@@ -182,8 +185,8 @@ test('PostgreSQL: integridad y privacidad de las exportaciones', { skip: !enable
   const csvRows = (body: Buffer | string) => String(body).replace(/^﻿/, '').split('\n');
   const reportPermissions = ['reports.view', 'reports.export', 'clients.view'];
 
-  await t.test('1. reporte de clientes XLSX/PDF enmascara cédula y teléfono sin sensitive.export', async () => {
-    for (const format of ['xlsx', 'pdf']) {
+  await t.test('1. reporte de clientes XLSX/PDF/CSV enmascara cédula y teléfono sin sensitive.export', async () => {
+    for (const format of ['xlsx', 'pdf', 'csv']) {
       const masked = await run(() => capture(reports.exportDetailedReport,
         as(reportPermissions, { reportCode: 'CLIENTS' }, { format, search: marker })));
       const text = format === 'xlsx' ? sheetXml(masked.body) : Buffer.from(masked.body as Buffer).toString('latin1');
@@ -192,6 +195,11 @@ test('PostgreSQL: integridad y privacidad de las exportaciones', { skip: !enable
         assert.equal(text.includes('40200000119'), false, 'la cédula completa no sale sin sensitive.export');
         assert.equal(text.includes('8095550177'), false, 'el teléfono completo no sale sin sensitive.export');
         assert.ok(text.includes('0119'), 'quedan los últimos dígitos para reconocerla');
+      } else if (format === 'csv') {
+        assert.equal(masked.headers['content-type'], 'text/csv; charset=utf-8');
+        assert.equal(masked.headers['cache-control'], 'private, no-store');
+        assert.ok(text.includes(`${marker}VISIBLE`));
+        assert.doesNotMatch(text, /40200000119|8095550177/);
       } else {
         assert.equal(masked.headers['content-type'], 'application/pdf');
       }
@@ -204,6 +212,24 @@ test('PostgreSQL: integridad y privacidad de las exportaciones', { skip: !enable
         AND metadata->>'reportCode'='CLIENTS' ORDER BY created_at`, [f.tenantId]))).rows;
     assert.equal(audit.at(-1)?.metadata.sensitiveIncluded, true);
     assert.equal(audit.at(-2)?.metadata.sensitiveIncluded, false);
+  });
+
+  await t.test('la proyección de columnas y el acceso se validan antes de entregar un CSV', async () => {
+    const csv = (permissions: string[], columns: string) => run(() => capture(reports.exportDetailedReport,
+      as(permissions, { reportCode: 'CLIENTS' }, { format: 'csv', search: marker, columns })));
+    const allowed = await csv(reportPermissions, 'clientName');
+    assert.equal(allowed.status, 200);
+    assert.equal(csvRows(allowed.body)[0]?.trim(), '"Cliente"');
+    const group = async (partyType: string) => run(() => capture(reports.getDetailedReport,
+      as(reportPermissions, { reportCode: 'CLIENTS' }, { search: marker, partyType })));
+    const people = JSON.parse(String((await group('PERSON')).body));
+    assert.ok(people.rows.length > 0);
+    assert.ok(people.rows.every((row: { partyTypeLabel: string }) => row.partyTypeLabel === 'Persona natural'));
+    assert.equal(JSON.parse(String((await group('COMPANY')).body)).pagination.total, 0);
+    await assert.rejects(csv(reportPermissions, 'unknown'), { status: 400, code: 'REPORT_COLUMNS_INVALID' });
+    await assert.rejects(csv(reportPermissions, 'clientName,clientName'), { status: 400, code: 'REPORT_COLUMNS_INVALID' });
+    await assert.rejects(csv(['reports.export', 'clients.view'], 'clientName'), { status: 403 });
+    await assert.rejects(csv(['reports.view', 'reports.export'], 'clientName'), { status: 404 });
   });
 
   await t.test('2. reportes de clientes ocultan archivados sin el permiso de archivo', async () => {
@@ -328,5 +354,288 @@ test('PostgreSQL: integridad y privacidad de las exportaciones', { skip: !enable
     const ledgerSheet = sheetXml(ledgerExport.buffer);
     assert.equal((ledgerSheet.match(new RegExp(`LIBRO-${marker}-`, 'g')) ?? []).length, 1194, 'todas las líneas del mayor');
     assert.ok(ledgerSheet.includes('<v>1194</v>'), 'el saldo corrido llega al total de la cuenta');
+  });
+
+  await t.test('R2.1 logotipo PDF privado, íntegro y de la empresa seleccionada', async () => {
+    const logo = await import('../src/modules/companies/report-logo.service.js');
+    const { removeStoredFile } = await import('../src/shared/secure-file-storage.js');
+    // JPEG RGB sintético de 8 × 8 píxeles.
+    const bytes = Buffer.from([
+      '/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQA',
+      'AAABAAAACKADAAQAAAABAAAACAAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmA',
+      'CZjs+EJ+/8AAEQgACAAIAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQE',
+      'AAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldY',
+      'WVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk',
+      '5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMR',
+      'BAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdo',
+      'aWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz',
+      '9PX29/j5+v/bAEMAAgICAgICAwICAwUDAwMFBgUFBQUGCAYGBgYGCAoICAgICAgKCgoKCgoKCgwMDAwMDA4ODg4ODw8PDw8PDw8P',
+      'D//bAEMBAgICBAQEBwQEBxALCQsQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEP/dAAQA',
+      'Af/aAAwDAQACEQMRAD8A+a6KKK5z8XP/2Q==',
+    ].join(''), 'base64');
+    const request = { ...fakeRequest(f, f.ownerId, { body: bytes }), get: () => 'image/jpeg' };
+    const created = await capture(logo.uploadReportLogo, request as Request);
+    assert.equal(created.status, 201);
+    const fileId = JSON.parse(String(created.body)).id;
+    const file = (await withTenant(f.tenantId, c => c.query(
+      'SELECT storage_key FROM stored_files WHERE tenant_id=$1 AND id=$2', [f.tenantId, fileId]))).rows[0];
+    try {
+      assert.match(file.storage_key, new RegExp('^'+f.tenantId+'/institution-logos/'));
+      assert.equal((await withTenant(other.tenantId, c => logo.loadCustodiedReportLogo(c, other.tenantId))), undefined);
+      assert.deepEqual((await withTenant(f.tenantId, c => logo.loadCustodiedReportLogo(c, f.tenantId)))?.bytes, bytes);
+      const pdf = await run(() => capture(reports.exportDetailedReport,
+        as(['*'], { reportCode: 'CLIENTS' }, { format: 'pdf', search: marker }, { userId: f.ownerId })));
+      assert.ok(Buffer.isBuffer(pdf.body) && pdf.body.includes(bytes));
+      await assert.rejects(capture(logo.uploadReportLogo, { ...request, body: Buffer.from('invalid jpeg') } as Request), { status: 415 });
+    } finally {
+      await removeStoredFile(file.storage_key);
+      await withTenant(f.tenantId, c => c.query('DELETE FROM stored_files WHERE tenant_id=$1 AND id=$2', [f.tenantId, fileId]));
+    }
+  });
+
+  await t.test('R2.1 PAR usa todo el capital expuesto y respeta el día de corte estricto', async () => {
+    const { readCapitalRisk } = await import('../src/modules/portfolio-aging/portfolio-aging.repository.js');
+    await run(() => withTenant(f.tenantId, async c => {
+      const date = (await c.query("SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Santo_Domingo')::date::text AS date")).rows[0].date;
+      await c.query(`UPDATE installments SET due_date=$2::date-61, principal_amount=200, total_amount=200, balance_after=1000
+        WHERE loan_id=$1`, [ids.REDISBURSED, date]);
+      await c.query(`INSERT INTO installments (tenant_id,loan_id,installment_number,due_date,principal_amount,interest_amount,
+        total_amount,paid_amount,balance_after,status) VALUES ($1,$2,2,$3::date+30,1000,0,1000,0,0,'PENDING')`,
+        [f.tenantId, ids.REDISBURSED, date]);
+      const input = { tenantId: f.tenantId, userId: f.ownerId, assignedOnly: false, date,
+        branchId: f.branchId, productId: '', ownerId: '', byClient: false, readArchivedClients: false, page: 1, limit: 10 };
+      const data = await readCapitalRisk(c, input);
+      assert.deepEqual(data.rows, [{ currency: 'DOP', exposedCapital: '1200.00', capital30: '1200.00', par30: '100.00',
+        capital60: '1200.00', par60: '100.00', capital90: '0', par90: '0.00' }]);
+      await c.query("UPDATE installments SET due_date=$2::date-60 WHERE loan_id=$1 AND installment_number=1", [ids.REDISBURSED, date]);
+      const exact = await readCapitalRisk(c, input);
+      assert.equal(Number(exact.rows[0]?.par60), 0);
+      assert.equal(Number(exact.rows[0]?.par30), 100);
+      assert.equal((await readCapitalRisk(c, { ...input, branchId: northBranch })).total, 0);
+    }));
+  });
+
+  await t.test('Reportes reconcilia ambos cortes exactos, incluidos préstamos observados en un solo corte', async () => {
+    const { readPortfolioSnapshotComparison } = await import('../src/modules/reports/report-snapshot-source.js');
+    await run(() => withTenant(f.tenantId, async c => {
+      const date = (await c.query(`SELECT (operational.current_day-3)::text AS "from",
+        (operational.current_day-2)::text AS "to",(operational.current_day-1)::text AS "later",
+        operational.current_day::text AS today FROM (SELECT
+          (now() AT TIME ZONE 'America/Santo_Domingo')::date AS current_day) operational`)).rows[0];
+      for (const [cut, capital, overdue] of [[date.from, 500, 8], [date.to, 200, 0], [date.later, 150, 0]]) {
+        const saved = await c.query(`INSERT INTO portfolio_aging_snapshot_runs (tenant_id,snapshot_date,timezone)
+          VALUES ($1,$2,'America/Santo_Domingo') RETURNING id`, [f.tenantId, cut]);
+        const snapshots = [[ids.REDISBURSED, ids.VISIBLE, 'DOP', overdue, capital]];
+        if (cut === date.from || cut === date.later) snapshots.push([ids.USDLOAN, ids.USD, 'USD', 10, 700]);
+        for (const [loan, customer, currency, days, amount] of snapshots) {
+          await c.query(`INSERT INTO portfolio_aging_snapshot_loans (tenant_id,snapshot_run_id,snapshot_date,loan_id,client_id,
+            currency,bucket_code,bucket_name,bucket_min_days,days_overdue,principal_balance,overdue_amount,overdue_interest,
+            late_fee_amount,total_outstanding,origin_branch_id,servicing_branch_id)
+            VALUES ($1,$2,$3,$4,$5,$6,'TEST','Prueba',0,$7,$8,0,0,0,$8,$9,$9)`,
+          [f.tenantId, saved.rows[0].id, cut, loan, customer, currency, days, amount, f.branchId]);
+        }
+      }
+      const input = { from: date.from, to: date.to, operationalDate: date.today, status: '', search: '',
+        branchId: f.branchId, productId: '', userId: '', clientId: '', currentUserId: f.ownerId, assignedOnly: false };
+      assert.equal((await readPortfolioSnapshotComparison(c, f.tenantId, { ...input, to: date.today }, 1, 10, false)).total, 0);
+      const result = await readPortfolioSnapshotComparison(c, f.tenantId, input, 1, 10, false);
+      assert.equal(Number(result.rows[0]?.openingCapital), 500);
+      assert.equal(Number(result.rows[0]?.closingCapital), 200);
+      assert.equal(Number(result.rows[0]?.growth), -60);
+      const migrations = await readPortfolioSnapshotComparison(c, f.tenantId, input, 1, 10, true);
+      assert.equal(migrations.rows[0]?.fromBucket, 'Con atraso');
+      assert.equal(migrations.rows[0]?.toBucket, 'Al día');
+      assert.equal(migrations.rows[0]?.loans, 1);
+      const openingOnly = migrations.rows.find(row => row.currency === 'USD');
+      assert.deepEqual(openingOnly, { currency: 'USD', fromBucket: 'Con atraso', toBucket: 'Sin observación',
+        loans: 1, openingCapital: '700.00', closingCapital: '0' });
+      const later = await readPortfolioSnapshotComparison(c, f.tenantId, { ...input, from: date.to, to: date.later }, 1, 10, true);
+      assert.deepEqual(later.rows.find(row => row.currency === 'USD'),
+        { currency: 'USD', fromBucket: 'Sin observación', toBucket: 'Con atraso', loans: 1,
+          openingCapital: '0', closingCapital: '700.00' });
+      for (const currency of ['DOP', 'USD']) {
+        const comparison = result.rows.find(row => row.currency === currency);
+        const movements = migrations.rows.filter(row => row.currency === currency);
+        for (const amount of ['openingCapital', 'closingCapital']) {
+          assert.equal(movements.reduce((sum, row) => sum + Number(row[amount]), 0), Number(comparison?.[amount]));
+        }
+      }
+      assert.deepEqual((await readPortfolioSnapshotComparison(c, f.tenantId, input, 2, 1, true)).rows, [openingOnly]);
+      assert.equal((await readPortfolioSnapshotComparison(c, f.tenantId, input, 3, 1, true)).total, 2);
+      assert.equal((await readPortfolioSnapshotComparison(c, f.tenantId, { ...input, branchId: northBranch }, 1, 10, false)).total, 0);
+      assert.equal((await readPortfolioSnapshotComparison(c, f.tenantId, { ...input, branchId: northBranch }, 1, 10, true)).total, 0);
+      assert.equal((await readPortfolioSnapshotComparison(c, f.tenantId, { ...input, assignedOnly: true }, 1, 10, true)).total, 0);
+    }));
+    const { rows: [dates] } = await withTenant(f.tenantId, c => c.query(`SELECT min(snapshot_date)::text AS "from",
+      (min(snapshot_date)+1)::text AS "to" FROM portfolio_aging_snapshot_runs WHERE tenant_id=$1`, [f.tenantId]));
+    const params = { reportCode: 'PORTFOLIO_ARREARS_MIGRATION' };
+    const filters = { ...dates, branchId: f.branchId };
+    const permissions = ['reports.view', 'reports.export', 'loans.view'];
+    const detail = await run(() => capture(reports.getDetailedReport, as(permissions, params, filters)));
+    assert.ok(JSON.parse(String(detail.body)).rows.some((row: Record<string, unknown>) =>
+      row.currency === 'USD' && row.toBucket === 'Sin observación' && Number(row.openingCapital) === 700));
+    for (const format of ['csv','xlsx','pdf']) {
+      const response = await run(() => capture(reports.exportDetailedReport, as(permissions, params, { ...filters, format })));
+      if (format === 'csv') assert.ok(csvRows(response.body).some(line => line.includes('USD') && line.includes('Sin observación')));
+      if (format === 'xlsx') assert.match(sheetXml(response.body), /Sin observación/);
+      if (format === 'pdf') assert.match(String(response.body), /^%PDF/);
+    }
+  });
+
+  await t.test('5.001 filas: el límite síncrono queda intacto y la cola entrega los tres archivos privados completos', async () => {
+    const bulk = `${marker}BULK`;
+    await withTenant(f.tenantId, c => makeBusinessOfficer(c, {
+      tenantId: f.tenantId, userId: f.officerId, assignedBy: f.ownerId
+    }));
+    await withTenant(f.tenantId, (c) => c.query(
+      `INSERT INTO clients (tenant_id, client_code, first_name, last_name, phone, status,
+         approval_status, created_by, reviewed_by, reviewed_at, policy_version_id, policy_snapshot,
+         origin_branch_id, servicing_branch_id, assigned_to)
+       SELECT $1, 'BULK-' || n, $2, 'Sintético', '8095550000', 'ACTIVE', 'APPROVED',
+              $3, $3, CURRENT_TIMESTAMP, $4, '{}'::jsonb, $5, $5, $6
+         FROM generate_series(1, 5001) AS n`,
+      [f.tenantId, bulk, f.ownerId, f.policyVersionId, f.branchId, f.officerId]));
+    try {
+      const auditCount = async () => (await withTenant(f.tenantId, (c) => c.query(
+        `SELECT count(*) AS n FROM audit_logs WHERE tenant_id=$1 AND action='REPORT_EXPORTED'`, [f.tenantId]))).rows[0].n;
+      const before = await auditCount();
+      await assert.rejects(run(() => capture(reports.exportDetailedReport,
+        as(reportPermissions, { reportCode: 'CLIENTS' }, { format: 'csv', search: bulk }))), { status: 413 });
+      assert.equal(await auditCount(), before);
+
+      const { enqueueReportExport, maintainReportExports, reportExportJob } = await import('../src/modules/reports/report-jobs.service.js');
+      const { processNextJob } = await import('../src/modules/operations/job-worker.service.js');
+      const { branchContextFor } = await import('../src/modules/branches/branch-access.service.js');
+      const { jobs } = await import('../src/modules/operations/operations.repository.js');
+      const sessionId = randomUUID();
+      const membership = (await withTenant(f.tenantId, (c) => c.query(
+        `SELECT id, membership_effective_permissions_058(tenant_id,id) AS permissions
+         FROM memberships WHERE tenant_id=$1 AND user_id=$2`, [f.tenantId, f.ownerId]))).rows[0];
+      await withTenant(f.tenantId, (c) => c.query(
+        `INSERT INTO auth_sessions (id,tenant_id,membership_id,user_id,auth_version,expires_at,key_thumbprint,
+          public_jwk,refresh_family_id,current_refresh_token_hash,refresh_expires_at,dpop_nonce)
+         VALUES ($1,$2,$3,$4,1,now()+interval '1 hour',repeat('c',43),'{}'::jsonb,gen_random_uuid(),
+           repeat('b',64),now()+interval '1 day','nonce')`, [sessionId,f.tenantId,membership.id,f.ownerId]));
+      const auth = { tenantId: f.tenantId, userId: f.ownerId, role: 'OWNER', roleCode: 'OWNER',
+        permissions: membership.permissions, sessionId, membershipId: membership.id, authVersion: 1 } as import('../src/shared/types.js').SessionUser;
+      const branch = await branchContextFor(auth, 'ALL');
+      const enqueue = async (format: string, key = randomUUID(), search = bulk, signed = auth, selected = branch) => {
+        const request = { auth: signed, branchContext: selected, params: { reportCode: 'CLIENTS' }, body: { format, search }, get: () => key };
+        return capture(enqueueReportExport, request as unknown as Request);
+      };
+      const read = (id: string, path = '', method = 'GET', readAuth = auth) => capture(reportExportJob,
+        { auth: readAuth, params: { jobId: id }, path, method } as unknown as Request);
+      const body = (response: Sent) => JSON.parse(String(response.body));
+      const started = performance.now();
+      for (const format of ['csv','pdf','xlsx']) {
+        const key = randomUUID();
+        const accepted = await enqueue(format, key);
+        assert.equal(accepted.status, 202);
+        const task = body(accepted);
+        assert.equal(body(await enqueue(format, key)).id, task.id);
+        await assert.rejects(enqueue(format, key, 'otra búsqueda'), { status: 409 });
+        await assert.rejects(read(task.id,'/file'), { status: 404 });
+        assert.equal(await processNextJob(f.tenantId), true);
+        assert.equal(body(await read(task.id)).status, 'SUCCEEDED');
+        const downloaded = await read(task.id, '/file');
+        assert.equal(downloaded.headers['cache-control'], 'private, no-store');
+        if (format === 'csv') assert.equal(csvRows(downloaded.body).length, 5003);
+        if (format === 'pdf') assert.match(String(downloaded.body), /%PDF-1/);
+        if (format === 'xlsx') assert.equal((sheetXml(downloaded.body).match(new RegExp(bulk + ' Sintético</t>', 'g')) ?? []).length, 5001);
+        await assert.rejects(read(task.id, '/file', 'GET', { ...auth, userId: f.officerId }), { status: 404 });
+        await assert.rejects(read(task.id, '/file', 'GET', { ...auth, tenantId: other.tenantId }), { status: 404 });
+        await withTenant(f.tenantId, async c => {
+          await c.query("UPDATE background_jobs SET created_at=now()-interval '1 day' WHERE id=$1", [task.id]);
+          await maintainReportExports(c, f.tenantId);
+          assert.equal((await c.query('SELECT id FROM background_jobs WHERE id=$1', [task.id])).rowCount, 0);
+        });
+        await assert.rejects(read(task.id, '/file'), { status: 404 });
+      }
+      t.diagnostic(`Tres exportaciones de 5.001 filas completadas en ${Math.round(performance.now()-started)} ms.`);
+      const officerSessionId = randomUUID();
+      const officer = await withTenant(f.tenantId, async c => {
+        const { rows: [member] } = await c.query('SELECT id,role_id FROM memberships WHERE tenant_id=$1 AND user_id=$2',
+          [f.tenantId, f.officerId]);
+        await c.query(`UPDATE roles SET permissions=permissions||ARRAY['reports.view','reports.export','clients.view','portfolio.assigned']
+          WHERE id=$1`, [member.role_id]);
+        const { rows: [effective] } = await c.query(`SELECT membership_effective_permissions_058($1,$2) AS permissions,
+          auth_version FROM users WHERE id=$3`, [f.tenantId, member.id, f.officerId]);
+        await c.query(`INSERT INTO auth_sessions (id,tenant_id,membership_id,user_id,auth_version,expires_at,key_thumbprint,
+          public_jwk,refresh_family_id,current_refresh_token_hash,refresh_expires_at,dpop_nonce)
+          VALUES ($1,$2,$3,$4,$5,now()+interval '1 hour',repeat('d',43),'{}'::jsonb,gen_random_uuid(),
+          repeat('e',64),now()+interval '1 day','nonce')`, [officerSessionId, f.tenantId, member.id, f.officerId, effective.auth_version]);
+        return { ...auth, role: 'CUSTOM' as const, roleCode: 'CASH_OFFICER', userId: f.officerId, membershipId: member.id,
+          sessionId: officerSessionId, authVersion: effective.auth_version, permissions: effective.permissions };
+      });
+      const restrictedBranch = await branchContextFor(officer, f.branchId);
+      assert.equal(restrictedBranch.canViewAll, false);
+      assert.ok(officer.permissions.includes('portfolio.assigned'));
+      const restricted = body(await enqueue('csv', randomUUID(), bulk, officer, restrictedBranch));
+      assert.equal(await processNextJob(f.tenantId), true);
+      assert.equal(body(await read(restricted.id, '', 'GET', officer)).status, 'SUCCEEDED');
+      assert.equal(csvRows((await read(restricted.id, '/file', 'GET', officer)).body).length, 5003);
+      await withTenant(f.tenantId, c => c.query(`UPDATE clients SET assigned_to=NULL WHERE id=(
+        SELECT id FROM clients WHERE tenant_id=$1 AND first_name=$2 ORDER BY client_code LIMIT 1)`, [f.tenantId, bulk]));
+      await assert.rejects(read(restricted.id, '/file', 'GET', officer), { status: 409 });
+      assert.deepEqual((await withTenant(f.tenantId, c =>
+        c.query('SELECT status,result FROM background_jobs WHERE id=$1', [restricted.id]))).rows[0],
+        { status: 'FAILED', result: null });
+
+      const canceled = body(await enqueue('csv'));
+      assert.equal(body(await read(canceled.id, '', 'DELETE')).status, 'CANCELED');
+      const generated = body(await enqueue('csv'));
+      assert.equal(await processNextJob(f.tenantId), true);
+      const revoked = body(await enqueue('csv'));
+      const generic = await withTenant(f.tenantId, c => jobs(c, { tenantId: f.tenantId, status: '', jobType: '', page: 1, limit: 100 }));
+      assert.equal(generic.items.some(job => job.id === generated.id || job.id === revoked.id), false);
+      const { revokeAuthSession } = await import('../src/modules/auth/auth-session.service.js');
+      // Keep the worker inside the data read while another connection revokes
+      // the session. The claim and initial authorization precede this read.
+      const locker = await pool.connect();
+      let working: Promise<boolean> | undefined;
+      try {
+        await locker.query('BEGIN');
+        await locker.query('LOCK TABLE clients IN ACCESS EXCLUSIVE MODE');
+        working = processNextJob(f.tenantId);
+        const deadline = Date.now() + 2_000;
+        let waiting = false;
+        while (Date.now() < deadline && !waiting) {
+          const { rows: [row] } = await locker.query(`SELECT EXISTS (
+            SELECT 1 FROM pg_locks WHERE locktype='relation' AND relation='clients'::regclass AND NOT granted
+          ) AS waiting`);
+          waiting = row.waiting;
+          if (!waiting) await delay(10);
+        }
+        assert.equal(waiting, true, 'el worker comenzó la lectura antes de revocar');
+        assert.equal(await revokeAuthSession(f.tenantId, sessionId, 'TEST_REPORT_ACCESS_REVOKED'), true);
+      } finally {
+        await locker.query('ROLLBACK');
+        locker.release();
+        assert.equal(await working, true);
+      }
+      await assert.rejects(read(generated.id, '/file'), { status: 403 });
+      const blocked = await withTenant(f.tenantId, c => c.query('SELECT status,result FROM background_jobs WHERE id=$1', [revoked.id]));
+      assert.deepEqual(blocked.rows[0], { status: 'FAILED', result: null });
+      const { processNotificationOutbox } = await import('../src/modules/notifications/notification-worker.service.js');
+      await processNotificationOutbox();
+      await processNotificationOutbox();
+      const notices = await withTenant(f.tenantId, c => c.query(`SELECT n.recipient_user_id,n.title,n.action_url,n.metadata
+        FROM notifications n WHERE n.tenant_id=$1 AND n.resource_type='report_export'`, [f.tenantId]));
+      assert.equal(notices.rows.filter(n => n.recipient_user_id === f.officerId).length, 2, 'un aviso por resultado');
+      assert.equal(notices.rows.filter(n => n.recipient_user_id === f.cashierId).length, 0);
+      assert.ok(notices.rows.every(n => n.action_url === '/reportes' && !Object.keys(n.metadata).length));
+
+    } finally {
+      // Acota también la limpieza de las relaciones de miles de clientes sintéticos.
+      let deleted = 0;
+      while (deleted < 5001) {
+        const removed = await withTenant(f.tenantId, (c) => c.query(
+          `DELETE FROM clients WHERE id IN (
+             SELECT id FROM clients WHERE tenant_id=$1 AND first_name=$2 LIMIT 250
+           )`, [f.tenantId, bulk]));
+        if (!removed.rowCount) break;
+        deleted += removed.rowCount;
+      }
+    }
   });
 });

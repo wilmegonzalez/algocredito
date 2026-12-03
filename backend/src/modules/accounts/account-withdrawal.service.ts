@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { authorizeIfCompany, requestAct, type BusinessAct } from '../business-savings/business-savings-operations.js';
 import type { Request } from 'express';
 import type { PoolClient } from 'pg';
 import { accountsRepository as repository } from './accounts.repository.js';
@@ -18,6 +19,7 @@ import {
   executionFingerprint, withdrawalCreateSchema, withdrawalDecisionSchema, withdrawalExecuteSchema,
   withdrawalFingerprint, withdrawalListSchema, withdrawalRejectSchema, type WithdrawalCreate, type WithdrawalExecute
 } from './account-withdrawal.rules.js';
+import { clientDisplayName } from '../../shared/client-display-name.js';
 
 /**
  * Retiros en efectivo de cuentas de clientes (164).
@@ -285,7 +287,7 @@ async function voucherSnapshot(client: PoolClient, input: {
     register: { code: row.register_code, name: row.register_name },
     cashier: { name: row.cashier_name, code: row.cashier_code },
     account: { number: input.account.account_number, productName: input.account.product_name, currency: input.account.currency },
-    holder: { name: `${row.first_name} ${row.last_name}`.trim(), documentType: row.document_type, documentMasked: document,
+    holder: { name: clientDisplayName({ firstName: row.first_name, lastName: row.last_name }), documentType: row.document_type, documentMasked: document,
       relationship: 'PRIMARY_HOLDER' },
     amount: input.amount,
     delivered: denominations.rows.map(line => ({ faceValue: line.face_value, kind: line.kind, quantity: line.quantity })),
@@ -412,13 +414,16 @@ export async function createWithdrawal(req: Request) {
  * transacción del llamador. También lo usa el cierre en un paso (187).
  */
 export async function withdrawDirect(client: PoolClient, auth: ReturnType<typeof authOf>, account: WithdrawalAccount,
-  data: WithdrawalCreate, withdrawalId: string, print: string) {
+  data: WithdrawalCreate, withdrawalId: string, print: string, act: BusinessAct = 'ACCOUNT_WITHDRAW') {
   const accountId = account.id;
   if (!hasPermission(auth, 'accounts.withdrawals.execute')) {
     fail(403, 'ACCOUNT_WITHDRAWAL_EXECUTE_FORBIDDEN', 'Entregar efectivo de un retiro requiere el permiso de entrega en caja.');
   }
   await assertDailyLimit(client, auth.tenantId, account, data.amount, false);
   await assertAvailable(client, auth.tenantId, accountId, data.amount);
+  // K5-B: una empresa titular retira con la instrucción de sus firmantes, revalidada aquí por la base.
+  await authorizeIfCompany(client, { tenantId: auth.tenantId, actorId: auth.userId, accountId, act, stage: 'EXECUTION',
+    operationRef: `withdrawal:${withdrawalId}`, operationFingerprint: print, amount: data.amount, currency: account.currency, instruction: data.businessInstruction });
   const pieces = await deliver(client, {
     tenantId: auth.tenantId, actorId: auth.userId, withdrawalId, account, amount: data.amount, holdId: null,
     cashSessionId: data.cashSessionId, deliveredLines: data.deliveredLines, description: data.description
@@ -448,7 +453,7 @@ export async function withdrawDirect(client: PoolClient, auth: ReturnType<typeof
 }
 
 export async function requestApproval(client: PoolClient, auth: ReturnType<typeof authOf>, account: WithdrawalAccount, data: WithdrawalCreate,
-  withdrawalId: string, print: string) {
+  withdrawalId: string, print: string, act: BusinessAct = 'ACCOUNT_WITHDRAW') {
   if (data.deliveredLines.length || data.cashSessionId) {
     fail(409, 'ACCOUNT_WITHDRAWAL_APPROVAL_REQUIRED',
       'El importe alcanza el umbral de doble control del producto: primero se aprueba y después se entrega el efectivo.');
@@ -471,6 +476,8 @@ export async function requestApproval(client: PoolClient, auth: ReturnType<typeo
     VALUES($1,$2,$3,$4,$5,$6,$7::numeric,true,$8::numeric,'PENDING_APPROVAL',$9,$10::timestamptz,$11,$12,$13,$14)`,
   [withdrawalId, auth.tenantId, account.id, data.holderClientId, account.branch_id, account.currency, data.amount,
     account.dual_control_threshold, hold.id, expiresAt, data.description, auth.userId, data.idempotencyKey, print]);
+  await authorizeIfCompany(client, { tenantId: auth.tenantId, actorId: auth.userId, accountId: account.id, act, stage: 'REQUEST',
+    operationRef: `withdrawal:${withdrawalId}`, operationFingerprint: print, amount: data.amount, currency: account.currency, instruction: data.businessInstruction });
   await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_WITHDRAWAL_REQUESTED', 'customer-account', account.id, {
     withdrawalId, amount: data.amount, currency: account.currency, holdId: hold.id, expiresAt,
     approvalThreshold: account.dual_control_threshold
@@ -609,6 +616,11 @@ export async function deliverApproved(client: PoolClient, auth: ReturnType<typeo
   const account = await readAccount(client, auth.tenantId, row.account_id);
   await assertWithdrawable(client, auth.tenantId, account, row.client_id, row.amount);
   await assertDailyLimit(client, auth.tenantId, account, row.amount, false);
+  // K5-B: la entrega revalida, con bloqueo, los firmantes de la solicitud aprobada.
+  const ref = `withdrawal:${withdrawalId}`;
+  await authorizeIfCompany(client, { tenantId: auth.tenantId, actorId: auth.userId, accountId: row.account_id,
+    act: await requestAct(client, auth.tenantId, ref, 'ACCOUNT_WITHDRAW'), stage: 'EXECUTION', operationRef: ref,
+    operationFingerprint: row.request_fingerprint, amount: row.amount, currency: row.currency });
   const pieces = await deliver(client, {
     tenantId: auth.tenantId, actorId: auth.userId, withdrawalId, account, amount: row.amount, holdId: row.hold_id,
     cashSessionId: data.cashSessionId, deliveredLines: data.deliveredLines, description: row.description

@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 export type AgendaRange = {
   tenantId: string;
@@ -20,7 +21,7 @@ const TASK_FIELDS = `
   (task.scheduled_for AT TIME ZONE organization.timezone)::date::text AS "localDate",
   task.client_id AS "clientId",
   CASE WHEN customer.id IS NULL THEN NULL
-       ELSE btrim(customer.first_name || ' ' || customer.last_name) END AS "clientName",
+       ELSE ${clientNameSql('customer')} END AS "clientName",
   task.loan_id AS "loanId", loan.loan_number AS "loanNumber",
   task.application_id AS "applicationId",
   task.employee_id AS "employeeId",
@@ -77,12 +78,12 @@ export async function installments(client: PoolClient, scope: AgendaRange) {
             CASE WHEN installment.due_date < $5::date THEN 'OVERDUE_INSTALLMENT'
                  ELSE 'UPCOMING_INSTALLMENT' END AS "eventType",
             'Cuota #' || installment.installment_number AS title,
-            btrim(customer.first_name || ' ' || customer.last_name) AS detail,
+            ${clientNameSql('customer')} AS detail,
             CASE WHEN installment.due_date < $5::date THEN 'OVERDUE' ELSE installment.status::text END AS status,
             CASE WHEN installment.due_date < $5::date THEN 'CRITICAL' ELSE 'NORMAL' END AS priority,
             installment.due_date::text AS "localDate", NULL::timestamptz AS "startsAt",
             customer.id AS "clientId",
-            btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+            ${clientNameSql('customer')} AS "clientName",
             loan.id AS "loanId", loan.loan_number AS "loanNumber",
             NULL::uuid AS "applicationId", NULL::uuid AS "employeeId",
             NULL::text AS "employeeName", loan.assigned_to AS "assignedToUserId",
@@ -113,11 +114,11 @@ export async function promises(client: PoolClient, scope: AgendaRange) {
   const result = await client.query(
     `SELECT promise.id, 'PROMISE' AS source, 'PAYMENT_PROMISE' AS "eventType",
             'Promesa de pago' AS title,
-            btrim(customer.first_name || ' ' || customer.last_name) AS detail,
+            ${clientNameSql('customer')} AS detail,
             CASE WHEN promise.promised_date < $5::date THEN 'BROKEN' ELSE promise.status END AS status,
             CASE WHEN promise.promised_date < $5::date THEN 'CRITICAL' ELSE 'HIGH' END AS priority,
             promise.promised_date::text AS "localDate", NULL::timestamptz AS "startsAt",
-            customer.id AS "clientId", btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+            customer.id AS "clientId", ${clientNameSql('customer')} AS "clientName",
             loan.id AS "loanId", loan.loan_number AS "loanNumber",
             NULL::uuid AS "applicationId", NULL::uuid AS "employeeId", NULL::text AS "employeeName",
             loan.assigned_to AS "assignedToUserId", assignee.name AS "assignedToName",
@@ -151,7 +152,7 @@ export async function collectionEvents(client: PoolClient, scope: AgendaRange) {
             'NORMAL' AS priority,
             COALESCE(action.next_follow_up_date, action.operational_date)::text AS "localDate",
             action.occurred_at AS "startsAt",
-            customer.id AS "clientId", btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+            customer.id AS "clientId", ${clientNameSql('customer')} AS "clientName",
             loan.id AS "loanId", loan.loan_number AS "loanNumber",
             NULL::uuid AS "applicationId", NULL::uuid AS "employeeId", NULL::text AS "employeeName",
             loan.assigned_to AS "assignedToUserId", assignee.name AS "assignedToName",
@@ -177,10 +178,10 @@ export async function pendingApplications(client: PoolClient, scope: AgendaRange
   const result = await client.query(
     `SELECT loan.id, 'LOAN_APPLICATION' AS source, 'PENDING_APPLICATION' AS "eventType",
             'Solicitud pendiente' AS title,
-            btrim(customer.first_name || ' ' || customer.last_name) AS detail,
+            ${clientNameSql('customer')} AS detail,
             loan.status::text AS status, 'HIGH' AS priority,
             loan.created_at::date::text AS "localDate", loan.created_at AS "startsAt",
-            customer.id AS "clientId", btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+            customer.id AS "clientId", ${clientNameSql('customer')} AS "clientName",
             loan.id AS "loanId", loan.loan_number AS "loanNumber", loan.id AS "applicationId",
             NULL::uuid AS "employeeId", NULL::text AS "employeeName",
             loan.assigned_to AS "assignedToUserId", assignee.name AS "assignedToName",

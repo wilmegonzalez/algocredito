@@ -1,0 +1,200 @@
+<app-page-header eyebrow="Clientes y Cumplimiento" title="Grupos económicos"
+  description="Registra vínculos con evidencia y consulta qué grupos están confirmados.">
+  <app-economic-group-link [exposure]="true" />
+  @if (canPropose() && !groupId && !draft()) {
+    <button type="button" class="button primary" (click)="edit()">Nuevo grupo</button>
+  }
+</app-page-header>
+
+@if (!groupId && !clientId) {
+  <form class="actions" (ngSubmit)="page = 1; load()">
+    <label class="grow">Buscar grupos <input type="search" name="groupSearch" [(ngModel)]="groupSearch" maxlength="120" /></label>
+    <button type="submit" class="button secondary">Filtrar grupos</button>
+  </form>
+}
+@if (groupId || clientId) {
+  <a routerLink="/clientes/grupos-economicos" class="back-link">Ver todos los grupos</a>
+}
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (notice()) { <p class="notice info" role="status">{{ notice() }}</p> }
+
+@if (draft(); as form) {
+  <section class="surface group-panel" aria-labelledby="proposal-title">
+    <header class="group-heading">
+      <h2 id="proposal-title">{{ form.groupId ? 'Proponer una nueva versión' : 'Registrar grupo económico' }}</h2>
+      <button type="button" class="button secondary small" [disabled]="busy()" (click)="draft.set(null)">Cancelar</button>
+    </header>
+    <div class="fields">
+      <label>Nombre del grupo <input [(ngModel)]="form.name" maxlength="160" /></label>
+      <label>Vigente desde <input type="date" [(ngModel)]="form.validFrom" /></label>
+      <label>Fin de vigencia (opcional) <input type="date" [(ngModel)]="form.validUntil" /></label>
+    </div>
+    <label>Justificación <textarea [(ngModel)]="form.basis" rows="2" maxlength="1000"></textarea></label>
+    <h3>Integrantes</h3>
+    <p>Busca personas y empresas registradas en Clientes.</p>
+    <form class="actions" (ngSubmit)="findClients()">
+      <label class="grow">Nombre o documento <input type="search" name="search" [(ngModel)]="search" maxlength="120" /></label>
+      <button type="submit" class="button secondary" [disabled]="search.trim().length < 2">Buscar</button>
+    </form>
+    @if (searched() && !matches().length) { <p role="status">Sin coincidencias disponibles.</p> }
+    @if (matches().length) {
+      <ul class="members">
+        @for (item of matches(); track item.id) {
+          <li><span>{{ item | clientName }} · {{ item.partyType === 'COMPANY' ? 'Empresa' : 'Persona' }}</span>
+            <button type="button" class="button secondary small" [disabled]="form.members.length >= 100"
+              (click)="addMember(item)">Agregar</button></li>
+        }
+      </ul>
+    }
+    @if (form.members.length) {
+      <ul class="members">
+        @for (member of form.members; track member.clientId) {
+          <li><strong>{{ member.name }}</strong>
+            <label>Sector económico (opcional) <input [(ngModel)]="member.sector" maxlength="100" /></label>
+            <button type="button" class="button secondary small" (click)="removeMember(member.clientId)">Quitar</button></li>
+        }
+      </ul>
+    }
+    <h3>Evidencias</h3>
+    <p>Adjunta una evidencia del grupo o selecciona un documento KYB de una empresa vinculada.</p>
+    <div class="fields">
+      <label>Título de evidencia <input [(ngModel)]="evidenceTitle" maxlength="180" /></label>
+      <label>Archivo <input type="file" accept="application/pdf,image/png,image/jpeg" #evidenceFile
+        (change)="file = evidenceFile.files?.item(0) ?? null" /></label>
+      <button type="button" class="button secondary" [disabled]="busy() || !file || evidenceTitle.trim().length < 3"
+        (click)="upload()">Adjuntar evidencia</button>
+    </div>
+    <header class="group-heading">
+      <h3>Relaciones</h3>
+      <button type="button" class="button secondary small" [disabled]="form.members.length < 2 || form.relationships.length >= 300"
+        (click)="addLink()">Agregar vínculo</button>
+    </header>
+    <p>Para propiedad, control y dependencia, selecciona primero quién ejerce la influencia.</p>
+    @for (link of form.relationships; track link; let index = $index) {
+      <fieldset>
+        <legend>Vínculo {{ index + 1 }}</legend>
+        <div class="fields">
+          <label>Desde
+            <select aria-label="Desde" [(ngModel)]="link.fromId" (ngModelChange)="link.evidenceId = ''">
+              <option value="">Selecciona un integrante</option>
+              @for (member of form.members; track member.clientId) { <option [value]="member.clientId">{{ member.name }}</option> }
+            </select>
+          </label>
+          <label>Hacia
+            <select aria-label="Hacia" [(ngModel)]="link.toId" (ngModelChange)="link.evidenceId = ''">
+              <option value="">Selecciona un integrante</option>
+              @for (member of form.members; track member.clientId) { <option [value]="member.clientId">{{ member.name }}</option> }
+            </select>
+          </label>
+          <label>Tipo de vínculo
+            <select aria-label="Tipo de vínculo" [(ngModel)]="link.kind">
+              @for (kind of kinds; track kind) { <option [value]="kind">{{ labels[kind] }}</option> }
+            </select>
+          </label>
+          @if (link.kind === 'OWNERSHIP') {
+            <label>Propiedad (%) <input inputmode="decimal" [(ngModel)]="link.ownership" maxlength="10" /></label>
+          }
+          <label>Fuente de evidencia
+            <select aria-label="Fuente de evidencia" [(ngModel)]="link.evidenceSource" (ngModelChange)="link.evidenceId = ''">
+              <option value="GROUP">Documento adjunto</option>
+              <option value="KYB">Expediente KYB</option>
+            </select>
+          </label>
+          <label>Documento
+            <select aria-label="Documento" [(ngModel)]="link.evidenceId">
+              <option value="">Selecciona una evidencia</option>
+              @for (item of evidenceOptions(link); track item.id) { <option [value]="item.id">{{ item.title }}</option> }
+            </select>
+          </label>
+        </div>
+        <label>Qué acredita el documento <textarea [(ngModel)]="link.note" rows="2" maxlength="500"></textarea></label>
+        <button type="button" class="button secondary small" (click)="form.relationships.splice(index, 1)">Quitar vínculo</button>
+      </fieldset>
+    }
+    <button type="button" class="button primary" [disabled]="busy() || !form.name.trim() || !form.validFrom
+      || form.basis.trim().length < 10 || form.members.length < 2 || !form.relationships.length"
+      (click)="submit()">Enviar a revisión</button>
+  </section>
+}
+
+@if (decision(); as review) {
+  <section class="surface group-panel" aria-labelledby="decision-title">
+    <h2 id="decision-title">{{ review.type === 'APPROVE' ? 'Aprobar' : 'Rechazar' }} la versión {{ review.version.version }} de {{ review.version.name }}</h2>
+    @if (review.type === 'APPROVE') { <p>Confirma que examinaste los documentos y que sustentan las relaciones declaradas.</p> }
+    <label>Motivo de la decisión <textarea [(ngModel)]="review.reason" rows="3" maxlength="1000"></textarea></label>
+    <div class="actions">
+      <button type="button" class="button primary" [disabled]="busy() || review.reason.trim().length < 10"
+        (click)="decide()">Confirmar {{ review.type === 'APPROVE' ? 'aprobación' : 'rechazo' }}</button>
+      <button type="button" class="button secondary" [disabled]="busy()" (click)="decision.set(null)">Cancelar</button>
+    </div>
+  </section>
+}
+
+@if (loading()) { <p role="status">Consultando grupos económicos…</p> }
+@else if (versions().length) {
+  <section class="surface group-panel" aria-labelledby="history-title">
+    <header class="group-heading">
+      <h2 id="history-title">{{ groupId || clientId ? 'Historial de versiones' : 'Grupos registrados' }}</h2>
+      @if (groupId && page === 1 && canPropose() && !draft() && versions()[0].status !== 'PROPOSED') {
+        <button type="button" class="button secondary" (click)="edit(versions()[0])">Nueva versión</button>
+      }
+    </header>
+    @for (version of versions(); track version.id) {
+      <article class="group-card">
+        <header class="group-heading">
+          <h3><a routerLink="/clientes/grupos-economicos" [queryParams]="{ grupo: version.groupId }">{{ version.name }}</a></h3>
+          <span class="group-status">{{ version.isEffective ? 'Vigente' : version.status === 'PROPOSED'
+            ? 'Pendiente de revisión' : version.status === 'REJECTED' ? 'Rechazada' : 'Aprobada fuera de vigencia' }}</span>
+        </header>
+        <p>Versión {{ version.version }} · Inicio {{ version.validFrom | date:'dd/MM/yyyy':'UTC' }}
+          @if (version.validUntil) { · Fin {{ version.validUntil | date:'dd/MM/yyyy':'UTC' }} }</p>
+        @if (groupId || clientId) {
+          <p>{{ version.basis }}</p>
+          <p>Preparó {{ version.preparedBy }} · {{ version.preparedAt | date:'dd/MM/yyyy' }}</p>
+          @if (version.decidedAt) { <p>Decidió {{ version.decidedBy }} · {{ version.decidedAt | date:'dd/MM/yyyy' }} · {{ version.decisionReason }}</p> }
+          <details>
+            <summary>Integrantes y evidencias</summary>
+            <ul>
+              @for (member of version.members; track member.clientId) {
+                <li>
+                  @if (member.partyType) { <a [routerLink]="['/clientes', member.clientId]">{{ member.name }}</a> }
+                  @else { {{ member.name }} }
+                  @if (member.sector) { · {{ member.sector }} }
+                </li>
+              }
+            </ul>
+            <ul>
+              @for (link of version.relationships; track $index) {
+                <li>{{ memberName(version, link.fromId) }} · {{ labels[link.kind] }} · {{ memberName(version, link.toId) }}
+                  @if (link.ownership) { · {{ link.ownership }} % }
+                  <p>{{ link.note }}</p>
+                  <button type="button" class="button secondary small" [disabled]="busy()"
+                    (click)="download(link, version)">Descargar evidencia {{ link.evidenceSource === 'KYB' ? 'KYB' : 'adjunta' }}</button>
+                </li>
+              }
+            </ul>
+          </details>
+          @if (version.status === 'PROPOSED' && canReview()) {
+            @if (version.independentReviewer) {
+              <div class="actions">
+                <button type="button" class="button primary" [disabled]="busy()"
+                  (click)="decision.set({ version, type: 'APPROVE', reason: '' })">Aprobar versión</button>
+                <button type="button" class="button secondary" [disabled]="busy()"
+                  (click)="decision.set({ version, type: 'REJECT', reason: '' })">Rechazar propuesta</button>
+              </div>
+            } @else { <p>Otra persona autorizada debe revisar esta propuesta.</p> }
+          }
+        } @else { <p>{{ version.members.length }} integrantes declarados</p> }
+      </article>
+    }
+    @if (page > 1 || hasMore) {
+      <nav class="actions" aria-label="Páginas de grupos">
+        <button type="button" class="button secondary" [disabled]="page === 1" (click)="page = page - 1; load()">Anterior</button>
+        <span>Página {{ page }}</span>
+        <button type="button" class="button secondary" [disabled]="!hasMore" (click)="page = page + 1; load()">Siguiente</button>
+      </nav>
+    }
+  </section>
+} @else if (!error()) {
+  <p class="surface group-panel">Todavía no hay grupos económicos registrados en esta vista.</p>
+}

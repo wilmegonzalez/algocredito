@@ -1,0 +1,90 @@
+@if (state(); as data) {
+  @if (data.available) {
+    <section class="surface" aria-label="Preparación de liquidaciones externas">
+      <div class="surface-header">
+        <h3>{{ kind() === 'policy' ? 'Política de liquidación externa' : kind() === 'product' ? 'Modalidad por producto' : 'Preparaciones de liquidación' }}</h3>
+      </div>
+      <p>La aprobación registra una preparación administrativa. La transferencia está disponible únicamente con el proveedor simulado.</p>
+      @if (kind() === 'policy') {
+        <p>{{ data.selected?.enabled ? 'Preparación administrativa habilitada' : 'Preparación administrativa deshabilitada' }}.</p>
+      }
+      @if (kind() !== 'policy' && !canSubmit) { <p>Hace falta una configuración aprobada y vigente para continuar.</p> }
+      @if (data.canPrepare && (canSubmit || kind() === 'product') && (kind() !== 'product' || data.selected)) {
+        <form #form="ngForm" (ngSubmit)="propose()">
+          @switch (kind()) {
+            @case ('policy') {
+              <label><input type="checkbox" name="enabled" [(ngModel)]="enabled" /> Habilitar preparación administrativa</label>
+            }
+            @case ('product') {
+              <label>Modalidad propuesta
+                <select name="mode" [(ngModel)]="mode">
+                  <option value="DISABLED">Deshabilitado</option><option value="CAPITALIZATION">Capitalización</option>
+                  @if (data.selected?.enabled) {
+                    <option value="CASH">Efectivo</option><option value="BANK_TRANSFER">Transferencia bancaria</option>
+                  }
+                </select>
+              </label>
+              @if (mode === 'CASH' || mode === 'BANK_TRANSFER') {
+                <label>Referencia contable aprobada <input name="accounting" [(ngModel)]="accountingReference" required minlength="3" maxlength="300" /></label>
+                <label>Referencia fiscal aprobada <input name="fiscal" [(ngModel)]="fiscalReference" required minlength="3" maxlength="300" /></label>
+              }
+            }
+            @case ('request') {
+              <p>Modalidad propuesta: {{ modes[data.selected?.mode ?? ''] }}</p>
+              <label>Inicio del ciclo <input type="date" name="start" required [(ngModel)]="startsOn" /></label>
+              <label>Cierre del ciclo <input type="date" name="end" required [(ngModel)]="endsOn" /></label>
+              <label>Referencia de autorización o evidencia en custodia (sin datos bancarios) <input name="evidence" [(ngModel)]="evidenceReference" required minlength="3" maxlength="300" /></label>
+            }
+          }
+          <label>Motivo <input name="reason" [(ngModel)]="reason" required minlength="3" maxlength="500" /></label>
+          <button class="button secondary small" type="submit" [disabled]="busy() || !form.valid || !canSubmit">Presentar propuesta</button>
+        </form>
+      }
+      @if (data.canDecide && data.rows.length) {
+        <label>Motivo de decisión <input [(ngModel)]="decisionReason" maxlength="500" /></label>
+      }
+      <ul>
+        @for (row of data.rows; track row.id) {
+          <li>
+            <strong>{{ kind() === 'request' && row.status !== 'REJECTED' && !row.observedPending && row.reservationStatus !== 'PAID' && row.reservationStatus !== 'RETURNED' && row.reservationStatus !== 'BANK_PAID' ? 'Preparación obsoleta' : statuses[row.status] }}</strong> · {{ row.mode ? modes[row.mode] : row.enabled ? 'Habilitada para preparar' : 'Deshabilitada' }} · {{ row.reason }}
+            @if (row.amount) { <p>{{ row.startsOn }} a {{ row.endsOn }} · {{ row.currency }} {{ row.amount }}</p> }
+            @switch (row.reservationStatus) {
+              @case ('RESERVED') { <p>Reserva vigente.</p> }
+              @case ('CANCELLED') { <p>Reserva cancelada.</p> }
+              @case ('EXPIRED') { <p>Reserva vencida.</p> }
+              @case ('PAID') { <p>Liquidado en efectivo.</p> }
+              @case ('RETURNED') { <p>Pago en efectivo restituido.</p> }
+              @case ('BANK_PAID') { <p>Transferencia simulada confirmada.</p> }
+              @case ('BANK_RETURNED') { <p>Transferencia simulada restituida.</p> }
+              @case ('BANK_PENDING') { <p>Reserva vigente a la espera del resultado bancario.</p> }
+            }
+            @if (row.evidenceReference) { <p>Referencia de evidencia: {{ row.evidenceReference }}</p> }
+            @if (row.accountingReference) { <p>Referencia contable: {{ row.accountingReference }}</p> }
+            @if (row.fiscalReference) { <p>Referencia fiscal: {{ row.fiscalReference }}</p> }
+            @if (row.decisionReason) { <p>{{ row.decisionReason }}</p> }
+            @if (kind() === 'request' && row.status === 'APPROVED') {
+              <button type="button" class="button secondary small" [disabled]="busy()" (click)="receipt(row.id)">
+                Descargar constancia de preparación
+              </button>
+            }
+            @if (data.canDecide && row.status === 'PROPOSED' && row.preparedBy !== data.actor) {
+              <button type="button" class="button secondary small" [disabled]="busy() || decisionReason.trim().length < 3 || (kind() === 'request' && !row.observedPending)"
+                (click)="decide(row.id, 'APPROVED')">Aprobar preparación</button>
+              <button type="button" class="button secondary small" [disabled]="busy() || decisionReason.trim().length < 3"
+                (click)="decide(row.id, 'REJECTED')">Rechazar</button>
+            }
+          </li>
+        } @empty { <li>Sin propuestas registradas.</li> }
+      </ul>
+    </section>
+  }
+}
+@if (error()) { <p role="alert">{{ error() }}</p> }
+
+@if (kind() === 'product') {
+  <app-external-cash-interest kind="product" [subject]="subject()" />
+  <app-external-cash-interest kind="product" mode="BANK_TRANSFER" [subject]="subject()" />
+} @else if (kind() === 'request') {
+  <app-external-cash-interest kind="request" [subject]="subject()" />
+  <app-interest-bank [subject]="subject()" />
+}

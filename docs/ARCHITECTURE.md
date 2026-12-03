@@ -1,5 +1,88 @@
 # Arquitectura — índice operativo
 
+## R3 · Catálogo de visores de origen
+
+`GET /api/reports/catalog` puede incluir `moduleReports` con enlaces
+autorizados a visores nativos. Sus exportaciones aplican los permisos,
+consulta y proyección de su módulo y reutilizan los renderizadores
+detallados de Reportes. Los expedientes C5/C6 se presentan únicamente en
+su canal. [Rutas y contratos](REPORTS_R3_INSTITUTIONAL_MATRIX.md#contratos-técnicos).
+
+## Programación y distribución de reportes
+
+El candidato R3.1-C añade las programaciones y entregas a la cola
+`REPORT_EXPORT`, preservando las exportaciones interactivas ligadas a su
+sesión. El contrato API, el alcance por destinatario y la secuencia del
+candidato 223 están en [Reportes programados](REPORTS_R31C_SCHEDULING.md).
+
+## Valoración y cobertura de garantías
+
+El flujo de garantías conserva sus operaciones. El contrato 219 añade propuestas y decisiones bajo `/api/collateral-valuations` y `/api/collateral-valuation-methods`. El visor de Reportes comparte la proyección de cobertura del principal. [Contrato](../database/staged/r24b-219/README.md).
+
+## Grupos económicos y exposición
+
+El contrato institucional de Grupos económicos se sirve bajo `/api/economic-groups` con el contexto autenticado de Clientes y Cumplimiento. El visor común de Reportes consulta la exposición usando la cartera vigente y la pertenencia aprobada. [Contrato 218](../database/staged/r24a-218/README.md).
+
+## Preparación de ahorro empresarial
+
+El esquema 210 añade la preparación administrativa K5-A mediante contratos de lectura y escritura bajo `/api/clients/:id/business-savings` y `/api/accounts/business-savings/products`. El [contrato K5-A](customers/K5A_BUSINESS_SAVINGS_FOUNDATIONS.md) reúne permisos, fuentes vigentes y límites de la preparación.
+
+## Seguimiento de Cumplimiento C8
+
+El API de seguimiento agrega el tipo de cliente y el estado pendiente del perfil
+para abrir el expediente autorizado. `GET /api/notifications` puede indicar
+`hasComplianceTasks: true` en la primera página general o de acciones, sin
+mezclar la señal con el historial ni los contadores de notificaciones. La señal
+y las tareas reutilizan una proyección de lectura de KYC/KYB y Programa anual
+sujeta al contexto actual. [Alcance y pruebas](compliance/COMPLIANCE_C8_CONSOLIDATION.md).
+
+
+## Programa institucional C7
+
+La API `/compliance/program` conserva registros y eventos append-only con SoD en PostgreSQL. Reutiliza obligaciones, políticas, evidencias y bitácora de C1. `/report` consulta agregados de gobierno sin unir relaciones confidenciales.
+[Modelo y operaciones](compliance/COMPLIANCE_C7_PROGRAM.md).
+
+## Reportes regulatorios C6
+
+La API `/compliance/regulatory-reports` lee los hechos C4 y los expedientes
+C5, conserva instantáneas selladas y valida las transiciones en PostgreSQL.
+[Contrato, fuentes y formatos](compliance/COMPLIANCE_C6_REGULATORY_REPORTING.md).
+
+## Alertas e investigaciones C5
+
+La API de `/compliance/investigations` consulta una vista del invocador sobre
+C3 y C4 y persiste únicamente el expediente y los eventos de gestión.
+PostgreSQL arbitra la revisión esperada, la idempotencia, la visibilidad y
+la disposición independiente. `INVESTIGATION` extiende el contrato de
+evidencias con custodia restringida por expediente.
+[Modelo y contrato operativo](compliance/COMPLIANCE_INVESTIGATIONS.md).
+
+## Monitoreo transaccional C4
+
+El API `/api/compliance/monitoring` usa la designación C1 y las facultades
+de políticas. Una vista de solo lectura unifica hechos financieros; el
+worker conserva cursores por fecha y sujeto y escribe solo en Cumplimiento.
+Las simulaciones se conservan separadas del historial de detecciones.
+[Fuentes y arquitectura](compliance/COMPLIANCE_C4_MONITORING.md).
+
+## Screening y PEP C3
+
+`/cumplimiento/expedientes` reúne el trabajo de KYC y conserva rutas históricas.
+`/api/compliance/screening` expone cobertura y resultados dentro del alcance
+del actor. Ejecución y revisiones usan `/checks` y `/pep`. Las listas oficiales
+se descargan al servidor y se comparan localmente. PostgreSQL registra
+historial inmutable y vigencia de la autorización de revisión.
+[Flujos, permisos y fuentes](compliance/COMPLIANCE_C3_SCREENING.md).
+
+## Debida diligencia C2
+
+El expediente de riesgo enlaza una versión KYC y una metodología de C1. La
+matriz se prepara y aprueba por las rutas de políticas existentes. El API de
+Cliente 360° aplica alcance y transacciones. PostgreSQL determina el resultado
+y congela el desglose; la revisión independiente queda en un registro
+separado. El resumen de Cumplimiento consulta alertas dentro del alcance.
+[Contrato, permisos y fuentes](compliance/COMPLIANCE_C2_DUE_DILIGENCE.md).
+
 ## Evaluación crediticia de préstamos — 2026-11-23
 
 `/loans/:id/credit-assessments` expone versiones históricas y `POST /loans`
@@ -7,6 +90,15 @@ admite una primera evaluación opcional en la transacción de alta. La captura
 del simulador autentica los resultados utilizados por el expediente. Se separan
 la proyección histórica, los términos del préstamo y el flujo de aprobación.
 [Contrato, alcance y pruebas](../frontend/docs/CREDIT_ASSESSMENT.md).
+
+El candidato 215 agrega `/clients/:id/income` como fuente del sueldo vigente
+para clientes persona y socios. La evaluación de préstamo conserva la versión
+efectivamente usada. [Contrato de ingresos](../frontend/docs/CREDIT_ASSESSMENT.md#ingresos-vigentes-en-el-perfil-del-cliente-o-socio--candidato-215).
+
+El esquema 216 incorpora las capturas históricas de Reportes. La WebApp
+opera la cartera por el runtime principal. El puente Admin004 queda excluido
+de las tablas de metodología, ingresos y capturas incorporadas desde 214.
+[Contrato del par](../../algocredito-admin/docs/ADMIN_SCHEMA216_COMPATIBILITY.md).
 
 
 ## Transferencias internas194 —2026-11-14
@@ -38,6 +130,19 @@ aplicado. `GET /api/reports/client-options` devuelve nombres e IDs, 25 por pági
 con `hasMore`, bajo los permisos de reportes y clientes y su alcance vigente.
 Consulta y exportación detalladas aceptan `sortBy` y `sortDirection` para las
 columnas que el catálogo marca como ordenables. [Alcance](../frontend/docs/REPORTS_MODERNIZATION_2026-11-19.md#escalabilidad-de-consultas).
+
+El visor detallado de R1 exporta PDF, XLSX o CSV mediante el mismo conjunto
+autorizado. La selección opcional `columns` admite claves del reporte en orden
+de catálogo. La descarga exige permisos de consulta y exportación, respeta
+el enmascarado y rechaza resultados de más de 5.000 filas sin archivo parcial.
+[Contrato, inventario y evolución R2/R3](REPORTS_R1_ARCHITECTURE.md).
+
+R2 usa la misma proyección del visor para descarga inmediata y diferida. Los
+trabajos privados reutilizan el worker de Operaciones, con consultas acotadas,
+autorización de sesión renovada y caducidad. Las fuentes nativas se integran
+con su alcance de origen. R2.1 valida la proyección autorizada al publicar y descargar. `POST /api/organization-settings/report-logo` recibe un JPEG privado con `organization.manage`. El PDF resuelve el logotipo por empresa y el visor recibe los avisos de estado mediante la bandeja estándar. [Matriz y contrato R2.1](REPORTS_R2_INSTITUTIONAL_MATRIX.md).
+
+R2.2-A añade lecturas de cortes persistidos y un contrato de clasificación de rentabilidad separado del mayor. Las rutas `GET/POST /api/reports/methodologies/profitability` y `POST /api/reports/methodologies/profitability/:id/decision` exigen acceso institucional. En 213 el recurso de gestión se informa como no disponible. La reserva 214 agrega persistencia, SoD y auditoría. `GET /api/accounts/statements/:id/export?format=csv|xlsx` usa el mismo estado emitido bajo alcance de cuenta y permisos de Reportes. [Matriz y candidato](REPORTS_R2_INSTITUTIONAL_MATRIX.md#gobierno-de-la-metodología-de-rentabilidad).
 
 ## Datos sensibles del navegador (R-03) —2026-11-06
 
@@ -1287,3 +1392,11 @@ no utiliza el cupo de clientes. `requireWritableSubscription` utiliza la misma c
 para excepciones de salida, verificando recurso y empresa; el servicio selecciona la finalidad
 y revalida en la transacción. Las guardas financieras existentes continúan aplicándose.
 [Limitaciones de transición y pruebas](../backend/docs/accounts/ENTERPRISE_LICENSING_2026-11-16.md).
+
+## R2.4-D · Contrato de extractos con saldos
+
+Contabilidad expone consulta e importación de extractos bajo `/accounting/bank-statements`.
+El candidato 221 conecta la evidencia original del 190 con sus partidas
+normalizadas. Sus propuestas y decisiones de solo adición vinculan las partidas
+con líneas existentes del mayor. El Centro de Reportes usa la misma consulta
+para pantalla y exportaciones. [Contrato, permisos y estado de validación](../database/staged/r24d-221/README.md).

@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { audit } from '../../shared/utils.js';
+import { approvedPolicy } from '../business-lending/business-lending.service.js';
 
 export interface LoanReadiness {
   ready: boolean;
@@ -19,6 +20,7 @@ export async function evaluateLoanReadiness(
   const result = await client.query(
     `SELECT loan.id, loan.product_snapshot AS "productSnapshot",
             customer.document_type AS "documentType",
+            customer.party_type AS "partyType", loan.client_id AS "clientId",
             COALESCE(
               (
                 loan.policy_snapshot
@@ -107,12 +109,26 @@ export async function evaluateLoanReadiness(
   );
   if (!result.rowCount) return null;
   const row = result.rows[0];
-  const identityDocumentComplete = !row.requireIdentityDocument
-    || (
-      row.hasFront
-      && (row.documentType !== 'CEDULA' || row.hasBack)
-    );
-  const signedContractComplete = !row.requireSignedContract || row.hasSignedContract;
+  const isCompany = row.partyType === 'COMPANY';
+  let companyDocumentsMissing: string[] = [];
+  if (isCompany) {
+    // K4-B (FC-4): una empresa no tiene cédula. Sus documentos son los del expediente societario
+    // por categoría, según la política K4 vigente; sin política, no hay requisitos cumplidos.
+    const policy = await approvedPolicy(client, tenantId);
+    const present = (await client.query<{ category: string }>(
+      'SELECT DISTINCT category FROM client_company_documents WHERE tenant_id = $1 AND client_id = $2',
+      [tenantId, row.clientId])).rows.map((r) => r.category);
+    companyDocumentsMissing = policy ? policy.policy.requiredDocumentCategories.filter((c) => !present.includes(c)) : ['K4_POLICY'];
+  }
+  const identityDocumentComplete = isCompany
+    ? companyDocumentsMissing.length === 0
+    : !row.requireIdentityDocument
+      || (
+        row.hasFront
+        && (row.documentType !== 'CEDULA' || row.hasBack)
+      );
+  // Una empresa siempre necesita su contrato firmado según el modo de firma de sus representantes.
+  const signedContractComplete = (!isCompany && !row.requireSignedContract) || row.hasSignedContract;
   const signedContractCopyComplete = !row.requireSignedContractCopy
     || row.hasSignedContractCopy;
   const requiredGuarantees = (
@@ -174,7 +190,7 @@ export async function evaluateLoanReadiness(
       (countByDocument.get(item.code) ?? 0) >= Number(item.minimum ?? 1)
     );
   const missingRequirements = [
-    ...(!identityDocumentComplete ? ['IDENTITY_DOCUMENT'] : []),
+    ...(!identityDocumentComplete ? [isCompany ? 'COMPANY_DOCUMENTS' : 'IDENTITY_DOCUMENT'] : []),
     ...(!signedContractComplete ? ['SIGNED_CONTRACT'] : []),
     ...(!signedContractCopyComplete ? ['SIGNED_CONTRACT_COPY'] : []),
     ...(!productGuaranteesComplete ? ['PRODUCT_GUARANTEES'] : []),

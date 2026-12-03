@@ -1,4 +1,6 @@
+import { ReportGovernanceComponent } from '../../../shared/components/report-governance.component';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectorRef,
   Component,
@@ -9,7 +11,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, Subscription, combineLatest, debounceTime, map } from 'rxjs';
+import { Subject, Subscription, combineLatest, debounceTime, exhaustMap, map, takeWhile, timer } from 'rxjs';
 import {
   LucideArrowLeft as ArrowLeft,
   LucideChartNoAxesCombined as ChartNoAxesCombined,
@@ -31,14 +33,18 @@ import { ToastService } from '../../../core/toast.service';
 import { BrandService } from '../../../core/brand.service';
 import { SessionService } from '../../../core/session.service';
 import { ListStateService } from '../../../shared/services/list-state.service';
-import { statusLabel } from '../../../shared/utils/ui-language';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
+import { ReportRiskEvidenceComponent } from '../components/report-risk-evidence.component';
+import { CollectionMethodologyComponent } from '../components/collection-methodology.component';
+import { ProfitabilityMethodologyComponent } from '../components/profitability-methodology.component';
 import { ReportsApiService } from '../data-access/reports-api.service';
 import {
   type DetailedReport,
   type DetailedReportFilters,
+  type DetailedReportFormat,
   type ReportColumn,
   type ReportDefinition,
+  type ReportExportJob,
   type ReportSummaryValue,
   emptyDetailedReportFilters
 } from '../models/reports.models';
@@ -56,6 +62,7 @@ import {
   dateRangeError,
   dropUnavailableFilters,
   formatReportValue,
+  reportStatusLabel,
   isNumericType,
   relatedRoute,
   reportFilterChips,
@@ -79,9 +86,10 @@ import {
 @Component({
   standalone: true,
   imports: [
+    ReportGovernanceComponent,
     CommonModule, FormsModule, RouterLink, IconComponent,
     EmptyStateComponent, PageHeaderComponent, PaginationBarComponent,
-    FavoriteToggleComponent, StatusBadgeComponent
+    FavoriteToggleComponent, StatusBadgeComponent, ProfitabilityMethodologyComponent, CollectionMethodologyComponent, ReportRiskEvidenceComponent
   ],
   templateUrl: './report-detail.page.html',
   styleUrl: './report-detail.page.scss'
@@ -131,6 +139,11 @@ export class ReportDetailPage implements OnInit {
   draftClientName = '';
   private readonly searchInput = new Subject<{ code: string; term: string }>();
   private request?: Subscription;
+  private exportRequest?: Subscription;
+  private exportWatch?: Subscription;
+  private exportAction?: Subscription;
+  exportJob: (ReportExportJob & { format: DetailedReportFormat }) | null = null;
+  readonly hiddenColumns = new Set<string>();
   private clientRequest?: Subscription;
 
   ngOnInit(): void {
@@ -169,6 +182,12 @@ export class ReportDetailPage implements OnInit {
 
   private open(found: ReportDefinition | null): void {
     this.request?.unsubscribe();
+    this.exportRequest?.unsubscribe();
+    this.exportWatch?.unsubscribe();
+    this.exportAction?.unsubscribe();
+    this.exportJob = null;
+    this.exporting = '';
+    this.hiddenColumns.clear();
     this.updateClientSearch('');
     this.draftClientName = '';
     this.data = null;
@@ -185,6 +204,11 @@ export class ReportDetailPage implements OnInit {
     this.notFound = false;
     this.definition = found;
     this.code = found.code;
+    const exportJob = this.lists.restore<ReportExportJob & { format: DetailedReportFormat }>(this.exportStateKey);
+    if (exportJob?.id && exportJob.status && exportJob.format && exportJob.expiresAt && Date.parse(exportJob.expiresAt) > Date.now()) {
+      this.watchReportExport({ id: exportJob.id, status: exportJob.status, expiresAt: exportJob.expiresAt,
+        message: exportJob.message ?? null }, exportJob.format);
+    }
     // Al volver de una ficha, el reporte aparece como se dejó (solo en
     // memoria de esta sesión; nunca en la URL ni en el navegador).
     const saved = this.lists.restore<DetailedReportFilters>(this.stateKey);
@@ -360,14 +384,26 @@ export class ReportDetailPage implements OnInit {
   }
 
   get canExportCurrentResult(): boolean {
-    return Boolean(this.definition?.canExport && !this.exporting && !this.loading && !this.loadError && this.rows.length);
+    return Boolean(this.definition?.canExport && !this.exporting && !this.loading && !this.loadError && this.rows.length
+      && this.exportJob?.status !== 'PENDING' && this.exportJob?.status !== 'RUNNING');
   }
 
-  export(format: 'pdf' | 'xlsx'): void {
+  export(format: DetailedReportFormat): void {
     if (!this.canExportCurrentResult) return;
     this.exporting = format;
     // Los mismos filtros que la tabla en pantalla, sin la página.
-    this.reportsApi.exportDetailedReport(this.code, format, { ...this.filters }).subscribe({
+    const columns = this.hiddenColumns.size ? this.columns.map(column => column.key).join(',') : undefined;
+    const { from, to } = this.data!.period;
+    if (this.data!.pagination.total > 5000 && this.definition?.canExportAsync) {
+      this.exportRequest = this.reportsApi.queueDetailedReport(this.code, format, { ...this.filters, from, to }, columns)
+        .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: job => { this.exporting = ''; this.watchReportExport(job, format); },
+          error: error => this.recoverExport(error)
+        });
+      return;
+    }
+    this.exportRequest = this.reportsApi.exportDetailedReport(this.code, format, { ...this.filters, from, to }, columns)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (blob) => {
         const stamp = new Date().toISOString().slice(0, 10);
         this.browserFiles.download(
@@ -379,12 +415,77 @@ export class ReportDetailPage implements OnInit {
       },
       error: (error: unknown) => {
         this.toast.error(
-          apiErrorMessage(error, 'No pudimos exportar el reporte.')
+          error instanceof HttpErrorResponse && error.status === 413
+            ? 'La exportación admite hasta 5.000 filas. Acota los filtros y vuelve a intentarlo.'
+            : apiErrorMessage(error, 'No pudimos exportar el reporte.')
         );
         this.exporting = '';
         this.cdr.detectChanges();
       }
     });
+  }
+
+  private get exportStateKey(): string { return `report-export.${this.code}`; }
+
+  private showExportJob(job: ReportExportJob, format: DetailedReportFormat): void {
+    this.exportJob = { ...job, format };
+    this.lists.remember(this.exportStateKey, this.exportJob);
+    this.cdr.markForCheck();
+  }
+
+  private watchReportExport(job: ReportExportJob, format: DetailedReportFormat): void {
+    this.showExportJob(job, format);
+    this.exportWatch?.unsubscribe();
+    this.exportWatch = timer(0, 3500).pipe(
+      exhaustMap(() => this.reportsApi.reportJob(job.id)),
+      takeWhile(current => current.status === 'PENDING' || current.status === 'RUNNING', true),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: current => {
+        if (current.status === 'SUCCEEDED' && this.exportJob?.status !== 'SUCCEEDED') {
+          this.toast.success('La exportación está lista para descargar.');
+        }
+        this.showExportJob(current, format);
+      },
+      error: error => {
+        this.exportJob = null;
+        this.recoverExport(error);
+      }
+    });
+  }
+
+  cancelQueuedExport(): void {
+    const job = this.exportJob;
+    if (!job || this.exporting) return;
+    this.exporting = job.format;
+    this.exportAction = this.reportsApi.cancelReportJob(job.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: canceled => {
+        this.exportWatch?.unsubscribe();
+        this.exporting = '';
+        this.showExportJob(canceled, job.format);
+      },
+      error: error => this.recoverExport(error)
+    });
+  }
+
+  downloadQueuedExport(): void {
+    const job = this.exportJob;
+    if (job?.status !== 'SUCCEEDED' || this.exporting) return;
+    this.exporting = job.format;
+    this.exportAction = this.reportsApi.downloadReportJob(job.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: blob => {
+        this.browserFiles.download(blob, `${this.brand.fileSlug()}-${reportSlug(this.code)}.${job.format}`);
+        this.exporting = '';
+        this.cdr.markForCheck();
+      },
+      error: error => this.recoverExport(error)
+    });
+  }
+
+  private recoverExport(error: unknown): void {
+    this.exporting = '';
+    this.toast.error(apiErrorMessage(error, 'No pudimos completar la exportación. Verifica tu acceso y el plazo de descarga.'));
+    this.cdr.markForCheck();
   }
 
   // --- Presentación -------------------------------------------------------
@@ -393,8 +494,13 @@ export class ReportDetailPage implements OnInit {
     return `report.${this.code}`;
   }
 
+  setColumnVisible(key: string, visible: boolean): void {
+    if (visible) this.hiddenColumns.delete(key);
+    else if (this.columns.length > 1) this.hiddenColumns.add(key);
+  }
+
   get columns(): ReportColumn[] {
-    return this.definition?.columns ?? [];
+    return this.definition?.columns.filter(column => !this.hiddenColumns.has(column.key)) ?? [];
   }
 
   get rows(): Record<string, unknown>[] {
@@ -468,7 +574,8 @@ export class ReportDetailPage implements OnInit {
   link(row: Record<string, unknown>, column: ReportColumn): string[] | null {
     return relatedRoute(row, column.key, {
       loans: this.session.hasPermission('loans.view'),
-      clients: this.session.hasPermission('clients.view')
+      clients: this.session.hasPermission('clients.view'),
+      accounts: this.session.hasPermission('accounts.view')
     });
   }
 
@@ -491,7 +598,7 @@ export class ReportDetailPage implements OnInit {
   }
 
   label(status: string): string {
-    return statusLabel(status);
+    return reportStatusLabel(status);
   }
 
   /** Cifras a la derecha: así se comparan en columna. */

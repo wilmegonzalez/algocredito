@@ -395,6 +395,8 @@ export const phoneNumber = z.string({
   }, 'El teléfono debe contener entre 7 y 20 números.');
 
 const clientObjectSchema = z.object({
+  // K1: una persona puede declarar su naturaleza; sin el campo sigue siendo persona.
+  partyType: z.literal('PERSON').optional(),
   documentType: clientDocumentType,
   documentNumber,
   issuingCountry,
@@ -462,6 +464,39 @@ function validateClientDocument(
 export const clientSchema = clientObjectSchema.superRefine(validateClientDocument);
 export const clientPatchSchema = partialWithoutDefaults(clientObjectSchema);
 
+/*
+ * K1: cliente empresa. Se identifica con RNC válido y razón social; el nombre
+ * de persona no aplica. No admite cédula ni pasaporte y su naturaleza no
+ * cambia después del alta. Las operaciones financieras siguen cerradas.
+ */
+const companyText = (max: number) => z.string().trim()
+  .min(2, 'Debe tener al menos 2 caracteres.')
+  .max(max, `No puede superar ${max} caracteres.`)
+  .refine((value) => !/[\u0000-\u001f\u007f]/.test(value), 'Contiene caracteres no permitidos.');
+
+const companyClientObjectSchema = z.object({
+  partyType: z.literal('COMPANY'),
+  documentType: z.literal('RNC').default('RNC'),
+  documentNumber: z.string({
+    error: issue => issue.input === undefined ? 'El RNC es obligatorio.' : undefined
+  }).trim().max(40).refine(isValidDominicanRnc, 'El RNC no es válido.'),
+  legalName: companyText(200),
+  tradeName: z.union([companyText(200), z.literal(''), z.null()]).optional(),
+  phone: phoneNumber,
+  email: z.union([normalizedEmailSchema, z.literal(''), z.null()]).optional(),
+  address: optionalText(500),
+  province: optionalText(120),
+  municipality: optionalText(120),
+  sector: optionalText(160),
+  notes: optionalText(1000)
+}).strict();
+
+export const companyClientSchema = companyClientObjectSchema;
+export const companyClientPatchSchema = partialWithoutDefaults(
+  companyClientObjectSchema.omit({ partyType: true, documentType: true })
+);
+export type CompanyClientInput = z.infer<typeof companyClientSchema>;
+
 export const clientReviewSchema = z.object({
   action: z.enum(['APPROVE', 'REJECT', 'RETURN']),
   notes: z.string().trim().max(1000).optional().nullable()
@@ -508,6 +543,7 @@ export const loanSchema = z.object({
 
 export const paymentSchema = z.object({
   loanId: uuid,
+  collectionActionId: uuid.optional(),
   amount: money,
   /*
    * Se acepta por compatibilidad con la aplicación móvil instalada, pero el
@@ -853,7 +889,7 @@ export const transferOwnershipSchema = z.object({
  * se reporte como duplicado.
  */
 export const clientDocumentLookupSchema = z.object({
-  documentType: clientDocumentType,
+  documentType: z.enum(['CEDULA', 'PASSPORT', 'RNC']).default('CEDULA'),
   documentNumber: z.string().trim().min(3).max(40),
   issuingCountry: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).optional(),
   excludeClientId: uuid.optional()

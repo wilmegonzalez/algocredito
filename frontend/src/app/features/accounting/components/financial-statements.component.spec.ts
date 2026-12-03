@@ -24,7 +24,7 @@ const sheet = {
 
 describe('Contabilidad → Estados financieros (143)', () => {
   function setup(report: FinancialStatement = sheet) {
-    const calls: { statement: unknown[]; line: unknown[]; account: unknown[] } = { statement: [], line: [], account: [] };
+    const calls: { statement: unknown[]; line: unknown[]; account: unknown[]; export: unknown[] } = { statement: [], line: [], account: [], export: [] };
     TestBed.configureTestingModule({
       imports: [FinancialStatementsComponent],
       providers: [
@@ -39,6 +39,10 @@ describe('Contabilidad → Estados financieros (143)', () => {
               rows: [{ lineId: 'l1', entryId: 'e1', entryNumber: '7', date: '2026-04-05', description: 'Cobro', operationType: 'LOAN_PAYMENT',
                 entryStatus: 'POSTED', reversalOfEntryId: null, branchName: null, debit: '100.00', credit: '0.00',
                 source: { kind: 'PAYMENT', label: 'Recibo R-1', loanId: 'loan-1' } }] }); },
+          export: (code: string, filters: unknown, format: string) => {
+            calls.export.push([code, filters, format]);
+            return of(new Blob([]));
+          },
           configuration: () => of({ lines: [], mappings: [], cashFlowRules: [], cashEquivalents: [], unmapped: {} })
         } },
         { provide: LoansApiService, useValue: { loanProducts: () => of([{ id: 'p1', name: 'Personal' }]) } },
@@ -89,6 +93,17 @@ describe('Contabilidad → Estados financieros (143)', () => {
     expect(calls.statement[0]).toEqual(['BALANCE_SHEET', jasmine.objectContaining({ to: '2026-04-30', comparison: 'PREVIOUS_PERIOD', scale: 'CENTS' })]);
     expect(element.textContent).toContain('Activo − (pasivo + patrimonio) = 1.00.');
     expect(element.querySelector('td.negative')?.textContent?.trim()).toBe('-500.00');
+  });
+
+  it('exporta CSV con los filtros aplicados a la consulta visible', () => {
+    const { fixture, calls, element } = setup();
+    fixture.componentInstance.filters.to = '2026-05-31';
+    const button = Array.from(element.querySelectorAll('button'))
+      .find(item => item.textContent?.trim() === 'CSV');
+    button?.click();
+    expect(calls.export).toEqual([
+      ['BALANCE_SHEET', jasmine.objectContaining({ to: '2026-04-30' }), 'csv']
+    ]);
   });
 
   it('drill-down: línea → cuenta → línea de diario → operación original', () => {

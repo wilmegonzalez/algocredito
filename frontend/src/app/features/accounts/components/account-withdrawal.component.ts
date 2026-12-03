@@ -19,6 +19,8 @@ import {
 import type {
   AccountWithdrawal, CustomerAccountDetail, WithdrawalContext, WithdrawalInventoryLine, WithdrawalSession, WithdrawalVoucher
 } from '../accounts.models';
+import { ClientNamePipe } from '../../../shared/format/client-name';
+import { BusinessInstructionComponent, type BusinessInstructionState } from './business-instruction.component';
 
 interface WithdrawalForm {
   sessionId: string; amount: string; description: string; delivered: Record<string, number | null>;
@@ -41,7 +43,7 @@ interface DecisionForm { withdrawal: AccountWithdrawal; action: 'REJECT' | 'CANC
   selector: 'app-account-withdrawal',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, IconComponent, StatusBadgeComponent],
+  imports: [BusinessInstructionComponent, ClientNamePipe, CommonModule, FormsModule, IconComponent, StatusBadgeComponent],
   templateUrl: './account-withdrawal.component.html',
   styleUrl: './account-withdrawal.component.scss'
 })
@@ -63,6 +65,9 @@ export class AccountWithdrawalComponent implements OnChanges {
   withdrawals: AccountWithdrawal[] = [];
   voucher: WithdrawalVoucher | null = null;
   busy = false; error = '';
+  /** K5-B: instrucción de firmantes cuando la titular es una empresa. */
+  business: BusinessInstructionState = { company: false, instruction: null };
+  get companyHolder() { return this.account?.holderPartyType === 'COMPANY'; }
 
   ngOnChanges() { this.loadWithdrawals(); }
 
@@ -139,6 +144,7 @@ export class AccountWithdrawalComponent implements OnChanges {
   get ready() {
     const amount = this.amountCents;
     if (!this.form || this.blocker || amount === null || amount <= 0n || this.overAvailable || this.overLimit) return false;
+    if (this.companyHolder && !this.business.instruction) return false;
     if (this.needsApproval) return true;
     return !!this.form.sessionId && this.balanced && !this.formShortage;
   }
@@ -158,7 +164,8 @@ export class AccountWithdrawalComponent implements OnChanges {
     this.api.createWithdrawal(this.account.id, {
       holderClientId: context.holder.clientId, amount: form.amount.trim(),
       cashSessionId: approval ? null : form.sessionId, deliveredLines: approval ? [] : this.lines(form.delivered),
-      description: form.description.trim() || null, idempotencyKey: form.key
+      description: form.description.trim() || null, idempotencyKey: form.key,
+      ...(this.companyHolder ? { businessInstruction: this.business.instruction } : {})
     }).pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
       .subscribe({
         next: withdrawal => {

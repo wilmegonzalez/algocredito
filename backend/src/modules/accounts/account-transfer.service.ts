@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { authorizeIfCompany, requestAct, type BusinessAct } from '../business-savings/business-savings-operations.js';
 import type { Request } from 'express';
 import type { PoolClient } from 'pg';
 import { accountsRepository as repository } from './accounts.repository.js';
@@ -17,6 +18,7 @@ import {
   transferListSchema, transferRejectSchema, transferReversalFingerprint, transferReversalListSchema,
   transferReversalRequestSchema, type TransferCreate
 } from './account-transfer.rules.js';
+import { clientDisplayName } from '../../shared/client-display-name.js';
 
 /**
  * Transferencias internas entre cuentas de clientes (169).
@@ -356,7 +358,7 @@ async function voucherSnapshot(client: PoolClient, input: {
     branch: { name: input.origin.branch_name },
     operator: { name: row.operator },
     origin: { accountNumber: input.origin.account_number, productName: input.origin.product_name,
-      holderName: `${input.origin.holder_first_name ?? ''} ${input.origin.holder_last_name ?? ''}`.trim(),
+      holderName: clientDisplayName({ firstName: input.origin.holder_first_name, lastName: input.origin.holder_last_name }),
       branchName: input.origin.branch_name, ledgerBalanceAfter: row.origin_after },
     destination: { accountNumber: input.destination.account_number, productName: input.destination.product_name,
       // El beneficiario se identifica sin exponer su nombre completo.
@@ -510,7 +512,7 @@ export async function createTransfer(req: Request) {
  * el cierre en un paso (187).
  */
 export async function transferDirect(client: PoolClient, auth: ReturnType<typeof authOf>, origin: TransferAccount,
-  destination: TransferAccount, data: TransferCreate, transferId: string, print: string) {
+  destination: TransferAccount, data: TransferCreate, transferId: string, print: string, act: BusinessAct = 'ACCOUNT_TRANSFER') {
   if (!hasPermission(auth, 'accounts.transfers.execute')) {
     fail(403, 'ACCOUNT_TRANSFER_EXECUTE_FORBIDDEN', 'Ejecutar una transferencia requiere el permiso de ejecutar transferencias.');
   }
@@ -525,6 +527,10 @@ export async function transferDirect(client: PoolClient, auth: ReturnType<typeof
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::numeric,$10,false,NULL,'PROCESSING',$11,$12,$13)`,
   [transferId, auth.tenantId, origin.id, destination.id, data.holderClientId, destination.holder_client_id, origin.branch_id,
     origin.currency, data.amount, data.concept, auth.userId, data.idempotencyKey, print]);
+  // K5-B: una empresa de origen transfiere con la instrucción de sus firmantes, revalidada por la base.
+  await authorizeIfCompany(client, { tenantId: auth.tenantId, actorId: auth.userId, accountId: origin.id, act, stage: 'EXECUTION',
+    operationRef: `transfer:${transferId}`, operationFingerprint: print, amount: data.amount, currency: origin.currency, destinationAccountId: destination.id,
+    instruction: data.businessInstruction });
   const pieces = await execute(client, { tenantId: auth.tenantId, actorId: auth.userId, transferId, origin, destination,
     amount: data.amount, concept: data.concept, holdId: null, operationalDate: today });
   await markExecuted(client, auth.tenantId, transferId, auth.userId, today, pieces);
@@ -536,7 +542,7 @@ export async function transferDirect(client: PoolClient, auth: ReturnType<typeof
 }
 
 export async function requestApproval(client: PoolClient, auth: ReturnType<typeof authOf>, origin: TransferAccount, destination: TransferAccount,
-  data: TransferCreate, transferId: string, print: string) {
+  data: TransferCreate, transferId: string, print: string, act: BusinessAct = 'ACCOUNT_TRANSFER') {
   await lockAccounts(client, auth.tenantId, [origin.id, destination.id]);
   await assertDailyLimit(client, auth.tenantId, origin, data.amount, true);
   // La aprobación vale para el día operativo de la empresa, como máximo 8 horas.
@@ -556,6 +562,9 @@ export async function requestApproval(client: PoolClient, auth: ReturnType<typeo
   [transferId, auth.tenantId, origin.id, destination.id, data.holderClientId, destination.holder_client_id, origin.branch_id,
     origin.currency, data.amount, data.concept, origin.transfer_approval_threshold, hold.id, expiresAt, auth.userId,
     data.idempotencyKey, print]);
+  await authorizeIfCompany(client, { tenantId: auth.tenantId, actorId: auth.userId, accountId: origin.id, act, stage: 'REQUEST',
+    operationRef: `transfer:${transferId}`, operationFingerprint: print, amount: data.amount, currency: origin.currency, destinationAccountId: destination.id,
+    instruction: data.businessInstruction });
   await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_TRANSFER_REQUESTED', 'customer-account', origin.id, {
     transferId, destinationAccountId: destination.id, amount: data.amount, currency: origin.currency, holdId: hold.id, expiresAt,
     approvalThreshold: origin.transfer_approval_threshold
@@ -604,6 +613,10 @@ export async function approveTransfer(req: Request) {
     await assertAvailable(client, auth.tenantId, origin.id, row.amount, row.hold_id);
     await client.query(`UPDATE customer_account_transfers SET status='APPROVED', decided_by=$3, decision_reason=$4, version=version+1
       WHERE tenant_id=$1 AND id=$2`, [auth.tenantId, transferId, auth.userId, data.reason]);
+    const ref = `transfer:${transferId}`;
+    await authorizeIfCompany(client, { tenantId: auth.tenantId, actorId: auth.userId, accountId: origin.id,
+      act: await requestAct(client, auth.tenantId, ref, 'ACCOUNT_TRANSFER'), stage: 'EXECUTION', operationRef: ref,
+      operationFingerprint: row.request_fingerprint, amount: row.amount, currency: origin.currency, destinationAccountId: destination.id });
     const pieces = await execute(client, { tenantId: auth.tenantId, actorId: auth.userId, transferId, origin, destination,
       amount: row.amount, concept: row.concept, holdId: row.hold_id, operationalDate: today });
     await markExecuted(client, auth.tenantId, transferId, auth.userId, today, pieces);

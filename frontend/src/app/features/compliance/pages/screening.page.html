@@ -1,0 +1,203 @@
+<app-page-header eyebrow="Cumplimiento" title="Screening y PEP"
+  description="Verifica clientes en listas restrictivas y documenta la revisión de coincidencias." />
+
+<app-compliance-tabs panelId="screening-panel" label="Vistas de Screening y PEP" [tabs]="[
+    {id:'history',label:'Historial de verificaciones',description:'Consultas y resultados'},
+    {id:'pending',label:'Coincidencias pendientes',description:'Hallazgos por revisar'},
+    {id:'pep',label:'Personas expuestas políticamente',description:'Registro y revisión PEP'},
+    {id:'sources',label:'Fuentes',description:'Estado de las listas'}
+  ]"
+  [selected]="tab" (tabChange)="switchTab($event)" />
+
+<section class="compliance-view" id="screening-panel" role="tabpanel" tabindex="0"
+  [attr.aria-labelledby]="'screening-panel-' + tab">
+@if (tab==='history' || tab==='pep') {
+  <section class="surface panel screening-section" aria-labelledby="selection-title">
+    <h2 id="selection-title">{{tab==='pep' ? 'Expediente PEP' : 'Verificar en listas restrictivas'}}</h2>
+    @if (!clientId) {
+      <label>Buscar por nombre, documento o teléfono
+        <input type="search" [(ngModel)]="search" (ngModelChange)="searchClients($event)" autocomplete="off" />
+      </label>
+      @if (searching()) { <p class="compliance-loading" role="status">Buscando clientes…</p> }
+      @if (searchError()) { <p role="alert">{{searchError()}}</p> }
+      @if (searchResults().length) {
+        <ul class="results" role="list" aria-label="Resultados de clientes">
+          @for (client of searchResults(); track client.id) {
+            <li>
+              <button class="button ghost small" type="button" (click)="showClient(client.id)">{{client | clientName}}</button>
+              @if (canRun && tab==='history') {
+                <button type="button" class="button secondary small" (click)="add(client)" [disabled]="isSelected(client.id) || selected().length>=25"
+                  [attr.aria-label]="'Seleccionar a '+(client | clientName)">Seleccionar</button>
+              }
+            </li>
+          }
+        </ul>
+      }
+      @if (selected().length && tab==='history') {
+        <ul class="results" role="list" aria-label="Selección para verificación">
+          @for (client of selected(); track client.id) {
+            <li>{{client | clientName}} <button type="button" class="button ghost small" (click)="remove(client.id)"
+              [attr.aria-label]="'Quitar a '+(client | clientName)">Quitar</button></li>
+          }
+        </ul>
+      }
+    } @else {
+      <div class="actions">
+        <a class="button secondary small" [routerLink]="['/cumplimiento/expedientes',clientId]">Abrir expediente KYC</a>
+        <button type="button" class="button ghost small" (click)="showClient('')">Quitar filtro de cliente</button>
+      </div>
+    }
+    @if (canRun && tab==='history' && (clientId || selected().length)) {
+      @if (clientId || selected().length===1) {
+        <label>Fecha de nacimiento verificada (opcional) <input [(ngModel)]="birthDate" type="date" /></label>
+      }
+      <button type="button" class="button primary" [disabled]="busy()" (click)="run()">
+        {{busy() ? 'Verificando…' : selected().length>1 ? 'Verificar '+selected().length+' clientes' : 'Verificar cliente'}}
+      </button>
+    }
+  </section>
+}
+@if (error()) { <p class="notice error" role="alert">{{error()}}</p> }
+@if (notice()) { <p class="notice info" role="status">{{notice()}}</p> }
+@if (loading()) { <p class="compliance-loading" role="status">Consultando verificaciones…</p> }
+@else if (dashboard(); as data) {
+    @if (clientId && tab !== 'sources') {
+      <app-compliance-report-download endpoint="/compliance/screening/report-file"
+        [payload]="screeningFileScope" label="Descargar página del expediente de screening y PEP" />
+    }
+  @if (tab==='sources') {
+    <section class="surface panel screening-section" aria-labelledby="sources-title">
+      <h2 id="sources-title">Estado de las fuentes</h2>
+      @if (canExportCoverage) {
+        <div class="actions" aria-label="Exportar cobertura de fuentes">
+          <button type="button" class="button secondary" (click)="downloadCoverage('pdf')">PDF</button>
+          <button type="button" class="button secondary" (click)="downloadCoverage('xlsx')">Excel</button>
+          <button type="button" class="button secondary" (click)="downloadCoverage('csv')">CSV</button>
+        </div>
+      }
+      <ul class="results" role="list">
+        @for (item of data.coverage; track item.source) {
+          <li><strong>{{item.source}}</strong> <span>{{sourceLabels[item.status]}} @if (item.checkedAt) { · {{item.checkedAt | date:'short'}} }</span></li>
+        }
+      </ul>
+    </section>
+  }
+  @if (tab==='history' || tab==='pending') {
+    <section class="screening-section" aria-labelledby="history-title">
+      <h2 id="history-title">{{tab==='pending' ? 'Coincidencias pendientes de revisión' : 'Historial de verificaciones'}}</h2>
+      @for (check of data.items; track check.id) {
+        <article class="surface panel checks">
+          <header><strong>{{check.name}}@if (check.anchorName) { <small>{{check.subjectKind==='RELATED_ENTITY' ? 'Entidad relacionada' : 'Persona relacionada'}} de {{check.anchorName}}</small> }</strong><time>{{check.createdAt | date:'short'}}</time></header>
+          <p>
+            @if (check.candidates.length) {
+              {{check.candidates.length}} {{check.candidates.length===1 ? 'coincidencia posible' : 'coincidencias posibles'}}
+            } @else if (!check.incomplete) { Sin coincidencias }
+            @if (check.incomplete) { <app-status-badge label="Consulta incompleta" tone="WARNING" /> }
+          </p>
+          <details><summary>Cobertura de esta verificación</summary>
+            <ul class="record-list" role="list">@for (item of check.coverage; track item.source) {<li>{{item.source}} · {{sourceLabels[item.status]}} @if(item.version){ · versión {{item.version}} }</li>}</ul>
+          </details>
+          @for (match of check.candidates; track match.source+match.reference; let index=$index) {
+            @let review=reviewOf(check,index);
+            @if (tab==='history' || !review) {
+              <div class="candidate">
+                <div>
+                  <strong>{{match.name}}</strong>
+                  <small>{{match.source}} · referencia {{match.reference}}</small>
+                  <small>@for (item of match.signals; track item) {{{signalLabels[item]}} · } Identidad sin confirmar</small>
+                </div>
+                @if (review) {
+                  <div><strong>{{review.decision==='FALSE_POSITIVE' ? 'Falso positivo' : 'Remitida a investigación'}}</strong><small>{{review.reason}}</small></div>
+                } @else if (canReview && data.actorId!==check.actorId) {
+                  <button type="button" class="button secondary small" (click)="startReview(check,index)">Revisar coincidencia</button>
+                } @else { <span>Pendiente de revisión independiente</span> }
+              </div>
+              @if (decision && decision.check.id===check.id && decision.index===index) {
+                <form class="review-form" (ngSubmit)="saveReview()">
+                  <label>Decisión
+                    <select name="decision" [(ngModel)]="decision.value">
+                      <option value="FALSE_POSITIVE">Descartar como falso positivo</option><option value="REFER_FOR_INVESTIGATION">Remitir a investigación</option>
+                    </select>
+                  </label>
+                  <label>Justificación <textarea name="reason" [(ngModel)]="decision.reason" minlength="10" maxlength="1000" required></textarea></label>
+                  <div class="actions">
+                    <button type="button" class="button secondary" (click)="decision=null" [disabled]="busy()">Cancelar</button>
+                    <button type="submit" class="button primary" [disabled]="busy() || decision.reason.trim().length<10">Registrar decisión</button>
+                  </div>
+                </form>
+              }
+            }
+          }
+        </article>
+      } @empty { <app-empty-state compact title="Sin verificaciones en esta vista" /> }
+      <div class="actions">
+        @if (historyPage) { <button type="button" class="button secondary" (click)="load()">Volver a las más recientes</button> }
+        @if (data.next) { <button type="button" class="button secondary" (click)="load(data.next)">Ver verificaciones anteriores</button> }
+      </div>
+    </section>
+  }
+  @if (tab==='pep' && clientId) {
+    <section class="surface panel screening-section" aria-labelledby="pep-title">
+      <h2 id="pep-title">Verificaciones manuales PEP</h2>
+      <p>Clasificación en expediente KYC · {{data.pepStatus ? pepLabels[data.pepStatus] : 'Sin perfil registrado'}}</p>
+      @if (canPep) {
+        <form class="review-form" (ngSubmit)="savePep()">
+          <label>Resultado observado
+            <select name="observation" [(ngModel)]="pep.observation">
+              @for(item of ['UNKNOWN','PEP','PEP_RELATED','NOT_PEP'];track item){<option [value]="item">{{pepLabels[item]}}</option>}
+            </select>
+          </label>
+          <label>Fuente consultada <input name="source" [(ngModel)]="pep.source" minlength="3" maxlength="200" required /></label>
+          <label>Justificación <textarea name="reason" [(ngModel)]="pep.reason" minlength="10" maxlength="1000" required></textarea></label>
+          @if(documents().length) {
+            <label>Evidencia del expediente
+              <select name="documentId" [(ngModel)]="pep.documentId">
+                <option value="">Sin documento vinculado</option>
+                @for(document of documents();track document.id) {
+                  <option [value]="document.id">{{document.documentType==='CEDULA' ? 'Cédula' : 'Pasaporte'}} · {{document.side==='FRONT' ? 'Anverso' : 'Reverso'}} · versión {{document.version}}</option>
+                }
+              </select>
+            </label>
+          }
+          <button type="submit" class="button primary" [disabled]="busy() || pep.source.trim().length<3 || pep.reason.trim().length<10">Registrar verificación PEP</button>
+        </form>
+      }
+      @if(!data.canReviewPep) { <p class="muted">La revisión de alta gerencia requiere una política vigente con autorización formal.</p> }
+      <ul class="results" role="list">
+        @for(item of data.pep;track item.id) {
+          <li>
+            <div><strong>{{pepLabels[item.observation]}}</strong><small>{{item.source}} · {{item.reason}}</small>
+              @if(item.documentId){<small>Evidencia vinculada al expediente KYC</small>}
+              @if(item.decision){<small>{{item.decision==='APPROVED' ? 'Aprobada' : 'Devuelta'}} por alta gerencia · {{item.reviewReason}}</small>}
+            </div>
+            <time>{{item.createdAt | date:'short'}}</time>
+            @if(!item.decision && data.canReviewPep && item.actorId!==data.actorId && (item.observation==='PEP' || item.observation==='PEP_RELATED')) {
+              <button type="button" class="button secondary small" (click)="pepReview={id:item.id, decision:'APPROVED', reason:''}">Revisar como alta gerencia</button>
+            }
+          </li>
+          @if(pepReview;as current) {
+            @if(current.id===item.id) {
+              <li>
+                <form class="review-form" (ngSubmit)="reviewPep()">
+                  <label>Decisión de alta gerencia <select name="pepDecision" [(ngModel)]="current.decision">
+                    <option value="APPROVED">Aprobar</option><option value="RETURNED">Devolver</option>
+                  </select></label>
+                  <label>Justificación de alta gerencia <textarea name="pepReviewReason" [(ngModel)]="current.reason" minlength="10" maxlength="1000" required></textarea></label>
+                  <div class="actions">
+                    <button type="button" class="button secondary" (click)="pepReview=null" [disabled]="busy()">Cancelar</button>
+                    <button type="submit" class="button primary" [disabled]="busy() || current.reason.trim().length<10">Guardar decisión</button>
+                  </div>
+                </form>
+              </li>
+            }
+          }
+        } @empty { <li>Sin verificaciones manuales.</li> }
+      </ul>
+      <div class="actions">
+        @if(pepHistoryPage) { <button type="button" class="button secondary" (click)="load()">Volver a las más recientes</button> }
+        @if(data.nextPep) { <button type="button" class="button secondary" (click)="load(undefined, data.nextPep)">Ver verificaciones PEP anteriores</button> }
+      </div>
+    </section>
+  }
+} @else if(error()) { <button type="button" class="button secondary" (click)="load()">Reintentar consulta</button> }
+</section>

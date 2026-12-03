@@ -1,3 +1,4 @@
+import { companyHolder } from '../business-savings/business-savings-operations.js';
 import { randomUUID } from 'node:crypto';
 import type { Request } from 'express';
 import type { PoolClient } from 'pg';
@@ -256,6 +257,14 @@ export async function createAutoDebitMandate(req: Request) {
     if (!holder?.document_number || !await holderIdentified(client, auth.tenantId, loan.client_id)) {
       fail(422, 'ACCOUNT_LOAN_PAYMENT_HOLDER_INVALID', 'El titular debe ser un cliente aprobado, vigente e identificado con documento.');
     }
+    // K5-B (FC-K5-3): el mandato de una empresa se liga a su instrumento aprobado; la base lo revalida.
+    const company = await companyHolder(client, auth.tenantId, account.id);
+    if (company && !data.businessInstrumentId) {
+      fail(409, 'BUSINESS_SAVINGS_MANDATE_INSTRUMENT_REQUIRED', 'El débito automático de una cuenta de empresa exige su mandato aprobado por los firmantes.');
+    }
+    if (!company && data.businessInstrumentId) {
+      fail(422, 'BUSINESS_SAVINGS_MANDATE_INSTRUMENT_UNEXPECTED', 'El mandato empresarial solo aplica a cuentas de empresa.');
+    }
     if (data.replacesMandateId) {
       const previous = (await client.query<{ status: string; loan_id: string }>(`SELECT status, loan_id FROM customer_account_autodebit_mandates
           WHERE tenant_id=$1 AND id=$2`, [auth.tenantId, data.replacesMandateId])).rows[0];
@@ -267,12 +276,13 @@ export async function createAutoDebitMandate(req: Request) {
     await client.query(`INSERT INTO customer_account_autodebit_mandates(id,tenant_id,account_id,loan_id,client_id,branch_id,currency,scope,
         max_amount,start_date,end_date,consent_method,consent_reference,evidence_document_id,archive_location,consent_notes,
         identity_document_type,identity_document_last4,requires_approval,status,registered_by,replaces_mandate_id,idempotency_key,
-        request_fingerprint)
-      VALUES($1,$2,$3,$4,$5,$6,$7,'DUE_INSTALLMENTS',$8::numeric,$9::date,$10::date,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`,
+        request_fingerprint,business_instrument_id)
+      VALUES($1,$2,$3,$4,$5,$6,$7,'DUE_INSTALLMENTS',$8::numeric,$9::date,$10::date,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)`,
     [id, auth.tenantId, account.id, loan.id, loan.client_id, account.branch_id, account.currency, data.maxAmount, data.startDate,
       data.endDate, data.consent.method, data.consent.reference, data.consent.evidenceDocumentId, data.consent.archiveLocation,
       data.consent.notes, holder.document_type ?? 'UNKNOWN', documentLast4(holder.document_number), settings.mandateApprovalRequired,
-      settings.mandateApprovalRequired ? 'PENDING_APPROVAL' : 'ACTIVE', auth.userId, data.replacesMandateId, data.idempotencyKey, print]);
+      settings.mandateApprovalRequired ? 'PENDING_APPROVAL' : 'ACTIVE', auth.userId, data.replacesMandateId, data.idempotencyKey, print,
+      data.businessInstrumentId]);
     await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_AUTODEBIT_MANDATE_REGISTERED', 'customer-account', account.id, {
       mandateId: id, loanId: loan.id, maxAmount: data.maxAmount, startDate: data.startDate, endDate: data.endDate,
       consentMethod: data.consent.method, consentReference: data.consent.reference, evidenceDocumentId: data.consent.evidenceDocumentId,

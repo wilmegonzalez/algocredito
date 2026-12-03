@@ -15,7 +15,7 @@ import {
 } from '@angular/router';
 import { filter } from 'rxjs';
 import {
-  LucideClipboardCheck as ClipboardCheck, LucideLayoutDashboard as LayoutDashboard, LucideUsers as Users, LucideLandmark as Landmark, LucideWallet as Wallet,
+  LucideLayoutDashboard as LayoutDashboard, LucideUsers as Users, LucideLandmark as Landmark, LucideWallet as Wallet,
   LucideHandCoins as HandCoins, LucideUserRoundCog as UserRoundCog,
   LucideReceiptText as ReceiptText, LucideUsersRound as UsersRound,
   LucideLayers as Layers, LucideTarget as Target,
@@ -25,14 +25,15 @@ import {
   LucideInfo as Info,
   LucideMenu as Menu, LucideWalletCards as WalletCards,
   LucideX as X, LucideBell as Bell,
-  LucideShieldCheck as ShieldCheck, LucideHistory as History,
+  LucideRadar as Radar, LucideFingerprint as Fingerprint, LucideShieldCheck as ShieldCheck, LucideShieldAlert as ShieldAlert, LucideHistory as History,
   LucideBuilding2 as Building2, LucideUserRound as UserRound,
   LucideClock3 as Clock3, LucidePhoneCall as PhoneCall,
   LucideChartNoAxesCombined as ChartNoAxesCombined,
   LucideMapPinned as MapPinned,
   LucideRocket as Rocket,
   LucideListChecks as ListChecks, LucideHash as Hash,
-  LucideActivity as Activity,
+  LucideActivity as Activity, LucideCalendarCheck as CalendarCheck, LucideContactRound as ContactRound,
+  LucideBuilding as Building, LucideFileLock as FileLock, LucideSearchCheck as SearchCheck,
   LucideFileCheck2 as FileCheck2,
   LucideLock as Lock,
   LucideBadgePercent as BadgePercent,
@@ -78,7 +79,7 @@ export class AppShellComponent implements OnInit {
   readonly theme = inject(ThemeService);
   private readonly cdr = inject(ChangeDetectorRef);
   readonly icons = {
-    Landmark, Menu, X, Bell, ReceiptText,
+    Landmark, Menu, X, Bell, ReceiptText, FileBarChart,
     ShieldCheck, Building2, UserRound, Clock3, MapPinned, Lock, Sun, Moon, ChevronDown, Star, CalendarDays, Store
   };
   /*
@@ -137,8 +138,20 @@ export class AppShellComponent implements OnInit {
       label: 'CLIENTES Y CUENTAS',
       items: [
         { label: 'Clientes', path: '/clientes', icon: Users, permission: 'clients.view' },
-        { label: 'Revisión de cumplimiento', path: '/clientes/cumplimiento', icon: ClipboardCheck, permission: 'clients.compliance.view' },
         { label: 'Cuentas de clientes', path: '/cuentas', icon: Wallet, permission: 'accounts.view' }
+      ]
+    },
+    {
+      label: 'CUMPLIMIENTO',
+      items: [
+        { label: 'Perfil y políticas', path: '/cumplimiento', icon: ShieldAlert, permission: 'compliance.view' },
+        { label: 'Programa anual', path: '/cumplimiento/programa-anual', icon: CalendarCheck, permission: 'compliance.view' },
+        { label: 'Expedientes KYC', path: '/cumplimiento/expedientes', icon: ContactRound, permission: 'clients.compliance.view' },
+        { label: 'KYB de empresas', path: '/cumplimiento/kyb', icon: Building, permission: 'clients.compliance.view' },
+        { label: 'Reportes regulatorios', path: '/cumplimiento/reportes-regulatorios', icon: FileLock, permission: 'compliance.reports.view' },
+        { label: 'Alertas e investigaciones', path: '/cumplimiento/investigaciones', icon: Fingerprint, permission: 'compliance.investigations.view' },
+        { label: 'Screening y PEP', path: '/cumplimiento/screening', icon: SearchCheck, permission: 'compliance.screening.view' },
+        { label: 'Monitoreo transaccional', path: '/cumplimiento/monitoreo', icon: Radar, permission: 'compliance.view' }
       ]
     },
     {
@@ -480,9 +493,33 @@ export class AppShellComponent implements OnInit {
     }
     const url = this.rutaActual();
     if (!workItemMatches(item, url)) return false;
-    // Gana la ruta más específica: /clientes no se marca en /clientes/cumplimiento.
+    // Gana la ruta más específica: /clientes no se marca en /cumplimiento/expedientes.
     return !this.navGroups.some((group) => group.items.some((other) =>
       other.path.length > item.path.length && other.path.startsWith(item.path + '/') && workItemMatches(other, url)));
+  }
+
+  get reportCategoryForCurrentModule(): string | undefined {
+    if (!this.session.hasPermission('reports.view')) return undefined;
+    const path = this.rutaActual().split(/[?#]/, 1)[0];
+    if (path === '/contabilidad' && this.accountingGroupFromUrl(this.rutaActual()) === 'registros'
+      && new URL(this.rutaActual(), 'http://localhost').searchParams.get('tab') === 'OPERACIONES') {
+      return 'RECONCILIATION';
+    }
+    const categories: Record<string, string> = {
+      '/prestamos': 'LOANS',
+      '/cobranza': 'COLLECTIONS',
+      '/pagos': 'PAYMENTS',
+      '/clientes': 'CLIENTS',
+      '/cuentas': 'SAVINGS',
+      '/inicio': 'OPERATIONS',
+      '/conciliacion': 'RECONCILIATION',
+      '/operaciones': 'OPERATIONS',
+      '/contabilidad': 'OPERATIONS',
+      '/caja': 'CASH',
+      '/empleados': 'PAYROLL',
+      '/nomina': 'PAYROLL'
+    };
+    return categories[path ?? ''];
   }
 
   private accountingGroupFromUrl(url: string): string | null {

@@ -1,6 +1,6 @@
 @if(complianceReturn===client?.id){
   <div class="notice info opening-return-notice" role="status" data-testid="compliance-return-notice"><p>Estás revisando el cumplimiento de este cliente. Consulta sus documentos y vuelve a la bandeja para registrar tu decisión.</p>
-    <a class="button secondary small" routerLink="/clientes/cumplimiento" [queryParams]="{cliente:complianceReturn}" [state]="openingNavigation.encode(openingReturn)">Volver a revisión de cumplimiento</a>
+    <a class="button secondary small" routerLink="/cumplimiento/expedientes" [queryParams]="{cliente:complianceReturn}" [state]="openingNavigation.encode(openingReturn)">Volver a revisión de cumplimiento</a>
   </div>
 }
 @if(canReturnToOpening){
@@ -22,9 +22,9 @@
     } @else {
       <header class="profile-heading">
         <div>
-          <span class="eyebrow">EXPEDIENTE DEL CLIENTE</span>
+          <span class="eyebrow">{{ isCompany ? 'EXPEDIENTE DE LA EMPRESA' : 'EXPEDIENTE DEL CLIENTE' }}</span>
           <h1>
-            {{ client.firstName }} {{ client.lastName }}
+            {{ client | clientName }}
             <app-favorite-toggle
               kind="CLIENT"
               [itemId]="client.id"
@@ -34,7 +34,8 @@
           </h1>
           <p>{{ documentLabel }} · {{ client.phone }} · {{ client.email || 'Sin correo' }}</p>
         </div>
-        @if (canCreateLoan && client.status === 'ACTIVE' && client.approvalStatus === 'APPROVED') {
+        <app-economic-group-link [clientId]="client.id" />
+        @if (canCreateLoan && !isCompany && client.status === 'ACTIVE' && client.approvalStatus === 'APPROVED') {
           <a class="button primary" routerLink="/prestamos"
             [queryParams]="{ clientId: client.id, returnTo: '/clientes/' + client.id }">
             <lucide-icon [img]="icons.Landmark" [size]="17" /> Asignar préstamo
@@ -83,7 +84,7 @@
       <nav class="workspace-navigation client-workspace-navigation" aria-label="Secciones del cliente" role="tablist" (keydown)="onTabKeydown($event)">
         <button type="button" role="tab" id="client-tab-general" aria-controls="client-panel-general"
           [attr.aria-selected]="tab === 'general'" [class.active]="tab === 'general'" [attr.tabindex]="tab === 'general' ? 0 : -1" (click)="selectTab('general')" >
-          <strong>Información general</strong><small>Datos personales, contacto y domicilio</small>
+          <strong>Información general</strong><small>{{ isCompany ? 'Identificación, contacto y domicilio' : 'Datos personales, contacto y domicilio' }}</small>
         </button>
         @if (canViewLoans) {
         <button type="button" role="tab" id="client-tab-loans" aria-controls="client-panel-loans"
@@ -92,7 +93,21 @@
           <strong>Préstamos</strong><small>Créditos, saldos y estados</small>
         </button>
         }
-        @if (canViewDocuments) {
+        @if (isCompany) {
+          <button type="button" role="tab" id="client-tab-company" aria-controls="client-panel-company"
+            data-workspace-section="company" [attr.aria-selected]="tab === 'company'"
+            [class.active]="tab === 'company'" [attr.tabindex]="tab === 'company' ? 0 : -1" (click)="selectTab('company')" >
+            <strong>Expediente societario</strong><small>Perfil de la empresa y documentos constitutivos</small>
+          </button>
+          @for (section of companySections; track section.tab) {
+            <button type="button" role="tab" [id]="'client-tab-' + section.tab" [attr.aria-controls]="'client-panel-' + section.tab"
+              [attr.data-workspace-section]="section.tab" [attr.aria-selected]="tab === section.tab"
+              [class.active]="tab === section.tab" [attr.tabindex]="tab === section.tab ? 0 : -1" (click)="selectTab(section.tab)">
+              <strong>{{ section.title }}</strong><small>{{ section.hint }}</small>
+            </button>
+          }
+        }
+        @if (canViewDocuments && !isCompany) {
           <button type="button" role="tab" id="client-tab-documents" aria-controls="client-panel-documents"
             data-workspace-section="documents" [attr.aria-selected]="tab === 'documents'"
             [class.active]="tab === 'documents'" [attr.tabindex]="tab === 'documents' ? 0 : -1" (click)="selectTab('documents')" >
@@ -106,7 +121,7 @@
             <strong>Ubicaciones</strong><small>Direcciones y evidencias GPS</small>
           </button>
         }
-        @if (canViewAccounts) {
+        @if (canViewAccounts && !isCompany) {
           <button type="button" role="tab" id="client-tab-accounts" aria-controls="client-panel-accounts"
             data-workspace-section="accounts" [attr.aria-selected]="tab === 'accounts'"
             [class.active]="tab === 'accounts'" [attr.tabindex]="tab === 'accounts' ? 0 : -1" (click)="selectTab('accounts')" >
@@ -140,6 +155,33 @@
         </div>
       }
 
+      @if (isCompany && tab === 'company') {
+        <div role="tabpanel" id="client-panel-company" aria-labelledby="client-tab-company">
+          <app-client-kyb-summary [clientId]="client.id" />
+          <app-client-company-file [clientId]="client.id" [readOnly]="!!client.isArchived || !!client.isAnonymized" />
+        </div>
+      }
+      @if (isCompany && tab === 'structure') {
+        <div role="tabpanel" id="client-panel-structure" aria-labelledby="client-tab-structure">
+          <app-client-company-structure [clientId]="client.id" [readOnly]="!!client.isArchived || !!client.isAnonymized" />
+        </div>
+      }
+      @if (isCompany && tab === 'representation') {
+        <div role="tabpanel" id="client-panel-representation" aria-labelledby="client-tab-representation">
+          <app-client-representation-powers [clientId]="client.id" [readOnly]="!!client.isArchived || !!client.isAnonymized" />
+          <app-client-power-limits [clientId]="client.id" [readOnly]="!!client.isArchived || !!client.isAnonymized" />
+        </div>
+      }
+      @if (isCompany && tab === 'financing') {
+        <div role="tabpanel" id="client-panel-financing" aria-labelledby="client-tab-financing">
+          <app-client-business-financing [clientId]="client.id" [readOnly]="!!client.isArchived || !!client.isAnonymized" />
+        </div>
+      }
+      @if (isCompany && tab === 'beneficial') {
+        <div role="tabpanel" id="client-panel-beneficial" aria-labelledby="client-tab-beneficial">
+          <app-client-beneficial-owners [clientId]="client.id" [readOnly]="!!client.isArchived || !!client.isAnonymized" />
+        </div>
+      }
       @if (tab === 'activity') {
         <section role="tabpanel" id="client-panel-activity" aria-labelledby="client-tab-activity">
           @if (client.notes) {
@@ -154,7 +196,7 @@
 
       @if (canViewGuarantees && tab === 'guarantees') {
         <section class="surface" role="tabpanel" id="client-panel-guarantees" aria-labelledby="client-tab-guarantees">
-          <div class="surface-header"><div><h2>Garantías del expediente</h2><p>Bienes y garantes registrados, y respaldos con el mismo documento de identidad del cliente.</p></div></div>
+          <div class="surface-header"><div><h2>Garantías del expediente</h2><p>Bienes y garantes registrados, y respaldos con el mismo documento de identidad del cliente.</p></div><app-collateral-valuation-link [clientId]="client.id" /></div>
           @if (guarantees.items.length) {
             <div class="table-wrap">
               <table class="data-table">
@@ -230,10 +272,22 @@
               </div>
             </section>
           }
+          @if (!isCompany && !client.isArchived && !client.isAnonymized && canViewIncome) {
+            <app-client-income [clientId]="client.id" />
+          }
           <div class="surface-header"><div><h2>Información general</h2><p>Datos principales del cliente.</p></div>
             @if (canEditClient) { <button type="button" class="button secondary" (click)="openEdit()">Editar información</button> }
           </div>
           <div class="general-information">
+            @if (isCompany) {
+              <section aria-label="Datos de la empresa"><h3>Datos de la empresa</h3>
+                <dl>
+                  <div><dt>Razón social</dt><dd>{{ registered(client.legalName) }}</dd></div>
+                  <div><dt>Nombre comercial</dt><dd>{{ registered(client.tradeName) }}</dd></div>
+                  <div><dt>RNC</dt><dd>{{ registered(client.documentNumber) }}</dd></div>
+                </dl>
+              </section>
+            } @else {
             <section aria-label="Datos personales"><h3>Datos personales</h3>
               <dl>
                 <div><dt>Nombre</dt><dd>{{ client.firstName }}</dd></div>
@@ -243,6 +297,7 @@
                 <div><dt>Ocupación</dt><dd>{{ registered(client.occupation) }}</dd></div>
               </dl>
             </section>
+            }
             <section aria-label="Contacto"><h3>Contacto</h3>
               <dl>
                 <div><dt>Teléfono</dt><dd>{{ registered(client.phone) }}</dd></div>
@@ -272,7 +327,10 @@
 
       @if (canViewAccounts && tab === 'accounts') {
         <div role="tabpanel" id="client-panel-accounts" aria-labelledby="client-tab-accounts">
-          <app-client-accounts-panel [clientId]="client.id" [clientApproved]="client.approvalStatus === 'APPROVED' && !client.isArchived" />
+          @if (isCompany && canViewBusinessSavings && !client.isArchived && !client.isAnonymized) {
+            <app-business-savings [clientId]="client.id" />
+          }
+          <app-client-accounts-panel [clientId]="client.id" [isCompany]="isCompany" [clientApproved]="client.approvalStatus === 'APPROVED' && !client.isArchived" />
         </div>
       }
       @if (canViewLoans && tab === 'loans') {
@@ -306,9 +364,11 @@
                       <td>{{ date(loan.disbursementDate || loan.plannedFirstPaymentDate) }}</td>
                       <td>{{ date(loan.nextPaymentDate) }}</td>
                       <td><app-status-badge [value]="loan.status" /></td>
-                      <td><a class="icon-link" [routerLink]="['/prestamos', loan.id]" [attr.aria-label]="'Abrir préstamo ' + loan.loanNumber"><lucide-icon [img]="icons.Eye" [size]="16" /></a>
-                        @if (canViewPayments) { <a [routerLink]="['/prestamos', loan.id]" [queryParams]="{ vista: 'pagos' }"
-                          [attr.aria-label]="'Pagos del préstamo ' + loan.loanNumber">Pagos</a> }</td>
+                      <td><div class="loan-actions">
+                        <a class="icon-link" [routerLink]="['/prestamos', loan.id]" title="Abrir préstamo" [attr.aria-label]="'Abrir préstamo ' + loan.loanNumber"><lucide-icon [img]="icons.Eye" [size]="16" /></a>
+                        @if (canViewPayments) { <a class="icon-link" [routerLink]="['/prestamos', loan.id]" [queryParams]="{ vista: 'pagos' }" title="Ver pagos"
+                          [attr.aria-label]="'Pagos del préstamo ' + loan.loanNumber"><lucide-icon [img]="icons.HandCoins" [size]="16" /></a> }
+                      </div></td>
                     </tr>
                   }
                 </tbody>

@@ -99,8 +99,15 @@ export class CollectionsPage implements OnInit {
   history: CollectionHistory | null = null;
   historyLoading = false;
   historyError = '';
+  get canViewActionReport(): boolean {
+    return this.session.hasPermission('reports.view') && this.session.hasPermission('collections.view');
+  }
+  get canViewEffectiveness(): boolean {
+    return this.session.hasPermission('reports.view') && this.session.hasPermission('payments.view');
+  }
   get canViewLoans(): boolean { return this.session.hasPermission('loans.view'); }
   get canViewClients(): boolean { return this.session.hasPermission('clients.view'); }
+  get canLinkPayment(): boolean { return this.session.hasPermission('payments.create') && this.session.hasPermission('collections.view'); }
   items: DelinquencyItem[] = [];
   status = '';
   listView: CollectionListView = 'TABLE';

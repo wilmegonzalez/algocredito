@@ -10,6 +10,7 @@ import { daysBetween } from '../loans/late-fee.js';
 import { annotatedInstallmentsByLoan } from '../loans/late-fee.repository.js';
 import { collectionsRepository as repository } from './collections.repository.js';
 import { lateFeeQuerySchema, lateFeeWaiverListSchema } from './collections.schemas.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 /**
  * Mora pendiente de condonar, por cuota.
@@ -42,7 +43,7 @@ export const getLateFeeWorkbench: RequestHandler = async (req, res, next) => {
                 loan.product_snapshot AS "productSnapshot",
                 loan.interest_rate_day_count AS "interestRateDayCount",
                 client.id AS "clientId",
-                (client.first_name || ' ' || client.last_name) AS "clientName",
+                ${clientNameSql('client')} AS "clientName",
                 client.document_number AS "clientDocument"
            FROM loans AS loan
            JOIN clients AS client
@@ -156,7 +157,7 @@ export const getLateFeeWaivers: RequestHandler = async (req, res, next) => {
                 loan.currency,
                 cuota.installment_number AS "installmentNumber",
                 cuota.due_date::text AS "dueDate",
-                (client.first_name || ' ' || client.last_name) AS "clientName"
+                ${clientNameSql('client')} AS "clientName"
            FROM loan_late_fee_waivers AS item
            JOIN loans AS loan
              ON loan.tenant_id = item.tenant_id AND loan.id = item.loan_id

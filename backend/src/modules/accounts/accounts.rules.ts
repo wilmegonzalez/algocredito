@@ -133,7 +133,9 @@ export const accountRequestSchema = z.object({
   productId: z.string().guid('Invalid uuid'),
   clientId: z.string().guid('Invalid uuid'),
   reason: optionalText(1000),
-  idempotencyKey: z.string().guid('Invalid uuid')
+  idempotencyKey: z.string().guid('Invalid uuid'),
+  /** K5-B: contrato de apertura aprobado de una empresa titular. */
+  businessContractId: z.string().guid('Invalid uuid').nullable().default(null)
 }).strict();
 
 export const accountDecisionSchema = z.object({
@@ -185,6 +187,9 @@ export const complianceProfileSchema = z.object({
   residenceCountry: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Usa el código ISO de dos letras.'),
   pepStatus: z.enum(['NOT_PEP', 'PEP', 'PEP_RELATED', 'UNKNOWN']),
   economicActivity: z.string().trim().min(2).max(160),
+  relationshipPurpose: optionalText(500),
+  economicProfile: optionalText(1000),
+  expectedActivity: optionalText(1000),
   sourceOfFunds: z.enum(['SALARY', 'BUSINESS', 'REMITTANCES', 'PENSION', 'SAVINGS', 'OTHER']),
   sourceOfFundsDetail: optionalText(500),
   expectedMonthlyBand: z.enum(['UP_TO_25K', 'UP_TO_100K', 'UP_TO_500K', 'OVER_500K']),
@@ -210,8 +215,11 @@ export const complianceReviewSchema = z.object({
 }).strict();
 
 /** Huella estable de una solicitud de apertura para el replay idempotente. */
-export function requestFingerprint(input: { productId: string; clientId: string; reason: string | null; actorId: string }) {
+export function requestFingerprint(input: { productId: string; clientId: string; reason: string | null; actorId: string;
+  businessContractId?: string }) {
+  // K5-B: el contrato empresarial solo se añade cuando existe; las huellas de personas no cambian.
   return createHash('sha256')
-    .update(JSON.stringify([input.productId, input.clientId, input.reason ?? null, input.actorId]))
+    .update(JSON.stringify([input.productId, input.clientId, input.reason ?? null, input.actorId,
+      ...(input.businessContractId ? [input.businessContractId] : [])]))
     .digest('hex');
 }

@@ -15,6 +15,8 @@ export class EvidenceReadError extends Error {
 }
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const KEY = new RegExp(`^(${UUID})/[0-9a-f]{2}/${UUID}\\.(pdf|jpg|png)$`);
+const REPORT_LOGO_KEY = new RegExp(`^(${UUID})/institution-logos/[0-9a-f]{2}/${UUID}\\.(jpg)$`);
+export const REPORT_LOGO_MAX_BYTES = 512 * 1024;
 const LIMIT = 10 * 1024 * 1024;
 
 /**
@@ -22,14 +24,22 @@ const LIMIT = 10 * 1024 * 1024;
  * lstat + readFile(path) is NOT equivalent (ancestor rename/symlink race).
  * Unsupported systems and unavailable adapters fail closed, without a path fallback.
  */
-export async function readConfinedEvidence(root: string, file: EvidenceFile): Promise<Buffer> {
+export function readConfinedEvidence(root: string, file: EvidenceFile): Promise<Buffer> {
+  return readConfinedFile(root, file, KEY, LIMIT);
+}
+
+export function readConfinedReportLogo(root: string, file: EvidenceFile): Promise<Buffer> {
+  return readConfinedFile(root, file, REPORT_LOGO_KEY, REPORT_LOGO_MAX_BYTES);
+}
+
+async function readConfinedFile(root: string, file: EvidenceFile, key: RegExp, maxBytes: number): Promise<Buffer> {
   const handles: FileHandle[] = [];
   try {
-    const matched = KEY.exec(file.storageKey);
+    const matched = key.exec(file.storageKey);
     if (!['linux','darwin'].includes(process.platform) || !root.startsWith('/') || root === '/'
       || root.split('/').some(part => part === '.' || part === '..')
       || !matched || matched[1] !== file.tenantId || !/^[a-f0-9]{64}$/.test(file.sha256)
-      || !Number.isSafeInteger(file.byteSize) || file.byteSize < 1 || file.byteSize > LIMIT) throw new EvidenceReadError();
+      || !Number.isSafeInteger(file.byteSize) || file.byteSize < 1 || file.byteSize > maxBytes) throw new EvidenceReadError();
     const expectedMime = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' }[matched[2]!];
     if (file.mimeType !== expectedMime) throw new EvidenceReadError();
     let bytes:Buffer;

@@ -1,4 +1,6 @@
+import {signal, type WritableSignal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
+import {provideRouter} from '@angular/router';
 import {map,of,Subject,throwError} from 'rxjs';
 import {RoleMembershipsComponent} from './role-memberships.component';
 import {SecurityApiService, type RolePeopleGroup} from '../data-access/security-api.service';
@@ -10,9 +12,9 @@ const primary={id:'base',name:'Base',code:'BASE',permissions:['dashboard.view'],
 const extra={id:'extra',name:'Consulta',code:'EXTRA',description:'Consulta de clientes',permissions:['clients.view'],isOwner:false,isSystem:false,userCount:0} as RoleDefinition;
 const member={id:'member',name:'Ana',email:'ana@example.test',username:'ana',roleId:'base',roleCode:'BASE',roleName:'Base',permissions:['dashboard.view'],isActive:true,roles:[{roleId:'base',roleCode:'BASE',roleName:'Base',isPrimary:true}]} as TeamMember;
 describe('Membresías bidireccionales',()=>{
- let api:{users:jasmine.Spy;rolePeople:jasmine.Spy;memberById:jasmine.Spy;roles:jasmine.Spy;changeMemberRole:jasmine.Spy},ask:jasmine.Spy,canManage:boolean;
- beforeEach(()=>{canManage=true;api={users:jasmine.createSpy().and.returnValue(of([member])),memberById:jasmine.createSpy().and.callFake(() => api.users()),rolePeople:jasmine.createSpy().and.callFake(rolePage),roles:jasmine.createSpy().and.returnValue(of({roles:[primary,extra]})),changeMemberRole:jasmine.createSpy().and.returnValue(of(member))};ask=jasmine.createSpy().and.resolveTo(true);
- TestBed.configureTestingModule({imports:[RoleMembershipsComponent],providers:[{provide:SecurityApiService,useValue:api},{provide:SessionService,useValue:{hasPermission:(p:string)=>p!=='team.manage'||canManage,hasRolePermission:()=>true,session:()=>({membershipId:'actor'})}},{provide:ConfirmationService,useValue:{ask}},{provide:ToastService,useValue:{success:jasmine.createSpy()}}]});});
+ let api:{users:jasmine.Spy;rolePeople:jasmine.Spy;memberById:jasmine.Spy;roles:jasmine.Spy;changeMemberRole:jasmine.Spy},ask:jasmine.Spy,canManage:boolean,actorRoleCode:WritableSignal<string>,hasRolePermission:jasmine.Spy;
+ beforeEach(()=>{canManage=true;actorRoleCode=signal('ADMIN');hasRolePermission=jasmine.createSpy().and.returnValue(true);api={users:jasmine.createSpy().and.returnValue(of([member])),memberById:jasmine.createSpy().and.callFake(() => api.users()),rolePeople:jasmine.createSpy().and.callFake(rolePage),roles:jasmine.createSpy().and.returnValue(of({roles:[primary,extra]})),changeMemberRole:jasmine.createSpy().and.returnValue(of(member))};ask=jasmine.createSpy().and.resolveTo(true);
+ TestBed.configureTestingModule({imports:[RoleMembershipsComponent],providers:[provideRouter([]),{provide:SecurityApiService,useValue:api},{provide:SessionService,useValue:{hasPermission:(p:string)=>p!=='team.manage'||canManage,hasRolePermission,session:()=>({membershipId:'actor',roleCode:actorRoleCode()})}},{provide:ConfirmationService,useValue:{ask}},{provide:ToastService,useValue:{success:jasmine.createSpy()}}]});});
  function rolePage(roleId: string, group: RolePeopleGroup, status: string, search: string, page: number) {
    return api.users().pipe(map((rows: TeamMember[]) => {
      const category = (row: TeamMember) => row.roles?.some(role => role.roleId === roleId)
@@ -28,6 +30,28 @@ describe('Membresías bidireccionales',()=>{
  function mount(role=false){const f=TestBed.createComponent(RoleMembershipsComponent);f.componentRef.setInput(role?'role':'member',role?extra:member);f.detectChanges();return f;}
  it('muestra roles actuales, características y principal sin botón de retirada',()=>{const f=mount();expect(f.nativeElement.textContent).toContain('Roles asignados');expect(f.nativeElement.textContent).toContain('Principal');expect(f.nativeElement.querySelector('.membership-row button')).toBeNull();expect(f.componentInstance.availableRoles.map(r=>r.id)).toEqual(['extra']);});
  it('filtra miembros por nombre y sucursal sin alterar la relación',()=>{api.users.and.returnValue(of([{...member,primaryBranchName:'Norte',roles:[...member.roles!,{roleId:'extra',roleCode:'EXTRA',roleName:'Consulta',isPrimary:false}]}]));const f=mount(true);f.componentInstance.search='Norte';void f.componentInstance.loadPage(1);expect(f.componentInstance.assignedMembers.length).toBe(1);f.componentInstance.search='No existe';void f.componentInstance.loadPage(1);expect(f.componentInstance.assignedMembers.length).toBe(0);});
+
+ it('el Propietario puede asignar un rol de Cumplimiento con permisos de ejercicio explícito', async () => {
+   const complianceRole = { ...extra, permissions: ['compliance.reports.view'] };
+   hasRolePermission.and.callFake((permission: string) => permission !== 'compliance.reports.view');
+   const fixture = TestBed.createComponent(RoleMembershipsComponent);
+   fixture.componentRef.setInput('role', complianceRole);
+   fixture.detectChanges();
+   expect(fixture.nativeElement.querySelector('[data-open-picker]')).toBeNull();
+   expect(fixture.nativeElement.textContent).toContain('se requiere autoridad sobre sus permisos');
+   actorRoleCode.set('OWNER');
+   fixture.detectChanges();
+   expect(fixture.nativeElement.querySelector('[data-open-picker]')).not.toBeNull();
+   expect(fixture.nativeElement.querySelector('a[href="/cumplimiento?seccion=gobierno"]')).not.toBeNull();
+   const component = fixture.componentInstance;
+   component.openPicker();
+   expect(component.candidateState(member)).toBe('AVAILABLE');
+   expect(component.canChange({ ...member, id: 'actor' }, complianceRole)).toBeFalse();
+   expect(component.canChange({ ...member, roleCode: 'OWNER' }, complianceRole)).toBeFalse();
+   component.selectedCandidates.set(member.id, member);
+   await component.add();
+   expect(api.changeMemberRole).toHaveBeenCalledOnceWith('member', complianceRole.id, false);
+ });
 
  it('cancela páginas superadas y mantiene la selección por identidad', () => {
    const c = mount(true).componentInstance;

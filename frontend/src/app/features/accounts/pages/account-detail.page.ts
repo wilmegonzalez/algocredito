@@ -1,3 +1,4 @@
+import { EconomicGroupLinkComponent } from '../../../shared/components/economic-group-link.component';
 import { ClientEmailPreferenceComponent } from '../../communications/components/client-email-preference.component';
 import { AccountOperationsComponent } from '../components/account-operations.component';
 import { AccountStatementsComponent } from '../components/account-statements.component';
@@ -29,6 +30,7 @@ import {
   ACCOUNT_EVENT_LABELS, ACCOUNT_RESTRICTION_LABELS, ACCOUNT_STATUS_LABELS, accountStatusTone, formatCalendarDate, holderName
 } from '../accounts.labels';
 import type { AccountRestriction, CustomerAccountDetail } from '../accounts.models';
+import { ClientNamePipe } from '../../../shared/format/client-name';
 
 type Action = 'approve' | 'reject' | 'suspend' | 'reactivate' | 'close';
 const ACTION_COPY: Record<Action, { title: string; message: string; confirm: string; tone: 'primary' | 'danger'; done: string }> = {
@@ -42,7 +44,7 @@ const ACTION_COPY: Record<Action, { title: string; message: string; confirm: str
 /** Ficha de una cuenta: saldos del subledger, movimientos, retenciones, titular, estados e historial. */
 @Component({
   standalone: true,
-  imports: [AccountOperationsComponent, CommonModule, FormsModule, RouterLink, IconComponent, StatusBadgeComponent, AccountLedgerComponent, AccountDepositComponent,
+  imports: [EconomicGroupLinkComponent, ClientNamePipe, AccountOperationsComponent, CommonModule, FormsModule, RouterLink, IconComponent, StatusBadgeComponent, AccountLedgerComponent, AccountDepositComponent,
     AccountWithdrawalComponent, AccountTransferComponent, AccountLoanPaymentsComponent, AutoDebitMandatesComponent, AccountInterestComponent, AccountFeesComponent, AccountBankDepositsComponent,
     AccountStatementsComponent, ClientEmailPreferenceComponent, AccountClosingComponent],
   templateUrl: './account-detail.page.html',

@@ -1,6 +1,7 @@
 import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
 import { schedulePaidByLoanSql } from '../loans/loan-balance.sql.js';
 import type { PoolClient } from 'pg';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 /**
  * Consultas del Inicio orientado a la función operativa.
@@ -175,7 +176,7 @@ export async function sessionRecentPayments(
   const result = await client.query(
     `SELECT payment.id,
             payment.receipt_number AS "receiptNumber",
-            client.first_name || ' ' || client.last_name AS "clientName",
+            ${clientNameSql('client')} AS "clientName",
             loan.loan_number AS "loanNumber",
             payment.amount::text AS amount,
             payment.currency,
@@ -390,7 +391,7 @@ export async function cashierRecentActivity(
               CASE WHEN payment.status = 'VOIDED' THEN 'PAYMENT_VOID' ELSE 'PAYMENT' END::text AS kind,
               CASE WHEN payment.status = 'VOIDED' THEN coalesce(payment.voided_at, payment.created_at) ELSE payment.created_at END AS at,
               payment.receipt_number::text AS reference,
-              CASE WHEN $4::boolean THEN (client.first_name || ' ' || client.last_name)::text ELSE NULL END AS subject,
+              CASE WHEN $4::boolean THEN ${clientNameSql('client')}::text ELSE NULL END AS subject,
               loan.loan_number::text AS detail,
               payment.amount::text AS amount, payment.currency::text AS currency,
               CASE WHEN payment.status = 'VOIDED' THEN 'OUT' ELSE 'IN' END AS direction,
@@ -745,7 +746,7 @@ export async function todayTasks(
        SELECT task.id, task.title, task.task_type AS "taskType", task.priority,
               task.scheduled_for AS "scheduledFor",
               (task.scheduled_for AT TIME ZONE org.timezone)::date AS task_day,
-              client.first_name || ' ' || client.last_name AS "clientName",
+              ${clientNameSql('client')} AS "clientName",
               loan.loan_number AS "loanNumber"
        FROM agenda_tasks task
        JOIN organizations org ON org.id = task.tenant_id
@@ -806,7 +807,7 @@ export async function promisesDueToday(
 ): Promise<PromiseRow[]> {
   const result = await client.query(
     `SELECT promise.id,
-            client.first_name || ' ' || client.last_name AS "clientName",
+            ${clientNameSql('client')} AS "clientName",
             loan.loan_number AS "loanNumber",
             loan.id AS "loanId",
             promise.promised_amount::text AS "promisedAmount",

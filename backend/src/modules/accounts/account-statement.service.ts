@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { accountsRepository as repository } from './accounts.repository.js';
+import { z } from 'zod';
+import { exportIssuedStatementData } from './account-statement-export.js';
 import { authOf } from '../../shared/http/request-helpers.js';
 import { audit } from '../../shared/utils.js';
 import { companyWideRead } from '../../core/database/company-wide-read.js';
@@ -12,6 +14,7 @@ import {
   maskIdentification, movementConcept, movementKind, referencesOf, sha256Hex, statementIssueSchema,
   statementListSchema, statementQuerySchema
 } from './account-statement.rules.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 /**
  * Estados de cuenta (fase 2D, schema 168).
@@ -39,7 +42,7 @@ async function accountHead(client: PoolClient, tenantId: string, accountId: stri
   const result = await client.query<AccountHead>(`SELECT a.id, a.currency, a.account_number AS number, a.status,
       a.activated_at IS NOT NULL AS activated, o.timezone, (CURRENT_TIMESTAMP AT TIME ZONE o.timezone)::date::text AS today,
       v.name AS "productName", p.code AS "productCode", v.version AS "productVersion", b.name AS "branchName",
-      nullif(btrim(concat_ws(' ', c.first_name, c.last_name)), '') AS "holderName",
+      nullif(btrim(${clientNameSql('c')}), '') AS "holderName",
       c.document_type AS "documentType", c.document_number AS "documentNumber"
     FROM customer_accounts a
     JOIN financial_organizations_177 o ON o.id = a.tenant_id
@@ -385,6 +388,25 @@ export async function statementPdf(req: Request, res: Response) {
   const file = await repository.withTenant(auth.tenantId, client => download(client, { tenantId: auth.tenantId,
     actorId: auth.userId, statementId: String(req.params.statementId), via: 'STAFF', inline: inlineOf(req) }));
   sendPdf(res, file.number, file.pdf, inlineOf(req) ? 'inline' : 'attachment');
+}
+
+export async function statementExport(req: Request, res: Response) {
+  const auth = authOf(req);
+  const format = z.enum(['csv', 'xlsx']).parse(req.query.format);
+  const file = await repository.withTenant(auth.tenantId, async client => {
+    const row = await storedStatement(client, auth.tenantId, String(req.params.statementId));
+    rebuild(row);
+    const artifact = await exportIssuedStatementData(row.snapshot, format);
+    await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_STATEMENT_DATA_DOWNLOADED', 'customer-account', row.accountId, {
+      statementId: row.id, format, snapshotSha256: row.snapshotSha256, documentSha256: row.documentSha256
+    });
+    return { ...artifact, number: row.statementNumber };
+  });
+  res.setHeader('Content-Type', file.mime);
+  res.setHeader('Content-Disposition', `attachment; filename="${file.number.replace(/[^A-Za-z0-9_-]/g, '_')}.${format}"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.send(file.buffer);
 }
 
 // --- Consulta propia (vínculo CONFIRMED de la fase 1.5) ---------------------------

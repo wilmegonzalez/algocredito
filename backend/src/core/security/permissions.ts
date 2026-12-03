@@ -13,6 +13,8 @@ export const PERMISSION_CATALOG = [
       { key: 'clients.view', label: 'Ver clientes' },
       { key: 'clients.create', label: 'Crear clientes' },
       { key: 'clients.edit', label: 'Editar clientes' },
+      { key: 'clients.income.view', label: 'Consultar sueldos de clientes y socios' },
+      { key: 'clients.income.edit', label: 'Registrar sueldos de clientes y socios' },
       { key: 'clients.approve', label: 'Aprobar, rechazar y devolver clientes' },
       { key: 'clients.reopen', label: 'Reabrir solicitudes de clientes rechazados' },
       { key: 'clients.archive', label: 'Archivar y restaurar clientes rechazados' },
@@ -25,6 +27,11 @@ export const PERMISSION_CATALOG = [
       { key: 'clients.compliance.view', label: 'Consultar perfiles de cumplimiento' },
       { key: 'clients.compliance.edit', label: 'Preparar perfiles de cumplimiento' },
       { key: 'clients.compliance.review', label: 'Revisar perfiles de cumplimiento' },
+      // K1: expediente de clientes empresa; lo prepara una persona y lo aprueba otra.
+      { key: 'clients.company.manage', label: 'Preparar el expediente de clientes empresa' },
+      { key: 'clients.company.review', label: 'Aprobar el perfil societario, los poderes y los beneficiarios finales de clientes empresa' },
+      // K2: documento y domicilio completos de representantes, socios y beneficiarios finales.
+      { key: 'clients.related.view', label: 'Consultar los datos completos de personas relacionadas con clientes empresa' },
       { key: 'portfolio.assigned', label: 'Limitar acceso a la cartera asignada' },
       // Poder asignar cartera y ser elegible para recibirla son cosas
       // distintas: estos permisos gobiernan lo primero. La elegibilidad la
@@ -290,6 +297,37 @@ export const PERMISSION_CATALOG = [
     ]
   },
   {
+    /*
+     * Cumplimiento (197). Gobiernan el programa, no dan acceso a casos ni ROS:
+     * eso lo concede solo una designación de oficial confirmada por otra
+     * persona, nunca un rol ni el comodín del propietario.
+     */
+    group: 'Cumplimiento',
+    permissions: [
+      { key: 'compliance.view', label: 'Consultar el programa de cumplimiento' },
+      { key: 'compliance.profile.manage', label: 'Proponer el perfil regulatorio' },
+      { key: 'compliance.profile.approve', label: 'Aprobar el perfil regulatorio' },
+      { key: 'compliance.officer.manage', label: 'Proponer y revocar al oficial de cumplimiento' },
+      { key: 'compliance.officer.confirm', label: 'Confirmar la designación del oficial de cumplimiento' },
+      { key: 'compliance.policies.manage', label: 'Preparar políticas de cumplimiento' },
+      { key: 'compliance.policies.approve', label: 'Aprobar y revocar políticas de cumplimiento' },
+      { key: 'compliance.program.manage', label: 'Gestionar el programa institucional de cumplimiento' },
+      { key: 'compliance.program.review', label: 'Validar el programa institucional de cumplimiento' },
+      { key: 'compliance.reports.view', label: 'Consultar reportes regulatorios confidenciales' },
+      { key: 'compliance.reports.prepare', label: 'Preparar reportes regulatorios' },
+      { key: 'compliance.reports.approve', label: 'Revisar reportes regulatorios' },
+      { key: 'compliance.reports.export', label: 'Exportar y registrar constancias regulatorias' },
+      { key: 'compliance.investigations.view', label: 'Consultar alertas e investigaciones confidenciales' },
+      { key: 'compliance.investigations.manage', label: 'Gestionar alertas e investigaciones confidenciales' },
+      { key: 'compliance.investigations.decide', label: 'Revisar decisiones de investigaciones confidenciales' },
+      { key: 'compliance.screening.view', label: 'Consultar verificaciones de listas restrictivas' },
+      { key: 'compliance.screening.run', label: 'Ejecutar verificaciones de listas restrictivas' },
+      { key: 'compliance.screening.review', label: 'Revisar coincidencias de listas restrictivas' },
+      { key: 'compliance.pep.manage', label: 'Registrar verificaciones manuales PEP' },
+      { key: 'compliance.pep.approve', label: 'Revisar PEP con autorización de alta gerencia' }
+    ]
+  },
+  {
     group: 'Configuración',
     permissions: [
       { key: 'organization.view', label: 'Ver la configuración de la empresa' },
@@ -362,6 +400,8 @@ export const PERMISSION_DEPENDENCIES: Partial<Record<PermissionKey, PermissionKe
   'agenda.assign': ['agenda.view', 'team.view'],
   'clients.create': ['clients.view'],
   'clients.edit': ['clients.view'],
+  'clients.income.view': ['clients.view'],
+  'clients.income.edit': ['clients.income.view', 'clients.edit'],
   'clients.approve': ['clients.view'],
   'clients.reopen': ['clients.view', 'clients.edit'],
   'clients.archive': ['clients.view'],
@@ -529,7 +569,30 @@ export const PERMISSION_DEPENDENCIES: Partial<Record<PermissionKey, PermissionKe
   'identity.conflicts.manage': ['clients.view'],
   'clients.compliance.view': ['clients.view'],
   'clients.compliance.edit': ['clients.compliance.view', 'clients.view'],
-  'clients.compliance.review': ['clients.compliance.view', 'clients.view']
+  'clients.compliance.review': ['clients.compliance.view', 'clients.view'],
+  'clients.company.manage': ['clients.view', 'clients.edit'],
+  'clients.company.review': ['clients.view'],
+  'clients.related.view': ['clients.view'],
+  'compliance.profile.manage': ['compliance.view'],
+  'compliance.profile.approve': ['compliance.view'],
+  'compliance.officer.manage': ['compliance.view'],
+  'compliance.officer.confirm': ['compliance.view'],
+  'compliance.policies.manage': ['compliance.view'],
+  'compliance.policies.approve': ['compliance.view'],
+  'compliance.program.manage': ['compliance.view', 'branches.view-all'],
+  'compliance.program.review': ['compliance.view', 'branches.view-all'],
+  'compliance.reports.view': ['compliance.view', 'branches.view-all'],
+  'compliance.reports.prepare': ['compliance.reports.view'],
+  'compliance.reports.approve': ['compliance.reports.view'],
+  'compliance.reports.export': ['compliance.reports.view'],
+  'compliance.investigations.view': ['compliance.view', 'branches.view-all'],
+  'compliance.investigations.manage': ['compliance.investigations.view'],
+  'compliance.investigations.decide': ['compliance.investigations.view'],
+  'compliance.screening.view': ['clients.compliance.view'],
+  'compliance.screening.run': ['compliance.screening.view', 'clients.compliance.view'],
+  'compliance.screening.review': ['compliance.screening.view', 'clients.compliance.view'],
+  'compliance.pep.manage': ['compliance.screening.view', 'clients.compliance.view'],
+  'compliance.pep.approve': ['compliance.screening.view', 'clients.compliance.view']
 };
 
 export const OWNER_ONLY_GRANT_PERMISSIONS: PermissionKey[] = [
@@ -648,7 +711,31 @@ export const OWNER_ONLY_GRANT_PERMISSIONS: PermissionKey[] = [
   'clients.compliance.view',
   'clients.compliance.edit',
   'clients.compliance.review',
-  'identity.conflicts.manage'
+  'clients.income.view', 'clients.income.edit',
+  'clients.company.review',
+  'identity.conflicts.manage',
+  /* Cumplimiento (197): lo concede el propietario a quien gobierne el programa. */
+  'compliance.view',
+  'compliance.profile.manage',
+  'compliance.profile.approve',
+  'compliance.officer.manage',
+  'compliance.officer.confirm',
+  'compliance.policies.manage',
+  'compliance.policies.approve',
+  'compliance.program.manage',
+  'compliance.program.review',
+  'compliance.reports.view',
+  'compliance.reports.prepare',
+  'compliance.reports.approve',
+  'compliance.reports.export',
+  'compliance.investigations.view',
+  'compliance.investigations.manage',
+  'compliance.investigations.decide',
+  'compliance.screening.view',
+  'compliance.screening.run',
+  'compliance.screening.review',
+  'compliance.pep.manage',
+  'compliance.pep.approve'
 ];
 
 const EXPLICIT_ADMIN_PERMISSIONS: PermissionKey[] = [
@@ -760,5 +847,14 @@ export function legacyRoleFromCode(code: string): 'ADMIN' | 'COLLECTOR' | 'VIEWE
 }
 
 export function grantsPermission(permissions: string[], permission: string): boolean {
-  return permissions.includes('*') || permissions.includes(permission);
+  return permissions.includes(permission) || (!permission.startsWith('compliance.investigations.') && !permission.startsWith('compliance.reports.') && !permission.startsWith('compliance.program.') && permissions.includes('*'));
+}
+
+/** Administrative authority over a role is distinct from permission to use its functions. */
+export function canAdministerRolePermissions(
+  actor: { role: string; roleCode: string; permissions: string[] },
+  permissions: readonly string[]
+): boolean {
+  return (actor.role === 'OWNER' && actor.roleCode === 'OWNER')
+    || permissions.every((permission) => grantsPermission(actor.permissions, permission));
 }

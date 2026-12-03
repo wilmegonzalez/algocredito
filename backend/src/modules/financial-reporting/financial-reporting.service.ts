@@ -1,16 +1,17 @@
+import { approvedMapping, reportGovernanceAvailable } from '../reports/report-governance.js';
 import type { Request } from 'express';
 import type { PoolClient } from 'pg';
 import { assertAuthorizedBranch, branchContextOf } from '../branches/branch-access.service.js';
 import { authOf } from '../../shared/http/request-helpers.js';
 import { audit } from '../../shared/utils.js';
 import { moneyToMinor } from '../../shared/money.js';
-import { createDetailedReportPdf, createDetailedReportXlsx } from '../reports/report-export.service.js';
-import type { ReportDefinition } from '../reports/report-catalog.js';
+import { createDetailedReportCsv, createDetailedReportPdf, createDetailedReportXlsx } from '../reports/report-export.service.js';
+import type { DetailedExportReport } from '../reports/report-export.service.js';
 import * as data from './financial-reporting.repository.js';
 import { financialReportingRepository, type LineFilters } from './financial-reporting.repository.js';
 import { closingEntryForScope } from '../accounting/closing-privacy.js';
 import {
-  addDays, buildBalanceSheet, buildCashFlow, buildEquityChanges, buildIncomeStatement, comparativeRange,
+  addDays, buildBalanceSheet, buildCashFlow, compareCashFlowRows, buildEquityChanges, buildIncomeStatement, comparativeRange,
   fiscalYearStart, money, natural, resolveAccountLines, roundToScale, subtree,
   type AccountNode, type CashFlowRule, type ColumnBalances, type ReportLine, type Scale, type StatementColumn, type Validation
 } from './financial-reporting.logic.js';
@@ -99,6 +100,24 @@ async function structure(client: PoolClient, tenantId: string) {
   };
 }
 
+async function statementMappings(client:PoolClient, tenantId:string, s:Awaited<ReturnType<typeof structure>>,
+  statement:'BALANCE_SHEET'|'INCOME_STATEMENT', columns:readonly StatementColumn[]) {
+  const lines = s.lines.filter(line=>line.statement===statement);
+  const validIds=new Set(lines.map(line=>line.id));
+  const legacy=resolveAccountLines(s.accounts,s.mappings.filter(mapping=>mapping.statement===statement && validIds.has(mapping.reportLineId)));
+  if (!await reportGovernanceAvailable(client)) return {legacy,lines,mappingsByColumn:undefined,versions:undefined};
+  const cuts=await Promise.all([...new Set(columns.map(column=>column.to))].map(async on=>[on,await approvedMapping(client,tenantId,on)] as const));
+  const byDate=new Map(cuts);
+  const mappingsByColumn=Object.fromEntries(columns.map(column=>{
+    const version=byDate.get(column.to);
+    return [column.key,version ? resolveAccountLines(s.accounts,version.payload.entries.filter(x=>validIds.has(x.lineId))
+      .map(x=>({accountId:x.accountId,reportLineId:x.lineId}))) : legacy];
+  }));
+  const versions=Object.fromEntries(columns.map(column=>[column.key,byDate.get(column.to)?.effectiveOn ?? 'Configuración de origen']));
+  const used=new Set(Object.values(mappingsByColumn).flatMap(mapping=>[...mapping.values()]));
+  return {legacy,lines:lines.filter(line=>used.has(line.id)),mappingsByColumn,versions};
+}
+
 const RESULT_TYPES = new Set(['INCOME', 'EXPENSE']);
 
 /** Resultado del mayor (ingresos − gastos) a partir de débitos − créditos por cuenta. */
@@ -149,9 +168,10 @@ async function balanceSheet(client: PoolClient, ctx: Context) {
     const prior = resultOf(s.accounts, beforeYear);
     results[column.key] = { priorYears: prior, currentYear: resultOf(s.accounts, cumulative) - prior };
   });
-  const built = buildBalanceSheet({ accounts: s.accounts, lines: s.lines.filter((line) => line.statement === 'BALANCE_SHEET'),
-    accountLines: s.lineOf('BALANCE_SHEET'), columns, balances, results, scale: ctx.scale, partialDimension: ctx.partialDimension });
-  return { ...header(ctx, 'BALANCE_SHEET'), columns, ...built };
+  const m = await statementMappings(client,ctx.tenantId,s,'BALANCE_SHEET',columns);
+  const built = buildBalanceSheet({ accounts: s.accounts, lines: m.lines,
+    accountLines: m.legacy, mappingsByColumn:m.mappingsByColumn, columns, balances, results, scale: ctx.scale, partialDimension: ctx.partialDimension });
+  return { ...header(ctx, 'BALANCE_SHEET'), columns, mappingVersions:m.versions, ...built };
 }
 
 async function incomeStatement(client: PoolClient, ctx: Context) {
@@ -160,9 +180,10 @@ async function incomeStatement(client: PoolClient, ctx: Context) {
   const sums = await data.accountSums(client, ctx.tenantId, ctx.filters, columns.map((column) => ({ from: column.from, to: column.to })),
     { excludeClosing: true });
   const balances = Object.fromEntries(columns.map((column, index) => [column.key, { byAccount: sums[index]! }]));
-  const built = buildIncomeStatement({ accounts: s.accounts, lines: s.lines.filter((line) => line.statement === 'INCOME_STATEMENT'),
-    accountLines: s.lineOf('INCOME_STATEMENT'), columns, balances, scale: ctx.scale });
-  return { ...header(ctx, 'INCOME_STATEMENT'), columns, ...built };
+  const m = await statementMappings(client,ctx.tenantId,s,'INCOME_STATEMENT',columns);
+  const built = buildIncomeStatement({ accounts: s.accounts, lines: m.lines,
+    accountLines: m.legacy, mappingsByColumn:m.mappingsByColumn, columns, balances, scale: ctx.scale });
+  return { ...header(ctx, 'INCOME_STATEMENT'), columns, mappingVersions:m.versions, ...built };
 }
 
 async function trialBalance(client: PoolClient, ctx: Context) {
@@ -242,29 +263,42 @@ async function cashContext(client: PoolClient, ctx: Context, accounts: AccountNo
   return { cash, cashRules, roles };
 }
 
-async function cashFlow(client: PoolClient, ctx: Context) {
-  const s = await structure(client, ctx.tenantId);
+function cashFlowColumns(ctx: Context) {
+  return columnsFor(ctx,'RANGE').filter(column=>column.key!=='ytd');
+}
+
+async function cashFlowPeriods(client: PoolClient, ctx: Context, s: Awaited<ReturnType<typeof structure>>) {
   const { cash, cashRules, roles } = await cashContext(client, ctx, s.accounts);
   const cashIds = [...cash];
-  const [opening, closing] = await data.accountSums(client, ctx.tenantId, ctx.filters,
-    [{ from: null, to: addDays(ctx.from, -1) }, { from: null, to: ctx.to }]);
-  const sumCash = (sums: Map<string, bigint>) => cashIds.reduce((total, id) => total + (sums.get(id) ?? 0n), 0n);
-  const lines = cashIds.length ? await data.cashFlowLines(client, ctx.tenantId, ctx.filters, cashIds, ctx.from, ctx.to) : [];
-  const built = buildCashFlow({
-    lines, rules: cashRules, reportLines: s.lines.filter((line) => line.statement === 'CASH_FLOW'),
-    accountType: new Map(s.accounts.map((account) => [account.id, account.accountType])),
-    rolesByAccount: roles.byAccount, openingCash: sumCash(opening!), closingCash: sumCash(closing!), scale: ctx.scale
-  });
-  const accountName = new Map(s.accounts.map((account) => [account.id, `${account.code} ${account.name}`]));
-  const validations = [...built.validations];
-  if (!cashIds.length) {
-    validations.push({ code: 'CASH_EQUIVALENTS_MISSING', severity: 'ERROR', message: 'No hay cuentas de efectivo y equivalentes configuradas.' });
-  }
-  return {
-    ...header(ctx, 'CASH_FLOW'), method: 'DIRECT', rows: built.rows, totals: built.totals, validations,
-    cashAccounts: s.accounts.filter((account) => cash.has(account.id)).map((account) => ({ accountId: account.id, code: account.code, name: account.name })),
-    unclassifiedAccounts: [...built.unclassifiedAccounts.entries()].map(([accountId, amount]) =>
-      ({ accountId, account: accountName.get(accountId) ?? accountId, amount: money(amount) }))
+  const columns = cashFlowColumns(ctx);
+  const sums = await data.accountSums(client, ctx.tenantId, ctx.filters,columns.flatMap(column=>[
+    {from:null,to:addDays(column.from!, -1)},{from:null,to:column.to}
+  ]));
+  const sumCash = (balances: Map<string,bigint>) => cashIds.reduce((total,id)=>total+(balances.get(id) ?? 0n),0n);
+  const accountType = new Map(s.accounts.map(account=>[account.id,account.accountType]));
+  const reportLines = s.lines.filter(line=>line.statement==='CASH_FLOW');
+  const periods = await Promise.all(columns.map(async (column,index) => {
+    const lines = cashIds.length ? await data.cashFlowLines(client,ctx.tenantId,ctx.filters,cashIds,column.from!,column.to) : [];
+    return buildCashFlow({lines,rules:cashRules,reportLines,accountType,rolesByAccount:roles.byAccount,
+      openingCash:sumCash(sums[index*2]!),closingCash:sumCash(sums[index*2+1]!),scale:ctx.scale});
+  }));
+  return { cash,columns,periods };
+}
+
+async function cashFlow(client: PoolClient, ctx: Context) {
+  const s = await structure(client, ctx.tenantId);
+  const { cash,columns,periods } = await cashFlowPeriods(client,ctx,s);
+  const [current,comparative] = periods;
+  const accountName = new Map(s.accounts.map(account=>[account.id,`${account.code} ${account.name}`]));
+  const validations = [...current!.validations,...(comparative?.validations.map(item=>({
+    ...item,column:'comparative',message:`Comparativo: ${item.message}`
+  })) ?? [])];
+  if (!cash.size) validations.push({code:'CASH_EQUIVALENTS_MISSING',severity:'ERROR',message:'No hay cuentas de efectivo y equivalentes configuradas.'});
+  return { ...header(ctx,'CASH_FLOW'),method:'DIRECT',columns,
+    rows:comparative ? compareCashFlowRows(current!.rows,comparative.rows) : current!.rows,
+    totals:current!.totals,comparativeTotals:comparative?.totals,validations,
+    cashAccounts:s.accounts.filter(account=>cash.has(account.id)).map(account=>({accountId:account.id,code:account.code,name:account.name})),
+    unclassifiedAccounts:[...current!.unclassifiedAccounts.entries()].map(([accountId,amount])=>({accountId,account:accountName.get(accountId) ?? accountId,amount:money(amount)}))
   };
 }
 
@@ -367,31 +401,32 @@ export async function getLineAccounts(req: Request) {
     const unmappedSection = lineId.startsWith('UNMAPPED-') ? lineId.slice('UNMAPPED-'.length).toUpperCase() : null;
     if (!line && !unmappedSection) fail(404, 'FINANCIAL_REPORT_LINE_NOT_FOUND', 'Línea de reporte no encontrada.');
     if (statement === 'CASH_FLOW') {
-      const flow = await cashFlow(client, ctx);
-      const { cash, cashRules, roles } = await cashContext(client, ctx, s.accounts);
-      const lines = await data.cashFlowLines(client, ctx.tenantId, ctx.filters, [...cash], ctx.from, ctx.to);
-      const recomputed = buildCashFlow({ lines, rules: cashRules, reportLines: s.lines.filter((item) => item.statement === 'CASH_FLOW'),
-        accountType: new Map(s.accounts.map((account) => [account.id, account.accountType])), rolesByAccount: roles.byAccount,
-        openingCash: 0n, closingCash: 0n, scale: ctx.scale });
-      const source = unmappedSection ? recomputed.unclassifiedAccounts : recomputed.byLineAccounts.get(lineId) ?? new Map();
-      const byId = new Map(s.accounts.map((account) => [account.id, account]));
-      return { statement, line: line ?? { id: lineId, label: 'Flujos sin clasificar' }, from: ctx.from, to: ctx.to,
-        totals: flow.totals,
-        accounts: [...source.entries()].map(([accountId, amount]) => ({ accountId, accountCode: byId.get(accountId)?.code,
-          accountName: byId.get(accountId)?.name, amounts: { current: money(amount) } }))
-          .sort((left, right) => String(left.accountCode).localeCompare(String(right.accountCode))) };
+      if (line && line.statement!=='CASH_FLOW') fail(404,'FINANCIAL_REPORT_LINE_NOT_FOUND','Línea de reporte no encontrada.');
+      const { columns,periods } = await cashFlowPeriods(client,ctx,s);
+      const sources = periods.map(period=>unmappedSection ? period.unclassifiedAccounts : period.byLineAccounts.get(lineId) ?? new Map<string,bigint>());
+      const ids = new Set(sources.flatMap(source => [...source.keys()]));
+      const byId = new Map(s.accounts.map(account=>[account.id,account]));
+      return { statement,line:line ?? {id:lineId,label:'Flujos sin clasificar'},from:ctx.from,to:ctx.to,
+        columns,totals:periods[0]!.totals,
+        accounts:[...ids].map(accountId=>({accountId,accountCode:byId.get(accountId)?.code,accountName:byId.get(accountId)?.name,
+          amounts:Object.fromEntries(columns.map((column,index)=>[column.key,money(sources[index]!.get(accountId) ?? 0n)]))
+        })).sort((left,right)=>String(left.accountCode).localeCompare(String(right.accountCode))) };
     }
-    const lineOf = s.lineOf(statement);
+    if (line && line.statement!==statement) fail(404,'FINANCIAL_REPORT_LINE_NOT_FOUND','Línea de reporte no encontrada.');
     const section = line?.section ?? unmappedSection!;
-    const members = s.accounts.filter((account) => account.accountType === section
-      && (line ? lineOf.get(account.id) === line.id : !lineOf.has(account.id)));
     const columns = columnsFor(ctx, statement === 'BALANCE_SHEET' ? 'POINT' : 'RANGE');
+    const m=await statementMappings(client,ctx.tenantId,s,statement,columns);
+    const memberOf=(column:string,accountId:string)=>{
+      const mapped=(m.mappingsByColumn?.[column] ?? m.legacy).get(accountId);
+      return line ? mapped===line.id : !mapped;
+    };
+    const members=s.accounts.filter(account=>account.accountType===section && columns.some(column=>memberOf(column.key,account.id)));
     const sums = await data.accountSums(client, ctx.tenantId, ctx.filters, columns.map((column) => ({ from: column.from, to: column.to })),
       { excludeClosing: statement === 'INCOME_STATEMENT' });
     const accounts = members.map((account) => ({
       accountId: account.id, accountCode: account.code, accountName: account.name, normalBalance: account.normalBalance,
       amounts: Object.fromEntries(columns.map((column, index) => [column.key,
-        money(roundToScale(natural(section, sums[index]!.get(account.id) ?? 0n), ctx.scale))]))
+        money(roundToScale(natural(section,memberOf(column.key,account.id) ? sums[index]!.get(account.id) ?? 0n : 0n), ctx.scale))]))
     })).filter((account) => Object.values(account.amounts).some((value) => value !== '0.00'));
     return { statement, line: line ?? { id: lineId, label: 'Cuentas sin línea de reporte', section }, columns, accounts };
   });
@@ -467,6 +502,9 @@ export async function updateReportLine(req: Request) {
   const { id } = idParamSchema.parse(req.params);
   const body = reportLineUpdateSchema.parse(req.body);
   return financialReportingRepository.withTenant(auth.tenantId, async (client) => {
+    if (await reportGovernanceAvailable(client) && (await client.query(
+      "SELECT 1 FROM accounting_report_lines WHERE tenant_id=$1 AND id=$2 AND statement IN ('BALANCE_SHEET','INCOME_STATEMENT')",
+      [auth.tenantId,id])).rowCount) fail(409,'REPORT_MAPPING_GOVERNED','Crea otra línea y propón una nueva versión para conservar los cortes anteriores.');
     const row = (await client.query(
       `UPDATE accounting_report_lines SET label = coalesce($3, label), sort_order = coalesce($4, sort_order),
               is_active = coalesce($5, is_active)
@@ -485,6 +523,7 @@ export async function mapAccount(req: Request) {
   const body = reportMappingSchema.parse(req.body);
   return financialReportingRepository.withTenant(auth.tenantId, async (client) => {
     await data.ensureSeeded(client, auth.tenantId);
+    if (await reportGovernanceAvailable(client)) fail(409,'REPORT_MAPPING_GOVERNED','Propón una versión en Mapeos de presentación.');
     const row = (await client.query(
       `INSERT INTO accounting_report_account_mappings (tenant_id, statement, account_id, report_line_id, created_by)
        VALUES ($1,$2,$3,$4,$5)
@@ -500,6 +539,7 @@ export async function unmapAccount(req: Request) {
   const auth = authOf(req);
   const { id } = idParamSchema.parse(req.params);
   return financialReportingRepository.withTenant(auth.tenantId, async (client) => {
+    if (await reportGovernanceAvailable(client)) fail(409,'REPORT_MAPPING_GOVERNED','Propón una versión en Mapeos de presentación.');
     const deleted = await client.query(`DELETE FROM accounting_report_account_mappings WHERE tenant_id=$1 AND id=$2 RETURNING id`, [auth.tenantId, id]);
     if (!deleted.rowCount) fail(404, 'FINANCIAL_REPORT_MAPPING_NOT_FOUND', 'Mapeo no encontrado.');
     await audit(client, auth.tenantId, auth.userId, 'ACCOUNTING_REPORT_MAPPING_DELETED', 'accounting-report-mapping', id, {});
@@ -578,14 +618,12 @@ type Column = { key: string; label: string; type: 'text' | 'money' | 'date' | 'i
 export function exportTable(statement: StatementCode, report: Record<string, any>): { columns: Column[]; rows: Record<string, unknown>[] } {
   switch (statement) {
     case 'BALANCE_SHEET':
-    case 'INCOME_STATEMENT': {
+    case 'INCOME_STATEMENT':
+    case 'CASH_FLOW': {
       const columns: Column[] = [{ key: 'label', label: 'Concepto', type: 'text' },
         ...report.columns.map((column: StatementColumn) => ({ key: column.key, label: column.label, type: 'money' as const }))];
       return { columns, rows: report.rows.map((row: any) => ({ label: row.label, ...row.amounts })) };
     }
-    case 'CASH_FLOW':
-      return { columns: [{ key: 'label', label: 'Concepto', type: 'text' }, { key: 'current', label: 'Importe', type: 'money' }],
-        rows: report.rows.map((row: any) => ({ label: row.label, current: row.amounts.current })) };
     case 'EQUITY_CHANGES':
       return { columns: [{ key: 'label', label: 'Concepto', type: 'text' },
         ...report.columns.map((column: { key: string; label: string }) => ({ key: column.key, label: column.label, type: 'money' as const })),
@@ -594,7 +632,8 @@ export function exportTable(statement: StatementCode, report: Record<string, any
     case 'TRIAL_BALANCE':
       return { columns: [{ key: 'accountCode', label: 'Cuenta', type: 'text' }, { key: 'accountName', label: 'Nombre', type: 'text' },
         { key: 'opening', label: 'Saldo inicial', type: 'money' }, { key: 'debits', label: 'Débitos', type: 'money' },
-        { key: 'credits', label: 'Créditos', type: 'money' }, { key: 'closing', label: 'Saldo final', type: 'money' }],
+        { key: 'credits', label: 'Créditos', type: 'money' }, { key: 'closing', label: 'Saldo final', type: 'money' },
+        ...(report.comparative ? [{ key: 'comparativeClosing', label: 'Saldo comparativo', type: 'money' as const }] : [])],
       rows: report.rows };
     case 'PORTFOLIO_SUBLEDGER':
       return { columns: [{ key: 'loanNumber', label: 'Préstamo', type: 'text' },
@@ -615,8 +654,8 @@ export function exportTable(statement: StatementCode, report: Record<string, any
  * Los libros por líneas (diario y mayor) se consultan por páginas en pantalla,
  * pero el archivo exportado es el libro completo del filtro: antes salía solo
  * la primera página (hasta 1000 líneas) sin aviso. Mismas funciones y mismos
- * importes; solo cambia cuántas líneas se piden. Por encima del tope el
- * archivo lo dice en vez de recortar en silencio.
+ * importes; solo cambia cuántas líneas se piden. Por encima del límite
+ * se solicita un rango más acotado antes de entregar el archivo.
  */
 const EXPORT_BOOK_LINE_LIMIT = 100_000;
 const LINE_BOOKS = new Set<StatementCode>(['JOURNAL', 'GENERAL_LEDGER']);
@@ -631,26 +670,57 @@ export async function exportStatement(req: Request) {
     const ctx = await context(req, client, query);
     const report = await build(client, statement, ctx) as Record<string, any>;
     const table = exportTable(statement, report);
-    const summary = [
+    const incomplete = LINE_BOOKS.has(statement) && Number(report.total ?? 0) !== table.rows.length;
+    if (incomplete) {
+      fail(422, 'REPORT_EXPORT_LIMIT', 'Acota el rango para exportar todas las líneas.');
+    }
+    const bookTotals = statement === 'JOURNAL' ? report.pageTotals
+      : statement === 'GENERAL_LEDGER' ? { 'Saldo inicial': report.openingBalance } : {};
+    const controls = statement === 'PORTFOLIO_SUBLEDGER'
+      ? report.accounts.flatMap((account: { code: string; subledger: string; withoutLoan: string; control: string }) => [
+          { label: `${account.code} · Auxiliar`, value: account.subledger, type: 'money' as const },
+          { label: `${account.code} · Sin préstamo`, value: account.withoutLoan, type: 'money' as const },
+          { label: `${account.code} · Mayor`, value: account.control, type: 'money' as const }
+        ]) : [];
+    const summary: DetailedExportReport['summary'] = [
+      ...Object.entries((bookTotals ?? {}) as Record<string, string>).map(([label, value]) => ({ label, value, type: 'money' as const })),
+      ...controls,
       ...Object.entries((report.totals ?? {}) as Record<string, unknown>).flatMap(([key, value]) =>
         typeof value === 'object' && value
           ? Object.entries(value as Record<string, string>).map(([name, amount]) => ({ label: `${key} · ${name}`, value: amount, type: 'text' as const }))
           : [{ label: key, value: String(value), type: 'text' as const }]),
-      ...((report.validations ?? []) as Validation[]).map((item) => ({ label: item.severity === 'ERROR' ? 'Error' : 'Advertencia', value: item.message, type: 'text' as const })),
-      ...(LINE_BOOKS.has(statement) && Number(report.total ?? 0) > table.rows.length
-        ? [{ label: 'Advertencia', value: `Resultado recortado en ${table.rows.length} de ${report.total} líneas: acota el rango para obtener el resto.`, type: 'text' as const }]
-        : [])
+      ...Object.entries((report.comparativeTotals ?? {}) as Record<string,string>).map(([key,value])=>({
+        label:`Comparativo · ${key}`,value,type:'money' as const
+      })),
+      ...Object.entries((report.mappingVersions ?? {}) as Record<string,string>).map(([key,value])=>({
+        label:`Mapeo · ${key}`,value,type:'text' as const
+      })),
+      ...((report.validations ?? []) as Validation[]).map((item) => ({ label: item.severity === 'ERROR' ? 'Error' : 'Advertencia', value: item.message, type: 'text' as const }))
     ];
-    const exported = {
-      definition: { code: 'GENERAL_BALANCE', title: TITLES[statement], columns: table.columns } as unknown as ReportDefinition,
-      organization: { name: ctx.organizationName, timezone: ctx.timezone },
+    const exported: DetailedExportReport = {
+      definition: { title: TITLES[statement], description: 'Consulta del diario asentado.',
+        columns: format === 'csv' ? [
+          { key: 'recordType', label: 'Tipo de fila', type: 'text' },
+          ...table.columns,
+          { key: 'currency', label: 'Moneda', type: 'text' },
+          { key: 'from', label: 'Desde', type: 'date' },
+          { key: 'to', label: 'Hasta', type: 'date' },
+          { key: 'controlLabel', label: 'Total o control', type: 'text' },
+          { key: 'controlValue', label: 'Valor de total o control', type: 'number' }
+        ] : table.columns,
+        supportsDateRange: true },
+      organization: { name: ctx.organizationName, timezone: ctx.timezone, currency: ctx.filters.currency },
       period: { from: ctx.from, to: ctx.to, operationalDate: ctx.to },
       filters: { Moneda: ctx.filters.currency, Sucursal: ctx.filters.branchId, Producto: ctx.filters.productId,
         Comparativo: ctx.comparative ? `${ctx.comparative.from} a ${ctx.comparative.to}` : null, Escala: ctx.scale },
       summary,
-      rows: table.rows
+      rows: format === 'csv' ? [
+        ...table.rows.map(row => ({ ...row, recordType: 'Detalle' })),
+        ...summary.map(item => ({ recordType: 'Resumen', controlLabel: item.label, controlValue: item.value }))
+      ].map(row => ({ ...row, currency: ctx.filters.currency, from: ctx.from, to: ctx.to })) : table.rows
     };
-    const buffer = format === 'pdf' ? createDetailedReportPdf(exported as never) : await createDetailedReportXlsx(exported as never);
+    const render = { pdf: createDetailedReportPdf, xlsx: createDetailedReportXlsx, csv: createDetailedReportCsv }[format];
+    const buffer = await render(exported);
     await audit(client, auth.tenantId, auth.userId, 'REPORT_EXPORTED', 'organization', auth.tenantId,
       { reportCode: `FINANCIAL_${statement}`, format: format.toUpperCase(), period: { from: ctx.from, to: ctx.to }, rowCount: table.rows.length });
     return { buffer, format, fileName: `${statement.toLowerCase()}-${ctx.from}-${ctx.to}.${format}` };

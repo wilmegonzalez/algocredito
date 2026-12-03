@@ -6,6 +6,14 @@ presentación y coordinación frontend; no crea endpoints, permisos, migraciones
 roles automáticos, dependencias ni cambios de versión. No se modifica Admin,
 Financial Core, bases persistentes o producción. Sin commit, push ni deploy.
 
+## Requisitos de permisos y delegación del Propietario — 2026-11-29
+
+El editor usa las dependencias devueltas por la API, incluidas las indirectas. Al elegir un permiso o un grupo con requisitos faltantes, «Añadir permisos requeridos» muestra cuáles se añadirían al borrador. Al cancelar se conserva la selección previa. Los bloqueos de concesión se muestran junto a las acciones del formulario. La validación del servidor sigue siendo obligatoria.
+
+La capacidad de delegar permisos explícitos del Propietario efectivo se aplica al catálogo y a la asignación de roles en ambas entradas de administración. Los permisos operativos de Cumplimiento y la comprobación de designación independiente siguen vigentes. Véase [DECISIONS](../../docs/DECISIONS.md) y la [guía de designación C1](../../docs/compliance/COMPLIANCE_C1_FOUNDATION.md).
+
+Validación focal del cambio: frontend verify y 23 pruebas, 10 pruebas de contratos backend, 38 pruebas PostgreSQL con datos desechables y cuatro E2E (Chromium escritorio, tableta y móvil, WebKit móvil). El E2E verifica cancelar y aceptar los requisitos, crear el rol con permisos explícitos, presentar una designación y confirmarla con la segunda cuenta. El techo de los administradores delegados permanece vigente.
+
 ## Texto íntegro de función operativa —2026-11-09
 
 Corrección de la regresión visual reportada: `min-inline-size:0`, límite100% y

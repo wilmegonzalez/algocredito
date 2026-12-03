@@ -1,3 +1,5 @@
+import { assertAdmission } from '../business-savings/business-savings.service.js';
+import { setComplianceActor } from '../compliance/compliance-context.js';
 import { includesCustomerAccounts } from '../../shared/entitlements.contract.js';
 import { getEffectiveEntitlements } from '../subscriptions/effective-entitlements.service.js';
 import { createHash } from 'node:crypto';
@@ -26,6 +28,7 @@ import {
 import { LEDGER_STATE, accountBalanceColumns } from './account-ledger.rules.js';
 import { toCsv, type ExportColumn } from '../exports/export-catalog.js';
 import { accountActivityJoinSql } from './account-dormancy.js';
+import { clientDisplayName, clientNameSql } from '../../shared/client-display-name.js';
 
 type VersionInput = ReturnType<typeof productVersionSchema.parse>;
 
@@ -282,6 +285,7 @@ const accountColumns = `a.id, a.account_number AS "accountNumber", a.status, a.r
   p.code AS "productCode", v.name AS "productName", v.version AS "productVersion",
   v.requires_opening_approval AS "requiresOpeningApproval", t.family,
   holder.client_id AS "holderClientId", c.first_name AS "holderFirstName", c.last_name AS "holderLastName",
+  c.party_type AS "holderPartyType",
   v.dormancy_days AS "dormancyDays", activity.last_activity_on::text AS "lastCustomerActivityOn",
   activity.dormant_on::text AS "dormantOn", activity.state AS "activityState",
   ${accountBalanceColumns}`;
@@ -378,21 +382,25 @@ type AccountFilters = { status?: string; productId?: string; clientId?: string; 
  */
 function accountListCondition(req: Request, filters: AccountFilters) {
   const auth = authOf(req);
+  return scopedAccountListCondition(auth.tenantId, auth.userId, assignedPortfolioOnly(req), filters);
+}
+
+function scopedAccountListCondition(tenantId: string, userId: string, assignedOnly: boolean, filters: AccountFilters) {
   const where = ['a.tenant_id=$1'];
-  const values: unknown[] = [auth.tenantId];
+  const values: unknown[] = [tenantId];
   const add = (clause: string, value: unknown) => { values.push(value); where.push(clause.replace('?', `$${values.length}`)); };
   if (filters.status) add('a.status=?', filters.status);
   if (filters.productId) add('a.product_id=?', filters.productId);
   if (filters.clientId) add('holder.client_id=?', filters.clientId);
   // Inactividad: estado calculado al leer con la misma regla que los avisos (account-dormancy).
   if (filters.activity) add('activity.state=?', filters.activity);
-  if (assignedPortfolioOnly(req)) {
-    values.push(auth.userId);
+  if (assignedOnly) {
+    values.push(userId);
     where.push(ACCOUNT_IN_PORTFOLIO_SQL('a', `$${values.length}`));
   }
   if (filters.search) {
     values.push(`%${filters.search.replace(/[\\%_]/g, '\\$&')}%`);
-    where.push(`(a.account_number ILIKE $${values.length} OR (c.first_name || ' ' || c.last_name) ILIKE $${values.length}
+    where.push(`(a.account_number ILIKE $${values.length} OR ${clientNameSql('c')} ILIKE $${values.length}
       OR v.name ILIKE $${values.length} OR p.code ILIKE $${values.length} OR b.name ILIKE $${values.length}
       OR (SELECT name FROM users WHERE id=a.requested_by) ILIKE $${values.length})`);
   }
@@ -422,14 +430,21 @@ export async function accountsSummary(req: Request) {
   const auth = authOf(req), filters = accountReportSchema.parse(req.query ?? {});
   return repository.withTenant(auth.tenantId, async client => {
     const { condition, values } = accountListCondition(req, filters);
-    const totals = await client.query(`SELECT a.currency, count(*)::int AS accounts,
+    return { totals: await accountBalanceTotals(client, condition, values) };
+  });
+}
+
+async function accountBalanceTotals(client: PoolClient, condition: string, values: unknown[]) {
+  const totals = await client.query<{
+    currency: string; accounts: number; activeAccounts: number; dormantAccounts: number;
+    ledgerBalance: string; heldBalance: string;
+  }>(`SELECT a.currency, count(*)::int AS accounts,
         count(*) FILTER (WHERE a.status='ACTIVE')::int AS "activeAccounts",
         count(*) FILTER (WHERE activity.state='DORMANT')::int AS "dormantAccounts",
         COALESCE(sum(customer_account_ledger_balance_162(a.tenant_id, a.id)), 0)::numeric(20,2)::text AS "ledgerBalance",
         COALESCE(sum(customer_account_held_balance_162(a.tenant_id, a.id)), 0)::numeric(20,2)::text AS "heldBalance"
       ${accountJoins} WHERE ${condition} GROUP BY a.currency ORDER BY a.currency`, values);
-    return { totals: totals.rows };
-  });
+  return totals.rows;
 }
 
 const ACCOUNT_STATUS_LABEL: Record<string, string> = {
@@ -449,6 +464,57 @@ const ACCOUNT_EXPORT_COLUMNS: ExportColumn[] = [
 const ACTIVITY_LABEL: Record<string, string> = {
   NOT_APPLICABLE: '', ACTIVE: 'Al día', APPROACHING: 'Próxima a inactividad', DORMANT: 'Inactiva'
 };
+
+export async function readAccountBalanceReport(client: PoolClient, scope: {
+  tenantId: string; userId: string; assignedOnly: boolean; names: boolean;
+}, filters: Pick<AccountFilters, 'status' | 'clientId'>, branchId: string, page: number, limit: number) {
+  const base = scopedAccountListCondition(scope.tenantId, scope.userId, scope.assignedOnly, {
+    ...filters,
+    status: filters.status === 'DORMANT' || filters.status === 'RESTRICTED' ? undefined : filters.status,
+    activity: filters.status === 'DORMANT' ? 'DORMANT' : undefined
+  });
+  const values = [...base.values, branchId || null];
+  const restricted = filters.status === 'RESTRICTED' ? " AND a.restriction<>'NONE'" : '';
+  const condition = `${base.condition}${restricted} AND ($${values.length}::uuid IS NULL OR a.branch_id=$${values.length})`;
+  const totals = await accountBalanceTotals(client, condition, values);
+  const rows = await client.query(`SELECT ${accountColumns} ${accountJoins} WHERE ${condition}
+    ORDER BY a.account_number NULLS LAST, a.requested_at, a.id LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+  [...values, limit, (page - 1) * limit]);
+  return { items: rows.rows.map(row => ({
+    accountId: row.id, accountNumber: row.accountNumber,
+    holder: scope.names ? clientDisplayName({ firstName: row.holderFirstName, lastName: row.holderLastName }) : null,
+    product: row.productName, branch: row.branchName, status: ACCOUNT_STATUS_LABEL[row.status] ?? row.status,
+    restriction: ACCOUNT_RESTRICTION_LABEL[row.restriction] ?? row.restriction, currency: row.currency,
+    ledgerBalance: row.ledgerBalance, heldBalance: row.heldBalance,
+    activity: ACTIVITY_LABEL[row.activityState] ?? '',
+    activatedAt: row.activatedAt ? new Date(row.activatedAt).toISOString() : null,
+    closedAt: row.closedAt ? new Date(row.closedAt).toISOString() : null
+  })), total: totals.reduce((count, row) => count + row.accounts, 0), totals };
+}
+
+/** Institutional projection of the same persisted events shown in account detail. */
+export async function readAccountLifecycleReport(client: PoolClient, scope: {
+  tenantId: string; userId: string; assignedOnly: boolean;
+}, filters: { from: string; to: string; branchId: string; status: string }, page: number, limit: number) {
+  const values = [scope.tenantId, filters.from, filters.to, filters.branchId || null, filters.status, scope.assignedOnly, scope.userId];
+  const source = `FROM customer_account_status_events event
+    JOIN customer_accounts a ON a.tenant_id=event.tenant_id AND a.id=event.account_id
+    JOIN organizations institution ON institution.id=event.tenant_id
+    JOIN branches branch ON branch.tenant_id=a.tenant_id AND branch.id=a.branch_id
+    WHERE event.tenant_id=$1 AND ($4::uuid IS NULL OR a.branch_id=$4)
+      AND event.event_type IN ('REQUESTED','APPROVED','REJECTED','CLOSED')
+      AND ($5::text='' OR event.event_type=$5)
+      AND event.created_at >= ($2::date::timestamp AT TIME ZONE institution.timezone)
+      AND event.created_at < (($3::date+1)::timestamp AT TIME ZONE institution.timezone)
+      AND (NOT $6::boolean OR ${ACCOUNT_IN_PORTFOLIO_SQL('a', '$7::uuid')})`;
+  const result = await client.query(`SELECT event.id, a.id AS "accountId", a.account_number AS "accountNumber",
+      branch.name AS branch, event.event_type AS "eventType", event.new_status AS status,
+      (event.created_at AT TIME ZONE institution.timezone)::date::text AS "eventDate", count(*) OVER()::int AS total
+    ${source} ORDER BY event.created_at DESC, event.id LIMIT $8 OFFSET $9`, [...values, limit, (page-1)*limit]);
+  const total = result.rows[0]?.total ?? (page > 1
+    ? (await client.query(`SELECT count(*)::int AS total ${source}`, values)).rows[0]?.total ?? 0 : 0);
+  return { total, items: result.rows.map(({ total: _total, ...row }) => row) };
+}
 
 /**
  * Reporte de saldos de cuentas: todo el resultado filtrado, con el mismo alcance que el listado. El nombre del
@@ -476,7 +542,7 @@ export async function exportAccounts(req: Request) {
     });
     return toCsv(ACCOUNT_EXPORT_COLUMNS, rows.rows.map(row => ({
       accountNumber: row.accountNumber ?? 'Sin número',
-      holder: names ? `${row.holderFirstName ?? ''} ${row.holderLastName ?? ''}`.trim() : '',
+      holder: names ? clientDisplayName({ firstName: row.holderFirstName, lastName: row.holderLastName }) : '',
       product: row.productName, branch: row.branchName,
       status: ACCOUNT_STATUS_LABEL[row.status] ?? row.status,
       restriction: ACCOUNT_RESTRICTION_LABEL[row.restriction] ?? row.restriction,
@@ -590,6 +656,16 @@ interface HolderVersion {
   requires_identity_document: boolean;
 }
 
+async function isCompanyClient(client: PoolClient, tenantId: string, clientId: string) {
+  return (await client.query<{ company: boolean }>(`SELECT party_type='COMPANY' AS company FROM clients WHERE tenant_id=$1 AND id=$2`,
+    [tenantId, clientId])).rows[0]?.company === true;
+}
+
+async function isCompanyAccount(client: PoolClient, tenantId: string, accountId: string) {
+  return (await client.query<{ company: string | null }>('SELECT business_savings_company_holder_211($1,$2) AS company',
+    [tenantId, accountId])).rows[0]?.company != null;
+}
+
 /** Requisitos del titular según la versión del producto; mismos al solicitar y al aprobar. */
 async function assertHolderRequirements(client: PoolClient, tenantId: string, clientId: string, version: HolderVersion, today: string) {
   const holder = await client.query<{ approval_status: string; is_archived: boolean; is_anonymized: boolean }>(
@@ -613,7 +689,8 @@ async function assertHolderRequirements(client: PoolClient, tenantId: string, cl
       ? 'La apertura en esta cooperativa requiere que el cliente sea socio vigente.'
       : 'El producto exige una afiliación vigente del cliente.');
   }
-  if (version.requires_identity_document) {
+  // Una empresa no tiene documento de identidad personal: su expediente lo exige K5 (admisión).
+  if (version.requires_identity_document && !await isCompanyClient(client, tenantId, clientId)) {
     const document = await client.query(`SELECT 1 FROM client_identity_documents WHERE tenant_id=$1 AND client_id=$2
         AND is_active AND (expires_on IS NULL OR expires_on >= $3::date)`, [tenantId, clientId, today]);
     if (!document.rowCount) fail(422, 'ACCOUNT_IDENTITY_DOCUMENT_REQUIRED', 'El producto exige un documento de identidad vigente del cliente.');
@@ -640,19 +717,22 @@ export async function openingContext(req: Request) {
   return repository.withTenant(auth.tenantId, async client => {
     await assertClientInScope(client, req, clientId);
     await assertNewAccountActivity(client, auth.tenantId);
-    const holder = await client.query<{ branchName: string; clientName: string }>(`SELECT b.name AS "branchName", concat_ws(' ',c.first_name,c.last_name) AS "clientName" FROM clients c
+    const holder = await client.query<{ branchName: string; clientName: string }>(`SELECT b.name AS "branchName", ${clientNameSql('c')} AS "clientName" FROM clients c
       JOIN branches b ON b.tenant_id=c.tenant_id AND b.id=c.servicing_branch_id
       WHERE c.tenant_id=$1 AND c.id=$2`, [auth.tenantId, clientId]);
     if (!holder.rows[0]) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
     const today = await tenantToday(client, auth.tenantId);
-    const products = await client.query<HolderVersion & { id: string; product_type: ProductType; max_accounts_per_client: number | null }>(
-      `SELECT p.id, p.product_type, v.requires_affiliation, v.affiliation_type, v.min_due_diligence_level,
+    const company = await isCompanyClient(client, auth.tenantId, clientId);
+    if (company) await setComplianceActor(client, auth.userId);
+    const products = await client.query<HolderVersion & { id: string; version_id: string; product_type: ProductType; max_accounts_per_client: number | null }>(
+      `SELECT p.id, v.id AS version_id, p.product_type, v.requires_affiliation, v.affiliation_type, v.min_due_diligence_level,
         v.requires_identity_document, v.max_accounts_per_client FROM account_products p
         JOIN account_product_versions v ON v.tenant_id=p.tenant_id AND v.product_id=p.id AND v.version=p.current_version
         WHERE p.tenant_id=$1 AND p.status='ACTIVE' ORDER BY p.code`, [auth.tenantId]);
     const items: Array<{ productId: string; eligible: boolean; code: string | null; message: string | null }> = [];
     const expected = new Set(['ACCOUNT_HOLDER_NOT_ELIGIBLE', 'ACCOUNT_AFFILIATION_REQUIRED',
-      'ACCOUNT_IDENTITY_DOCUMENT_REQUIRED', 'ACCOUNT_COMPLIANCE_REQUIRED', 'ACCOUNT_LIMIT_PER_CLIENT']);
+      'ACCOUNT_IDENTITY_DOCUMENT_REQUIRED', 'ACCOUNT_COMPLIANCE_REQUIRED', 'ACCOUNT_LIMIT_PER_CLIENT',
+      'BUSINESS_SAVINGS_ADMISSION', 'BUSINESS_SAVINGS_PRODUCT']);
     for (const product of products.rows) {
       // Do not offer a product without the institution's current signed authorization.
       try { await assertTypeOpenable(client, auth.tenantId, product.product_type); }
@@ -662,6 +742,7 @@ export async function openingContext(req: Request) {
         throw error;
       }
       try {
+        if (company) await assertAdmission(client, req, clientId, product.version_id);
         await assertHolderRequirements(client, auth.tenantId, clientId, product, today);
         if (product.max_accounts_per_client !== null) {
           const count = await client.query<{ total: number }>(`SELECT count(*)::int AS total FROM customer_accounts a
@@ -686,7 +767,8 @@ export async function openingContext(req: Request) {
 
 export async function requestAccount(req: Request) {
   const auth = authOf(req), data = accountRequestSchema.parse(req.body);
-  const fingerprint = requestFingerprint({ productId: data.productId, clientId: data.clientId, reason: data.reason, actorId: auth.userId });
+  const fingerprint = requestFingerprint({ productId: data.productId, clientId: data.clientId, reason: data.reason, actorId: auth.userId,
+    ...(data.businessContractId ? { businessContractId: data.businessContractId } : {}) });
   const outcome = await repository.withTenant(auth.tenantId, async client => {
     await assertClientInScope(client, req, data.clientId);
     await assertNewAccountActivity(client, auth.tenantId);
@@ -717,6 +799,17 @@ export async function requestAccount(req: Request) {
     const holder = await client.query<{ servicing_branch_id: string }>(
       'SELECT servicing_branch_id FROM clients WHERE tenant_id=$1 AND id=$2', [auth.tenantId, data.clientId]);
     if (!holder.rows[0]) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
+    const company = await isCompanyClient(client, auth.tenantId, data.clientId);
+    if (company) {
+      // K5-B (FC-K5-1): contrato aprobado de la empresa y todos los requisitos de admisión.
+      if (!data.businessContractId) {
+        fail(409, 'BUSINESS_SAVINGS_CONTRACT_REQUIRED', 'La apertura de una cuenta de empresa exige su contrato aprobado: ábrela desde Cliente 360° con el contrato de Ahorro empresarial.');
+      }
+      await setComplianceActor(client, auth.userId);
+      await assertAdmission(client, req, data.clientId, product.version_id);
+    } else if (data.businessContractId) {
+      fail(422, 'BUSINESS_SAVINGS_CONTRACT_UNEXPECTED', 'El contrato empresarial solo aplica a cuentas de empresa.');
+    }
     await assertHolderRequirements(client, auth.tenantId, data.clientId, product, today);
     if (product.max_accounts_per_client !== null) {
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 160))',
@@ -736,13 +829,19 @@ export async function requestAccount(req: Request) {
     [auth.tenantId, data.productId, product.version_id, product.product_type, product.currency,
       holder.rows[0].servicing_branch_id, auth.userId, data.reason, data.idempotencyKey, fingerprint]);
     const accountId = inserted.rows[0]!.id;
+    if (company) {
+      // La base exige el vínculo con el contrato en la misma transacción antes del titular.
+      await client.query(`INSERT INTO business_savings_account_links(tenant_id,account_id,client_id,instrument_id,created_by)
+        VALUES($1,$2,$3,$4,$5)`, [auth.tenantId, accountId, data.clientId, data.businessContractId, auth.userId]);
+    }
     await client.query(`INSERT INTO customer_account_parties(tenant_id,account_id,client_id,role,created_by)
       VALUES($1,$2,$3,'PRIMARY_HOLDER',$4)`, [auth.tenantId, accountId, data.clientId, auth.userId]);
     await event(client, auth.tenantId, accountId, 'REQUESTED', { status: null, restriction: null },
       { status: 'PENDING_APPROVAL', restriction: 'NONE' }, auth.userId, data.reason);
     await audit(client, auth.tenantId, auth.userId, 'ACCOUNT_OPENING_REQUESTED', 'customer-account', accountId,
       { productId: data.productId, clientId: data.clientId, servicingBranchId: holder.rows[0].servicing_branch_id });
-    if (!product.requires_opening_approval) {
+    // Una cuenta de empresa siempre la aprueba otra persona.
+    if (!product.requires_opening_approval && !company) {
       await activate(client, auth.tenantId, accountId, auth.userId, 'Apertura sin aprobación independiente según el producto.', today);
     }
     return { id: accountId, replayed: false };
@@ -797,7 +896,9 @@ async function decide(req: Request, approve: boolean) {
     if (account.status !== 'PENDING_APPROVAL') fail(409, 'ACCOUNT_NOT_PENDING', 'La solicitud ya fue decidida.');
     // Nadie decide su propia solicitud cuando el producto exige aprobación
     // independiente, tampoco el propietario.
-    if (account.requires_opening_approval && account.requested_by === auth.userId) {
+    const companyHolder = (await client.query<{ company: string | null }>(
+      'SELECT business_savings_company_holder_211($1,$2) AS company', [auth.tenantId, accountId])).rows[0]?.company ?? null;
+    if ((account.requires_opening_approval || companyHolder) && account.requested_by === auth.userId) {
       fail(403, 'ACCOUNT_SELF_APPROVAL_FORBIDDEN', 'No puedes decidir una apertura que solicitaste tú.');
     }
     if (approve) {
@@ -811,6 +912,10 @@ async function decide(req: Request, approve: boolean) {
       const holder = await client.query<{ client_id: string }>(`SELECT client_id FROM customer_account_parties
           WHERE tenant_id=$1 AND account_id=$2 AND role='PRIMARY_HOLDER' AND valid_until IS NULL`, [auth.tenantId, accountId]);
       const today = await tenantToday(client, auth.tenantId);
+      if (companyHolder) {
+        await setComplianceActor(client, auth.userId);
+        await assertAdmission(client, req, companyHolder, account.product_version_id);
+      }
       await assertHolderRequirements(client, auth.tenantId, holder.rows[0]!.client_id, version.rows[0]!, today);
       await activate(client, auth.tenantId, accountId, auth.userId, data.reason, today);
     } else {
@@ -843,6 +948,11 @@ async function transition(req: Request, kind: Transition) {
     const account = await lockAccount(client, auth.tenantId, accountId, data.version);
     if (!spec.from.includes(account.status)) {
       fail(409, 'ACCOUNT_STATUS_TRANSITION_INVALID', 'La cuenta no admite ese cambio de estado.');
+    }
+    const companyAccount = await isCompanyAccount(client, auth.tenantId, accountId);
+    if (companyAccount) await setComplianceActor(client, auth.userId);
+    if (kind === 'CLOSE' && companyAccount) {
+      fail(409, 'BUSINESS_SAVINGS_CLOSING_REQUIRED', 'Una cuenta de empresa se cierra con el flujo de cierre, con sus firmantes y aprobación.');
     }
     // Desde 162 la base rechaza el cierre con saldo o con retenciones activas
     // (customer_account_close_guard_162); aquí no se liquida ningún fondo.

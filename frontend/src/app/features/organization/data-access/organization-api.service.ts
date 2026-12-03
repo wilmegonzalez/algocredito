@@ -136,6 +136,11 @@ export class OrganizationApiService extends ApiClient {
       return this.http.get<CompanySettings>(`${this.base}/organization-settings`);
     }
 
+  uploadReportLogo(file: File) {
+    return this.http.post<{ id: string }>(`${this.base}/organization-settings/report-logo`, file,
+      { headers: { 'Content-Type': 'image/jpeg' } });
+  }
+
   updateOrganizationSettings(body: Omit<CompanySettings, 'id' | 'updatedAt'>) {
       return this.http.patch<CompanySettings>(`${this.base}/organization-settings`, body);
     }

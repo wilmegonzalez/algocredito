@@ -62,7 +62,9 @@ describe('Cuentas de Clientes — débitos automáticos', () => {
   beforeEach(() => {
     permissions = ['accounts.view', 'accounts.autodebit.manage'];
     api = jasmine.createSpyObj<AccountsApi>('AccountsApi', ['autoDebitMandates', 'autoDebitContext', 'autoDebitMandate',
-      'createAutoDebitMandate', 'transitionAutoDebitMandate', 'autoDebitSettings', 'saveAutoDebitSettings', 'autoDebitExecutions']);
+      'createAutoDebitMandate', 'transitionAutoDebitMandate', 'autoDebitSettings', 'saveAutoDebitSettings', 'autoDebitExecutions',
+      'businessAuthorities']);
+    api.businessAuthorities.and.returnValue(of({ company: false, operationsEnabled: false, signers: [], mandates: [], documents: [] }));
     api.autoDebitMandates.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20 }));
     api.autoDebitContext.and.returnValue(of(context()));
     api.autoDebitExecutions.and.returnValue(of({ items: [], total: 0, page: 1, pageSize: 20 }));

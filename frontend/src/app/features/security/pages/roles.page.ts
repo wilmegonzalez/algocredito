@@ -140,30 +140,9 @@ export class RolesPage implements OnInit {
     this.formError = '';
   }
   model = this.emptyModel();
-  private readonly permissionDependencies: Record<string, string[]> = {
-    'clients.create': ['clients.view'],
-    'clients.edit': ['clients.view'],
-    'clients.approve': ['clients.view'],
-    'clients.reopen': ['clients.view', 'clients.edit'],
-    'clients.archive': ['clients.view'],
-    'clients.anonymize': ['clients.view'],
-    'clients.purge': ['clients.view'],
-    'clients.assign': ['clients.view', 'team.view'],
-    'portfolio.assigned': ['clients.view', 'loans.view', 'payments.view'],
-    'loans.create': ['loans.view', 'clients.view'],
-    'loans.edit': ['loans.view'],
-    'loans.approve': ['loans.view'],
-    'loans.contracts.view': ['loans.view'],
-    'loans.contracts.manage': ['loans.contracts.view'],
-    'loans.contracts.archive': ['loans.contracts.view'],
-    'loans.disburse': ['loans.view', 'loans.contracts.view'],
-    'loans.audit.view': ['loans.view'],
-    'payments.create': ['payments.view', 'loans.view'],
-    'payments.void': ['payments.view', 'loans.view'],
-    'team.manage': ['team.view'],
-    'team.password.reset': ['team.view'],
-    'roles.manage': ['roles.view']
-  };
+  private permissionDependencies: Record<string, string[]> = {};
+  private ownerOnlyGrantPermissions = new Set<string>();
+  confirmingPermissions = false;
 
   ngOnInit(): void {
     this.listView = readRoleListView(this.readStoredView());
@@ -245,19 +224,11 @@ export class RolesPage implements OnInit {
     return groupSelectionState(group);
   }
 
-  /**
-   * Marca o desmarca un grupo entero.
-   *
-   * Con doce permisos de caja, darlos uno a uno son doce clics y una
-   * oportunidad de saltarse uno sin notarlo. Al marcar pasa por
-   * `togglePermission`, así que las dependencias se arrastran igual.
-   */
-  toggleGroup(group: PermissionGroupView, checked: boolean): void {
-    const original = this.permissionCatalog
-      .find((item) => item.group === group.group);
-    for (const permission of original?.permissions ?? []) {
-      this.togglePermission(permission.key, checked);
-    }
+  toggleGroup(group: PermissionGroupView, checked: boolean): Promise<void> {
+    const original = this.permissionCatalog.find((item) => item.group === group.group);
+    const permissions = original?.permissions.map(({ key }) => key)
+      .filter((key) => !checked || this.canGrantPermission(key)) ?? [];
+    return this.changePermissions(permissions, checked);
   }
 
   openGroup(group: string): void {
@@ -299,7 +270,7 @@ export class RolesPage implements OnInit {
   }
 
   canGrantPermission(permission: string): boolean {
-    return this.isOwner || this.session.hasRolePermission(permission);
+    return this.isOwner || (!this.ownerOnlyGrantPermissions.has(permission) && this.session.hasRolePermission(permission));
   }
 
   get detailGroups(): PermissionGroup[] {
@@ -330,6 +301,8 @@ export class RolesPage implements OnInit {
       next: (response) => {
         this.roles = response.roles;
         this.permissionCatalog = response.permissionCatalog;
+        this.permissionDependencies = response.permissionDependencies ?? {};
+        this.ownerOnlyGrantPermissions = new Set(response.ownerOnlyGrantPermissions);
       },
       error: (error) => {
         this.loadError = apiErrorMessage(error, 'No pudimos cargar los roles.');
@@ -363,7 +336,7 @@ export class RolesPage implements OnInit {
   }
 
   closeForm(): void {
-    if (this.saving) return;
+    if (this.saving || this.confirmingPermissions) return;
     this.showForm = false;
     this.editingRole = null;
     this.formError = '';
@@ -373,43 +346,99 @@ export class RolesPage implements OnInit {
     return this.model.permissions.includes(permission);
   }
 
-  togglePermission(permission: string, checked: boolean): void {
-    if (checked && !this.canGrantPermission(permission)) return;
-    if (checked) {
-      this.model.permissions = [
-        ...new Set([
-          ...this.model.permissions,
-          permission,
-          ...(this.permissionDependencies[permission] ?? [])
-        ])
-      ];
-      return;
-    }
-    const dependants = Object.entries(this.permissionDependencies)
-      .filter(([, dependencies]) => dependencies.includes(permission))
-      .map(([key]) => key);
-    this.model.permissions = this.model.permissions.filter(
-      (item) => item !== permission && !dependants.includes(item)
-    );
+  togglePermissionFromInput(event: Event, permission: string): void {
+    const input = event.target as HTMLInputElement;
+    const checked = input.checked;
+    input.checked = this.hasPermission(permission);
+    void this.togglePermission(permission, checked);
   }
 
-  selectAll(): void {
-    this.model.permissions = this.permissionCatalog.flatMap((group) =>
-      group.permissions
-        .map((permission) => permission.key)
-        .filter((permission) => this.canGrantPermission(permission))
+  toggleGroupFromInput(event: Event, group: PermissionGroupView): void {
+    const input = event.target as HTMLInputElement;
+    const checked = input.checked;
+    const state = this.groupState(group);
+    input.checked = state === 'ALL';
+    input.indeterminate = state === 'MIXED';
+    void this.toggleGroup(group, checked);
+  }
+
+  togglePermission(permission: string, checked: boolean): Promise<void> {
+    return this.changePermissions([permission], checked);
+  }
+
+  selectAll(): Promise<void> {
+    const permissions = this.permissionCatalog.flatMap((group) =>
+      group.permissions.map(({ key }) => key).filter((key) => this.canGrantPermission(key))
     );
+    return this.changePermissions(permissions, true);
   }
 
   clearAll(): void {
-    this.model.permissions = [];
+    if (!this.confirmingPermissions) {
+      this.model.permissions = [];
+      this.formError = '';
+    }
+  }
+
+  private dependenciesFor(permissions: readonly string[]): Set<string> {
+    const required = new Set(permissions);
+    for (const permission of required) {
+      for (const dependency of this.permissionDependencies[permission] ?? []) required.add(dependency);
+    }
+    return required;
+  }
+
+  private async changePermissions(permissions: string[], checked: boolean): Promise<void> {
+    if (this.saving || this.confirmingPermissions) return;
+    this.formError = '';
+    if (!checked) {
+      const removed = new Set(permissions);
+      this.model.permissions = this.model.permissions.filter((permission) =>
+        ![...this.dependenciesFor([permission])].some((key) => removed.has(key))
+      );
+      return;
+    }
+    if (permissions.some((key) => !this.canGrantPermission(key))) return;
+    const requested = new Set([...this.model.permissions, ...permissions]);
+    const model = this.model;
+    if (await this.addRequiredPermissions(requested)) model.permissions = [...requested];
+    this.cdr.markForCheck();
+  }
+
+  private async addRequiredPermissions(selected: Set<string>): Promise<boolean> {
+    const missing = [...this.dependenciesFor([...selected])].filter((key) => !selected.has(key));
+    if (!missing.length) return true;
+    const blocked = missing.filter((key) => !this.canGrantPermission(key));
+    if (blocked.length) {
+      this.formError = 'Tu acceso no permite conceder estos permisos requeridos: '
+        + blocked.map((key) => this.permissionLabel(key)).join(', ') + '.';
+      return false;
+    }
+    this.confirmingPermissions = true;
+    try {
+      const confirmed = await this.confirmation.ask({
+        title: 'Añadir permisos requeridos',
+        message: 'Para usar los permisos seleccionados, este rol también necesita los siguientes. Revisa el alcance antes de añadirlos.',
+        summary: missing.map((key) => ({ label: this.permissionLabel(key), value: 'Requerido' })),
+        confirmLabel: 'Añadir y continuar'
+      });
+      if (confirmed) missing.forEach((key) => selected.add(key));
+      return confirmed;
+    } finally {
+      this.confirmingPermissions = false;
+      this.cdr.markForCheck();
+    }
   }
 
   async save(form: NgForm): Promise<void> {
-    if (form.invalid || this.saving) {
+    if (form.invalid || this.saving || this.confirmingPermissions) {
       form.control.markAllAsTouched();
       return;
     }
+    this.formError = '';
+    const selected = new Set(this.model.permissions);
+    if (!(await this.addRequiredPermissions(selected))) return;
+    this.model.permissions = [...selected];
     const isEditing = Boolean(this.editingRole);
     const confirmed = await this.confirmation.ask({
       title: isEditing ? 'Confirmar cambios del rol' : 'Confirmar nuevo rol',

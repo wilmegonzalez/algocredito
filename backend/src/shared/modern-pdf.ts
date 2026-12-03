@@ -115,7 +115,9 @@ export function isSection(line: string): boolean {
     && value === value.toLocaleUpperCase('es');
 }
 
-export function makePdf(streams: string[]): Buffer {
+export type PdfJpeg = { bytes: Buffer; width: number; height: number };
+
+export function makePdf(streams: string[], dimensions = PAGE, logo?: PdfJpeg): Buffer {
   const count = streams.length;
   const pageIds = streams.map((_, index) => 3 + index * 2);
   const objects = [
@@ -126,8 +128,9 @@ export function makePdf(streams: string[]): Buffer {
     const pageId = pageIds[index]!;
     const contentId = pageId + 1;
     objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE.width} ${PAGE.height}] `
-      + `/Resources << /Font << /F1 ${3 + count * 2} 0 R /F2 ${4 + count * 2} 0 R >> >> `
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${dimensions.width} ${dimensions.height}] `
+      + `/Resources << /Font << /F1 ${3 + count * 2} 0 R /F2 ${4 + count * 2} 0 R >> `
+      + (logo ? `/XObject << /Logo ${5 + count * 2} 0 R >> ` : '') + '>> '
       + `/Contents ${contentId} 0 R >>`,
       `<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`
     );
@@ -136,6 +139,9 @@ export function makePdf(streams: string[]): Buffer {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'
   );
+  if (logo) objects.push(`<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height}`
+    + ` /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.bytes.length} >>\nstream\n`
+    + logo.bytes.toString('latin1') + '\nendstream');
 
   let output = '%PDF-1.4\n';
   const offsets: number[] = [];
@@ -245,4 +251,133 @@ export function createModernPdf(
   });
 
   return makePdf(pages.map((canvas) => canvas.operators.join('\n')));
+}
+
+/** Landscape document table using the same vector drawing and PDF serialization as other documents. */
+const WIDE_TABLE_PAGES = {
+  A3_LANDSCAPE: { width: 1190.55, height: 841.89 },
+  A2_LANDSCAPE: { width: 1683.78, height: 1190.55 }
+} as const;
+export type TablePageFormat = keyof typeof WIDE_TABLE_PAGES;
+
+export function createModernTablePdf(document: {
+  title: string;
+  brand: string;
+  period: string;
+  cutoff: string;
+  description?: string;
+  generatedAt?: string;
+  adaptiveOrientation?: boolean;
+  pageFormat?: TablePageFormat;
+  logo?: PdfJpeg;
+  filters: string;
+  summary: readonly string[];
+  columns: readonly { label: string; numeric: boolean; weight: number }[];
+  rows: readonly string[][];
+}): Buffer {
+  const dimensions = document.pageFormat ? WIDE_TABLE_PAGES[document.pageFormat]
+    : document.adaptiveOrientation && document.columns.length <= 5
+      ? PAGE : { width: PAGE.height, height: PAGE.width };
+  const margin = 34;
+  const width = dimensions.width - margin * 2;
+  const fontSize = 8;
+  const lineHeight = 11;
+  const bottom = 48;
+  const totalWeight = document.columns.reduce((total, column) => total + column.weight, 0);
+  let x = margin;
+  const columns = document.columns.map((column) => {
+    const cellWidth = width * column.weight / totalWeight;
+    const layout = { ...column, left: x, width: cellWidth };
+    x += cellWidth;
+    return layout;
+  });
+  const headings = columns.map((column) => wrap(column.label, column.width - 11, fontSize, true));
+  const headingHeight = Math.max(1, ...headings.map((lines) => lines.length)) * lineHeight + 10;
+  const pages: PageCanvas[] = [];
+  let page = new PageCanvas();
+  let y = 0;
+
+  function startPage(): void {
+    page = new PageCanvas();
+    pages.push(page);
+    page.rect(0, dimensions.height - 7, dimensions.width, 7, BRAND);
+    y = dimensions.height - 27;
+    const logo = document.logo;
+    const logoScale = logo ? Math.min(68 / logo.width, 30 / logo.height) : 0;
+    if (logo) {
+      const w = logo.width * logoScale, h = logo.height * logoScale;
+      page.operators.push(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${(dimensions.width - margin - w).toFixed(2)} ${y - 20} cm /Logo Do Q`);
+    }
+    for (const [label, size] of [[document.brand, 9], [document.title, 16]] as const) {
+      for (const line of wrap(label, logo ? width - 80 : width, size, true)) {
+        page.text(line, margin, y, size, BRAND_DARK, true);
+        y -= size + 4;
+      }
+    }
+    for (const line of wrap(document.cutoff, width, fontSize)) {
+      page.text(line, margin, y, fontSize, MUTED);
+      y -= lineHeight;
+    }
+    y -= 7;
+  }
+
+  function printHeading(): void {
+    page.rect(margin, y - headingHeight, width, headingHeight, BRAND_DARK);
+    const white = { r: 1, g: 1, b: 1 };
+    columns.forEach((column, index) => {
+      headings[index]!.forEach((line, lineIndex) => {
+        page.text(line, column.left + 5, y - 12 - lineIndex * lineHeight, fontSize, white, true);
+      });
+    });
+    y -= headingHeight;
+  }
+
+  startPage();
+  for (const paragraph of [document.description, document.generatedAt, document.period, document.filters, ...document.summary]) {
+    if (!paragraph) continue;
+    for (const line of wrap(paragraph, width, 9)) {
+      if (y - lineHeight < bottom) startPage();
+      page.text(line, margin, y, 9, INK);
+      y -= lineHeight;
+    }
+    y -= 4;
+  }
+  if (y - headingHeight - lineHeight - 8 < bottom) startPage();
+  printHeading();
+
+  document.rows.forEach((row, rowIndex) => {
+    const lines = columns.map((column, index) => wrap(row[index] ?? '', column.width - 13, fontSize));
+    const lineCount = Math.max(1, ...lines.map((cell) => cell.length));
+    const rowHeight = lineCount * lineHeight + 8;
+    if (y - rowHeight < bottom) {
+      startPage();
+      printHeading();
+    }
+    for (let firstLine = 0; firstLine < lineCount;) {
+      const available = Math.floor((y - bottom - 8) / lineHeight);
+      const count = Math.min(lineCount - firstLine, available);
+      const height = count * lineHeight + 8;
+      if (rowIndex % 2 === 0) page.rect(margin, y - height, width, height, WASH);
+      columns.forEach((column, index) => {
+        lines[index]!.slice(firstLine, firstLine + count).forEach((line, lineIndex) => {
+          const offset = column.numeric ? column.width - 6 - approxWidth(line, fontSize) : 5;
+          page.text(line, column.left + offset, y - 11 - lineIndex * lineHeight, fontSize, INK);
+        });
+      });
+      y -= height;
+      page.line(margin, y, width, RULE, 0.4);
+      firstLine += count;
+      if (firstLine < lineCount) {
+        startPage();
+        printHeading();
+      }
+    }
+  });
+
+  return makePdf(pages.map((canvas, index) => {
+    canvas.line(margin, 32, width, RULE);
+    const label = `Página ${index + 1} de ${pages.length}`;
+    canvas.text(label, dimensions.width - margin - approxWidth(label, 8), 18, 8, MUTED);
+    return canvas.operators.join('\n');
+  }), dimensions, document.logo);
 }

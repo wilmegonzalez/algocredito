@@ -9,6 +9,12 @@
     <lucide-icon [img]="icons.Download" [size]="15" />
     {{ exporting() ? 'Exportando…' : 'Exportar CSV' }}
   </button>
+  @if (canExportReport) {
+    <button class="button secondary" type="button" (click)="exportCsv('pdf')"
+      [disabled]="exporting() || loading() || !!blocked() || !total">Exportar PDF</button>
+    <button class="button secondary" type="button" (click)="exportCsv('xlsx')"
+      [disabled]="exporting() || loading() || !!blocked() || !total">Exportar Excel</button>
+  }
 </app-page-header>
 
 <p class="sod-policy" role="note">

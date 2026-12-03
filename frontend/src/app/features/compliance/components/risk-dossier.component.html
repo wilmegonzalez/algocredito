@@ -1,0 +1,99 @@
+<section class="surface risk-dossier" aria-labelledby="risk-dossier-title" [attr.aria-busy]="loading() || busy()">
+  <header class="risk-heading">
+    <div>
+      <h2 id="risk-dossier-title">Debida diligencia y riesgo</h2>
+      @if (dossier()?.matrix; as matrix) { <p>{{ matrix.title }} · Matriz v{{ matrix.version }}</p> }
+    </div>
+    @if (dossier()?.canPrepare && dossier()?.profile && dossier()?.matrix && !editing()) {
+      <button class="button primary" type="button" [disabled]="busy()" (click)="start()">Nueva evaluación</button>
+    }
+  </header>
+  @if (loading()) { <p role="status">Consultando expediente…</p> }
+  @if (status()) { <p class="notice success" role="status">{{ status() }}</p> }
+  @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+  @if (error() && !dossier()) { <button type="button" class="button secondary" (click)="reload()">Reintentar</button> }
+  @if (dossier(); as data) {
+    <app-compliance-report-download endpoint="/compliance/due-diligence/report-file" [payload]="{clientId: clientId()}" label="Descargar expediente de debida diligencia" />
+    @if (!data.profile) { <p>{{ data.partyType === 'COMPANY' ? 'Prepara primero el perfil KYB de la empresa.' : 'Prepara primero el perfil KYC de este cliente.' }}</p> }
+    @if (!data.matrix) { <p>El historial sigue disponible. Para iniciar una evaluación se necesita una matriz {{ data.partyType === 'COMPANY' ? 'KYB de empresas' : '' }} aprobada y vigente.</p> }
+    @if (data.companyPep) { <p class="notice">Hay una persona expuesta políticamente en la estructura de la empresa: la evaluación debe resultar en diligencia reforzada.</p> }
+    @if (data.profile?.pepStatus === 'PEP' || data.profile?.pepStatus === 'PEP_RELATED') {
+      <p class="notice">El perfil señala exposición política. La revisión del expediente de riesgo no sustituye la aprobación de alta gerencia cuando corresponda.</p>
+    }
+    @if (editing() && data.matrix; as matrix) {
+      <form (ngSubmit)="save()" class="risk-form">
+        <h3>Factores de la evaluación</h3>
+        <div class="risk-grid">
+          @for (factor of factors; track factor.key) {
+            <label>{{ factor.label }}
+              <select [attr.aria-label]="factor.label" [name]="factor.key" [(ngModel)]="selections[factor.key]" required>
+                <option [ngValue]="undefined">Selecciona</option>
+                @for (option of optionsOf(factor.key); track option.key) {
+                  <option [value]="option.key">{{ option.label }} · {{ option.points }} puntos</option>
+                }
+              </select>
+            </label>
+          }
+        </div>
+        <details>
+          <summary>Consultar requisitos de la matriz</summary>
+          <ul class="risk-list" role="list">
+            @for (band of matrix.matrix.bands; track band.maxScore) {
+              <li>Hasta {{ band.maxScore }} puntos · {{ procedures[band.procedure] }}.
+                {{ band.requirements }} Mínimo de documentos de identidad {{ band.minimumEvidence }}.</li>
+            }
+          </ul>
+        </details>
+        <label>Justificación<textarea name="reason" [(ngModel)]="reason" maxlength="2000" rows="3" required></textarea></label>
+        @if (data.documents.length) {
+          <fieldset>
+            <legend>Evidencias vigentes del expediente</legend>
+            @for (document of data.documents; track document.id) {
+              <label class="evidence-option"><input type="checkbox" [checked]="evidence.has(document.id)"
+                (change)="toggleEvidence(document.id, $any($event.target).checked)" />
+                {{ documentLabel(document) }}
+              </label>
+            }
+          </fieldset>
+        }
+        <div class="risk-actions">
+          <button type="button" class="button secondary" [disabled]="busy()" (click)="editing.set(false)">Cancelar</button>
+          <button type="submit" class="button primary" [disabled]="busy()">Guardar para revisión</button>
+        </div>
+      </form>
+    }
+    <h3>Historial de evaluaciones</h3>
+    @for (item of data.history; track item.id; let latest = $first) {
+      <details class="risk-history">
+        <summary>Versión {{ item.version }} · Riesgo {{ ratings[item.result.band.rating] }} ·
+          {{ item.decision === 'APPROVED' ? 'Aprobada' : item.decision === 'RETURNED' ? 'Devuelta' : 'Pendiente de revisión' }}</summary>
+        <p>KYC v{{ item.profileVersion }} · Matriz v{{ item.matrixVersion }} · {{ item.result.score }} puntos</p>
+        @if (item.profileId !== data.profile?.id) { <p>Evaluación histórica de una versión KYC anterior.</p> }
+        <dl class="risk-grid">
+          @for (factor of historyFactors(item); track factor.key) {
+            <div><dt>{{ factor.label }}</dt><dd>{{ factor.option.label }} · {{ factor.option.points }}</dd></div>
+          }
+          <div><dt>Debida diligencia</dt><dd>{{ procedures[item.result.band.procedure] }}</dd></div>
+        </dl>
+        <p><strong>Requisitos</strong> {{ item.result.band.requirements }}</p>
+        <p><strong>Preparó {{ item.preparedByName }}</strong> · {{ item.reason }}</p>
+        @if (item.reviewedByName) { <p><strong>Revisó {{ item.reviewedByName }}</strong> · {{ item.reviewReason }}</p> }
+        @if (item.nextReviewOn) { <p>Próxima revisión {{ item.nextReviewOn }}</p> }
+        @if (item.evidence.length) {
+          <ul class="risk-list" role="list">
+            @for (document of item.evidence; track document.id) {
+              <li>{{ documentLabel(document) }}</li>
+            }
+          </ul>
+        }
+        @if (latest && canReview(item)) {
+          <div class="risk-actions">
+            <button type="button" class="button secondary" [disabled]="busy()" (click)="decide(item, 'RETURNED')">Devolver</button>
+            <button type="button" class="button primary" [disabled]="busy()" (click)="decide(item, 'APPROVED')">Aprobar evaluación</button>
+          </div>
+        }
+      </details>
+    } @empty { <app-empty-state compact title="Sin evaluaciones de riesgo" /> }
+    @if (data.hasMore) { <button type="button" class="button secondary" [disabled]="busy()" (click)="loadEarlier()">Ver versiones anteriores</button> }
+  }
+</section>

@@ -30,7 +30,11 @@ export async function purgeTenant(
     await client.query(
       `SELECT set_config('app.credit_assessment_actor',
                      coalesce((SELECT user_id::text FROM memberships WHERE tenant_id=$1 LIMIT 1), ''), true),
-              set_config('app.credit_assessment_portfolio','all',true)`,
+              set_config('app.credit_assessment_portfolio','all',true),
+              set_config('app.business_savings_guard_211','on',true),
+              set_config('app.compliance_actor',
+                     coalesce((SELECT m.user_id::text FROM memberships m JOIN roles r ON r.id=m.role_id
+                       WHERE m.tenant_id=$1 AND r.is_owner LIMIT 1), ''), true)`,
       [tenantId]
     );
     // La empresa apunta a su política vigente y la política apunta a la
@@ -41,8 +45,10 @@ export async function purgeTenant(
     );
     const tables = await client.query<{ name: string }>(
       `SELECT table_name AS name
-       FROM information_schema.columns
-       WHERE table_schema = 'public' AND column_name = 'tenant_id'
+       FROM information_schema.columns c
+       WHERE c.table_schema = 'public' AND c.column_name = 'tenant_id'
+         AND EXISTS (SELECT 1 FROM information_schema.tables t
+           WHERE (t.table_schema,t.table_name)=(c.table_schema,c.table_name) AND t.table_type='BASE TABLE')
        ORDER BY table_name`
     );
     /*
@@ -75,6 +81,18 @@ export async function purgeTenant(
     );
     for (const table of guarded.rows) {
       await client.query(`ALTER TABLE ${table.name} DISABLE TRIGGER USER`);
+    }
+    // 197: las filas confidenciales de Cumplimiento solo las ve el oficial
+    // designado. Vaciar la empresa (operación administrativa de prueba) quita
+    // FORCE RLS a esas tablas mientras dura, solo si el rol es su dueño.
+    const confidential = await client.query<{ name: string }>(
+      `SELECT DISTINCT c.relname AS name FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid
+        WHERE c.relnamespace = 'public'::regnamespace AND c.relforcerowsecurity
+          AND pg_get_userbyid(c.relowner) = current_user
+          AND pg_get_expr(p.polqual, p.polrelid) LIKE '%compliance_confidential_actor_197%'`
+    );
+    for (const table of confidential.rows) {
+      await client.query(`ALTER TABLE ${table.name} NO FORCE ROW LEVEL SECURITY`);
     }
 
     // El hecho contable y su asiento se apuntan mutuamente (120): las claves
@@ -121,6 +139,9 @@ export async function purgeTenant(
     await client.query('SET CONSTRAINTS ALL IMMEDIATE');
     for (const table of guarded.rows) {
       await client.query(`ALTER TABLE ${table.name} ENABLE TRIGGER USER`);
+    }
+    for (const table of confidential.rows) {
+      await client.query(`ALTER TABLE ${table.name} FORCE ROW LEVEL SECURITY`);
     }
     await client.query('COMMIT');
   } catch (error) {

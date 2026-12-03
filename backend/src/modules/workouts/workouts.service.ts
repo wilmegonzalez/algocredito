@@ -28,6 +28,7 @@ import {
   syncLoanAccounting,
   workoutAccountingComponents
 } from '../accounting/loan-accounting.service.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 const sourceLoanQuery = `
   SELECT loan.id, loan.client_id, loan.product_id, loan.product_snapshot,
@@ -137,7 +138,7 @@ export const postWorkoutDocument: RequestHandler = async (req, res, next) => {
                 workout.document_sha256 AS "documentSha256",
                 workout.document_generated_at AS "documentGeneratedAt",
                 loan.loan_number AS "sourceLoanNumber",
-                customer.first_name || ' ' || customer.last_name AS "clientName",
+                ${clientNameSql('customer')} AS "clientName",
                 organization.name AS "companyName"
          FROM loan_workouts workout
          JOIN loans loan

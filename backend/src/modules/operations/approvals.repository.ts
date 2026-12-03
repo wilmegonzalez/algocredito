@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { loanReviewRestrictionSql } from '../loans/loan-review-restriction.sql.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 export type ApprovalKind =
   | 'CLIENT'
@@ -66,10 +67,10 @@ export async function pendingClients(
   const result = await client.query(`
     SELECT customer.id, 'CLIENT' AS kind,
            customer.approval_status::text AS status,
-           btrim(customer.first_name || ' ' || customer.last_name) AS title,
+           ${clientNameSql('customer')} AS title,
            customer.document_number AS subtitle,
            customer.id AS "clientId",
-           btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+           ${clientNameSql('customer')} AS "clientName",
            NULL::uuid AS "loanId", NULL::text AS "loanNumber",
            NULL::float AS amount, NULL::text AS currency,
            NULL::text AS "productName",
@@ -110,9 +111,9 @@ export async function pendingLoans(
   const result = await client.query(`
     SELECT loan.id, 'LOAN' AS kind, loan.status::text AS status,
            loan.loan_number AS title,
-           btrim(customer.first_name || ' ' || customer.last_name) AS subtitle,
+           ${clientNameSql('customer')} AS subtitle,
            customer.id AS "clientId",
-           btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+           ${clientNameSql('customer')} AS "clientName",
            loan.id AS "loanId", loan.loan_number AS "loanNumber",
            loan.principal::float AS amount, loan.currency,
            loan.product_snapshot->>'name' AS "productName",
@@ -173,9 +174,9 @@ export async function pendingWorkouts(
              ELSE 'Reestructuración'
            END AS title,
            loan.loan_number || ' · ' ||
-             btrim(customer.first_name || ' ' || customer.last_name) AS subtitle,
+             ${clientNameSql('customer')} AS subtitle,
            customer.id AS "clientId",
-           btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+           ${clientNameSql('customer')} AS "clientName",
            loan.id AS "loanId", loan.loan_number AS "loanNumber",
            (workout.proposed_snapshot->>'principal')::float AS amount,
            loan.currency,

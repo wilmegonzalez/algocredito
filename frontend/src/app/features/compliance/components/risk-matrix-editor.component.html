@@ -1,0 +1,66 @@
+<p>Registra los criterios aprobados por tu institución. Cada evaluación suma los puntos de una opción por factor y toma la primera banda que cubra el total.</p>
+<ng-template #optionsEditor let-options let-label="label">
+    @for (option of options; track option; let index = $index) {
+      <div class="row">
+        <label>Clave <input [ngModelOptions]="standalone" [(ngModel)]="option.key" (ngModelChange)="publish()" maxlength="40" /></label>
+        <label>Opción <input [ngModelOptions]="standalone" [(ngModel)]="option.label" (ngModelChange)="publish()" maxlength="120" /></label>
+        <label>Puntos <input type="number" min="0" step="1" [ngModelOptions]="standalone" [(ngModel)]="option.points" (ngModelChange)="publish()" /></label>
+        <button type="button" class="button ghost small" [attr.aria-label]="'Eliminar opción ' + (index + 1) + ' de ' + label"
+          (click)="removeOption(options, index)">Eliminar</button>
+      </div>
+    }
+    <button type="button" class="button secondary small" [disabled]="options.length >= 40"
+      [attr.aria-label]="'Agregar opción a ' + label" (click)="addOption(options)">Agregar opción</button>
+</ng-template>
+@if (unreadable) {
+  <p role="alert">No se pudo abrir la definición anterior. Cancela para conservarla.</p>
+} @else {
+@if (company()) {
+  <p>Usa claves únicas de 2 a 40 caracteres. Comienza con una letra minúscula y usa letras minúsculas, números o guion bajo.</p>
+  @for (factor of companyFactors; track factor; let index = $index) {
+    <fieldset>
+      <legend>Factor {{ index + 1 }}</legend>
+      <div class="row">
+        <label>Clave del factor<input [ngModelOptions]="standalone" [(ngModel)]="factor.key" (ngModelChange)="publish()" maxlength="40" /></label>
+        <label>Nombre visible (opcional)<input [ngModelOptions]="standalone" [(ngModel)]="factor.label" (ngModelChange)="publish()" maxlength="120" /></label>
+      </div>
+      <ng-container [ngTemplateOutlet]="optionsEditor" [ngTemplateOutletContext]="{ $implicit: factor.options, label: 'factor ' + (index + 1) }" />
+      <button type="button" class="button ghost small" [attr.aria-label]="'Eliminar factor ' + (index + 1)" (click)="removeFactor(index)">Eliminar factor</button>
+    </fieldset>
+  }
+  <button type="button" class="button secondary small" [disabled]="companyFactors.length >= 12" (click)="addFactor()">Agregar factor</button>
+} @else {
+  @for (factor of factors; track factor.key) {
+    <fieldset>
+      <legend>{{ factor.label }}</legend>
+      <ng-container [ngTemplateOutlet]="optionsEditor" [ngTemplateOutletContext]="{ $implicit: rows[factor.key], label: factor.label }" />
+    </fieldset>
+  }
+}
+<p>Ordena las bandas de menor a mayor. La última debe cubrir todos los resultados posibles.</p>
+@for (band of bands; track band; let index = $index) {
+  <fieldset>
+    <legend>Banda {{ index + 1 }}</legend>
+    <div class="row">
+      <label>Hasta puntos <input type="number" min="0" step="1" [ngModelOptions]="standalone" [(ngModel)]="band.maxScore" (ngModelChange)="publish()" /></label>
+      <label>Riesgo
+        <select aria-label="Riesgo" [ngModelOptions]="standalone" [(ngModel)]="band.rating" (ngModelChange)="publish()">
+          <option value="">Selecciona</option>
+          @for (rating of ratingKeys; track rating) { <option [value]="rating">{{ ratings[rating] }}</option> }
+        </select>
+      </label>
+      <label>Debida diligencia
+        <select aria-label="Debida diligencia" [ngModelOptions]="standalone" [(ngModel)]="band.procedure" (ngModelChange)="publish()">
+          <option value="">Selecciona</option>
+          @for (procedure of procedureKeys; track procedure) { <option [value]="procedure">{{ procedures[procedure] }}</option> }
+        </select>
+      </label>
+      <label>Días hasta la revisión <input type="number" min="1" step="1" [ngModelOptions]="standalone" [(ngModel)]="band.reviewDays" (ngModelChange)="publish()" /></label>
+      <label>Mínimo de documentos de identidad <input type="number" min="0" max="20" step="1" [ngModelOptions]="standalone" [(ngModel)]="band.minimumEvidence" (ngModelChange)="publish()" /></label>
+    </div>
+    <label>Requisitos del procedimiento<textarea rows="3" maxlength="2000" [ngModelOptions]="standalone" [(ngModel)]="band.requirements" (ngModelChange)="publish()"></textarea></label>
+    <button type="button" class="button ghost small" [attr.aria-label]="'Eliminar banda ' + (index + 1)" (click)="removeBand(index)">Eliminar banda</button>
+  </fieldset>
+}
+<button type="button" class="button secondary small" (click)="addBand()" [disabled]="bands.length >= 20">Agregar banda</button>
+}

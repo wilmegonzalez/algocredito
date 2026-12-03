@@ -11,6 +11,22 @@
       "mode": "read-only",
       "sha256": "d79d2bdf05f6b3a12a16d4830d308d61dbf9e01f2754d9dd24162d9670ffb43a",
       "supersededBy": 167
+    },
+    "algocredito_verify_198_compliance_due_diligence.sql": {
+      "mode": "read-only",
+      "sha256": "d1521a1761b7db78e9016f7ce5739c63586a66e5b3e4daaba87518261221da07"
+    },
+    "algocredito_verify_199_compliance_screening.sql": {
+      "mode": "read-only",
+      "sha256": "ec5ac2af6aec98fe4cc0267d594b468a24b7f53a64daef2096c6f1e1c9649c94"
+    },
+    "algocredito_verify_200_compliance_monitoring.sql": {
+      "mode": "read-only",
+      "sha256": "12fc9ba8b6129c46157d19dde9b1054c2e8ca8877a26fc13e87e8a8beb6b94c5"
+    },
+    "algocredito_verify_202_compliance_investigations.sql": {
+      "mode": "read-only",
+      "sha256": "d74c7927c2bc1b4ccbb01fe14f7d95bba55c47d16a630ac55ba8cb05d1176590"
     }
   }
 }

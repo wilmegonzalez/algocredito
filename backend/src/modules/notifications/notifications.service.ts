@@ -8,6 +8,8 @@ import {
 import { audit } from '../../shared/utils.js';
 import { runWithBranchContext } from '../../core/database/branch-request-context.js';
 import { branchContextOf } from '../branches/branch-access.service.js';
+import { hasCollateralRenewalTasks } from '../guarantees/collateral-valuation.service.js';
+import { complianceReminders } from '../compliance/compliance-reminders.service.js';
 import { canReadArchivedClients } from '../customers/client-lifecycle.rules.js';
 import {
   NOTIFICATION_EVENT_CATALOG,
@@ -65,8 +67,14 @@ export const getNotifications: RequestHandler = async (req, res, next) => {
           eventTypesOf('ACTION')
         )
       ));
+    const hasComplianceTasks = query.page === 1 && query.unreadOnly !== 'true'
+      && (!query.category || query.category === 'ACTION') && (await complianceReminders(req)).length > 0;
+    const hasCollateralTasks = query.page===1 && query.unreadOnly!=='true' &&
+      (!query.category || query.category==='ACTION') && await hasCollateralRenewalTasks(req);
     res.json({
       ...result,
+      ...(hasCollateralTasks ? { hasCollateralTasks: true } : {}),
+      ...(hasComplianceTasks ? { hasComplianceTasks: true } : {}),
       // Los avisos guardados antes de la lista permitida también salen sin
       // la metadata técnica de la auditoría.
       items: result.items.map((item: { eventType: string; metadata?: unknown }) => ({

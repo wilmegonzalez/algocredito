@@ -36,6 +36,7 @@ fiscalRouter.get('/accounting/fiscal/exports', view, controller.getExports);
 fiscalRouter.get('/accounting/fiscal/exports/:exportId/content', exporting, controller.getExportContent);
 fiscalRouter.post('/accounting/fiscal/exports/:exportId/file', exporting, controller.postExportFiled);
 fiscalRouter.get('/accounting/fiscal/reports/:report', view, controller.getReport);
+fiscalRouter.get('/accounting/fiscal/reports/:report/internal-summary', view, exporting, controller.getInternalSummaryExport);
 fiscalRouter.post('/accounting/fiscal/reports/:report/exports', exporting, controller.postExport);
 
 fiscalRouter.get('/accounting/fiscal/ir2', view, controller.getIr2Configuration);

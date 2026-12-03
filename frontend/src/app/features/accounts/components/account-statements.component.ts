@@ -7,6 +7,7 @@ import {
   LucideDownload as Download, LucideFileText as FileText, LucideInfo as Info, LucidePrinter as Printer,
   LucideShieldCheck as ShieldCheck
 } from '@lucide/angular';
+import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
@@ -35,6 +36,7 @@ type Generation = { state: 'idle' } | { state: 'generating' } | { state: 'done';
 export class AccountStatementsComponent implements OnChanges {
   private readonly api = inject(AccountsApi);
   private readonly toast = inject(ToastService);
+  private readonly session = inject(SessionService, { optional: true });
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroy = inject(DestroyRef);
   @Input({ required: true }) accountId!: string;
@@ -126,6 +128,21 @@ export class AccountStatementsComponent implements OnChanges {
   download(statement: IssuedStatement) { this.fetch(statement, 'attachment'); }
   print(statement: IssuedStatement) { this.fetch(statement, 'inline'); }
 
+  get canExportData() {
+    return !this.self && this.session?.hasPermission('reports.view') === true && this.session.hasPermission('reports.export');
+  }
+
+  downloadData(statement: IssuedStatement, format: 'csv' | 'xlsx') {
+    if (!this.canExportData || this.busyDocument) return;
+    this.busyDocument = statement.id;
+    this.api.statementData(statement.id, format)
+      .pipe(finalize(() => { this.busyDocument = ''; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: blob => this.save(blob, statement.statementNumber, format),
+        error: error => this.toast.error(apiErrorMessage(error, 'No pudimos descargar los datos emitidos.'))
+      });
+  }
+
   private fetch(statement: IssuedStatement, disposition: 'attachment' | 'inline') {
     if (this.busyDocument) return;
     this.busyDocument = statement.id;
@@ -137,10 +154,10 @@ export class AccountStatementsComponent implements OnChanges {
       });
   }
 
-  private save(blob: Blob, number: string) {
+  private save(blob: Blob, number: string, extension = 'pdf') {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = url; link.download = `${number}.pdf`;
+    link.href = url; link.download = `${number}.${extension}`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }

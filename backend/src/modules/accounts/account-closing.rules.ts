@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { businessInstructionSchema, instructionKey } from '../business-savings/business-savings-operations.js';
 import { z } from 'zod';
 import { fingerprint } from './account-ledger.rules.js';
 
@@ -39,7 +40,9 @@ export const closingCreateSchema = z.object({
   cashSessionId: z.string().guid('Invalid uuid').nullable().default(null),
   deliveredLines: lines.default([]),
   reason,
-  idempotencyKey: z.string().guid('Invalid uuid')
+  idempotencyKey: z.string().guid('Invalid uuid'),
+  /** K5-B: firmantes con el acto expreso de cierre (ACCOUNT_CLOSE) de una empresa titular. */
+  businessInstruction: businessInstructionSchema.nullable().default(null)
 }).strict().superRefine((data, context) => {
   if ((data.method === 'TRANSFER') !== (data.destinationAccountId !== null)) {
     context.addIssue({ code: 'custom', path: ['destinationAccountId'],
@@ -67,7 +70,8 @@ const sortedLines = (items: ClosingCreate['deliveredLines']) =>
 
 export function closingFingerprint(accountId: string, actorId: string, data: ClosingCreate): string {
   return fingerprint(['ACCOUNT_CLOSING', accountId, actorId, data.version, data.method, data.holderClientId, data.expectedAmount,
-    data.destinationAccountId, data.cashSessionId, sortedLines(data.deliveredLines), data.reason]);
+    data.destinationAccountId, data.cashSessionId, sortedLines(data.deliveredLines), data.reason,
+    ...(data.businessInstruction ? [instructionKey(data.businessInstruction)] : [])]);
 }
 
 /** Claves derivadas, estables por cierre: un reintento recupera la misma liquidación y la misma entrega. */

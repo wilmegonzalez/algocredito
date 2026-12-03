@@ -23,6 +23,7 @@ import {
 } from './collections.schemas.js';
 import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
 import { outstandingLateFeesByLoan } from '../loans/late-fee.repository.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 async function loanForActor(
   client: import('pg').PoolClient,
@@ -70,7 +71,7 @@ export const getDelinquencyPortfolio: RequestHandler = async (req, res, next) =>
          ranking AS (
            SELECT loan.id, loan.loan_number AS "loanNumber",
                   client.id AS "clientId",
-                  client.first_name || ' ' || client.last_name AS "clientName",
+                  ${clientNameSql('client')} AS "clientName",
                   client.phone,
                   loan.currency,
                   context.operational_date::text AS "operationalDate",

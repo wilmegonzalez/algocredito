@@ -1,5 +1,331 @@
 # Invariantes — no romper
 
+## Candidato 230 · Cierre de metas y mapeos
+
+El mapeo aprobado se resuelve por fecha de cada columna. Solo cambia la
+presentación. El mayor conserva importes y asientos. Una propuesta incluye
+cada cuenta que admite asientos una sola vez, con clase compatible. La
+revisión es independiente y la historia de propuestas y aprobaciones se
+conserva. Las metas se acotan al tenant, la sucursal y la moneda pertinente.
+
+## Titularidad, cobertura y atribución de recuperaciones
+
+Cada cuenta aporta una sola vez al reparto por moneda. Una versión de
+participación suma exactamente 10 000 puntos básicos. Se reparte por centavo
+antes de filtrar la visibilidad. El límite de cobertura se aplica una vez
+por persona y moneda en el perímetro institucional.
+
+La imputación aprobada no excede el capital confirmado del recibo ni el
+capital disponible de la obligación de origen al aprobar. Las aprobaciones
+y reversos se serializan por institución. Una imputación revocada o de
+recibo anulado deja de aportar al subtotal vigente. La referencia, la
+evidencia y sus decisiones permanecen trazables. El enlace no muta el
+principal, las asignaciones originales ni el mayor.
+
+## Candidato 228 · Evidencia de reportes
+
+El vínculo explícito de cobranza se graba con el recibo y conserva el mismo
+préstamo, empresa y sucursal. La clave idempotente identifica también la
+gestión cuando se indica. Anular un recibo conserva el vínculo. Los traslados
+de sucursal y las observaciones de mayor de 228 conservan su evidencia.
+El mayor y el auxiliar de Préstamos se guardan desde una misma lectura.
+
+## R4 · Lecturas y fechas de reportes
+
+Los cortes bancarios respetan la fecha en que se conocieron los asientos,
+importaciones, cierres y vínculos. El mayor histórico de Préstamos usa fecha
+operativa, hora de la captura y la cuenta de control vigente en ese instante.
+Las altas de clientes mantienen la sucursal y la visibilidad vigentes. La
+concentración se calcula después de aplicar visibilidad y separa monedas.
+El capital con evidencia incompleta no produce una efectividad estimada.
+
+## R4.1-B · Período y autorización de programaciones
+
+En los reportes genéricos, una fecha final sin inicio toma el primer día
+del mes del corte. Pantalla, PDF, XLSX, CSV y entrega programada comparten
+esa resolución y rechazan el rango efectivo invertido. Los importes y
+reglas de los lectores canónicos conservan su contrato.
+
+Programar un lector exige que su consulta aplique la sucursal autorizada.
+Cada sucursal del lote y cada destinatario conservan su autorización
+actual en consulta, generación y descarga. Las vistas institucionales
+sin alcance atómico por sucursal y los canales confidenciales C5/C6
+quedan fuera de la distribución automática.
+
+## R4.1-B · Evidencia requerida para promoción
+
+La promoción exige el replay del historial y la restauración de un baseline
+limpio en clústeres desechables. Verify 135 se ejecuta sobre el replay con
+su ledger histórico. En una restauración compacta se comprueba el asiento
+único `baseline_v227`, sus huellas y las guardas del rol runtime. Las pruebas
+estáticas y los ensayos con fixtures HTTP se registran según su alcance.
+
+La separación efectiva de Admin004 exige principal 227 real y credenciales
+separadas para dueño, runtime, panel y puente. El panel y el puente carecen
+de acceso a los libros y comandos privados de liquidación. La clave de
+firma y la escritura de observaciones del banco de prueba quedan fuera del
+acceso directo del runtime. [Validación requerida](R41B_CERTIFICATION.md).
+
+## R4.2-A.3 · Intereses por transferencia simulada
+
+Una orden emitida o incierta conserva su reserva y no puede reenviarse.
+Solo la última evidencia autenticada permite confirmar el asiento. El
+bruto equivale al neto bancario más la retención. Una devolución confirma
+compensación, conserva el historial y reabre el ciclo. El proveedor y la
+cuenta de salida deben pertenecer al entorno sintético habilitado.
+
+## R4.2-A.2.1 · Liquidación candidata en efectivo
+
+Una reserva o liquidación eficaz excluye una acreditación simultánea del
+mismo ciclo. El pasivo baja por el bruto. La gaveta baja por el neto y la
+retención se registra por la diferencia. La restitución compensa las tres
+partidas con la regla original y reabre el ciclo sin alterar Ahorros ni el
+gasto devengado. Las piezas monetarias deben coexistir al confirmar la
+transacción. [Contrato y evidencia pendiente](R42A21_CASH_INTEREST_SETTLEMENT.md).
+
+## R4.2-A.2 · Reserva candidata
+
+Una reserva vigente excluye la acreditación interna que se solape con su
+período y cuenta. Las escrituras concurrentes se ordenan por cuenta y por
+testigo MVCC. La reserva no cambia saldos, pasivos, Caja ni asientos. El
+reporte presenta el reservado como parte del pendiente por moneda.
+
+## R4.2-B · Lectura de cortes, denominadores y evidencia
+
+La ausencia de observación de un préstamo en uno de dos cortes existentes
+produce cero de aporte al agregado de ese corte. No implica un saldo
+individual en cero ni una recuperación. Los porcentajes de captaciones se
+calculan sobre titulares visibles en la misma moneda. El interés pendiente
+por sucursal se deriva de hechos 173 por fecha operativa y se contrasta
+con el mayor por rol. Una vista histórica conserva las fechas y límites
+de la fuente de cada dato.
+
+## R4.1-A · Fechas, saldos y lotes de sucursales
+
+Un saldo de depósitos por sucursal se toma de los movimientos inmutables de
+las cuentas asignadas a esa sucursal. La contrapartida se toma de la sucursal
+de la línea asentada, incluso cuando el asiento se originó en otra. Los
+cortes sin base simultánea de mayor y auxiliar conservan esa separación.
+Los saldos de provisiones se muestran como acreedores netos del rol contable y
+la ausencia de cobertura de adopción deja apertura o cierre en blanco.
+
+Cada lote de programación confirma todas las filas en una transacción. La
+clave principal reserva el lote y las claves derivadas vinculan su conjunto de
+sucursales. Cada archivo mantiene una sucursal, un destinatario y la
+revalidación existente de 223. Los cambios de contexto o de sucursal no
+habilitan buscar personas sin acceso al conjunto completo.
+
+## R4 · Reglas de consolidación de evidencias
+
+Un corte histórico exige fecha y correspondencia verificable de origen. Ahorros
+conserva el control institucional del mayor por moneda hasta demostrar la
+correspondencia por sucursal con ambos auxiliares. Una entrega automática usa un
+lector autorizado, sucursal fija y membresía del destinatario con revalidación.
+El catálogo de programación y la paginación excluyen reportes sin autorización.
+Los derivados de Cumplimiento restringidos se entregan desde su canal y
+conservan el vínculo a la revisión y al sello cuando aplica.
+[Catálogo y condiciones de cierre](REPORTS_R4_INSTITUTIONAL_CATALOG.md).
+
+## Reportes programados · R3.1-C
+
+La programación de un reporte jamás amplía el alcance del programador ni
+del destinatario. Solo el destinatario autenticado descarga su propia
+proyección. Toda ejecución y entrega exige la membresía, sucursal,
+autorización, filtros y formato registrados. La descarga revalida las filas.
+La revocación y la cancelación invalidan los archivos. ROS, RTE e
+investigaciones permanecen en sus canales confidenciales.
+[Contrato](REPORTS_R31C_SCHEDULING.md).
+
+## R3.1-A · Conciliación, fiscal y auditoría
+
+Los totales de auxiliares se separan por moneda y rol. Un rol ausente conserva el mayor indeterminado. El registro fiscal interno conserva moneda original, tipo, estado y naturaleza. La lectura de SoD aplica su alcance institucional, permiso de dominio y protección de expedientes.
+[Matriz y fuentes](REPORTS_R3_INSTITUTIONAL_MATRIX.md#r31-a--fuentes-verificadas-y-límites).
+
+## R3 · Visores nativos y reserva de expedientes
+
+La publicación de enlaces del Centro exige autorización desde el servidor.
+El acceso al enlace nunca sustituye las guardas del módulo. C5/C6 mantiene
+sus expedientes y metadatos en el canal confidencial. La cobertura de listas
+preserva estados incompletos. Los resúmenes fiscales internos no representan
+presentación y los archivos operativos se auditan sin persistir su contenido.
+Los exportadores consultan los filtros aplicados y conservan moneda, cortes
+y alcance de la fuente. El diario y el mayor rechazan el rango que supera
+el límite de descarga. [Contrato](REPORTS_R3_INSTITUTIONAL_MATRIX.md).
+
+## R2.4-E · Evidencia financiera prospectiva
+
+El candidato encadena 218 → 219 → 220 → 221 → 222. Se conservan las
+versiones históricas y sus huellas publicadas. Una imputación entre cuotas
+distintas requiere un vínculo verificable. Coincidir en cuota ordinal,
+importe o fecha por sí solo no constituye evidencia. Los extractos y sus
+cruces registran evidencia y decisiones. Crear movimientos y asientos
+corresponde a los mecanismos financieros canónicos. El puente de Admin
+carece de permisos sobre objetos privados de 218–222.
+
+
+## Cobertura analítica de garantías
+
+Una valoración requiere método aprobado, respaldo documental y decisión de otro usuario. Asignaciones de un bien suman como máximo 100 % y se limitan a su moneda. Cada crédito se cubre hasta el importe del principal vigente. Las proyecciones carecen de efectos en préstamos y asientos. [Contrato](../database/staged/r24b-219/README.md).
+
+## Grupos económicos
+
+La pertenencia vigente procede de una versión expresamente aprobada por una persona diferente de quien la preparó. Un cliente tiene como máximo un grupo confirmado por fecha. La versión decidida y sus evidencias son inmutables. El reporte atribuye el principal de cada préstamo una sola vez en su moneda y carece de efectos financieros. [Contrato 218](../database/staged/r24a-218/README.md).
+
+## Observaciones de cartera en Reportes
+
+Cada observación 216 representa una lectura real en su fecha y zona horaria.
+Capital y componentes contables comparten una instantánea y se confirman con
+la auditoría. Un corte confirmado no admite corrección, borrado ni filas
+posteriores. No reconstruir fechas ausentes con el estado vigente. La consulta
+aplica sucursal observada y autorización actual. Los movimientos acumulados
+de provisión conservan su naturaleza de componentes del mayor y se presentan
+por moneda. [Contrato](REPORTS_R2_INSTITUTIONAL_MATRIX.md#observaciones-históricas-r23).
+
+## Reportes institucionales y artefactos diferidos
+
+Visor y exportación usan la misma fuente, filtros y universo autorizado. Importes de monedas diferentes conservan su identidad. Una fecha solicitada solo representa un corte histórico cuando la fuente lo permite. Los reportes confidenciales permanecen fuera del catálogo general.
+
+Una exportación diferida exige identidad y sesión originales y la revalidación del alcance al generar, publicar y descargar. Las vistas operativas de la cola jamás entregan sus bytes o metadatos. Toda descarga está auditada. Los límites devuelven un error explícito y nunca entregan un archivo parcial. [Contrato R2](REPORTS_R2_INSTITUTIONAL_MATRIX.md#exportación-diferida).
+
+El archivo publicado o descargado debe corresponder a la proyección autorizada actual, incluido enmascarado y alcance de filas. Los avisos son privados y carecen de datos del reporte. Ningún permiso de Admin sobre evidencias permite abrir los logotipos del visor.
+
+Los cortes históricos requieren persistencia para la fecha pedida y autorización vigente. Los ratios contables con clasificación institucional solo se publican si existe una versión aprobada e íntegra para todo el período y denominador válido. La clasificación es exclusiva de Reportes.
+
+## K6.1 · Frontera de autorización empresarial (212)
+
+- La lectura privilegiada de instrumentos y firmas exige la identidad efectiva de las guardas internas. Conservar FORCE RLS, la ACL restringida y la comprobación del tenant. El predicado del trabajador devuelve elegibilidad en su ámbito; una variable SQL de sesión no otorga acceso privilegiado.
+- Un débito empresarial requiere la autorización de la operación y solicitud exactas. Verificar el movimiento canónico, su contrapartida, la finalidad, el importe, la moneda y los identificadores de destino o préstamo. Validar el cierre y su devolución al concluir la misma transacción. La autorización conserva su historial y solo se consume una vez.
+- La modalidad Mobile proviene de la sesión persistida validada con DPoP. Las rutas de preparación empresarial y las escrituras sobre cuentas, préstamos y operaciones relacionadas deben rechazar esa modalidad. Mantener las consultas autorizadas y el alcance de sucursal y cartera.
+
+## Consolidación K6 · condiciones de habilitación
+
+La lectura ampliada de una guarda empresarial debe estar reservada a una identidad interna que PostgreSQL pueda verificar. El consumo de una constancia debe corresponder con la operación y el destino o préstamo autorizados. Estos requisitos siguen pendientes de cierre en 211. [Hallazgos y alcance validado](customers/K6_BUSINESS_CUSTOMERS_CONSOLIDATION.md).
+
+## Operaciones de ahorro de empresas K5-B (211)
+
+- Cuentas, depósitos, transferencias y débitos de empresas solo con una política K5 aprobada y vigente con
+  `operationsEnabled`; por omisión, apagado. Retirar y cerrar siguen disponibles con la política apagada.
+- Un titular empresa entra en `customer_account_parties` solo con el vínculo de su contrato aprobado creado en la misma
+  transacción; un contrato abre una sola cuenta. Activar exige otra persona y revalida contrato, producto y KYB.
+- Cada débito de una cuenta de empresa consume una sola constancia de ejecución de la misma transacción, importe,
+  moneda y acto compatible. Las constancias son de solo adición; una solicitud se ejecuta con la misma instrucción.
+- Las guardas de 211 evalúan firmantes, poderes, límites, vigencia y modo de firma bajo bloqueo `FOR SHARE`, en orden
+  de identificador. Su lectura de las tablas de 210 se habilita solo dentro de la guarda y se restaura al salir.
+- Un mandato de empresa exige su instrumento aprobado y un límite no mayor que el del instrumento; revocar el
+  instrumento suspende sus mandatos bloqueándolos antes que el instrumento. Ningún reintento evita la autorización.
+- Cerrar una cuenta de empresa exige el acto `ACCOUNT_CLOSE` en la misma transacción y la devolución de fondos la aprueba
+  otra persona. Afiliaciones de empresas siguen bloqueadas. Cuentas de personas: sin cambios observables.
+
+## Ahorro empresarial K5-A
+
+Las revisiones de productos, contratos, poderes y mandatos de ahorro empresarial son preparatorias. El esquema 210 conserva las guardas de cuentas y afiliaciones de empresa. Vincular una preparación a una cuenta o mandato financiero requiere K5-B y nueva autorización.
+[Controles de K5-A](customers/K5A_BUSINESS_SAVINGS_FOUNDATIONS.md).
+
+## Financiamiento empresarial K4-B (209)
+
+- Préstamo y aval de empresa solo con una política K4 aprobada y vigente con `companyLendingEnabled`; por omisión, apagado.
+- Un préstamo de empresa no nace ni pasa a `DISBURSED` sin una constancia de puertas sin FAIL de la misma transacción.
+  Las constancias son de solo adición.
+- Un contrato de empresa no es `SIGNED` sin las firmas que exige el modo de firma: misma versión, representantes
+  distintos, poder vigente para `CONTRACT_SIGN`. Quien aprobó el préstamo no registra sus firmas.
+- Un aval corporativo no se valida sin KYB aprobado del garante ni poder vigente `GUARANTEE_GRANT`.
+- Cuentas y afiliaciones de empresa siguen bloqueadas. Préstamos de persona: sin cambios observables.
+- Orden de bloqueo del desembolso: préstamo → contrato → poderes → cliente → período → Caja.
+
+## Financiamiento empresarial K4-A (208)
+
+- Los bloqueos `*_company_guard_201` siguen vigentes; nada de K4-A crea préstamos, desembolsos ni avales de empresa.
+- Un producto sin revisión de elegibilidad es solo para personas. `loan_products` y `product_snapshot` no cambian.
+- Análisis, elegibilidad, límites y firmas son de solo añadir; la base asigna versiones.
+- Un límite de poder lo aprueba otra persona y solo cubre actos de un poder vigente. Aprobar una versión revoca la anterior.
+- Hasta K4-B, `client_business_financial_analyses.loan_id` es nulo y `loan_contract_signatures` rechaza toda inserción.
+  Una firma registrada nunca prueba validez jurídica.
+- La readiness siempre devuelve `financialOperationsEnabled:false`. Sin política aprobada no hay umbrales.
+
+## KYB de clientes empresa (K3)
+
+- **Expediente:** el KYB reutiliza el perfil de debida diligencia, la evaluación C2 y el screening C3 del cliente
+  empresa. No hay un expediente ni un motor paralelo.
+- **Screening anclado:** una persona o entidad relacionada no cliente se verifica anclada al expediente de la
+  empresa. La base exige una relación vigente.
+- **PEP:** una PEP en la estructura exige diligencia reforzada en la evaluación de la empresa.
+- **Determinación de beneficiarios:** no se aprueba con una participación sin identificar que pueda alcanzar el
+  20 %.
+- **Identidad entre sucursales:** comprobar a otra sucursal solo revela que existe un cliente con ese documento.
+- **Sin operaciones financieras:** nada de K3 habilita operaciones financieras para empresas.
+
+## Programa institucional C7
+
+Todo cambio deja una revisión y un evento de auditoría. La validación es independiente y un hallazgo requiere sus remediaciones validadas. Los informes C7 excluyen datos, nombres y conteos de investigaciones y ROS.
+[Controles](compliance/COMPLIANCE_C7_PROGRAM.md).
+
+## Reportes regulatorios C6
+
+Sin acceso por comodín, aprobación independiente, alcance C5 y RLS forzada.
+La exportación interna y la constancia manual no representan transmisión ni
+aceptación ante la UAF. Las ventanas RTE se calculan sobre hechos en efectivo
+con una política aplicable y conversiones autorizadas.
+[Controles](compliance/COMPLIANCE_C6_REGULATORY_REPORTING.md).
+
+## Investigaciones C5
+
+El alcance exige designación vigente, permisos expresos, todas las sucursales
+y ausencia de conflicto con el sujeto. Owner y el puente de Admin quedan
+excluidos. La alerta se refiere al hallazgo original. La cronología y las
+evidencias son de solo adición. Una disposición requiere revisión por otra
+persona y la misma versión vigente del procedimiento respaldado. Escalar
+un caso no decide sobre fondos ni emite un reporte.
+[Controles C5](compliance/COMPLIANCE_INVESTIGATIONS.md).
+
+## Monitoreo transaccional C4
+
+Los hallazgos no cambian estados financieros. La lectura de fuentes usa permisos
+del invocador y la barrera confidencial. Una regla sin aprobación vigente
+solo se puede simular. Se conserva la versión, referencia, fecha de corte,
+evidencia y trazabilidad de cada hallazgo.
+[Controles y alcance](compliance/COMPLIANCE_C4_MONITORING.md).
+
+## Screening C3
+
+Una coincidencia es candidata y no confirma identidad. Cobertura incompleta,
+fuente desactualizada y ausencia de coincidencias tienen estados distintos.
+La consulta no produce bloqueos ni modifica fondos, acceso o decisiones
+financieras. Las decisiones sensibles son independientes e históricas.
+[Alcance y controles](compliance/COMPLIANCE_C3_SCREENING.md).
+
+## Cumplimiento C2 (198)
+
+- La metodología empieza en borrador, requiere revisión independiente y solo
+  se utiliza cuando está aprobada y vigente.
+- KYC, metodología, desglose y evidencia quedan vinculados en una evaluación
+  de solo adición. Una revisión nunca pertenece a quien preparó la evaluación.
+- Un resultado C2 no aprueba relaciones, cambia decisiones KYC ni mueve fondos.
+  La aprobación de metodología y evaluación tampoco acredita alta gerencia PEP.
+- Admin004 conserva la separación de bases y carece de privilegios de KYC y C2.
+[Contrato C2](compliance/COMPLIANCE_C2_DUE_DILIGENCE.md).
+
+## Cumplimiento (197) —2026-11-25
+
+- **Acceso confidencial:** a casos y ROS solo lo abre una designación de oficial vigente, confirmada por otra persona
+  y con membresía activa (`compliance_confidential_actor_197`).
+  - Ningún permiso, rol ni el comodín `*` del Owner lo concede.
+  - Toda tabla confidencial nueva se protege en su migración con `compliance_protect_confidential_table_197`.
+- **Confirmación de terceros (213):** quien preparó una propuesta puede confirmarla con el permiso de propuesta
+  si la persona designada es otra. Confirmar una propuesta ajena requiere el permiso de confirmación.
+  Si el proponente se postuló, su propia designación requiere confirmación de otra persona. La regla protege
+  la identidad de la persona designada y no se extiende a decisiones de perfiles, políticas o expedientes.
+- **Decisiones de otra persona:**
+  - un perfil regulatorio y una política los decide alguien distinto de quien los propuso o preparó;
+  - una condición regulatoria determinada no se aprueba sin evidencia.
+- **Nada se presume:** ni obligada ni exenta. Una obligación pendiente de confirmar no se activa sola.
+- **Conservación (Ley 155-17 art. 43):**
+  - los registros rechazan borrado ordinario mediante permisos y disparadores, también para el dueño con guardas
+    activas. El dueño con DDL y el superusuario pueden cambiar el control. La cadena interna por sí sola no
+    detecta la eliminación de su último tramo;
+  - su bitácora no es `audit_logs` ni entra en su depuración de 24 meses;
+  - los eventos confidenciales van en su propia cadena, para que la general no muestre huecos.
+- **Sin plan comercial:** Cumplimiento no pasa por la puerta de módulos opcionales.
+
 ## Evaluación crediticia versionada
 
 Una evaluación guardada es evidencia histórica de un préstamo. Cada escritura
@@ -8,6 +334,10 @@ verificable. El servidor calcula y registra los indicadores por moneda con los
 resultados del simulador capturado. La lectura conserva esos indicadores y la
 evaluación no participa en las decisiones de aprobación o desembolso.
 [Contrato del módulo](../frontend/docs/CREDIT_ASSESSMENT.md).
+El perfil del cliente o socio es la fuente del sueldo vigente. Una evaluación que
+lo usa conserva el valor y la versión utilizados de forma histórica. La
+solicitud solo consulta el perfil; actualizar el sueldo requiere el permiso
+específico y una nueva versión del perfil.
 
 ## Excepciones de conciliación —2026-11-23
 
@@ -89,6 +419,12 @@ Listado, totales y exportación de cuentas usan la misma condición (`accountLis
 funciones canónicas de 162; un reporte nuevo de cuentas no calcula saldos por su cuenta. Los totales van por moneda.
 El archivo es el resultado completo o un 422 que pide acotar, nunca un recorte silencioso; se audita en la misma
 transacción y sin bitácora no hay archivo. Sin `clients.view` no sale el nombre del titular; nunca sale su documento.
+
+## Nombre visible del cliente —2026-11-25
+
+El nombre de un cliente sale solo de `clientNameSql`/`clientSearchTextSql` (SQL), `clientDisplayName` (Node) o del pipe
+`clientName` (Angular). Ninguna consulta ni pantalla nueva compone `first_name` y `last_name` por su cuenta: en K1 el
+nombre de una empresa no los tiene. Los documentos emitidos conservan su snapshot.
 
 ## Supervisión de funciones —2026-11-09
 
@@ -174,7 +510,8 @@ que sale el dinero: el origen en la transferencia y el destino en su reverso.
 
 El panel nunca guarda valor propio: lee del control nativo y escribe en él con eventos `input` y `change`.
 Elegir la opción vigente no emite eventos. Sus teclas, clics y búsqueda no llegan al formulario ni al modal.
-Sin el chunk diferido, el control conserva su menú nativo y sigue operable.
+Un gesto antes de cargar el chunk diferido espera y abre el menú propio; si la carga falla, se abre el del sistema
+y el siguiente gesto la reintenta. El control sigue operable en todo caso.
 
 ## PDF de contratos —2026-11-04
 

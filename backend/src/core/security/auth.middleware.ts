@@ -1,3 +1,4 @@
+import { databaseGuardMessage } from '../http/database-guard-catalog.js';
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import {
@@ -114,7 +115,6 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     }
     if (!auth) throw verificationError;
     verifiedAuth = auth;
-    setRequestClientType(auth.clientType);
     if (
       !auth.membershipId
       || !auth.tenantId
@@ -169,6 +169,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
                 o.require_mfa_for_all_users AS "requireMfaForAllUsers",
                 m.mfa_enabled AS "mfaEnabled",
                 s.auth_version AS "sessionAuthVersion",
+                s.client_type AS "sessionClientType",
                 s.issued_at AS "sessionIssuedAt",
                 s.expires_at AS "sessionExpiresAt",
                 s.key_thumbprint AS "keyThumbprint",
@@ -363,8 +364,12 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       });
       return;
     }
+    // The persisted DPoP-bound session is authoritative, including after refresh.
+    const clientType = membership.sessionClientType === 'mobile' ? 'mobile' : 'web';
+    setRequestClientType(clientType, req.method);
     (req as AuthenticatedRequest).auth = {
       ...auth,
+      clientType,
       role: membership.role,
       roleId: membership.roleId,
       roleCode: membership.roleCode,
@@ -440,6 +445,18 @@ export function allowRoles(...roles: SessionUser['role'][]) {
 
 export function hasPermission(auth: SessionUser, permission: string): boolean {
   return grantsPermission(auth.permissions, permission);
+}
+
+/** Corporate-only setup routes can reject the channel before parsing or storing evidence. */
+export function requireBusinessWeb(req: Request, res: Response, next: NextFunction): void {
+  if ((req as AuthenticatedRequest).auth.clientType === 'mobile') {
+    res.status(403).json({
+      code: 'BUSINESS_MOBILE_READ_ONLY',
+      message: databaseGuardMessage('BUSINESS_MOBILE_READ_ONLY')
+    });
+    return;
+  }
+  next();
 }
 
 export function allowPermission(permission: string) {

@@ -184,3 +184,19 @@
   .filter-chips button { width: 36px; height: 36px; }
   .filters-actions { padding: 0 18px 18px; }
 }
+
+.report-columns { padding: .5rem 1rem; border-bottom: 1px solid var(--border); }
+.report-columns summary { cursor: pointer; min-height: 2.75rem; align-content: center; font-weight: 650; }
+.report-columns summary span { color: var(--text-neutral-muted); font-weight: 400; }
+.report-columns > div { display: flex; flex-wrap: wrap; gap: .25rem .85rem; padding-bottom: .35rem; }
+.report-columns label { display: flex; align-items: center; min-height: 2.75rem; gap: .4rem; color: var(--text-neutral-strong); }
+.report-columns input { inline-size: 1rem; block-size: 1rem; accent-color: var(--text-accent-strong); }
+
+.report-export-job {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .75rem 1rem;
+}

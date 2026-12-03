@@ -1,5 +1,7 @@
 import type { PoolClient } from 'pg';
 
+export const REPORT_EXPORT_NOTICE = 'report-export';
+
 export const NOTIFICATION_EVENT_TYPES = [
   'INSTALLMENT_DUE_SOON',
   'INSTALLMENT_OVERDUE',

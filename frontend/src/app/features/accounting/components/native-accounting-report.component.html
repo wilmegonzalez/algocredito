@@ -1,0 +1,81 @@
+<section class="surface">
+  <div class="surface-header">
+    @if (kind() === 'fiscal') {
+      <h2>Registro fiscal interno</h2>
+    } @else {
+      <h2>Conciliación contable de auxiliares</h2>
+    }
+    @if (report()?.canExport) {
+      <div class="row-actions" aria-label="Exportar reporte">
+        @for (format of formats; track format.value) {
+          <button type="button" class="button secondary small" (click)="download(format.value)"
+            [disabled]="loading() || exporting()">{{ format.label }}</button>
+        }
+      </div>
+    }
+  </div>
+  <form class="acct-filters" (ngSubmit)="load()">
+    <label>Desde<input type="date" name="from" [(ngModel)]="form.from"></label>
+    <label>{{ kind() === 'fiscal' ? 'Hasta' : 'Corte operativo' }}
+      <input type="date" name="to" [(ngModel)]="form.to" [min]="form.from">
+    </label>
+    @if (branches.context(); as scope) {
+      @if (scope.mode === 'ALL') {
+        <label>Sucursal
+          <select name="branch" [(ngModel)]="form.branchId">
+            <option value="">Todas</option>
+            @for (branch of scope.branches; track branch.id) {
+              <option [value]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+        </label>
+      }
+    }
+    @if (kind() === 'fiscal') {
+      <label>Fecha del hecho<select name="basis" [(ngModel)]="form.basis">
+        <option value="ISSUE">Emisión</option><option value="VOID">Anulación</option>
+      </select></label>
+      <label>Sentido<select name="direction" [(ngModel)]="form.direction">
+        <option value="">Todos</option><option value="ISSUED">Emitido</option><option value="RECEIVED">Recibido</option>
+      </select></label>
+      <label>Estado<select name="status" [(ngModel)]="form.status">
+        <option value="">Todos</option><option value="VALID">Válido</option>
+        <option value="VOIDED">Anulado</option><option value="VOIDED_NUMBER">Número anulado</option>
+      </select></label>
+      <label>Tipo de comprobante<input name="documentType" maxlength="3" [(ngModel)]="form.documentType"></label>
+    } @else {
+      <label>Moneda<input name="currency" maxlength="3" [(ngModel)]="form.currency"></label>
+    }
+    <button type="submit" class="button primary small" [disabled]="loading() || exporting()">Aplicar filtros</button>
+  </form>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  @if (loading()) { <p role="status">Consultando reporte…</p> }
+  @if (report(); as data) {
+    <p>{{ data.period.from }} a {{ data.period.to }}</p>
+    @for (notice of data.notices; track notice) { <p class="cell-subtle">{{ notice }}</p> }
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr>
+          @for (column of data.definition.columns; track column.key) { <th scope="col">{{ column.label }}</th> }
+        </tr></thead>
+        <tbody>
+          @for (row of data.rows; track $index) {
+            <tr>
+              @for (column of data.definition.columns; track column.key) {
+                <td [class.numeric]="column.type === 'money' || column.type === 'integer'">
+                  @if (column.key === 'auxiliary' && row.href) {
+                    <a [routerLink]="row.href" [queryParams]="row.hrefQuery">{{ row[column.key] }}</a>
+                  } @else {
+                    {{ row[column.key] ?? '—' }}
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr><td [attr.colspan]="data.definition.columns.length">Sin registros para los filtros aplicados.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

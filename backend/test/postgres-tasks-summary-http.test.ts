@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { once } from 'node:events';
 import { purgeTenant } from './helpers/purge-tenant.js';
 import { fakeRequest, seedCashTenant, type CashFixture } from './helpers/cash-fixture.js';
 
@@ -37,7 +38,10 @@ test('PostgreSQL: GET /api/operations/tasks/summary responde 200', { skip: !enab
   });
   app.use('/api', operationsRouter);
   app.use(errorHandler);
-  const server = app.listen(0);
+  // El cliente de prueba usa IPv4. Vincula el servidor a esa misma interfaz
+  // para que el puerto de la petición pertenezca al listener del arnés.
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
   t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
   const port = (server.address() as { port: number }).port;
 

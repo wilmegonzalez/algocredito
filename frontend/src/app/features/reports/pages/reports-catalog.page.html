@@ -1,6 +1,6 @@
 <app-page-header
   eyebrow="ANÁLISIS"
-  title="Reportes"
+  title="Centro de reportes"
   description="Catálogo completo, agrupado por área. Marca con la estrella los que uses a diario."
 >
 </app-page-header>
@@ -12,6 +12,9 @@
   no una lista paginada con algo escondido detrás.
 -->
 <div class="page-toolbar catalog-toolbar">
+  @if (session.hasPermission('reports.export')) {
+    <a class="button secondary" routerLink="/reportes/programados">Reportes programados</a>
+  }
   <label class="search-box catalog-search">
     <lucide-icon [img]="icons.Search" [size]="16" />
     <input
@@ -21,6 +24,15 @@
       placeholder="Buscar por nombre, área o descripción…"
       aria-label="Buscar reportes por nombre, área o descripción"
     >
+  </label>
+  <label class="catalog-category">
+    <span>Módulo</span>
+    <select name="reportCategory" [ngModel]="activeCategory" (ngModelChange)="setCategory($event)" [disabled]="loading">
+      <option value="">Todos los módulos</option>
+      @for (category of catalog.categories; track category.code) {
+        <option [value]="category.code">{{ category.name }}</option>
+      }
+    </select>
   </label>
   <div class="filter-tabs segmented-control" role="tablist" aria-label="Filtrar reportes">
     @for (item of tabs; track item.value) {
@@ -65,6 +77,17 @@
   </div>
 </div>
 
+@if (!loading && !loadError && !activeCategory && tab === 'ALL' && !tier && visibleModuleReports.length) {
+  <section class="surface" aria-labelledby="module-reports-title">
+    <h2 id="module-reports-title">Reportes en sus módulos</h2>
+    <ul>
+      @for (report of visibleModuleReports; track report.id) {
+        <li><a [routerLink]="report.route" [queryParams]="report.query">{{ report.title }}</a> · {{ report.module }}</li>
+      }
+    </ul>
+  </section>
+}
+
 <!--
   Decir cuántos se ven de cuántos hay evita la duda de si el filtro se comió
   algo: «6 de 31» es información, una lista corta a secas no.
@@ -91,7 +114,7 @@
   se conserva; pero deja de ser el módulo completo para pasar a ser una
   entrada más, la primera.
 -->
-@if (!loading && !loadError && tab === 'ALL' && !search && !tier) {
+@if (!loading && !loadError && tab === 'ALL' && !search && !tier && !activeCategory) {
   <a class="summary-card" routerLink="/reportes/resumen">
     <span class="summary-icon">
       <lucide-icon [img]="icons.ChartNoAxesCombined" [size]="22" />
@@ -99,6 +122,16 @@
     <span class="summary-copy">
       <strong>Resumen operativo del período</strong>
       <small>Cartera, cobros, flujo de caja, mora y reversiones en una sola vista.</small>
+    </span>
+  </a>
+}
+
+@if (!loading && !loadError && showIssuedStatements) {
+  <a class="summary-card" routerLink="/cuentas">
+    <span class="summary-icon"><lucide-icon [img]="icons.ChartNoAxesCombined" [size]="22" /></span>
+    <span class="summary-copy">
+      <strong>Estados de cuenta emitidos</strong>
+      <small>Selecciona una cuenta para consultar su PDF oficial o descargar los datos emitidos en Excel y CSV.</small>
     </span>
   </a>
 }

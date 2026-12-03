@@ -1,8 +1,10 @@
 import type { CurrencyAssessment, MonthlyEntry } from '../domain/loan-credit-assessment';
+import type { ClientIncome } from '../../../core/http/client-income-api.service';
 import type { LoanSimulation } from './loans.models';
 
 export interface CreditAssessmentDraft {
   entries: Array<Omit<MonthlyEntry, 'id'>>;
+  profileIncomeRef?: { clientId: string; version: number | null };
   reviewDate: string | null;
   sources: string;
   observations: string;
@@ -36,6 +38,7 @@ export interface CreditAssessmentHeader {
 
 export interface CreditAssessmentVersion extends CreditAssessmentHeader {
   snapshot: CreditAssessmentDraft & {
+    profileIncome?: ClientIncome;
     scenarios: CapturedScenario[];
     selectedScenario: number | null;
     documents?: Array<{ id: string; title: string; version: number; sha256: string }>;

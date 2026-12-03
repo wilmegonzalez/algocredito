@@ -1,0 +1,9 @@
+:host { display:grid; gap:1rem; }
+.panel { display:grid; gap:1rem; padding:clamp(1rem,3vw,1.5rem); }
+.actions { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; }
+.fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:.75rem; align-items:end; }
+label { display:grid; gap:.5rem; min-width:0; }
+fieldset { border:1px solid var(--border); border-radius:.625rem; }
+.entry { display:grid; gap:.65rem; border-top:1px solid var(--border); padding-top:1rem; }
+button { justify-self:start; }
+p,h2,h3 { margin:0; }

@@ -1,0 +1,62 @@
+<section id="ingresos" aria-labelledby="client-income-title">
+  <header>
+    <h2 id="client-income-title">Ingresos</h2>
+    @if (canEdit && available && !editing && !loading && !error) {
+      <button type="button" class="button secondary small" (click)="edit()">{{ current ? 'Actualizar sueldo' : 'Registrar sueldo' }}</button>
+    }
+  </header>
+  @if (loading) { <p role="status">Consultando sueldo…</p> }
+  @if (notice) { <p role="status">{{ notice }}</p> }
+  @if (error) {
+    <p role="alert">{{ error }}</p>
+    @if (!editing) { <button type="button" class="button secondary small" (click)="load()">Actualizar datos</button> }
+  }
+  @if (showNotAvailable) { <p>El registro de ingresos requiere una actualización de la base de datos.</p> }
+  @if (available && !loading && !error) {
+    @if (current; as income) {
+      @if (income.amount !== null) {
+        <p><strong>{{ +income.amount | money:(income.currency ?? '') }}</strong> · {{ frequencies[income.frequency!] }} · Declarado</p>
+        @if (income.frequency !== 'MONTHLY') { <p>Equivalente mensual {{ +income.monthlyAmount! | money:(income.currency ?? '') }}</p> }
+      } @else { <p><strong>No percibe sueldo</strong> · Declarado</p> }
+      <p>Vigente desde {{ income.effectiveOn | appDate }}</p>
+    } @else { <p>Sin registrar.</p> }
+  }
+  @if (editing) {
+    <form #form="ngForm" (ngSubmit)="save(form)">
+      <label class="check"><span><input type="checkbox" name="noSalary" [(ngModel)]="noSalary"> No percibe sueldo</span></label>
+      <div class="fields">
+        @if (!noSalary) {
+          <label>Sueldo neto
+            <app-money-input name="amount" ariaLabel="Sueldo neto" [(ngModel)]="amount" required pattern="(?:0|[1-9][0-9]{0,10})(?:\.[0-9]{1,2})?"></app-money-input>
+          </label>
+          <label>Moneda
+            <input name="currency" [(ngModel)]="currency" maxlength="3" placeholder="DOP" required pattern="[A-Za-z]{3}">
+          </label>
+          <label>Frecuencia
+            <select name="frequency" [(ngModel)]="frequency">
+              @for (option of frequencyOptions; track option) { <option [value]="option">{{ frequencies[option] }}</option> }
+            </select>
+          </label>
+        }
+        <label>Fecha de vigencia
+          <input type="date" name="effectiveOn" [(ngModel)]="effectiveOn" [min]="current?.effectiveOn ?? '1900-01-01'" [max]="today" required>
+        </label>
+      </div>
+      <label>Motivo del registro <input name="reason" [(ngModel)]="reason" minlength="3" maxlength="500" required></label>
+      <div class="actions">
+        <button type="submit" class="button primary small" [disabled]="form.invalid || saving">{{ saving ? 'Guardando…' : 'Guardar sueldo' }}</button>
+        <button type="button" class="button secondary small" [disabled]="saving" (click)="editing = false; error = ''">Cancelar</button>
+      </div>
+    </form>
+  }
+  @if (!editing && !loading && !error && history.length > 1) {
+    <details><summary>Historial reciente de sueldos</summary>
+      <ul>
+        @for (item of history; track item.version) {
+          <li>Versión {{ item.version }} · {{ item.effectiveOn | appDate }} ·
+            {{ item.amount === null ? 'No percibe sueldo' : ((+item.amount | money:(item.currency ?? '')) + ' · ' + frequencies[item.frequency!]) }}</li>
+        }
+      </ul>
+    </details>
+  }
+</section>

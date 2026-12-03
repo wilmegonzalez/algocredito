@@ -78,7 +78,8 @@ if [[ "$CHECK_ONLY" == "true" ]]; then
   exit 0
 fi
 
-for entry in "${pending[@]}"; do
+# Bash 3.2 con nounset trata un array vacío como no definido.
+for entry in ${pending[@]+"${pending[@]}"}; do
   version="${entry%%:*}"
   migration="${entry#*:}"
   filename="$(basename "$migration")"

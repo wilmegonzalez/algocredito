@@ -98,3 +98,30 @@ SELECT format('GRANT EXECUTE ON FUNCTION %s TO %I',oid::regprocedure,:'integrati
 
 -- Read-only installation identity: binds connection changes, never grants financial access.
 GRANT SELECT (singleton, installation_id) ON platform_installation_identity TO :"integration_role";
+
+-- 225: the bridge and Admin role cannot inspect or mutate interest reservations.
+SELECT format('REVOKE ALL ON TABLE %s FROM %I, %I, PUBLIC',c.oid::regclass,:'integration_role',:'admin_role')
+  FROM pg_class c WHERE c.relnamespace='public'::regnamespace
+    AND c.relname IN ('external_interest_fences_225','external_interest_reservations_225',
+      'external_interest_cash_rules_226','external_interest_cash_postings_226','external_interest_return_requests_226',
+       'report_portfolio_capture_principal_gl','report_collection_action_receipts','report_risk_evidence_229','report_governance_230','interest_bank_sim_key_227','interest_bank_sandbox_227','interest_bank_orders_227','interest_bank_inbox_227','interest_bank_beneficiaries_227','interest_bank_facts_227')
+\gexec
+SELECT format('REVOKE ALL PRIVILEGES (%s) ON TABLE %s FROM %I, %I, PUBLIC',
+       string_agg(quote_ident(a.attname), ', ' ORDER BY a.attnum),c.oid::regclass,:'integration_role',:'admin_role')
+  FROM pg_class c JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
+  WHERE c.relnamespace='public'::regnamespace
+    AND c.relname IN ('external_interest_fences_225','external_interest_reservations_225',
+      'external_interest_cash_rules_226','external_interest_cash_postings_226','external_interest_return_requests_226',
+       'report_portfolio_capture_principal_gl','report_collection_action_receipts','report_risk_evidence_229','report_governance_230','interest_bank_sim_key_227','interest_bank_sandbox_227','interest_bank_orders_227','interest_bank_inbox_227','interest_bank_beneficiaries_227','interest_bank_facts_227')
+  GROUP BY c.oid
+\gexec
+SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, %I, PUBLIC',p.oid::regprocedure,:'integration_role',:'admin_role')
+  FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN
+    ('external_interest_take_fence_225','external_interest_capitalization_guard_225','external_interest_reservation_guard_225',
+       'external_interest_actor_226', 'external_interest_role_account_226', 'external_interest_cash_rule_226',
+       'external_interest_cursor_226', 'external_interest_reservation_command_226', 'external_interest_rule_guard_226',
+       'external_interest_return_request_guard_226', 'external_interest_posting_guard_226',
+       'external_interest_cash_leg_guard_226', 'external_interest_complete_226', 'external_interest_cash_immutable_226',
+       'report_action_receipt_guard_228','report_attribution_immutable_228','report_risk_guard_229','report_governance_guard_230','report_mapping_history_guard_230','interest_bank_authorized_227','interest_bank_holds_227','interest_bank_simulate_227','interest_bank_complete_227',
+       'interest_bank_order_guard_227','interest_bank_beneficiary_guard_227','interest_bank_journal_guard_227')
+\gexec

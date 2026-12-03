@@ -11,6 +11,7 @@ import { canReadArchivedClients } from '../customers/client-lifecycle.rules.js';
 import { dashboardRepository as repository } from './dashboard.repository.js';
 import { loanSnapshot, type LoanAccountingSnapshot } from '../accounting/loan-accounting.repository.js';
 import { minorToMoneyText } from '../../shared/money.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 /** Presentation ratio only: principal amounts come from the existing financial authority. */
 export function capitalRepaymentProgress(
@@ -171,7 +172,7 @@ export const getDashboard: RequestHandler = async (req, res, next) => {
       const dueToday = dueVisible ? await client.query(
         `SELECT i.id, i.loan_id AS "loanId", i.due_date::text AS "dueDate",
                   (i.total_amount - i.paid_amount)::float AS amount,
-                  c.first_name || ' ' || c.last_name AS "clientName", c.phone,
+                  ${clientNameSql('c')} AS "clientName", c.phone,
                   l.loan_number AS "loanNumber", l.currency
            FROM installments i
            JOIN loans l ON l.id = i.loan_id AND l.tenant_id = i.tenant_id
@@ -225,7 +226,7 @@ export const getDashboard: RequestHandler = async (req, res, next) => {
          SELECT recent.id, recent.loan_number AS "loanNumber", recent.principal::float,
                 recent.total_payable::float AS "totalPayable", recent.status,
                 recent.created_at AS "createdAt", recent.currency, recent.disbursed_at AS "disbursedAt",
-                c.first_name || ' ' || c.last_name AS "clientName",
+                ${clientNameSql('c')} AS "clientName",
                 COALESCE(paid.amount, 0)::float AS "amountPaid"
            FROM recent
            JOIN clients c ON c.id = recent.client_id AND c.tenant_id = recent.tenant_id

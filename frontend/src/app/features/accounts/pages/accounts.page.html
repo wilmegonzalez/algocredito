@@ -5,7 +5,20 @@
       <lucide-icon [img]="icons.Plus" [size]="17" aria-hidden="true" /> Solicitar apertura
     </button>
   }
+  @if (!settingsMode && canViewDepositCoverage) {
+    <a class="button secondary" routerLink="/reportes/savings-insured-coverage">Cobertura asegurada</a>
+  }
+  @if (!settingsMode && canViewSavingsConcentration) {
+    <a class="button secondary" routerLink="/reportes/savings-concentration">Concentración de captaciones</a>
+  }
+  @if (!settingsMode && canViewSavingsHistory) {
+    <a class="button secondary" routerLink="/reportes/savings-balance-history">Histórico de captaciones</a>
+  }
+  @if (!settingsMode && canViewSavingsGroupConcentration) {
+    <a class="button secondary" routerLink="/reportes/savings-group-concentration">Concentración por grupo</a>
+  }
   @if (settingsMode) { <a class="button secondary" routerLink="/cuentas">Ir a Cuentas de clientes</a> }
+  <a class="button secondary small" routerLink="/cuentas/preparacion-empresarial">Ahorro empresarial</a>
 </app-page-header>
 
 
@@ -231,7 +244,7 @@
               @for (item of pendingWithdrawals; track item.id) {
                 <tr>
                   <td><a class="collection-title" [routerLink]="['/cuentas', item.accountId]">{{ item.accountNumber }}</a></td>
-                  <td>{{ item.holderFirstName }} {{ item.holderLastName }}</td>
+                  <td>{{ item | clientName }}</td>
                   <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
                   <td>{{ item.requestedByName || '—' }}<small>{{ item.requestedAt | date:'dd/MM/yyyy HH:mm' }}</small></td>
                   <td>{{ item.effectiveStatus === 'APPROVED' ? 'Aprobado, por entregar' : 'Pendiente de aprobación' }}
@@ -318,7 +331,7 @@
             <tbody>
               @for (item of pendingLoanPayments; track item.id) {
                 <tr>
-                  <td><a class="collection-title" [routerLink]="['/cuentas', item.accountId]">{{ item.accountNumber }}</a><small>{{ item.holderFirstName }} {{ item.holderLastName }}</small></td>
+                  <td><a class="collection-title" [routerLink]="['/cuentas', item.accountId]">{{ item.accountNumber }}</a><small>{{ item | clientName }}</small></td>
                   <td>{{ item.loanNumber }}<small>{{ loanPaymentTypeLabels[item.paymentType] }}</small></td>
                   <td class="amount">{{ money(item.amount) }} {{ item.currency }}</td>
                   <td>{{ loanPaymentAuthorizationLabels[item.authorizationMethod] }}<small>{{ item.authorizationReference }}</small></td>
@@ -683,7 +696,7 @@
               @if (opening.clientSearch.trim().length < 2 && !opening.clients.length) { <p class="hint">Escribe al menos 2 caracteres. Solo aparecen clientes aprobados.</p> }
               @if (pendingOpeningClient; as client) {
                 <div class="notice" role="status" data-testid="opening-client-pending">
-                  <strong>{{ client.firstName }} {{ client.lastName }} registrado.</strong>
+                  <strong>{{ client | clientName }} registrado.</strong>
                   <p>Su expediente debe aprobarse antes de abrirle una cuenta. No se ha reservado cupo ni creado una cuenta.</p>
                   <div class="action-row">
                     <button type="button" class="button secondary small" (click)="openClientRequirement('ACCOUNT_HOLDER_NOT_ELIGIBLE')">Ver expediente</button>
@@ -695,7 +708,7 @@
                 <div class="client-results" role="radiogroup" aria-label="Clientes aprobados">
                   @for (client of opening.clients; track client.id) {
                     <label class="client-option"><input type="radio" name="clientId" [value]="client.id" [ngModel]="opening.clientId" (ngModelChange)="selectOpeningClient($event)" [disabled]="busy" />
-                      <span class="client-name">{{ client.firstName }} {{ client.lastName }}</span>
+                      <span class="client-name">{{ client | clientName }}</span>
                       @if (client.documentNumber) { <small>{{ client.documentNumber }}</small> }</label>
                   }
                 </div>

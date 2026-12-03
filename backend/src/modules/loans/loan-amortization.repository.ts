@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { repository } from '../../core/database/repository.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 export const loanAmortizationRepository = {
   withTenant: repository.withTenant.bind(repository),
@@ -14,7 +15,7 @@ export const loanAmortizationRepository = {
     return client.query(
       `SELECT loan.id, loan.loan_number AS "loanNumber",
               loan.client_id AS "clientId",
-              customer.first_name || ' ' || customer.last_name AS "clientName",
+              ${clientNameSql('customer')} AS "clientName",
               loan.currency, loan.status::text AS status,
               loan.terms_revision AS "termsRevision",
               loan.product_snapshot AS "productSnapshot",

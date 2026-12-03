@@ -199,6 +199,24 @@ export async function seedAccountsIntegrationUi(tenantId: string, ownerId: strin
     body, params, query: {}, headers: {}, get: () => undefined
   }) as unknown as Request;
   const run = <T>(work: () => Promise<T>) => runWithBranchContext(branch, work);
+  if (process.env.BANK_STATEMENT_221_TEST === '1') {
+    const { createExpense } = await import('../../src/modules/accounting/operational-accounting.service.js');
+    const { rows: [bankSeed] } = await withTenant(tenantId, sql => sql.query(`
+      SELECT b.id AS bank_id, a.id AS expense_id, (CURRENT_TIMESTAMP AT TIME ZONE o.timezone)::date::text AS date
+      FROM accounting_bank_accounts b
+      JOIN organizations o ON o.id=b.tenant_id
+      JOIN accounting_chart_of_accounts a ON a.tenant_id=b.tenant_id AND a.code='5300'
+      WHERE b.tenant_id=$1 AND b.branch_id=$2 AND b.name='Banco del harness'`, [tenantId, context.main.id]));
+    await withTenant(tenantId, sql => sql.query(`
+      UPDATE roles SET permissions=(SELECT ARRAY(SELECT DISTINCT unnest(permissions ||
+        ARRAY['accounting.view','accounting.period.manage','branches.view-all']::text[])))
+      WHERE tenant_id=$1 AND code='ACCOUNTS_APPROVER'`, [tenantId]));
+    await run(() => createExpense(request(ownerId, {
+      branchId: context.main.id, businessDate: bankSeed.date, currency: 'DOP',
+      description: 'Comisión sintética de prueba', expenseAccountId: bankSeed.expense_id,
+      paidFromBankAccountId: bankSeed.bank_id, baseAmount: '1.00', idempotencyKey: randomUUID()
+    })));
+  }
   for (const actor of [ownerId, context.approverId]) {
     await run(() => identity.submitDeclaration(request(actor, { statement: 'NO_RELEVANT_RELATIONSHIPS' })));
   }

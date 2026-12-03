@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { respondWithReportFile } from '../reports/report-export.http.js';
 import * as service from './fiscal.service.js';
 
 const handler = (
@@ -60,3 +61,6 @@ export const getExportContent: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
+
+
+export const getInternalSummaryExport = respondWithReportFile(service.exportInternalSummary);

@@ -129,6 +129,19 @@ export class ClientFormDialogComponent implements AfterViewInit, OnChanges {
     });
   }
 
+  /**
+   * Cambia entre persona y empresa en un alta nueva. El documento cambia de
+   * tipo (cédula o RNC), así que se vacía para no arrastrar un número ajeno.
+   */
+  selectPartyType(partyType: ClientForm['partyType']): void {
+    if (this.editingClient || this.model.partyType === partyType) return;
+    this.model.partyType = partyType;
+    this.model.documentType = partyType === 'COMPANY' ? 'RNC' : 'CEDULA';
+    this.model.documentNumber = '';
+    this.model.issuingCountry = '';
+    this.documentTypeChanged.emit();
+  }
+
   backdrop(event: MouseEvent): void {
     if ((event.target as HTMLElement).classList.contains('modal-backdrop')) {
       this.closed.emit();

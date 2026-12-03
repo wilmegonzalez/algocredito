@@ -1,3 +1,4 @@
+import { EconomicGroupLinkComponent } from '../../../shared/components/economic-group-link.component';
 import { MemberPickerComponent } from '../../security/components/member-picker.component';
 import { PaginationBarComponent } from '../../../shared/ui/pagination-bar.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
@@ -90,7 +91,7 @@ export interface AgingNavigationItem {
 
 @Component({
   standalone: true,
-  imports: [MemberPickerComponent, PaginationBarComponent, EmptyStateComponent,  QuantityPipe,PageHeaderComponent, CommonModule, FormsModule, RouterLink, IconComponent],
+  imports: [EconomicGroupLinkComponent, MemberPickerComponent, PaginationBarComponent, EmptyStateComponent,  QuantityPipe,PageHeaderComponent, CommonModule, FormsModule, RouterLink, IconComponent],
   templateUrl: './portfolio-aging.page.html',
   styleUrl: './portfolio-aging.page.scss'
 })
@@ -164,6 +165,10 @@ export class PortfolioAgingPage implements OnInit {
   settingsError = '';
   editableBuckets: PortfolioAgingBucket[] = [];
   filters: PortfolioAgingFilters = createPortfolioAgingFilters();
+
+  get canReadHistoricalPortfolio(): boolean {
+    return this.session.hasPermission('loans.view');
+  }
 
   get canManage(): boolean {
     return this.session.canWriteModule('portfolio')

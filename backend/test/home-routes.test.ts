@@ -40,6 +40,10 @@ const PANTALLAS: Record<string, { archivo: string; parametros: string[] }> = {
   '/caja': { archivo: 'frontend/src/app/features/cash/pages/cash.page.ts', parametros: ['vista', 'sesion', 'diferencia', 'entrega', 'foco'] },
   '/pagos': { archivo: 'frontend/src/app/features/payments/pages/payments.page.ts', parametros: ['accion'] },
   '/clientes': { archivo: 'frontend/src/app/features/customers/pages/clients.page.ts', parametros: ['accion'] },
+  '/valoracion-garantias': {
+    archivo: 'frontend/src/app/features/loans/valuation/collateral-valuation.page.ts',
+    parametros: ['revalorar', 'mias']
+  },
   '/mis-tareas': { archivo: '', parametros: [] },
   '/reportes': { archivo: '', parametros: [] },
   '/usuarios': { archivo: '', parametros: [] }

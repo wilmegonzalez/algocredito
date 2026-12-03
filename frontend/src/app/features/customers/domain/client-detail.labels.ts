@@ -64,7 +64,8 @@ export function clientDocumentLabel(
   client: Pick<Client, 'documentType' | 'documentNumber'> | null
 ): string {
   if (!client?.documentNumber) return 'Sin documento';
-  return `${client.documentType === 'PASSPORT' ? 'Pasaporte' : 'Cédula'} ${client.documentNumber}`;
+  const kind = client.documentType === 'RNC' ? 'RNC' : client.documentType === 'PASSPORT' ? 'Pasaporte' : 'Cédula';
+  return `${kind} ${client.documentNumber}`;
 }
 
 export function clientLoanStatusLabel(status: string): string {

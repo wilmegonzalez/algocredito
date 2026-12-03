@@ -266,3 +266,6 @@
 .summary-copy { display: flex; flex-direction: column; gap: 3px; }
 .summary-copy strong { font: 750 14px var(--font-display); color: var(--text); }
 .summary-copy small { font-size: 11px; color: var(--text-soft); line-height: 1.45; }
+
+.catalog-category { display: flex; gap: .5rem; align-items: center; min-width: 0; }
+.catalog-category select { min-height: 2.75rem; min-width: 0; }

@@ -7,7 +7,7 @@ import { accountingRouter } from '../src/modules/accounting/accounting.routes.js
 import { accountingCloseRouter } from '../src/modules/accounting-close/accounting-close.routes.js';
 import { financialReportingRouter } from '../src/modules/financial-reporting/financial-reporting.routes.js';
 
-test('P0-3: acceso HTTP de consulta no autoriza 52 acciones contables críticas', async () => {
+test('P0-3: acceso HTTP de consulta no autoriza 55 acciones contables críticas', async () => {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
@@ -18,6 +18,8 @@ test('P0-3: acceso HTTP de consulta no autoriza 52 acciones contables críticas'
   app.use('/api', accountingRouter, accountingCloseRouter, financialReportingRouter);
   const id = randomUUID();
   const cases = [
+    ['POST', '/bank-statements'], ['POST', `/bank-statements/${id}/matches`],
+    ['POST', `/bank-statements/${id}/decisions`],
     ['POST', '/bank-accounts'], ['POST', '/operational-expenses'], ['POST', `/operational-expenses/${id}/bank-payment`],
     ['POST', `/payroll-periods/${id}/bank-payment`], ['POST', '/bank-reconciliations'],
     ['POST', `/bank-reconciliations/${id}/matches`], ['DELETE', `/bank-reconciliations/${id}/matches/${id}`],
@@ -38,7 +40,7 @@ test('P0-3: acceso HTTP de consulta no autoriza 52 acciones contables críticas'
     ['POST', '/financial-reporting/cash-flow-rules'], ['DELETE', `/financial-reporting/cash-flow-rules/${id}`],
     ['POST', '/financial-reporting/cash-equivalents'], ['DELETE', `/financial-reporting/cash-equivalents/${id}`]
   ];
-  assert.equal(cases.length, 52);
+  assert.equal(cases.length, 55);
   const server = app.listen(0, '127.0.0.1');
   try {
     await once(server, 'listening');

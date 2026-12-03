@@ -153,7 +153,7 @@
                             <input type="checkbox"
                               [checked]="groupState(group) === 'ALL'"
                               [indeterminate]="groupState(group) === 'MIXED'"
-                              (change)="toggleGroup(group, $any($event.target).checked)"
+                              (change)="toggleGroupFromInput($event, group)"
                               [attr.aria-label]="'Seleccionar todo el grupo ' + group.group">
                             <span>{{ group.group }}</span>
                             <em>{{ group.selected }}/{{ group.total }}</em>
@@ -165,8 +165,8 @@
                             <input type="checkbox"
                               [checked]="hasPermission(permission.key)"
                               [disabled]="!canGrantPermission(permission.key)"
-                              [attr.title]="canGrantPermission(permission.key) ? null : 'No puedes conceder un permiso que no posees'"
-                              (change)="togglePermission(permission.key, $any($event.target).checked)">
+                              [attr.title]="canGrantPermission(permission.key) ? null : 'Tu acceso no permite conceder este permiso'"
+                              (change)="togglePermissionFromInput($event, permission.key)">
                             <span><strong>{{ permission.label }}</strong><small>{{ permission.key }}</small></span>
                           </label>
                         }
@@ -176,11 +176,11 @@
                 </div>
               </div>
 
-              @if (formError) { <div class="form-error">{{ formError }}</div> }
             </div>
             <div class="modal-actions">
+              @if (formError) { <div class="form-error role-form-feedback" role="alert">{{ formError }}</div> }
               <button type="button" class="button secondary" (click)="closeForm()">Cancelar</button>
-              <button class="button primary" [disabled]="saving || roleForm.invalid">{{ saving ? 'Guardando…' : (editingRole ? 'Guardar cambios' : 'Crear rol') }}</button>
+              <button class="button primary" [disabled]="saving || confirmingPermissions || roleForm.invalid">{{ saving ? 'Guardando…' : (editingRole ? 'Guardar cambios' : 'Crear rol') }}</button>
             </div>
           </form>
         </section>

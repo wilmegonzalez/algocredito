@@ -12,6 +12,9 @@ import * as reconciliationRepository from '../reconciliation/reconciliation.repo
 import { operationalDate } from '../cash/cash.repository.js';
 import { AlgoBackProvisioningService } from '../subscriptions/algoback/algoback-provisioning.service.js';
 import { runLoanAccountingBatch } from '../accounting/loan-accounting.service.js';
+import { processReportSchedules } from '../reports/report-schedules.service.js';
+import { invalidateRevokedScheduledFiles, maintainReportExports, processReportExport } from '../reports/report-jobs.service.js';
+import { config } from '../../core/config/environment.js';
 
 /**
  * Worker de la cola de trabajos.
@@ -137,13 +140,19 @@ export async function processNextJob(tenantId: string): Promise<boolean> {
       tenant_id: string;
       job_type: string;
       payload: Record<string, unknown>;
+      attempts: number;
     }>(
       'SELECT * FROM claim_background_job_068($1::uuid, $2::text[])',
-      [tenantId, [...Object.keys(JOB_HANDLERS),...Object.keys(EXTERNAL_JOB_HANDLERS)]]
+      [tenantId, [...Object.keys(JOB_HANDLERS),...Object.keys(EXTERNAL_JOB_HANDLERS),
+        ...(config.REPORT_EXPORT_ASYNC_ENABLED ? ['REPORT_EXPORT'] : [])]]
     );
     return claimed.rows[0] ?? null;
   });
   if (!job) return false;
+  if (job.job_type === 'REPORT_EXPORT') {
+    await processReportExport(tenantId, job.id, job.attempts);
+    return true;
+  }
 
   const handler = JOB_HANDLERS[job.job_type];
   const externalHandler=EXTERNAL_JOB_HANDLERS[job.job_type];
@@ -188,12 +197,16 @@ async function drainQueue(limitPerTenant = 10): Promise<void> {
   lastCycleStartedAt = new Date().toISOString();
   let processed = 0;
   try {
-    const tenants = await operationsRepository.query<{ id: string }>(
-      `SELECT id FROM organizations WHERE is_active = true ORDER BY id`
+    const tenants = await operationsRepository.query<{ id: string; active: boolean }>(
+      `SELECT id, is_active AS active FROM organizations ORDER BY id`
     );
     for (const tenant of tenants.rows) {
       if (workersAreStopping()) break;
       annotateWorkerContext({ tenantId: tenant.id });
+      await operationsRepository.withTenant(tenant.id, client => maintainReportExports(client, tenant.id));
+      if (!tenant.active) continue;
+      await operationsRepository.withTenant(tenant.id, client => processReportSchedules(client, tenant.id));
+      await operationsRepository.withTenant(tenant.id, client => invalidateRevokedScheduledFiles(client, tenant.id));
       for (let index = 0; index < limitPerTenant; index += 1) {
         if (!await processNextJob(tenant.id)) break;
         processed += 1;

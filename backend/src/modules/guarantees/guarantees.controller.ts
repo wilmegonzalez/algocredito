@@ -34,3 +34,5 @@ export const postLoanCollateralArchive: RequestHandler = (req, res, next) =>
 
 export const getClientGuarantees: RequestHandler = (req, res, next) =>
   service.getClientGuarantees(req, res, next);
+export const postCompanyGuarantor: RequestHandler = (req, res, next) =>
+  service.postCompanyGuarantor(req, res, next);

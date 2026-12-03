@@ -1,3 +1,4 @@
+import { EconomicGroupLinkComponent } from '../../../shared/components/economic-group-link.component';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -49,6 +50,7 @@ import {
 } from '../domain/clients-page.logic';
 import type { ClientLoanPolicies, ClientReviewAction } from '../domain/clients-page.types';
 import type { Client, ClientAssignee } from '../models/customers.models';
+import { clientDisplayName } from '../../../shared/format/client-name';
 
 export interface ClientAssignmentRequest {
   client: Client;
@@ -65,6 +67,7 @@ export interface ClientReviewRequest {
   selector: 'app-clients-overview',
   standalone: true,
   imports: [
+    EconomicGroupLinkComponent,
     CommonModule,
     FormsModule,
     RouterLink,
@@ -103,6 +106,8 @@ export class ClientsOverviewComponent {
   @Input() total = 0;
   @Input() pageSize = 25;
   @Input() approval: ClientApprovalFilter = '';
+  /** K1: '' (todos), 'PERSON' o 'COMPANY'. */
+  @Input() partyType: '' | 'PERSON' | 'COMPANY' = '';
 
   @Output() readonly pageChange = new EventEmitter<number>();
   @Output() readonly searchChange = new EventEmitter<string>();
@@ -115,6 +120,7 @@ export class ClientsOverviewComponent {
   @Output() readonly lifecycleRequested = new EventEmitter<Client>();
   @Output() readonly assignmentRequested = new EventEmitter<ClientAssignmentRequest>();
   @Output() readonly approvalFilterChange = new EventEmitter<ClientApprovalFilter>();
+  @Output() readonly partyTypeChange = new EventEmitter<'' | 'PERSON' | 'COMPANY'>();
   @Output() readonly pageSizeChange = new EventEmitter<number>();
 
   readonly icons = {
@@ -156,9 +162,20 @@ export class ClientsOverviewComponent {
     }
   }
 
+  /** Bajo el nombre: «Empresa» y su nombre comercial, o la ocupación de una persona. */
+  subtitle(client: Client): string {
+    if (client.partyType === 'COMPANY') return client.tradeName ? `Empresa · ${client.tradeName}` : 'Empresa';
+    return client.occupation || 'Sin ocupación registrada';
+  }
+
+  documentLabel(client: Client): string {
+    if (client.documentType === 'RNC') return 'RNC';
+    return client.documentType === 'PASSPORT' ? `Pasaporte · ${client.issuingCountry || 'Sin país'}` : 'Cédula';
+  }
+
   /** El nombre completo, que se repite en las tres vistas. */
   fullName(client: Client): string {
-    return `${client.firstName} ${client.lastName}`;
+    return clientDisplayName(client);
   }
 
   /**

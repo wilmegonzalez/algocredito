@@ -1,5 +1,578 @@
 # Estado actual — AlgoCrédito
 
+## Integración final de los reportes · Candidato 230
+
+El código de los 50 reportes quedó integrado en el checkout principal.
+La cadena 218–230 está inventariada y coincide con el consolidado. Admin004
+se entrega mediante un parche verificado contra su checkout. La base local
+sigue en 217. [Integración, pruebas y actualización posterior](REPORTS_R4_INTEGRATION_230.md).
+
+## Candidato 230 · Cierre de metas y mapeos
+
+El candidato 230 añade ocho familias de metas institucionales al reporte 3 y
+versiones de mapeo aprobadas para los reportes 36 y 37. El catálogo reúne
+50 reportes funcionales, 150 salidas disponibles y 53 lectores programables.
+[Detalle del cierre](REPORTS_R4_INSTITUTIONAL_CATALOG.md#resultado-vigente--candidato-230).
+
+## Candidato 229 · Cotitularidad, cobertura y recuperaciones
+
+Se añadieron participaciones históricas, cobertura interna parametrizada y
+vínculos de recuperación entre préstamos con aprobación independiente. Los
+reportes 14, 19, 20, 22 y 28 incorporan sus lecturas. El 38 presenta flujo de
+efectivo comparativo. El catálogo registra 50 posiciones, 72 lectores comunes,
+52 programables y 150 combinaciones de formato. Admin004 admite 229 en su
+contrato estático. La base local continúa en 217.
+[Resultado por reporte](REPORTS_R4_INSTITUTIONAL_CATALOG.md#resultado-vigente--candidato-229).
+
+## Candidato 228 · Fuentes de reportes
+
+228 registra el vínculo entre una gestión y su recibo, protege los traslados
+históricos y captura Préstamos y mayor en la misma lectura. Rentabilidad y provisiones leen la apertura aprobada. Las altas
+se reconstruyen por sucursal y la concentración admite grupos aprobados.
+El catálogo contiene 50 fichas con su resultado vigente. Admin004 admite 228
+en sus comprobaciones estáticas. El esquema persistente sigue en 217.
+[Catálogo y cobertura](REPORTS_R4_INSTITUTIONAL_CATALOG.md#resultado-vigente--candidato-228).
+
+## R4 · Cierre funcional de reportes
+
+Se mejoraron las 12 fichas parciales con consultas y métricas de fuentes
+canónicas. El visor conserva 50 posiciones institucionales. Se añadió la vista
+de altas de clientes para Crecimiento y Sucursales, con sus tres exportaciones.
+El consolidado no requiere una migración adicional para estos cambios.
+[Detalle por reporte](REPORTS_R4_INSTITUTIONAL_CATALOG.md#cierre-funcional-de-los-12-reportes-revisados).
+
+## R4.1-B · Remediación del consolidado 227
+
+**NO GO.** El consolidado corrige la resolución de cortes históricos y
+amplía la programación de 34 a 49 lectores con alcance por sucursal. Pasaron
+64 pruebas focalizadas y los tipos de backend. La certificación con PostgreSQL
+y navegadores sigue pendiente de un entorno de ejecución Linux autorizado.
+El esquema persistente sigue en 217.
+[Diagnóstico y reanudación](R41B_CERTIFICATION.md#remediación-del-2-de-diciembre-de-2026).
+
+## R4.1-B · Certificación del candidato 227
+
+**NO GO para actualizar la base persistente.** El consolidado reúne 218–227.
+La base persistente sigue en 217. El baseline limpio 217 coincide con su
+huella publicada. El baseline 227, la cadena ejecutada, el par Admin004/227
+y la recertificación siguen pendientes. Los perfiles desechables 220, 227
+y Admin004/227 quedaron preparados. Aprobadas las pruebas focales, P0 HTTP
+y verificaciones estáticas de esta revisión. Los 50 reportes se revisaron
+individualmente. [Dictamen y resultados](R41B_CERTIFICATION.md).
+
+## R4.2-A.3 · Liquidación bancaria simulada
+
+El candidato 227 incorpora órdenes, reserva compartida, evidencia firmada,
+asientos y restituciones simuladas, y enlaza la conciliación 221 y el reporte
+27. PostgreSQL y la recertificación siguen pendientes. La base persistente
+conserva 217. [Contrato operativo](R42A3_BANK_INTEREST_SETTLEMENT.md).
+
+## R4.2-A.2.1 · Liquidación de intereses en efectivo
+
+Implementación candidata 226. Regla contable y fiscal aprobada, reserva
+vinculada a la versión, egreso de Caja, comprobante, devolución y reporte 27
+están en código. La validación transaccional y la recertificación del Financial
+Core siguen pendientes. La base persistente conserva 217. [Contrato](R42A21_CASH_INTEREST_SETTLEMENT.md).
+
+## R4.2-A.2 · Guarda candidata de reservas
+
+Candidato 225 sobre 224 en el consolidado. Incluye exclusión transaccional
+entre reserva y capitalización, consulta en Ahorros y reporte 27. El runtime
+queda en lectura. El circuito de efectivo, retenciones y reversos queda
+pendiente. La base persistente sigue en 217 y no hay recertificación.
+[Estado técnico](R42A2_EXTERNAL_INTEREST_RESERVATIONS.md).
+
+## R4.2-A.1 · Preparación de liquidación externa
+
+Candidato 224 con política institucional, modalidades por producto y
+solicitudes administrativas con aprobación independiente. El reporte 27
+incorpora el saldo pendiente de acreditar. Efectivo y transferencia siguen
+bloqueados. La reserva efectiva requiere autorización separada del Financial
+Core. [Contrato y pendientes](R42A1_EXTERNAL_INTEREST_PREPARATION.md).
+
+## R4.2-B · Integración sobre R4.1-A — 2026-12-01
+
+Se identifica el consolidado por ambas matrices y el catálogo de 50
+reportes. Se integra la corrección de Migración de mora y su regresión
+procedentes del checkout 217. Se cierran brechas de proyección y se
+conserva el estado parcial donde falta evidencia o autorización. El corte
+mantiene 217 persistente y los candidatos 218–223 intactos. El pago externo
+de intereses queda fuera de alcance.
+[Revisión individual](REPORTS_R4_INSTITUTIONAL_CATALOG.md#r42-b--revisión-individual-de-los-doce-reportes-parciales).
+
+## R4.2-A · Diseño de pago externo de intereses — 2026-12-01
+
+Arquitectura pendiente de aprobación. Propone una liquidación excluyente por
+ciclo, separa acreditación, efectivo y banco y delimita las extensiones
+necesarias del Financial Core. El reporte 27 conserva su estado parcial.
+La activación requiere evidencia institucional, dictamen fiscal, autorización
+expresa de implementación y recertificación. [Diseño y decisiones](R42A_EXTERNAL_SAVINGS_INTEREST_ARCHITECTURE.md).
+
+## R4.1-A · Cierre funcional sobre el candidato 223 — 2026-12-01
+
+Conserva los 50 alcances y las tres salidas por alcance. El visor general
+tiene 67 lectores, que incluyen vistas complementarias. El resumen incorpora
+fuentes autorizadas, se agrega el puente de provisiones, gestiones registradas,
+captaciones por sucursal, decisiones bancarias por fecha de registro y cortes
+de auxiliares. La programación admite un lote de sucursales y amplía su lista
+a 34 lectores. No requiere migración adicional. Sin certificación integrada.
+[Catálogo, permisos y estado individual](REPORTS_R4_INSTITUTIONAL_CATALOG.md).
+
+## R4 · Consolidación de los 50 reportes — 2026-12-01
+
+**NO GO para certificar o actualizar la base persistente.** Integrados R2.4-E,
+R3 y R3.1-A/B/C. La secuencia 218–223 está preparada en el worktree candidato.
+La base y el manifiesto de instalación siguen en 217. La recertificación exige
+PostgreSQL, Chromium, WebKit, transporte Unix y resultados obligatorios.
+[Dictamen y catálogo](REPORTS_R4_INSTITUTIONAL_CATALOG.md).
+
+## R3.1-C · Automatización de reportes · 2026-12-01
+
+Implementación aislada en `codex/r31c-scheduled-reports` sobre las fuentes
+verificadas de 217. Incluye programación, cola canónica, historial,
+notificaciones privadas y descargas acotadas al destinatario. El candidato
+223 exige el predecesor 222. Principal 217, baseline vigente y Admin004
+conservan sus versiones. Pendiente consolidar la secuencia 218–222,
+verificar el upgrade oficial y recertificar el par con Admin004 en 223.
+[Contrato y límites](REPORTS_R31C_SCHEDULING.md).
+
+## R3.1-B · Reportes de Cumplimiento sobre 217
+
+Los reportes 44–48 disponen de PDF, XLSX y CSV en sus módulos. C2/K3 y C3
+usan el expediente y los permisos nativos. C4/C5 aplican sus guardas
+institucionales y C6 deriva archivos de la revisión vigente con sello
+y aprobación verificados. La entrega directa registra actor, huellas y
+versión en la bitácora aplicable. Aprobación focal sin conexión y de tipos.
+PostgreSQL desechable y E2E quedan pendientes de infraestructura autorizada.
+[Fuentes, rutas y alcance](REPORTS_R3_INSTITUTIONAL_MATRIX.md#r31-b--reportes-de-cumplimiento).
+
+## R3.1-A · Conciliación, fiscal y auditoría
+
+R3.1-A incorpora a R3 el registro fiscal interno, las exportaciones de supervisión C-07 y el control vigente de los cuatro auxiliares sobre 217. Ahorros conserva el corte institucional por moneda. El corte histórico conjunto y las pruebas con PostgreSQL y navegador quedan pendientes.
+[Matriz y fuentes](REPORTS_R3_INSTITUTIONAL_MATRIX.md#r31-a--fuentes-verificadas-y-límites).
+
+## R3 · Reportes institucionales sobre 217
+
+Implementación local parcial en `/tmp/algocredito-r3`. El catálogo conserva
+50 posiciones institucionales. Se habilitó CSV para estados, diario, mayor
+y auxiliar de cartera. Los informes internos C7, resumen fiscal, cobertura
+de screening y bitácora usan PDF, Excel y CSV. Permanecen pendientes la
+conciliación integral de auxiliares, los alcances regulatorios y confidenciales,
+los mapeos aprobados donde sean necesarios y la programación periódica.
+
+Las pruebas PostgreSQL y E2E quedan pendientes de un entorno autorizado.
+R2.4-E.1 y sus candidatos 218–222 conservan su estado aplazado. La base
+persistente y el esquema esperado siguen en 217.
+[Matriz, permisos y pendientes](REPORTS_R3_INSTITUTIONAL_MATRIX.md).
+
+## R2.4-E.1 · Certificación aplazada y continuidad de R3 — 2026-11-30
+
+**Certificación aplazada por restricciones del entorno.** El worktree reúne 218 y 219
+con sus artefactos, 220 y 222 de Cobranza y 221 de Conciliación bancaria.
+El candidato Admin004 admite 184–222 en el contrato estático y conserva la
+separación de privilegios. La compatibilidad del par real sigue pendiente.
+El baseline predeterminado y la base persistente permanecen en 217.
+R3 puede iniciar el análisis de sus candidatos sobre las fuentes verificadas
+en 217. Las dependencias de 218–222 conservan el estado de candidato.
+[Resultados, pendientes y continuidad](REPORTS_R24E_INTEGRATION.md).
+
+
+## Avance parcial R4.2-B · 2026-12-01
+
+En el árbol 217, Migración de mora concilia ahora el capital de los dos
+cortes autorizados por moneda, incluidas observaciones de un solo corte.
+El reporte sigue parcial para atribución de recuperaciones. Typecheck,
+`npm run verify`, backend focal 23/23 y PostgreSQL desechable 15/15.
+Admin004 admite el esquema 217 según su contrato vigente.
+El cierre R4.2-B requiere ubicar el consolidado R4.1-A y su catálogo.
+[Matriz y alcance](REPORTS_R2_INSTITUTIONAL_MATRIX.md#avance-verificable-r42-b-sobre-217).
+
+## Actualización de la base local a 217 — 2026-11-30
+
+**Aplicada y verificada en loopback.** El migrador local aplicó únicamente
+217 tras verificar y restaurar el respaldo SHA-256 de 216 y ensayar la
+migración. Las huellas de las 350 tablas preexistentes y las entradas
+anteriores del historial coincidieron. El checksum de 217 se registró,
+sin huecos ni migraciones pendientes.
+
+Verify 217 confirmó FORCE RLS y las dos políticas restrictivas de Reportes.
+El rol real del runtime confirmó un InitPlan para `app.branch_ids` en cada
+tabla. La prueba desechable confirmó aislamiento de empresa y sucursal en
+lectura y escritura. El resto del catálogo RLS conservó sus huellas.
+
+La API local respondió `ready` con esquema actual y esperado 217, la WebApp
+HTTP 200 y el verificador del par confirmó Admin004/principal217.
+
+Respaldo y evidencia privados en
+`~/Library/Application Support/AlgoCredito/local-upgrade-217/20261130T131445Z.4jrvHz/`.
+
+## Integridad del esquema 217 · R2.3 — 2026-11-30
+
+**Certificado en PostgreSQL desechable.** 217 conserva los predicados de
+sucursal de Reportes y lee `app.branch_ids` en una subconsulta escalar no
+correlacionada, siguiendo 205. Se comprobó un InitPlan en cada política,
+lectura y escritura con aislamiento de empresa y sucursal, conservación de
+filas y ledger y repetición directa. Se mantuvieron las guardas de 216.
+
+El analizador estático reconoce únicamente el DROP y CREATE dinámicos
+adyacentes con mismo nombre, esquema y tabla. Pasó 18/18 con casos negativos.
+Los 483 SQL históricos de upgrade, preflight y verify conservaron sus huellas.
+Verify 135 original pasó durante la reconstrucción completa. También pasaron
+instalación limpia, restauración, matriz histórica, 74 rutas desde baselines
+originales y regresión de Reportes en PostgreSQL, Chromium y WebKit.
+[Evidencia de compatibilidad](../deployment/reports/baseline-compatibility-evidence-v217.json).
+
+Admin004 admite principal 184–217 y rechazó 218 en PostgreSQL desechable.
+Conexiones 45/45 y seguridad documental 19/19 con restauración del par.
+El puente sigue excluido de los datos y rutinas privadas. En el corte de
+esta certificación, la instalación persistente estaba en principal 216 y Admin004.
+
+217 se reservó para esta corrección en el estado compartido de R2.4. El
+siguiente trabajo de esquema debe comprobar la numeración disponible.
+[Contrato y procedimiento de prueba](../database/staged/rls-217/README.md).
+
+## Integración local 214–216 · R2.3 — 2026-11-30
+
+**Principal 216 y Admin004 verificados en loopback.** El baseline canónico usa
+el artefacto 216 aprobado para restauración. Las versiones 214 y 215 conservaron
+sus checksums registrados. Se restauró el respaldo de 215 en un clúster
+desechable antes de aplicar únicamente 216 a la base local. Coincidieron las
+huellas de 347 tablas preexistentes y las entradas anteriores del ledger.
+La API local responde `ready` en 216 y la WebApp responde HTTP 200.
+El verificador de conexiones Admin confirmó 004/216. El puente carece de
+acceso a las cinco tablas privadas de metodología, ingresos y capturas.
+
+La instalación limpia, la matriz de migración histórica y las 73 rutas de
+baselines originales pasaron. La regeneración desde el baseline 215 produjo
+las mismas huellas de esquema y datos que el artefacto 216 incorporado.
+[Evidencia de compatibilidad](../deployment/reports/baseline-compatibility-evidence-v216.json).
+El generador de historia con el conjunto
+completo de verificadores falla al ejecutar nuevamente el verificador 135 sobre
+216. Dos políticas de sucursal leen `app.branch_ids` fuera de un InitPlan.
+La corrección corresponde a una nueva migración. La suite estática de
+migraciones pasó 16/17. Su comprobación de repetición no reconoce el
+`DROP POLICY IF EXISTS` dinámico de 216. La ejecución doble se verificó en
+PostgreSQL. Se conservaron las versiones ya probadas y sus verificadores.
+
+**R2.4** puede continuar en el entorno funcional local. La reconstrucción
+canónica completa permanece pendiente. **NO GO para el cierre de R2**.
+[Matriz y evidencia](REPORTS_R2_INSTITUTIONAL_MATRIX.md).
+
+Respaldo y evidencia privados en
+`~/Library/Application Support/AlgoCredito/local-upgrade-216/20261130T124014Z.tNP3DO/`.
+
+## Actualización de la base local a 215 — 2026-11-30
+
+**Aplicada y verificada en loopback.** El migrador local aplicó primero 214
+(metodología de Reportes) y luego 215 (sueldo del cliente o socio). Antes de
+aplicar se comprobó el SHA-256 del respaldo de 213, se restauró en PostgreSQL
+desechable y se ensayó la secuencia y su repetición. Coincidieron las huellas de
+las 345 tablas preexistentes. Se conservaron las entradas previas del ledger y
+se verificaron ambos checksums, las guardas y los permisos del runtime.
+
+En el corte de esta actualización, la API local respondía `ready` con esquema actual y esperado 215. La WebApp
+responde HTTP 200. El migrador local ahora acepta el caso sin pendientes en
+Bash 3.2. El manifiesto canónico sigue en 213 y la base de Admin queda fuera de
+esta actualización. Su compatibilidad con principal 215 sigue pendiente.
+
+Respaldo y evidencia privados en
+`~/Library/Application Support/AlgoCredito/local-upgrade-215/20261130T093022Z.qdgdkn/`.
+
+## Ingresos del cliente o socio · candidato 215 — 2026-11-30
+
+El perfil registra sueldo neto declarado con historial. La solicitud de préstamo
+consulta el dato en solo lectura y la evaluación conserva la versión usada. El
+candidato local 215 depende de la reserva 214 de Reportes. La promoción del
+baseline y el contrato de compatibilidad Admin siguen pendientes.
+[Contrato y validación](../frontend/docs/CREDIT_ASSESSMENT.md#ingresos-vigentes-en-el-perfil-del-cliente-o-socio--candidato-215).
+
+## R2.2-A · Metodologías financieras y cortes comprobables
+
+Principal 213 tiene 22 reportes con cobertura funcional y 13 parciales. Los datos de estados de cuenta emitidos se descargan desde Ahorros en Excel y CSV, con enlace desde el Centro. Nuevas vistas de cortes exactos, migración de mora, atribución histórica de recibos y devengo/acreditación de Ahorros. El candidato aislado 214 reserva el versionado y la aprobación independiente de clasificaciones, sin activarlas. Admin004 admite el vigente 213 y rechaza el candidato 214. Promoción conjunta pendiente de coordinar con R2.2-B. [Matriz, fórmulas y dependencias](REPORTS_R2_INSTITUTIONAL_MATRIX.md).
+
+## R2.1 · Cierre parcial de reportes — 2026-11-29
+
+Sobre principal213, el visor incorpora PAR, concentración por deudor, ROA y ROE gerenciales, conciliación bancaria, acuerdos, versiones de evaluación, mandatos, concentración de captaciones, garantías y avances de metas. Los PDF admiten el logotipo custodiado. La cola admite sucursal y cartera restringidas, contrasta el conjunto autorizado al publicar y descargar y emite avisos privados. **NO GO para cierre del catálogo**. La matriz registra 21 reportes con cobertura funcional y 14 parciales. [Matriz, dependencias y evidencia](REPORTS_R2_INSTITUTIONAL_MATRIX.md).
+
+## R2 · Reportes gerenciales y operativos — 2026-11-29
+
+El Centro incorpora diez entradas sobre las 33 de R1 y exportación diferida con la cola vigente, sobre el mismo esquema 213. La matriz de 35 solicitudes distingue 17 con cobertura funcional, 11 parciales y siete pendientes. El catálogo completo y la notificación general siguen abiertos. [Matriz, fórmulas, permisos y evidencia](REPORTS_R2_INSTITUTIONAL_MATRIX.md).
+
+## R1 · Centro de reportes institucionales — 2026-11-29
+
+Fundamentos verificados en local sobre el esquema 213. Inventariadas 33 entradas (32 resultados distintos). El Centro enlaza las categorías desde los módulos de origen y el visor exporta PDF, XLSX o CSV con los filtros y las columnas aplicadas. Descarga autorizada y auditada hasta 5.000 filas. El catálogo de 50, los logotipos custodiados y la exportación asíncrona quedan planificados en R2/R3. [Inventario, contrato y pruebas](REPORTS_R1_ARCHITECTURE.md).
+
+## Actualización de la base local a 213 — 2026-11-29
+
+**Aplicada y verificada en loopback.** AlgoCrédito pasó de **212 a 213** con el migrador local. Se comprobó SHA-256 del respaldo, se restauró en PostgreSQL desechable y se ensayó el upgrade antes de aplicar. Las huellas de **345 tablas** coincidieron y el ledger anterior se conservó. La verificación 213 y el checksum registrado pasaron, sin huecos. La API devolvió `ready` para 213 y la WebApp HTTP 200. La base de Admin sigue en **004**. Su compatibilidad con principal 213 queda pendiente porque su contrato admite hasta 212.
+
+Respaldo y resultados privados en `~/Library/Application Support/AlgoCredito/local-upgrade-213/20261129T190648Z.pUGJgz/`.
+
+## Confirmación de designaciones de terceros · esquema 213
+
+El permiso de propuesta permite confirmar las propuestas propias para otra persona. La persona designada sigue excluida de su confirmación. El cambio está en WebApp, API y PostgreSQL, con auditoría de la confirmación por el proponente. Baseline 213 generado y restaurado desde la historia canónica. La certificación funcional se hizo con bases desechables. Admin004 declara compatibilidad hasta 212. [Alcance y validación](compliance/COMPLIANCE_C1_FOUNDATION.md#confirmación-de-designaciones-de-terceros-213).
+
+## Actualización de bases locales a 212 — 2026-11-29
+
+**Aplicada y verificada en loopback.** AlgoCrédito pasó de **211 a 212** con el migrador local. Admin permaneció en **004**, con el par 004/212 verificado. Se validaron los respaldos SHA-256, su restauración y el ensayo 211 → 212 con una copia desechable. Coincidieron las huellas de las filas preexistentes de **345 tablas del principal y 11 de Admin**, y los ledgers históricos se conservaron. La API principal y ambas interfaces respondieron HTTP 200. El puente conserva las seis columnas de metadatos autorizadas y queda fuera de los registros confidenciales, financieros y de las guardas privadas.
+
+Pruebas en bases sintéticas desechables: **57/57** en clientes empresariales, estructura, Préstamos, Ahorros, cobro automático y frontera de permisos, y **32/32** en KYB, riesgo, screening e investigaciones. La restauración inicial requirió recrear en el clúster desechable el rol de puente al que se refiere una política RLS. El ensayo se completó antes de aplicar 212. La actualización no habilitó políticas empresariales.
+
+Respaldos y evidencia privados en `~/Library/Application Support/AlgoCredito/local-upgrade-212/20261129T130258Z.HcmDzg/`.
+
+## K6.1 · Autorización de operaciones empresariales — 2026-11-29
+
+**GO técnico local K0–K6.1.** Financial Core recertificado dentro del alcance autorizado. PostgreSQL 1850 aprobadas, 0 fallidas y 10 omitidas cubiertas en perfiles separados. Esquema esperado y baseline **212** en el repositorio. Restringidas la lectura privilegiada, la vinculación de débitos con su orden exacta y las escrituras desde sesiones Mobile. Admin004 admite 184–212 sin acceso a la nueva huella ni a las guardas privadas. Las pruebas se ejecutaron sobre bases desechables. La habilitación empresarial sigue apagada por omisión y sujeta a las decisiones institucionales, jurídicas y regulatorias vigentes. [Dictamen y resultados K6.1](customers/K61_BUSINESS_AUTHORIZATION.md).
+
+## Consolidación K6 de clientes empresariales — 2026-11-28
+
+**NO GO de habilitación integral.** El cobro automático canónico empresarial pasó con cuota exigible, asiento cuadrado, consumo único, reintento y rollback. El expediente recuperó el snapshot de lectura y Mobile conserva la consulta en la ficha del préstamo empresarial. Quedan pendientes los controles protegidos de privilegio y vinculación exacta del débito, y la política de canal en la API. PostgreSQL completo 1848/0/10, con las diez omisiones cubiertas en perfiles separados. Esquema 211 y estado deshabilitado por defecto conservados. [Pruebas y condiciones de cierre](customers/K6_BUSINESS_CUSTOMERS_CONSOLIDATION.md).
+
+## Actualización de bases locales — 2026-11-27
+
+**Aplicada y verificada.** AlgoCrédito en `localhost:5432` pasó de **194 a 211** con 17 migraciones oficiales. Admin ya estaba en **004** y su verificador confirmó el esquema y los checksums. Se verificó el SHA-256 de los dos respaldos previos y se restauraron en un PostgreSQL desechable antes de actualizar. Las huellas de filas de las 298 tablas principales preexistentes y las 11 administrativas coincidieron al comparar sus columnas originales. Se conservaron los ledgers previos. API principal HTTP 200/ready y conexión Admin–principal 004/211 verificada. Se aplicó la configuración documental canónica al puente local, que conservaba permisos anteriores a C5. El puente quedó limitado a seis columnas de metadatos autorizados y sin acceso a las tablas K5.
+
+Respaldos y evidencia privados en `~/Library/Application Support/AlgoCredito/local-upgrade-211/20261127T092233Z/`.
+
+## Ahorro empresarial K5-B · operaciones — 2026-11-27
+
+**Implementado y recertificado en local; apagado por omisión.** Esquema esperado y baseline **211**
+(`business_savings_operations`); ≤210 intactas. Autorización del propietario para FC-K5-1 (apertura y activación),
+FC-K5-2 (facultades al ejecutar) y FC-K5-3 (mandatos y reintentos):
+- cuentas de empresa solo con política K5 `operationsEnabled`, producto elegible, contrato aprobado y KYB, aprobadas
+  por otra persona;
+- retiros, transferencias y cierres con la instrucción de firmantes, revalidada bajo bloqueo en la misma transacción;
+  cada débito consume una sola constancia, también ante SQL directo;
+- mandatos ligados a su instrumento aprobado; revocarlo los suspende; ningún reintento evita la autorización;
+- cierre con acto `ACCOUNT_CLOSE` y devolución aprobada por otra persona.
+
+Sin cambios de intereses, comisiones, saldos, Caja ni contabilización; personas sin cambios; afiliaciones de empresas
+bloqueadas; Mobile solo consulta. PostgreSQL completo 1847/0/10, focal 15/15, backend 1229/0, frontend 2038/2038,
+E2E Chromium 3/3 y WebKit 1/1, Admin 211 PASS. [Contrato, pruebas y pendientes](customers/K5B_BUSINESS_SAVINGS_OPERATIONS.md).
+
+## Ahorro empresarial K5-A · preparación — 2026-11-26
+
+Esquema y baseline vigentes **210**. Política deshabilitada por omisión, elegibilidad versionada de productos y expedientes de contratos, firmantes y mandatos en Cliente 360° y Ahorros. Las cuentas, afiliaciones y operaciones empresariales permanecen bloqueadas. Admin004 admite 184–210 con el puente excluido de los objetos K5. La entrada K4-B conserva su evidencia de recertificación en el esquema 209.
+[Alcance, controles, pruebas y requisitos de K5-B](customers/K5A_BUSINESS_SAVINGS_FOUNDATIONS.md).
+
+## Clientes empresariales K4-B: puertas del financiamiento — 2026-11-26
+
+**Implementado y recertificado en local; apagado por omisión.** Esquema esperado y baseline **209**
+(`business_lending_gates`); ≤208 intactas. Autorización del propietario para FC-1 a FC-5 del Financial Core:
+- préstamo a empresas solo con política K4 aprobada que lo habilite y producto que admita empresas;
+- originación y desembolso con constancia de puertas revalidada en la misma transacción, también ante SQL directo;
+- firmas individuales o mancomunadas de los representantes, con evidencia, antes de firmar el contrato;
+- readiness documental de empresa por categorías;
+- aval corporativo con KYB aprobado y poder `GUARANTEE_GRANT` vigente.
+
+Cuentas y afiliaciones de empresa siguen bloqueadas; préstamos de persona sin cambios. Mobile no ofrece empresas y la
+API las rechaza sin la huella de requisitos. PostgreSQL completo 1825/0/10, focal 8/8, backend 1229/0, frontend 210/210,
+E2E Chromium 3/3 y WebKit 1/1, Admin 209 40/40.
+[Contrato, pruebas y pendientes](customers/K4B_BUSINESS_LENDING_GATES.md).
+
+## Clientes empresariales K4-A: fundamentos del financiamiento — 2026-11-26
+
+**Implementado y probado en local; el préstamo a empresas sigue bloqueado.** Esquema esperado y baseline **208**
+(`business_lending_foundations`, tras C8 sin migración); 201–207 intactas. Incluye:
+- política institucional `K4-BUSINESS-LENDING` sobre el motor C1, sin umbrales del sistema;
+- tipo de cliente por producto (solo personas por omisión; los existentes no cambian);
+- análisis financiero versionado de la empresa con indicadores exactos, en Cliente 360° → Financiamiento;
+- límites estructurados de poderes con aprobación por otra persona;
+- modelo de firmas individuales y mancomunadas, con inserciones bloqueadas;
+- validaciones previas con `FINANCIAL_LOCK` siempre en FAIL;
+- nombres de empresa corregidos en WebApp y Mobile.
+
+Sin cambios del Financial Core ni del Billing Core. PostgreSQL focal 7/7 y regresiones 63/63, P0-4 31/31, backend
+1229/0, frontend 207/207, E2E Chromium 3/3 y WebKit 1/1, Admin 208 39/39.
+[Capacidades, pruebas y preparación para K4-B](customers/K4A_BUSINESS_LENDING_FOUNDATIONS.md).
+
+## Cumplimiento C8 — consolidación v207 — 2026-11-26
+
+**GO técnico local.** Sobre el esquema 207 y la versión comercial vigente: editor visual KYB, seguimiento conectado con Mis tareas y Notificaciones, navegación accesible y ensayos K2/K3 aislados. Admin conserva Admin004 y el puente documental restringido. Las dependencias externas de C3 y C6 siguen pendientes.
+[Alcance, evidencias y dictamen local](compliance/COMPLIANCE_C8_CONSOLIDATION.md).
+
+
+## Clientes empresariales K4: préstamos y garantías — arquitectura — 2026-11-26
+
+Solo diseño: no cambia código, esquema ni versión, y los bloqueos financieros de K1–K3 siguen.
+
+El préstamo de empresa usa el mismo motor que el de persona. Lo nuevo es la capa que lo rodea:
+- elegibilidad por institución y producto;
+- análisis financiero empresarial ligado a la evaluación 196;
+- puertas KYB y de representación revalidadas al desembolsar;
+- firmas mancomunadas sobre la misma versión del contrato;
+- aval corporativo con KYB del garante.
+
+Cinco cambios acotados del Financial Core (FC-1 a FC-5), en dos migraciones cuya numeración se coordinará con C8.
+Quedan 10 decisiones de política pendientes y sin umbrales del sistema.
+[Arquitectura, riesgos y plan](customers/K4_BUSINESS_LENDING_ARCHITECTURE.md).
+
+## Clientes empresariales K3: KYB e integración con Cumplimiento — 2026-11-26
+
+**Implementado y probado en local.** Versión y baseline:
+- esquema esperado y baseline **207**, construido desde la historia completa;
+- **205** corrige la verificación 135 con funciones de invocador en 23 políticas, sin cambiar el acceso;
+- **206** es K2;
+- **207** es K3.
+
+Funcionalidad:
+- KYB en Cumplimiento (`/cumplimiento/kyb`): perfil de debida diligencia de la empresa sin licencia de cuentas.
+- Matriz de riesgo KYB configurable y aprobada por otra persona. Exige diligencia reforzada si hay una PEP en la
+  estructura.
+- Screening C3 de la empresa y de sus contrapartes no clientes, ancladas al expediente.
+- PEP de personas relacionadas.
+- Avisos de seguimiento: perfil, riesgo, beneficiarios desactualizados, poderes y registro vencidos, screening y PEP.
+- Cliente 360° muestra el resumen y enlaza al expediente.
+- Identidad entre sucursales detectada sin revelar el expediente ajeno.
+
+Restricciones: el bloqueo financiero de K1 sigue y no hay migraciones históricas modificadas.
+
+Pruebas:
+
+| Prueba | Resultado |
+| --- | --- |
+| Focal sobre v207 | 66/66 |
+| C5, C6 y C7 | 8/8, 10/10 y 6/6 |
+| Rutas 198–207, historia, instalación limpia y matriz de migraciones | PASS |
+| Frontend unitario | 103/103 |
+| E2E | Chromium 3/3; WebKit 1/1 |
+| Admin 207 | 38/38 |
+
+Admin admite principal 184–207.
+[Funcionalidad, pruebas y límites](customers/K3_BUSINESS_KYB.md).
+
+## Clientes empresariales K2: estructura, representación y beneficiarios finales — 2026-11-26
+
+Integrada en el árbol principal como migración **206**, sin cambios desde el worktree `algocredito-kyb2`. Incluye:
+- relaciones societarias sin duplicar clientes y cadenas de propiedad;
+- poderes con revisión independiente;
+- cálculo exacto de beneficiarios finales (Reglamento 408-17 arts. 4 y 38) con determinaciones versionadas;
+- tres pestañas en Cliente 360°.
+
+El bloqueo financiero de K1 sigue. Desde K3, una participación sin identificar que podría alcanzar el 20 % bloquea
+la aprobación. [Modelo, permisos y pruebas](customers/K2_BUSINESS_STRUCTURE.md).
+
+## Compliance C7 · Programa y gobierno — 2026-11-26
+
+Esquema canónico 204. Programa anual, obligaciones verificadas por perfil C1,
+calendario, capacitación, efectividad de controles, hallazgos y remediación.
+Informe de gestión e índice de evidencias con alcance C7. Admin004 probado
+contra 204. Verify 135 y migraciones históricas conservados.
+[Alcance, permisos, pruebas y límites](compliance/COMPLIANCE_C7_PROGRAM.md).
+
+## Compliance C6 · Reportes regulatorios — 2026-11-26
+
+Esquema canónico 203. K1 (201) y C5 (202) consolidados antes de añadir C6.
+Preparación interna ROS/RTE, doble control, plazos, historial, custodia de
+huellas y constancias externas registradas manualmente. Admin004 probado
+con 203. Sin formato oficial de carga acreditado.
+[Contrato, fuentes, pruebas y límites](compliance/COMPLIANCE_C6_REGULATORY_REPORTING.md).
+
+## Clientes empresariales K1: empresa y expediente societario — 2026-11-26
+
+**Integrado desde el worktree aislado `algocredito-kyb` antes de C6.** Incluye:
+- migración 201 `business_clients`, inmutable desde su integración en los baselines v202/v203: `party_type`, razón social y nombre comercial;
+- RNC válido y sin duplicar;
+- naturaleza inmutable;
+- perfil societario versionado con aprobación de otra persona;
+- documentos con huella;
+- bloqueo en la base de préstamos, cuentas y afiliaciones para empresas.
+
+Personas existentes intactas: huella antes y después, todas `PERSON`. Pruebas: PostgreSQL focal 20/20, frontend
+2005/2005 y backend unitario sin fallos propios.
+
+La secuencia 200 → 201 → 202 pasó las verificaciones de migración y el focal de C5 sobre la 201 definitiva.
+[Alcance, pruebas, integración pendiente y K2](customers/K1_BUSINESS_CLIENTS.md).
+
+## Compliance C5 · Alertas e investigaciones — 2026-11-25
+
+Implementado sobre el esquema 202, reservado después de K1 (201). Bandeja de
+Screening y AML con expedientes, responsables, fuentes, evidencias y cronología.
+La disposición exige política C1 aprobada y decisión independiente. La
+secuencia 200 → 201 → 202 se consolidó y probó antes de C6.
+[Permisos, política, pruebas y pendientes](compliance/COMPLIANCE_INVESTIGATIONS.md).
+
+## Compliance C4 · Monitoreo transaccional — 2026-11-25
+
+Esquema 200 con vista de lectura de operaciones, reglas versionadas, simulación,
+ejecuciones periódicas y retrospectivas, revisión independiente e historial
+confidencial. Las instalaciones nacen sin reglas. Admin004 admite 184–200 y
+mantiene aislada la proyección AML. K0 conserva su alcance sin migración.
+[Operación, pruebas y límites](compliance/COMPLIANCE_C4_MONITORING.md).
+
+## Compliance C3 · Screening y PEP — 2026-11-25
+
+Esquema 199 con baseline restaurado. Cumplimiento queda como módulo principal
+e incluye expedientes KYC, evidencias, consultas de listas, revisión independiente
+y PEP. Admin004 admite 184–199 sin privilegios nuevos. OFAC SDN/no SDN se
+verificó con sus XML públicos. ONU y UE quedan condicionadas a documentar
+la reutilización y validar el acceso. Las políticas de programación y alta
+gerencia nacen inactivas. [Contrato, pruebas y límites](compliance/COMPLIANCE_C3_SCREENING.md).
+
+## Clientes empresariales K0: nombre visible unificado — 2026-11-25
+
+**GO técnico local de K0; sin clientes empresariales.** El nombre del cliente sale de una sola pieza: SQL
+(`clientNameSql`, `clientSearchTextSql`), Node (`clientDisplayName`) y Angular (pipe `clientName`). Unas 160 expresiones
+en unos 50 archivos del backend y 27 del frontend dejan de componerlo a mano. Texto, API, orden, índices, snapshots de
+documentos, RBAC y RLS no cambian; sin migración ni versión. Una guardia impide nuevas composiciones manuales.
+Frontend 1997/1999 y backend 1196 PASS / 4 FAIL; E2E de Préstamos en Chromium y WebKit 38 PASS / 1 FAIL. Todos los fallos
+son de C2/C3 en curso. Se corrigió un defecto de K0 en la búsqueda global; esa suite PostgreSQL no se volvió a ejecutar.
+[Alcance, pruebas y preparación para K1](customers/K0_CLIENT_DISPLAY_NAME.md).
+
+## Clientes empresariales y KYB: arquitectura — 2026-11-25
+
+Solo diseño; sin código, migraciones ni versiones. El cliente sigue siendo uno (`clients` con `party_type`).
+Lo societario va en tablas nuevas, y las personas relacionadas no duplican expedientes. El beneficiario final se
+calcula con el 20 % directo o indirecto, después el control y por último el mayor rango gerencial
+(Reglamento 408-17 arts. 4 y 38). Para operar hace falta un representante con poder vigente.
+Fases K0–K5; los firmantes en cuentas requieren autorización del Financial Core.
+[Detalle](customers/BUSINESS_CLIENTS_KYB_ARCHITECTURE.md).
+
+## Compliance C2 · Debida diligencia y riesgo — 2026-11-25
+
+**Validación técnica local del expediente C2 de persona natural, esquema 198.** C2 amplía el KYC existente y conserva evaluaciones
+inmutables ligadas a la versión KYC y a la matriz de C1 aprobada por otra
+persona. La revisión programa el plazo configurado y la bandeja muestra
+vencimientos, cambios y expedientes pendientes. Las instalaciones nacen sin
+matriz. Admin004 conserva su esquema y admite principal184–198 sin acceder a
+datos KYC ni de C2. PostgreSQL focal 28/28, E2E Chromium 6/6 y WebKit 2/2,
+57 rutas de actualización y restauración verificadas. El circuito de alta
+gerencia PEP y KYB/C8 siguen pendientes.
+[Operación, alcance y límites](compliance/COMPLIANCE_C2_DUE_DILIGENCE.md).
+
+## Compliance C1: fundamentos — 2026-11-25
+
+**GO técnico local de C1 y del par WebApp/Admin con schema197.** Validado solo en bases desechables. Incluye:
+- módulo `/cumplimiento`;
+- perfil regulatorio versionado con evidencia y aprobación independiente;
+- oficial de cumplimiento con confirmación independiente, también para el Owner;
+- barrera confidencial por designación, en backend y PostgreSQL;
+- políticas versionadas;
+- bitácora encadenada separada de la purga operativa, con catálogo de conservación de diez años.
+
+No cambia el KYC ni el Financial Core. Una prestamista no se presume obligada ni exenta.
+
+Admin004 (1.5.15) con WebApp 1.5.16 admite 184–197 y rechaza 198. El puente no puede leer las tablas de C1
+ni las evidencias exclusivamente C1. Instalación limpia, 56 orígenes de baseline, upgrade 196→197 y
+restauración de datos C1 aprobados. PostgreSQL 1736 PASS, 0 FAIL, 10 omisiones condicionales cubiertas
+en las ejecuciones separadas de Ahorros y SoD.
+La autoridad para suspender de urgencia y restablecer acceso sigue pendiente, al igual que los criterios regulatorios
+documentados. El dueño con DDL o el superusuario puede alterar el mecanismo de retención.
+[Resultados y decisiones pendientes](compliance/COMPLIANCE_C1_FOUNDATION.md#cierre-de-validación).
+
+## Compliance LA/FT/FP: arquitectura, fase 1 — 2026-11-25
+
+Solo diseño, sin implementación ni cambios de código, schema o versión. Contiene:
+- matriz normativa (Ley 155-17, Reglamento 408-17, GAFI, ISO 37301);
+- inventario de lo que ya existe y brechas reales;
+- arquitectura, modelo de datos y permisos;
+- decisiones pendientes y fases C1–C8.
+
+Brechas principales: beneficiario final y KYB, listas ONU, monitoreo, RTE y ROS, casos confidenciales
+frente al Owner y retención de 10 años.
+Pendiente legal: si una prestamista con fondos propios es sujeto obligado.
+[Documento](compliance/COMPLIANCE_PHASE1_ARCHITECTURE.md).
+
 ## Suscripción: reactivación y cambio de plan — 2026-11-23
 
 Validación técnica local en el checkout 1.5.15. La interfaz indica el
@@ -3018,7 +3591,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-11-23**
+**Última actualización: 2026-12-02**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -3856,7 +4429,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.5.16**.
+- Producto / objetivo estable: **1.6.0**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

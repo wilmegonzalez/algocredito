@@ -48,7 +48,7 @@ export function clientDocumentUploadMetadata(
   expiresOn: string
 ): ClientDocumentUploadMetadata {
   return {
-    documentType: client.documentType,
+    documentType: client.documentType === 'PASSPORT' ? 'PASSPORT' : 'CEDULA',
     issuingCountry: client.issuingCountry,
     expiresOn: expiresOn || undefined
   };

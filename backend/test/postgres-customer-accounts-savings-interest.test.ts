@@ -1092,4 +1092,197 @@ test('PostgreSQL 173: intereses de ahorro (cálculo, devengo, acreditación y re
     await rejects(call(f, () => interest.accountInterestDaily(req(f, f.ownerId, {}, { accountId: accountA.id }, {},
       { from: '2020-01-01', to: '2022-01-01' }))), 'ACCOUNT_INTEREST_RANGE_TOO_LONG', 400);
   });
+
+  await t.test('226 · de devengo a pago retenido y restitución, con stock y exclusión', {
+    skip: process.env.EXTERNAL_INTEREST_226_TEST !== '1'
+  }, async () => {
+    const { externalCashInterest } = await import('../src/modules/accounts/external-cash-interest.service.js');
+    const { externalInterestPreparation } = await import('../src/modules/accounts/external-interest-preparation.js');
+    const { INTEREST_EXECUTOR_ID } = await import('../src/shared/system-actors.js');
+    const fixture = await world('EFECTIVO 226');
+    const x = fixture.f;
+    const productId = fixture.products.monthly.id as string;
+    const a = await activeAccount(fixture,await customer(x));
+    const start = monthStart(fixture.day,-1);
+    const end = monthEnd(start);
+    await pastTerms(fixture,productId,start,{ annualRate:'7.3' });
+    const put = await deposit(fixture,a,'50000.00');
+    await activatedOn(fixture,a.id,start);
+    await movedTo(fixture,put.body?.accountMovementId ?? put.accountMovementId ?? (await sql(x,
+      'SELECT id FROM customer_account_movements WHERE tenant_id=$1 AND account_id=$2',[x.tenantId,a.id])).rows[0].id,start);
+    const invoke = (handler: ReturnType<typeof externalCashInterest>,actor: string,body: object,params: Record<string,string>) =>
+      call(x,() => new Promise<any>((resolve,reject) => {
+        const response = { setHeader() {}, json:resolve } as unknown as Response;
+        void handler(req(x,actor,body,params),response,reject);
+      }));
+    const cmd = (action: Parameters<typeof externalCashInterest>[0],actor: string,body: object,params: Record<string,string>) =>
+      invoke(externalCashInterest(action),actor,body,params);
+    const accrued = await call(x,() => withTenant(x.tenantId,async client => {
+      await interest.lockAccountingDate(client,x.tenantId,end);
+      const account = await interest.interestAccount(client,x.tenantId,a.id,'UPDATE');
+      const roles = await interest.interestRoles(client,x.tenantId,x.branchId,'DOP');
+      assert.ok(account && roles);
+      return interest.accrueSegment(client,{ tenantId:x.tenantId,account,start,end,kind:'REGULAR',
+        actorId:INTEREST_EXECUTOR_ID,roles });
+    }));
+    const policyId = randomUUID(), modeId = randomUUID(), preparation = randomUUID();
+    const identities = { productId,accountId:a.id };
+    for (const [id,kind,data] of [
+      [policyId,'POLICY',{enabled:true}],
+      [modeId,'PRODUCT',{parentId:policyId,mode:'CASH',accountingReference:'Contable sintético',fiscalReference:'Fiscal sintético'}],
+      [preparation,'REQUEST',{parentId:modeId,startsOn:start,endsOn:end,evidenceReference:'Titular sintético aprobado'}]
+    ] as const) {
+      await invoke(externalInterestPreparation(kind,'propose'),fixture.manager,{ id,reason:'Preparación sintética',...data },identities);
+      await invoke(externalInterestPreparation(kind,'decide'),fixture.approver,
+        {status:'APPROVED',reason:'Decisión sintética'},{...identities,preparationId:id});
+    }
+    const ruleId = randomUUID();
+    const reserved = {accountId:a.id,operationId:preparation};
+    const expires = {expiresAt:new Date(Date.now()+3600000).toISOString()};
+    await rejects(cmd('reserve',fixture.approver,expires,reserved),'EXTERNAL_INTEREST_RULE_INVALID_226');
+    const accounts = (await sql(x,"SELECT role_code,account_id FROM accounting_account_roles WHERE tenant_id=$1 AND status='ACTIVE' AND currency='DOP'",
+      [x.tenantId])).rows;
+    const taxAccountId = (await sql(x,"INSERT INTO accounting_chart_of_accounts (tenant_id,parent_id,code,name,account_type,normal_balance,allows_posting,created_by)"
+      +" SELECT $1,id,'2981','Retención sintética','LIABILITY','CREDIT',true,$2 FROM accounting_chart_of_accounts WHERE tenant_id=$1 AND code='29' RETURNING id",
+      [x.tenantId,x.ownerId])).rows[0].id;
+    await cmd('propose',fixture.manager,{
+      id:ruleId,currency:'DOP',effectiveFrom:fixture.day,effectiveUntil:null,enabled:true,
+      payableAccountId:accounts.find(row => row.role_code==='CUSTOMER_SAVINGS_INTEREST_PAYABLE')?.account_id,
+      cashAccountId:accounts.find(row => row.role_code==='CASHIER_CASH_CONTROL')?.account_id,
+      taxAccountId,taxMode:'WITHHOLD',rateBps:1000,exemptThrough:'0.00',evidence:'Dictamen sintético'
+    },{productId});
+    await rejects(cmd('decide',fixture.manager,{decision:'APPROVED'},{productId,operationId:ruleId}),'EXTERNAL_INTEREST_FORBIDDEN_226');
+    await cmd('decide',fixture.approver,{decision:'APPROVED'},{productId,operationId:ruleId});
+    assert.equal((await cmd('reserve',fixture.approver,expires,reserved)).state,'RESERVED');
+    assert.equal((await cmd('reserve',fixture.approver,expires,reserved)).state,'REPLAY');
+    await rejects(sql(x,"INSERT INTO external_interest_cash_postings_226 (tenant_id,id,kind,actor_id) VALUES ($1,$2,'PAYMENT',$3)",
+      [x.tenantId,randomUUID(),fixture.approver]),'EXTERNAL_INTEREST_FORBIDDEN_226');
+    await run(fixture);
+    assert.equal((await postings(fixture,a.id)).length,0);
+
+    const cashSessionId = (await sql(x,"SELECT id FROM cash_sessions WHERE tenant_id=$1 AND status='OPEN'",[x.tenantId])).rows[0].id;
+    const net = cents(accrued.amount)*9n/10n;
+    assert.equal(net%100n,0n);
+    const coins = note(x,'1.00',Number(net/100n));
+    const paymentId = randomUUID();
+    const tender = {id:paymentId,ruleId,cashSessionId,evidence:'Constancia sintética de entrega',lines:[coins]};
+    await rejects(cmd('pay',fixture.teller,tender,reserved),'CASH_DENOMINATION_INSUFFICIENT_INVENTORY');
+    assert.equal((await sql(x,'SELECT id FROM external_interest_cash_postings_226 WHERE tenant_id=$1',[x.tenantId])).rowCount,0);
+    await call(x,() => withTenant(x.tenantId,client => denominations.recordDenominationMovements(client,{
+      tenantId:x.tenantId,branchId:x.branchId,cashRegisterId:x.registerId,cashSessionId,cashierUserId:fixture.teller,
+      currency:'DOP',direction:'IN',sourceType:'FUND_DELIVERY',sourceId:randomUUID(),operationalDate:fixture.day,
+      actorId:x.ownerId,lines:[coins]
+    })));
+    const before = await balance(fixture,a.id);
+    const payments = await Promise.all([cmd('pay',fixture.teller,tender,reserved),cmd('pay',fixture.teller,tender,reserved)]);
+    assert.deepEqual(payments.map(result => result.replayed).sort(),[false,true]);
+    assert.equal(cents(payments[0].withheld),cents(accrued.amount)-net);
+    assert.equal(cents(payments[0].net),net);
+    assert.equal((await balance(fixture,a.id)).ledgerBalance,before.ledgerBalance);
+    assert.equal(await roleBalance(fixture,'CUSTOMER_SAVINGS_INTEREST_PAYABLE'),'0.00');
+
+    const original = {accountId:a.id,operationId:paymentId};
+    await cmd('request-return',fixture.manager,{reason:'Restitución sintética',evidence:'Efectivo reintegrado de prueba'},original);
+    await cmd('approve-return',fixture.approver,{withholdingUnremitted:true},original);
+    const returned = await cmd('return',fixture.teller,{id:randomUUID(),cashSessionId,evidence:'Confirmación sintética',lines:[coins]},original);
+    assert.equal(returned.kind,'RETURN');
+    assert.equal(await roleBalance(fixture,'CUSTOMER_SAVINGS_INTEREST_PAYABLE'),accrued.amount);
+    assert.equal((await balance(fixture,a.id)).ledgerBalance,before.ledgerBalance);
+  });
+
+  await t.test('227 · orden simulada incierta, evidencia repetida, confirmación y devolución', {
+    skip: process.env.EXTERNAL_INTEREST_227_TEST !== '1'
+  }, async () => {
+    const { bankInterest } = await import('../src/modules/accounts/interest-bank.service.js');
+    const { externalCashInterest } = await import('../src/modules/accounts/external-cash-interest.service.js');
+    const { externalInterestPreparation } = await import('../src/modules/accounts/external-interest-preparation.js');
+    const { INTEREST_EXECUTOR_ID } = await import('../src/shared/system-actors.js');
+    const fixture = await world('BANCO 227');
+    const x = fixture.f;
+    const productId = fixture.products.monthly.id as string;
+    const a = await activeAccount(fixture,await customer(x));
+    const start = monthStart(fixture.day,-1);
+    const end = monthEnd(start);
+    await pastTerms(fixture,productId,start,{ annualRate:'7.3' });
+    const put = await deposit(fixture,a,'50000.00');
+    await activatedOn(fixture,a.id,start);
+    await movedTo(fixture,put.body?.accountMovementId ?? put.accountMovementId ?? (await sql(x,
+      'SELECT id FROM customer_account_movements WHERE tenant_id=$1 AND account_id=$2',[x.tenantId,a.id])).rows[0].id,start);
+    const invoke = (handler: ReturnType<typeof externalCashInterest>,actor: string,body: object,params: Record<string,string>) =>
+      call(x,() => new Promise<any>((resolve,reject) => {
+        const response = { setHeader() {}, json:resolve } as unknown as Response;
+        void handler(req(x,actor,body,params),response,reject);
+      }));
+    const cmd = (action: Parameters<typeof bankInterest>[0],actor: string,body: object,params: Record<string,string>) =>
+      invoke(bankInterest(action),actor,body,params);
+    const accrued = await call(x,() => withTenant(x.tenantId,async client => {
+      await interest.lockAccountingDate(client,x.tenantId,end);
+      const account = await interest.interestAccount(client,x.tenantId,a.id,'UPDATE');
+      const roles = await interest.interestRoles(client,x.tenantId,x.branchId,'DOP');
+      assert.ok(account && roles);
+      return interest.accrueSegment(client,{ tenantId:x.tenantId,account,start,end,kind:'REGULAR',
+        actorId:INTEREST_EXECUTOR_ID,roles });
+    }));
+    const policyId = randomUUID(), modeId = randomUUID(), preparation = randomUUID();
+    const identities = { productId,accountId:a.id };
+    for (const [id,kind,data] of [
+      [policyId,'POLICY',{enabled:true}],
+      [modeId,'PRODUCT',{parentId:policyId,mode:'BANK_TRANSFER',accountingReference:'Contable sintético',fiscalReference:'Fiscal sintético'}],
+      [preparation,'REQUEST',{parentId:modeId,startsOn:start,endsOn:end,evidenceReference:'Titular sintético aprobado'}]
+    ] as const) {
+      await invoke(externalInterestPreparation(kind,'propose'),fixture.manager,{ id,reason:'Preparación sintética',...data },identities);
+      await invoke(externalInterestPreparation(kind,'decide'),fixture.approver,
+        {status:'APPROVED',reason:'Decisión sintética'},{...identities,preparationId:id});
+    }
+    const bank = await sql(x,"INSERT INTO accounting_chart_of_accounts (tenant_id,parent_id,code,name,account_type,normal_balance,allows_posting,controlled_by,created_by)"
+      +" SELECT $1,id,'1191','Banco sintético 227','ASSET','DEBIT',true,'BANK',$2 FROM accounting_chart_of_accounts WHERE tenant_id=$1 AND code='11' RETURNING id",
+      [x.tenantId,x.ownerId]);
+    const bankGl=bank.rows[0].id;
+    const bankId=(await sql(x,"INSERT INTO accounting_bank_accounts (tenant_id,branch_id,name,currency,gl_account_id,created_by)"
+      +" VALUES($1,$2,'Banco de simulación','DOP',$3,$4) RETURNING id",[x.tenantId,x.branchId,bankGl,x.ownerId])).rows[0].id;
+    await sql(x,"INSERT INTO interest_bank_sandbox_227 (tenant_id,bank_account_id) VALUES($1,$2)",[x.tenantId,bankId]);
+    const payable=(await sql(x,"SELECT account_id FROM accounting_account_roles WHERE tenant_id=$1 AND role_code='CUSTOMER_SAVINGS_INTEREST_PAYABLE' AND status='ACTIVE'",
+      [x.tenantId])).rows[0].account_id;
+    const ruleId=randomUUID();
+    await invoke(externalCashInterest('propose','BANK_TRANSFER'),fixture.manager,{
+      id:ruleId,currency:'DOP',effectiveFrom:fixture.day,effectiveUntil:null,enabled:true,
+      payableAccountId:payable,cashAccountId:bankGl,taxAccountId:null,taxMode:'EXEMPT',rateBps:0,
+      exemptThrough:'0.00',evidence:'Exención sintética de la prueba'
+    },{productId});
+    await invoke(externalCashInterest('decide','BANK_TRANSFER'),fixture.approver,{decision:'APPROVED'},{productId,operationId:ruleId});
+    const beneficiaryId=randomUUID(), orderId=randomUUID();
+    await cmd('beneficiary',fixture.manager,{id:beneficiaryId,destination:randomUUID()},identities);
+    await rejects(cmd('approve-beneficiary',fixture.manager,{}, {...identities,operationId:beneficiaryId}),'BANK_INTEREST_FORBIDDEN_227');
+    await cmd('approve-beneficiary',fixture.approver,{}, {...identities,operationId:beneficiaryId});
+    const input={id:orderId,requestId:preparation,beneficiaryId,ruleId};
+    const order={...identities,operationId:orderId};
+    const initial=await balance(fixture,a.id);
+    const created=await Promise.all([cmd('prepare',fixture.approver,input,order),cmd('prepare',fixture.approver,input,order)]);
+    assert.deepEqual(created,[{id:orderId},{id:orderId}]);
+    await rejects(cmd('command',fixture.approver,{action:'approve'},order),'BANK_INTEREST_FORBIDDEN_227');
+    await cmd('command',fixture.manager,{action:'approve'},order);
+    await cmd('command',fixture.teller,{action:'send'},order);
+    const uncertain={eventId:randomUUID(),result:'UNCERTAIN'};
+    await cmd('observe',fixture.teller,uncertain,order);
+    await cmd('apply',fixture.teller,{eventId:uncertain.eventId},order);
+    await rejects(cmd('command',fixture.manager,{action:'cancel'},order),'BANK_INTEREST_FORBIDDEN_227');
+    await run(fixture);
+    assert.equal((await postings(fixture,a.id)).length,0);
+    assert.equal(await roleBalance(fixture,'CUSTOMER_SAVINGS_INTEREST_PAYABLE'),accrued.amount);
+    const confirmed={eventId:randomUUID(),result:'CONFIRMED'};
+    await cmd('observe',fixture.teller,confirmed,order);
+    await cmd('observe',fixture.teller,confirmed,order);
+    await rejects(cmd('observe',fixture.teller,{eventId:randomUUID(),result:'REJECTED'},order),'BANK_INTEREST_CONFLICT_227');
+    await Promise.all([cmd('apply',fixture.teller,{eventId:confirmed.eventId},order),cmd('apply',fixture.teller,{eventId:confirmed.eventId},order)]);
+    assert.equal(await roleBalance(fixture,'CUSTOMER_SAVINGS_INTEREST_PAYABLE'),'0.00');
+    assert.equal((await balance(fixture,a.id)).ledgerBalance,initial.ledgerBalance);
+    await cmd('command',fixture.manager,{action:'request-return'},order);
+    await cmd('command',fixture.approver,{action:'approve-return',withholdingUnremitted:true},order);
+    const reversal={eventId:randomUUID(),result:'REVERSED'};
+    await cmd('observe',fixture.teller,reversal,order);
+    await cmd('apply',fixture.teller,{eventId:reversal.eventId},order);
+    assert.equal(await roleBalance(fixture,'CUSTOMER_SAVINGS_INTEREST_PAYABLE'),accrued.amount);
+    const facts=await sql(x,'SELECT kind FROM interest_bank_facts_227 WHERE (tenant_id,id)=($1,$2) ORDER BY kind',[x.tenantId,orderId]);
+    assert.deepEqual(facts.rows.map(row=>row.kind),['PAYMENT','RETURN']);
+  });
 });

@@ -1,4 +1,5 @@
-import { ChangeDetectorRef, Component, DestroyRef, Input, inject } from '@angular/core';
+import { AmountInputDirective } from '../../../shared/ui/amount-input.directive';
+import { ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, type SimpleChanges, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -12,13 +13,15 @@ import { LoansApiService } from '../data-access/loans-api.service';
 import { assessMonthlyEntries, compareMonthlyCapacity, peakScheduledMonth } from '../domain/loan-credit-assessment';
 import type { MonthlyEntry, MonthlyEntryKind } from '../domain/loan-credit-assessment';
 import { loanApiErrorMessage } from '../domain/loans-page.logic';
+import { ClientIncomeApi, incomeFrequencies, type ClientIncome } from '../../../core/http/client-income-api.service';
 import type { CreditAssessmentDraft } from '../models/credit-assessment.models';
 import type { LoanClientOption, LoansPage, LoanSimulation } from '../models/loans.models';
+import { clientDisplayName, ClientNamePipe } from '../../../shared/format/client-name';
 
 @Component({
   selector: 'app-loan-credit-assessment',
   standalone: true,
-  imports: [FormsModule, RouterLink, AppDatePipe, MoneyPipe, QuantityPipe, AccessibleTablesDirective, StatusBadgeComponent],
+  imports: [AmountInputDirective, ClientNamePipe, FormsModule, RouterLink, AppDatePipe, MoneyPipe, QuantityPipe, AccessibleTablesDirective, StatusBadgeComponent],
   host: {
     '(input)': '$event.stopPropagation()',
     '(change)': '$event.stopPropagation()',
@@ -27,7 +30,7 @@ import type { LoanClientOption, LoansPage, LoanSimulation } from '../models/loan
   templateUrl: './loan-credit-assessment.component.html',
   styleUrl: './loan-credit-assessment.component.scss'
 })
-export class LoanCreditAssessmentComponent {
+export class LoanCreditAssessmentComponent implements OnChanges {
   @Input({ required: true }) client!: LoanClientOption;
   @Input() currency = '';
   @Input() initial: CreditAssessmentDraft | null = null;
@@ -38,12 +41,71 @@ export class LoanCreditAssessmentComponent {
     this.peak = value ? peakScheduledMonth(value.schedule) : null;
   }
 
+  private readonly incomeApi = inject(ClientIncomeApi);
   private readonly loans = inject(LoansApiService);
   private readonly session = inject(SessionService);
   private readonly files = inject(BrowserFileService);
   private readonly destroy = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
   private nextEntry = 0;
+  private incomeRequest = 0;
+  protected readonly incomeFrequencies = incomeFrequencies;
+  protected profileIncome: ClientIncome | null = null;
+  protected incomeState: 'legacy' | 'loading' | 'ready' | 'error' | 'forbidden' = 'legacy';
+
+  protected get managesSalaryFromProfile(): boolean { return this.incomeState !== 'legacy'; }
+
+  get canSaveDraft(): boolean { return this.incomeState !== 'loading' && this.incomeState !== 'error'; }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes['client'] || changes['client'].previousValue?.id === this.client.id) return;
+    if (!changes['client'].firstChange) {
+      this.entries = [];
+      this.obligations = null;
+      this.addEntry('expenses');
+      this.addEntry();
+    }
+    this.refreshIncome();
+  }
+
+  protected refreshIncome(): void {
+    const request = ++this.incomeRequest;
+    this.profileIncome = null;
+    if (this.client.partyType === 'COMPANY') {
+      this.incomeState = 'legacy';
+    } else {
+      this.incomeState = 'loading';
+      this.incomeApi.income(this.client.id, 'assessment').pipe(takeUntilDestroyed(this.destroy)).subscribe({
+        next: result => {
+          if (request !== this.incomeRequest) return;
+          this.incomeState = !result.available ? 'legacy' : result.canRead ? 'ready' : 'forbidden';
+          this.profileIncome = result.current;
+          if (!result.available && !this.entries.some(entry => entry.kind === 'income')) {
+            this.entries = [{ id: ++this.nextEntry, kind: 'income', currency: this.currentSimulation?.currency ?? this.currency, amount: null }, ...this.entries];
+          }
+          this.updateTotals();
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          if (request !== this.incomeRequest) return;
+          this.incomeState = 'error';
+          this.updateTotals();
+          this.cdr.markForCheck();
+        }
+      });
+    }
+    this.updateTotals();
+  }
+
+  protected get editableEntries(): MonthlyEntry[] {
+    return this.managesSalaryFromProfile ? this.entries.filter(row => row.kind !== 'income') : this.entries;
+  }
+
+  private get evaluationEntries(): MonthlyEntry[] {
+    const salary = this.profileIncome;
+    if (!salary?.monthlyAmount || !salary.currency) return this.editableEntries;
+    return [{ id: 0, kind: 'income', currency: salary.currency, amount: Number(salary.monthlyAmount) }, ...this.editableEntries];
+  }
 
   protected currentSimulation: LoanSimulation | null = null;
   protected peak: ReturnType<typeof peakScheduledMonth> = null;
@@ -57,7 +119,7 @@ export class LoanCreditAssessmentComponent {
   protected loadError = '';
   protected readonly kinds = { income: 'Ingreso', expenses: 'Gasto', obligations: 'Obligación' };
   protected readonly fieldOptions = { standalone: true };
-  protected readonly rowLimit = 24;
+  protected get rowLimit(): number { return this.managesSalaryFromProfile ? 23 : 24; }
 
   ngOnInit(): void {
     if (this.initial) {
@@ -68,14 +130,16 @@ export class LoanCreditAssessmentComponent {
       this.updateTotals();
       if (this.entries.length) return;
     }
-    this.addEntry('income');
+    if (!this.managesSalaryFromProfile && !this.entries.length) this.addEntry('income');
     this.addEntry('expenses');
     this.addEntry();
   }
 
   draft(): CreditAssessmentDraft {
     return {
-      entries: this.entries.map(({ kind, currency, amount }) => ({ kind, currency, amount })),
+      entries: this.editableEntries.map(({ kind, currency, amount }) => ({ kind, currency, amount })),
+      ...(this.incomeState === 'ready'
+        ? { profileIncomeRef: { clientId: this.client.id, version: this.profileIncome?.version ?? null } } : {}),
       reviewDate: this.reviewDate || null, sources: this.sources.trim(), observations: this.observations.trim()
     };
   }
@@ -109,7 +173,7 @@ export class LoanCreditAssessmentComponent {
   }
 
   protected addEntry(kind: MonthlyEntryKind = 'obligations'): void {
-    if (this.entries.length >= this.rowLimit) return;
+    if (this.editableEntries.length >= this.rowLimit) return;
     this.entries = [...this.entries, { id: ++this.nextEntry, kind, currency: this.currentSimulation?.currency ?? this.currency, amount: null }];
     this.updateTotals();
   }
@@ -120,7 +184,7 @@ export class LoanCreditAssessmentComponent {
   }
 
   protected updateTotals(): void {
-    this.report = assessMonthlyEntries(this.entries);
+    this.report = assessMonthlyEntries(this.evaluationEntries);
   }
 
   protected loadLoans(page = 1): void {
@@ -149,12 +213,12 @@ export class LoanCreditAssessmentComponent {
     const ratio = (value: number | null) => value === null ? 'Sin ingreso positivo' : value.toFixed(2) + ' %';
     const lines = [
       'Evaluación de capacidad de pago',
-      'Solicitante ' + this.client.firstName + ' ' + this.client.lastName + ' (' + this.client.id + ')',
+      'Solicitante ' + clientDisplayName(this.client) + ' (' + this.client.id + ')',
       'Revisión ' + this.reviewDate,
       'Fuentes declaradas · ' + this.sources.trim(),
       '',
-      'Importes mensuales declarados por el evaluador',
-      ...this.entries.map(row => this.kinds[row.kind] + ' · ' + amount(row.amount, row.currency.trim().toUpperCase())),
+      'Importes mensuales de la evaluación',
+      ...this.evaluationEntries.map(row => this.kinds[row.kind] + ' · ' + amount(row.amount, row.currency.trim().toUpperCase())),
       ...this.report.currencies.map(row => 'Disponible (ingresos − gastos − obligaciones) · ' + amount(row.available, row.currency)),
       '',
       'Simulación · ' + simulation.product.name,

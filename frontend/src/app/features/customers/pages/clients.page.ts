@@ -56,6 +56,7 @@ import type {
   ClientReviewAction,
   ClientReviewDecision
 } from '../domain/clients-page.types';
+import { clientDisplayName } from '../../../shared/format/client-name';
 
 /*
  * El almacenamiento del navegador puede fallar —modo privado, permisos del
@@ -109,6 +110,7 @@ export class ClientsPage implements OnInit {
   pageSize = readClientPageSize(leerPreferencia(CLIENT_PAGE_SIZE_STORAGE_KEY));
   /** Estado de aprobación por el que se filtra. Viaja al servidor. */
   approval: ClientApprovalFilter = '';
+  partyType: '' | 'PERSON' | 'COMPANY' = '';
   totalPages = 1;
   total = 0;
   private readonly searchInput = new Subject<string>();
@@ -155,12 +157,13 @@ export class ClientsPage implements OnInit {
   ngOnInit(): void {
     // Volver de una ficha conserva búsqueda, filtros y página.
     const saved = pickListState(
-      { search: '', approval: '', includeArchived: false, page: 1 },
+      { search: '', approval: '', partyType: '', includeArchived: false, page: 1 },
       this.listState.restore('clients')
     );
     this.search = saved.search;
     this.approval = CLIENT_APPROVAL_FILTERS.some(item => item.value === saved.approval)
       ? saved.approval as ClientApprovalFilter : '';
+    this.partyType = saved.partyType === 'PERSON' || saved.partyType === 'COMPANY' ? saved.partyType : '';
     this.includeArchived = saved.includeArchived;
     this.page = Math.max(1, Math.trunc(saved.page));
     this.searchInput.pipe(
@@ -186,6 +189,13 @@ export class ClientsPage implements OnInit {
   updateApproval(approval: ClientApprovalFilter): void {
     if (approval === this.approval) return;
     this.approval = approval;
+    this.page = 1;
+    this.load();
+  }
+
+  updatePartyType(partyType: '' | 'PERSON' | 'COMPANY'): void {
+    if (partyType === this.partyType) return;
+    this.partyType = partyType;
     this.page = 1;
     this.load();
   }
@@ -243,14 +253,16 @@ export class ClientsPage implements OnInit {
     this.loading = true;
     this.loadError = '';
     this.listState.remember('clients', {
-      search: this.search, approval: this.approval, includeArchived: this.includeArchived, page: this.page
+      search: this.search, approval: this.approval, partyType: this.partyType,
+      includeArchived: this.includeArchived, page: this.page
     });
     this.customersApi.clients(
       this.search,
       this.includeArchived,
       this.approval,
       this.page,
-      this.pageSize
+      this.pageSize,
+      this.partyType
     ).pipe(
       finalize(() => {
         this.loading = false;
@@ -555,7 +567,7 @@ export class ClientsPage implements OnInit {
         // Quedan los dos asientos en el historial, que es lo correcto.
         this.undo.present({
           operation: 'CLIENT_ARCHIVED',
-          subject: `${client.firstName} ${client.lastName}`.trim(),
+          subject: clientDisplayName(client),
           reverse: () => this.customersApi.restoreClient(
             client.id,
             `Deshacer archivado: ${reason}`
@@ -601,7 +613,7 @@ export class ClientsPage implements OnInit {
         this.load();
         this.undo.present({
           operation: 'CLIENT_RESTORED',
-          subject: `${client.firstName} ${client.lastName}`.trim(),
+          subject: clientDisplayName(client),
           reverse: () => this.customersApi.archiveClient(
             client.id,
             `Deshacer restauracion: ${reason}`
@@ -670,7 +682,7 @@ export class ClientsPage implements OnInit {
     if (!this.canReview(client) || this.reviewing) return;
     const confirmed = await this.confirmation.ask({
       title: '¿Aprobar este cliente?',
-      message: `${client.firstName} ${client.lastName} quedará habilitado para recibir préstamos.`,
+      message: `${clientDisplayName(client)} quedará habilitado para recibir préstamos.`,
       detail: 'La aprobación, el usuario y la fecha quedarán registrados en auditoría.',
       confirmLabel: 'Aprobar cliente'
     });

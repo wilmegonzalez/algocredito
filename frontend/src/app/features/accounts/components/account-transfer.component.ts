@@ -18,6 +18,7 @@ import {
   AMOUNT_TEXT_PATTERN, TRANSFER_DESTINATION_REASON_LABELS, TRANSFER_STATUS_LABELS, formatMoneyText, moneyCents,
   newIdempotencyKey, transferStatusTone
 } from '../accounts.labels';
+import { BusinessInstructionComponent, type BusinessInstructionState } from './business-instruction.component';
 import type { AccountTransfer, CustomerAccountDetail, TransferContext, TransferDestination, TransferVoucher } from '../accounts.models';
 
 interface TransferForm {
@@ -39,7 +40,7 @@ interface ReversalForm { transfer: AccountTransfer; reason: string; evidence: st
   selector: 'app-account-transfer',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, IconComponent, StatusBadgeComponent],
+  imports: [BusinessInstructionComponent, CommonModule, FormsModule, IconComponent, StatusBadgeComponent],
   templateUrl: './account-transfer.component.html',
   styleUrl: './account-transfer.component.scss'
 })
@@ -58,6 +59,9 @@ export class AccountTransferComponent implements OnChanges {
   readonly reasonLabels = TRANSFER_DESTINATION_REASON_LABELS;
   readonly tone = transferStatusTone;
   context: TransferContext | null = null;
+  /** K5-B: instrucción de firmantes cuando la titular es una empresa. */
+  business: BusinessInstructionState = { company: false, instruction: null };
+  get companyHolder() { return this.account?.holderPartyType === 'COMPANY'; }
   form: TransferForm | null = null;
   decision: DecisionForm | null = null;
   reversal: ReversalForm | null = null;
@@ -127,7 +131,8 @@ export class AccountTransferComponent implements OnChanges {
   get ready() {
     const form = this.form, amount = this.amountCents;
     return !!form && !this.blocker && !!form.destination?.eligible && amount !== null && amount > 0n && !this.overAvailable
-      && !this.overLimit && form.concept.trim().length >= 3 && (this.needsApproval || !!this.context?.canExecute);
+      && !this.overLimit && form.concept.trim().length >= 3 && (this.needsApproval || !!this.context?.canExecute)
+      && (!this.companyHolder || !!this.business.instruction);
   }
   confirm() { if (this.ready && this.form) this.form.step = 'CONFIRM'; }
   back() { if (this.form) this.form.step = 'EDIT'; }
@@ -138,7 +143,8 @@ export class AccountTransferComponent implements OnChanges {
     this.busy = true; form.error = '';
     this.api.createTransfer(this.account.id, {
       holderClientId: context.holder.clientId, destinationAccountId: form.destination.accountId, amount: form.amount.trim(),
-      concept: form.concept.trim(), idempotencyKey: form.key
+      concept: form.concept.trim(), idempotencyKey: form.key,
+      ...(this.companyHolder ? { businessInstruction: this.business.instruction } : {})
     }).pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
       .subscribe({
         next: transfer => {

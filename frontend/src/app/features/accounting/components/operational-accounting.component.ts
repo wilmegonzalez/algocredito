@@ -1,7 +1,10 @@
 import {BankEvidenceComponent} from '../../documents/components/bank-evidence.component';
+import { IntegralBankStatementsComponent } from './integral-bank-statements.component';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { SessionService } from '../../../core/session.service';
 import { AccountingApiService } from '../data-access/accounting-api.service';
 import { AccountingOverviewFacade } from '../application/accounting-overview.facade';
 import { OperationalContextService } from '../../../core/operational-context.service';
@@ -16,7 +19,7 @@ import type {
 @Component({
   selector: 'app-operational-accounting',
   standalone: true,
-  imports: [CommonModule,FormsModule,BankEvidenceComponent,],
+  imports: [CommonModule,FormsModule,RouterLink,BankEvidenceComponent,IntegralBankStatementsComponent],
   templateUrl: './operational-accounting.component.html',
   styleUrls: ['../pages/accounting.page.scss','../pages/accounting-dialogs.scss']
 })
@@ -24,6 +27,7 @@ export class OperationalAccountingComponent implements OnInit {
   /** El concepto del gasto sigue el mínimo de motivo del backend (`reasonText`). */
   readonly descriptionMin = REASON_MIN_LENGTH;
   private readonly api=inject(AccountingApiService);
+  private readonly session=inject(SessionService);
   private readonly dates=inject(OperationalContextService);
   private readonly toast=inject(ToastService);
   readonly overview=inject(AccountingOverviewFacade);
@@ -56,6 +60,10 @@ export class OperationalAccountingComponent implements OnInit {
   get assetAccounts() { return this.overview.accounts.filter(a=>a.isActive && a.allowsPosting && a.accountType==='ASSET'); }
   get expenseAccounts() { return this.overview.accounts.filter(a=>a.isActive && a.allowsPosting && ['EXPENSE','ASSET'].includes(a.accountType)); }
   get liabilityAccounts() { return this.overview.accounts.filter(a=>a.isActive && a.allowsPosting && a.accountType==='LIABILITY'); }
+  get canViewBankReport() {
+    return this.session.hasPermission('reports.view') && this.session.hasPermission('accounting.view')
+      && this.session.session()?.roleCode !== 'COLLECTOR' && !this.session.session()?.permissions.includes('portfolio.assigned');
+  }
   get selectedBank() { return this.banks.find(b=>b.id===this.selectedBankId); }
   get pendingExpenses() { return this.expenses.filter(e=>e.status==='PENDING'); }
 

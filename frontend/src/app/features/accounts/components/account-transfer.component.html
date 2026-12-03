@@ -44,6 +44,9 @@
           <label>Concepto *
             <input name="concept" maxlength="300" [(ngModel)]="form.concept" data-testid="transfer-concept" />
           </label>
+          @if (account.holderPartyType === 'COMPANY') {
+            <app-business-instruction [accountId]="account.id" act="ACCOUNT_TRANSFER" (stateChange)="business = $event" />
+          }
         </div>
         @if (form.lookupError) { <p class="hint" role="alert" data-testid="transfer-lookup-error"><lucide-icon [img]="icons.Info" [size]="15" aria-hidden="true" /> {{ form.lookupError }}</p> }
         @if (form.destination; as destination) {

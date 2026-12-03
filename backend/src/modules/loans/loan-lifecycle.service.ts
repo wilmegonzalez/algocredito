@@ -1,4 +1,5 @@
 import { loanReviewRestrictionSql } from './loan-review-restriction.sql.js';
+import { attestLoanGates } from '../business-lending/business-lending.service.js';
 import { createHash } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import { assertSupportedCharges, generateSchedule } from './amortization.service.js';
@@ -744,6 +745,8 @@ export const postLoanDisbursement: RequestHandler = async (req, res, next) => {
                   loan.frequency, loan.calculation_method AS "calculationMethod",
                   loan.charges, loan.currency,
                   loan.origin_branch_id AS "branchId",
+                  loan.client_id AS "clientId", loan.product_id AS "productId",
+                  customer.party_type AS "partyType",
                   loan.planned_first_payment_date::text
                     AS "plannedFirstPaymentDate",
                   organization.timezone,
@@ -751,6 +754,7 @@ export const postLoanDisbursement: RequestHandler = async (req, res, next) => {
                     AS "operationalDate"
            FROM loans loan
            JOIN organizations organization ON organization.id = loan.tenant_id
+           JOIN clients customer ON customer.tenant_id = loan.tenant_id AND customer.id = loan.client_id
            WHERE loan.tenant_id = $1
              AND loan.id = $2
              AND ($3::boolean = false OR loan.assigned_to = $4)
@@ -782,6 +786,14 @@ export const postLoanDisbursement: RequestHandler = async (req, res, next) => {
             status: loan.status,
             missingRequirements: readiness?.missingRequirements ?? []
           } as const;
+        }
+        // K4-B (FC-2): una empresa revalida KYB, poderes, firmas y límites aquí, con el préstamo ya
+        // bloqueado; la base rechaza el desembolso sin esta constancia de la misma transacción.
+        if (loan.partyType === 'COMPANY') {
+          await attestLoanGates(client, req, {
+            loanId, clientId: loan.clientId, productId: loan.productId, principal: loan.principalText,
+            currency: loan.currency, installmentCount: loan.installmentCount, frequency: loan.frequency
+          }, 'DISBURSEMENT');
         }
         const existingSchedule = await client.query(
           `SELECT COUNT(*)::int AS count

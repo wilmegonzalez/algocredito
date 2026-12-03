@@ -1,8 +1,36 @@
 <section class="assessment" aria-labelledby="credit-assessment-heading" appAccessibleTables>
   <header>
     <h3 id="credit-assessment-heading">Capacidad de pago</h3>
-    <p>Importes mensuales declarados para {{ client.firstName }} {{ client.lastName }}. Separa cada moneda y evita incluir las mismas obligaciones en los gastos.</p>
+    <p>Importes mensuales declarados para {{ client | clientName }}. Separa cada moneda y evita incluir las mismas obligaciones en los gastos.</p>
   </header>
+
+  @if (managesSalaryFromProfile) {
+    <div class="loan-reference" data-testid="assessment-profile-income">
+      <div>
+        <h4>Sueldo vigente del perfil</h4>
+        @switch (incomeState) {
+          @case ('loading') { <p role="status">Consultando sueldo…</p> }
+          @case ('error') { <p role="alert">No pudimos consultar el sueldo.</p> }
+          @case ('forbidden') { <p>Tu permiso actual no incluye consultar el sueldo del perfil.</p> }
+          @case ('ready') {
+            @if (profileIncome; as salary) {
+              @if (salary.amount !== null) {
+                <p><strong>{{ +salary.amount | money:(salary.currency ?? '') }}</strong> · {{ incomeFrequencies[salary.frequency!] }} · Declarado</p>
+                @if (salary.frequency !== 'MONTHLY') { <p>Equivalente mensual {{ +salary.monthlyAmount! | money:(salary.currency ?? '') }}</p> }
+              } @else { <p>No percibe sueldo · Declarado</p> }
+              <p>Vigente desde {{ salary.effectiveOn | appDate }}</p>
+            } @else { <p>Sin registrar.</p> }
+          }
+        }
+      </div>
+      @if (incomeState === 'ready' || incomeState === 'error') {
+        <div class="assessment-actions">
+          <a [routerLink]="['/clientes', client.id]" fragment="ingresos" target="_blank" rel="noopener">Consultar ingresos del titular</a>
+          <button type="button" class="button secondary small" (click)="refreshIncome()">Actualizar sueldo desde el perfil</button>
+        </div>
+      }
+    </div>
+  }
 
   @if (canViewLoans) {
     <div class="loan-reference">
@@ -47,29 +75,31 @@
     }
   }
 
-  <fieldset>
-    <legend>Ingresos, gastos y obligaciones</legend>
-    <p>Usa el código de moneda de tres letras, como DOP o USD. Registra 0 si verificaste que el rubro no aplica.</p>
-    @for (row of entries; track row.id; let index = $index) {
-      <div class="entry">
-        <label>Rubro
-          <select [attr.aria-label]="'Rubro, partida ' + (index + 1)" [ngModel]="row.kind" [ngModelOptions]="fieldOptions" (ngModelChange)="row.kind = $event; updateTotals()">
-            <option value="income">Ingreso</option>
-            <option value="expenses">Gasto</option>
-            <option value="obligations">Obligación</option>
-          </select>
-        </label>
-        <label>Moneda
-          <input [attr.aria-label]="'Moneda, partida ' + (index + 1)" type="text" maxlength="3" spellcheck="false" [ngModel]="row.currency" [ngModelOptions]="fieldOptions" (ngModelChange)="row.currency = $event; updateTotals()">
-        </label>
-        <label>Importe mensual
-          <input [attr.aria-label]="'Importe mensual, partida ' + (index + 1)" type="number" inputmode="decimal" min="0" max="1000000000000" step="0.01" [ngModel]="row.amount" [ngModelOptions]="fieldOptions" (ngModelChange)="row.amount = $event; updateTotals()">
-        </label>
-        <button type="button" class="button ghost small" [attr.aria-label]="'Quitar partida ' + (index + 1)" (click)="removeEntry(row)">Quitar</button>
-      </div>
-    }
-    <button type="button" class="button secondary small" [disabled]="entries.length >= rowLimit" (click)="addEntry()">Agregar partida</button>
-  </fieldset>
+  @if (canSaveDraft) {
+    <fieldset>
+      <legend>{{ managesSalaryFromProfile ? 'Gastos y obligaciones' : 'Ingresos, gastos y obligaciones' }}</legend>
+      <p>Usa el código de moneda de tres letras, como DOP o USD. Registra 0 si verificaste que el rubro no aplica.</p>
+      @for (row of editableEntries; track row.id; let index = $index) {
+        <div class="entry">
+          <label>Rubro
+            <select [attr.aria-label]="'Rubro, partida ' + (index + 1)" [ngModel]="row.kind" [ngModelOptions]="fieldOptions" (ngModelChange)="row.kind = $event; updateTotals()">
+              @if (!managesSalaryFromProfile) { <option value="income">Ingreso</option> }
+              <option value="expenses">Gasto</option>
+              <option value="obligations">Obligación</option>
+            </select>
+          </label>
+          <label>Moneda
+            <input [attr.aria-label]="'Moneda, partida ' + (index + 1)" type="text" maxlength="3" spellcheck="false" [ngModel]="row.currency" [ngModelOptions]="fieldOptions" (ngModelChange)="row.currency = $event; updateTotals()">
+          </label>
+          <label>Importe mensual
+            <input [attr.aria-label]="'Importe mensual, partida ' + (index + 1)" type="text" appAmountInput min="0" max="1000000000000" [ngModel]="row.amount" [ngModelOptions]="fieldOptions" (ngModelChange)="row.amount = $event; updateTotals()">
+          </label>
+          <button type="button" class="button ghost small" [attr.aria-label]="'Quitar partida ' + (index + 1)" (click)="removeEntry(row)">Quitar</button>
+        </div>
+      }
+      <button type="button" class="button secondary small" [disabled]="editableEntries.length >= rowLimit" (click)="addEntry()">Agregar partida</button>
+    </fieldset>
+  }
 
   @if (report.currencies.length) {
     <div class="table-wrap">

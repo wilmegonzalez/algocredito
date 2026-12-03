@@ -89,3 +89,12 @@ test('una evidencia distinta sí cambia la huella', () => {
     paymentRequestFingerprint({ ...base, evidenceUrls: ['https://c.example/9.pdf'] })
   );
 });
+
+test('la gestión vinculada distingue reintentos y conserva la huella de recibos sin gestión', () => {
+  const id = 'fccfde85-a54a-47fe-bd68-764cf7c73304';
+  const previous = paymentRequestFingerprint(payment);
+  assert.equal(paymentRequestFingerprint({ ...payment, collectionActionId: undefined }), previous);
+  const linked = paymentRequestFingerprint({ ...payment, collectionActionId: id });
+  assert.notEqual(previous, linked);
+  assert.equal(paymentRequestFingerprint({ ...payment, collectionActionId: id.toUpperCase() }), linked);
+});

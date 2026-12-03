@@ -1,9 +1,518 @@
 # Testing — validación proporcional
 
+## Integración final de los reportes · Candidato 230
+
+En el checkout principal aprobaron 94 pruebas focalizadas, los tipos y los
+chequeos de frontend. La copia de revisión de Admin004 pasó seis pruebas
+estáticas o de contrato y sus tipos. Los 39 archivos de la cadena coinciden
+con el candidato. Las pruebas transaccionales, navegadores y certificación
+siguen aplazadas. [Expediente](REPORTS_R4_INTEGRATION_230.md).
+
+## Candidato 230 · Cierre de metas y mapeos
+
+Aprobaron 94 pruebas focalizadas de backend con cero fallos y cero omisiones.
+También aprobaron tipos, contratos y plantillas de frontend. Admin004 aprobó
+la prueba de rango y cinco pruebas estáticas de preflight.
+No se ejecutaron las suites conocidas de PostgreSQL ni navegador. Quedan
+aplazadas la ejecución de 230, las carreras reales de revisión y el ensayo
+vivo con Admin004. La validación focal no equivale a certificación integral.
+
+## Validación focal del candidato 229
+
+Aprobaron 90 pruebas focalizadas de backend, con cero fallos y cero
+omisiones en esas suites. Cubren reglas de entrada, composición de consultas,
+permisos, programación y PDF, XLSX y CSV con resultados sintéticos. Los tipos
+de backend y frontend, el chequeo de arquitectura y las plantillas se
+validan sin generar builds. Admin004 valida el rango 184–229 con una prueba de contrato y cinco
+pruebas de preflight estático. PostgreSQL y navegadores quedan sin ejecutar en este
+cierre. La ejecución del SQL 229 y las carreras de aprobación siguen sin
+evidencia transaccional.
+
+## Candidato 228 · Verificación focal de reportes
+
+76 pruebas aprobadas, cero fallos y cero omisiones. Incluyen apertura de
+adopción, ROA/ROE, clasificación por tramos aprobados, guardas de las consultas,
+historia de sucursales, concentración, atribución, captura conjunta y
+renderizado de reportes. Pasaron tipos de backend y frontend, compilación
+de plantillas sin emitir y sintaxis de los arneses modificados. Angular
+conserva ocho advertencias fuera de los componentes modificados.
+
+Admin004 aprobó cinco comprobaciones de preflight y una de contrato de rango.
+Se verificaron 884 huellas históricas y el contenido del candidato 227.
+La validación de 228 es focal y estática, con fixtures sintéticos. El SQL
+de la migración y el flujo de escritura permanecen sin ejecutar en PostgreSQL.
+
+## R4 · Cierre funcional de reportes
+
+65 pruebas focalizadas aprobadas, cero fallos y cero omisiones. Se cubrieron
+el catálogo, renderizado, permisos y programación, cortes por fecha, alta
+de clientes, distribución de saldos, conciliación de auxiliares y contrato
+de las consultas. Tipos de backend y de aplicación frontend aprobados.
+Angular compiló las plantillas sin emitir y registró ocho advertencias en
+pantallas ajenas al cambio. La revisión verificó las huellas de los tres
+SQL de 227 y del registro de alcance financiero.
+
+## R4.1-B · Regresiones de remediación
+
+64 PASS, 0 FAIL y 0 SKIP en la ejecución focal de reportes, exportaciones,
+programación, política de migraciones y referencias SQL. La regresión de
+límite histórico confirmó antes de la corrección que el inicio efectivo
+quedaba después del corte. Con la corrección se verificaron la fila y el
+importe sintéticos en PDF, XLSX y CSV, y el rechazo de rango efectivo
+invertido. La consulta usó un fixture de lectura. Tipos de backend sin emitir,
+sintaxis del sondeo de entorno y `git diff --check` aprobados.
+
+El informe de macOS identificó el punto del aborto de WebKit. La solicitud
+de acceso puntual a Docker Desktop fue rechazada por la política de la
+sesión. PostgreSQL completo, los nueve resultados del control 220, E2E,
+volumen y recertificación siguen pendientes. El inventario existente
+clasifica individualmente las 282 omisiones del backend.
+[Evidencia y comando de reanudación](R41B_CERTIFICATION.md#remediación-del-2-de-diciembre-de-2026).
+
+## R4.1-B · Resultados de certificación
+
+| Suite | Resultado de esta revisión |
+| --- | --- |
+| Focal backend | 69 PASS, 0 FAIL, 1 SKIP PostgreSQL 224 |
+| Regresiones HTTP | 89 PASS, 0 FAIL, 0 SKIP. P0 de Contabilidad y Préstamos con fixtures HTTP |
+| Cotejo de los 64 | 62 pruebas PASS y cierre del archivo M2M confirmado. Caso 53: socket Unix `EPERM` |
+| Tipos y análisis estático | Backend, Admin y frontend PASS. Plantillas compiladas sin emitir, con ocho advertencias |
+| Admin004 | Cinco pruebas de preflight y una de contrato 184–227 PASS. PostgreSQL real pendiente |
+| Archivos SQL y baseline de partida | Inventario 217–227 y 884 huellas históricas PASS. Digest e índice del baseline limpio 217 verificados |
+| PostgreSQL, control 220, verify 135, baseline 227, restore y par Admin | No ejecutados. Bootstrap PostgreSQL bloqueado en `shmget: ENOSPC` |
+| P0 sobre PostgreSQL y Financial E2E | No ejecutados |
+| Karma, Chromium y WebKit | No ejecutados. Arranque de Playwright bloqueado en ambos motores |
+| Volumen y reconciliación poblada de 150 formatos | No ejecutados |
+
+[Controles, perfiles reproducibles y compuertas](R41B_CERTIFICATION.md).
+[Detalle de los 282 SKIP de la corrida ampliada previa](R41B_BACKEND_SKIPS.md).
+
+## R4.2-A.3 · Liquidación bancaria simulada
+
+| Verificación | Resultado |
+| --- | --- |
+| Backend focal | 71 aprobadas, 0 fallidas y 2 raíces PostgreSQL omitidas. Incluye contrato del simulador, aplicación repetida sin contabilizar, reserva y reporte 27, rutas, errores, catálogo y guardas de migración. |
+| Backend ampliado | 1,285 aprobadas, 1 fallida y 282 omitidas. El único fallo fue `listen EPERM` en el socket Unix del transporte de evidencias. El analizador SQL de Caja pasó con un caso de regresión que acepta CTE con columnas y conserva la detección de relaciones ausentes. |
+| Frontend y Admin004 | Tipos de aplicación y pruebas, arquitectura y compilación de plantillas sin emitir. Cinco pruebas de preflight y una de rango 184–227 en Admin, además de tipos y sintaxis. La separación efectiva en PostgreSQL queda pendiente. |
+| Historia de migraciones | Coinciden las huellas de 884 archivos históricos y los candidatos 221–226 comprobados. `git diff --check` y política estática del candidato sin hallazgos. |
+| PostgreSQL desechable | `initdb` falló en el arranque de bootstrap con `shmget: ENOSPC`. No se aplicó 227. No se contabilizan como aprobadas las pruebas con base de datos ni se registra recertificación. |
+| Ciclo integrado pendiente | Caso sintético preparado en el arnés de Ahorros con reserva, resultado incierto, confirmación tardía, duplicación de orden y de evidencia, prohibición de cancelar una orden incierta y devolución. Falta ejecutarlo y cotejar extractos 221 y reporte 27 poblados. También quedan pendientes rechazo definitivo en un ciclo independiente, recuperación después de un fallo intermedio, P0, Financial E2E y E2E de navegador. |
+
+El escenario del candidato usa
+`RUN_POSTGRES_TESTS=1 APP_TEST_DISPOSABLE_DATABASE=1 EXTERNAL_INTEREST_227_TEST=1`
+con `postgres-customer-accounts-savings-interest.test.ts`, sobre 227 instalado
+en una base desechable. Las evidencias del simulador de prueba son locales.
+
+## R4.2-A.2.1 · Liquidación en efectivo
+
+| Verificación | Resultado |
+| --- | --- |
+| Backend focal y validación de tipos | 98 aprobadas, 0 fallidas, 4 raíces PostgreSQL omitidas. Las pruebas sintéticas incluyen ausencia de esquema, autorización institucional, tasas inválidas, importes suministrados por el usuario y conciliación del reporte 27. |
+| Backend ampliado | 1,278 aprobadas, 2 fallidas y 282 omitidas. Falló el transporte de evidencias por `listen EPERM` en socket Unix. El analizador estático SQL de Caja no reconoce el CTE existente `control_roles(custody, role_code)`; ese lector y su prueba quedaron fuera del cambio. Los contratos de rutas, traducciones de auditoría y catálogo de errores de intereses aprobaron después de incorporar 226. |
+| Frontend | `npm run verify` y `ngc -p tsconfig.app.json --noEmit` aprobados. El compilador conservó advertencias en plantillas ajenas al cambio. |
+| Admin004 | 5 pruebas de preflight y 1 de compatibilidad con 184–226 aprobadas. Tipos y sintaxis de scripts aprobados. La prueba del puente en PostgreSQL sigue pendiente. |
+| Integridad de migraciones | Una falla estática detectó dos restricciones nuevas sin guarda aditiva. Se corrigieron en 226 y la prueba pasó. Los fragmentos que extienden guardas canónicas tienen una coincidencia literal por reemplazo. Coinciden las huellas de 884 archivos históricos y de los candidatos anteriores comprobados. |
+| PostgreSQL desechable | Bloqueado en el arranque de `initdb`, con `shmget: ENOSPC`. El socket local de Docker denegó acceso. La migración no llegó a ejecutarse. |
+| Validación monetaria | El caso PostgreSQL opcional prepara devengos, reglas y efectivo sintéticos. Cubre reserva, exclusión de capitalización, actor SQL no autorizado, falta de denominaciones, rollback de ese intento, reintento concurrente, monto retenido, restitución y saldo de Ahorros. Sigue pendiente de ejecución. |
+| E2E, conciliación y certificación | Pendientes el ensayo con base 226, E2E de navegador, casos realistas de períodos cerrados, carreras cruzadas y recuperación, cotejo poblado de los formatos, instalación y restauración, P0 y Financial E2E. Financial Core pendiente de recertificación. |
+
+En la base desechable con el candidato aplicado, ejecutar la suite
+`postgres-customer-accounts-savings-interest.test.ts` con
+`RUN_POSTGRES_TESTS=1 APP_TEST_DISPOSABLE_DATABASE=1 EXTERNAL_INTEREST_226_TEST=1`.
+El escenario se agregó al arnés canónico de Ahorros y no sustituye casos previos.
+
+## R4.2-A.2 · Guarda de reservas y reporte 27
+
+| Verificación | Resultado |
+| --- | --- |
+| Backend focal | 102 aprobadas, 0 fallidas y 4 PostgreSQL omitidas. Incluye Ahorros, Caja, autorización contable, migraciones y exportaciones. El caso sintético comprueba monto y moneda de la reserva en CSV, Excel y PDF. |
+| Frontend | Tipos de aplicación y pruebas, arquitectura y permisos del catálogo con `npm run verify`. Plantillas de aplicación con `ngc -p tsconfig.app.json --noEmit`, con advertencias ajenas al cambio. |
+| Admin004 | Cinco casos de preflight y uno de compatibilidad de contrato, incluido principal 225. Sintaxis de scripts y tipos. Separación efectiva con roles de PostgreSQL pendiente. |
+| Inmutabilidad | Coinciden las huellas de 884 archivos de base previos a 224 y los tres SQL de 224. `git diff --check` y política estática de la migración 225 sin hallazgos. |
+| PostgreSQL desechable | `initdb` falló durante el arranque de bootstrap. `shmget` devolvió `ENOSPC`. El ensayo no llegó a aplicar 225. El nuevo caso SQL de privilegios aparece omitido en la corrida sin base. |
+| E2E y Financial Core | Pendientes PostgreSQL focal y completo, P0, Financial E2E, Chromium y WebKit. Faltan concurrencia efectiva contra 173, reintentos, vencimientos, reversos, rollback, arqueo y conciliación poblada con el mayor. El alcance 225 permanece pendiente de recertificación. |
+
+Para el caso focal de privilegios, usar una base desechable con 225 y los
+privilegios efectivos del runtime. Ejecutar
+`APP_TEST_DISPOSABLE_DATABASE=1 EXTERNAL_INTEREST_225_TEST=1 node --import tsx --test test/postgres-external-interest-reservations.test.ts`
+desde `backend`, pasando la conexión desechable por
+`APP_TEST_RUNTIME_DATABASE_URL`. La prueba valida el permiso de consulta y
+el rechazo de escrituras SQL directas. No sustituye el ensayo de carrera ni
+el flujo de liquidación.
+
+## R4.2-A.1 · Fundamentos administrativos
+
+- Backend focal, formatos, regresiones R4.2-B y política de migración:
+  45 aprobadas, 0 fallos y 1 omitida condicionada a PostgreSQL 224.
+- TypeScript del backend, `npm run verify` del frontend y plantillas Angular
+  sin emisión aprobados. Admin004 aprobó cinco casos estáticos de preflight y
+  su prueba TypeScript de rango 184–224.
+- `initdb` se detuvo al crear memoria compartida (`shmget`, ENOSPC). La
+  comprobación PostgreSQL de RLS, segregación y guardas, el puente Admin real
+  y el E2E integrado quedan pendientes. El caso PostgreSQL se ejecuta en una
+  base desechable provisionada en 224, con el rol de pruebas sin superusuario,
+  `EXTERNAL_INTEREST_224_TEST=1`, `APP_TEST_DISPOSABLE_DATABASE=1` y
+  `APP_TEST_DATABASE_URL` explícita.
+- La base persistente sigue en 217 y la cadena congelada hasta 223 conserva
+  su contenido. La certificación integral sigue pendiente.
+
+## R4.2-B · Integración y verificación
+
+- En el consolidado, 57 pruebas focales sin base aprobadas, cero fallos
+  y cuatro suites PostgreSQL omitidas en esa ejecución. TypeScript de
+  backend y `npm run verify` de frontend aprobados.
+- El cambio original de mora trae evidencia de 15 casos PostgreSQL aprobados
+  sobre un 217 desechable separado. Incluye ambas direcciones de observación
+  única, capital por moneda, permisos, paginación y las tres exportaciones.
+- Se prepararon reejecuciones desechables del focal 217 y de la cadena
+  candidata 217–223. Ambas se detuvieron en `initdb` por `shmget:
+  Operation not permitted`, antes de restaurar o probar datos. Ninguna cuenta
+  como aprobada en el consolidado.
+- Los tests de lectura nuevos confirman contratos de consulta con datos
+  sintéticos. Quedan pendientes PostgreSQL poblado para auxiliares, cohortes,
+  metas, captaciones y provisiones, y la conciliación 221. No se certificó
+  la cadena ni el Financial Core.
+- La verificación final compara los archivos contra el punto de partida
+  del worktree y confirma que los esquemas, candidatos, baselines y
+  verificadores conservan sus bytes.
+
+## R4.1-A · Pruebas focales
+
+- Backend sin base. 52 aprobadas, 0 fallos y 2 omitidas condicionadas a
+  PostgreSQL. Cubre permisos del resumen, cobertura, cortes, contratos de
+  consulta, programación, formatos y conservación de los lectores.
+- TypeScript backend y `npm run verify` frontend aprobados. Compilación de
+  plantillas Angular con `ngc --noEmit` aprobada, con advertencias previas
+  en componentes ajenos al cambio. El spec de selección múltiple compila.
+- La proyección sintética del corte de auxiliares coincide en pantalla,
+  PDF, XLSX y CSV. La ejecución cruzada con libros poblados queda pendiente.
+- Admin004. Cinco casos de preflight y un contrato TypeScript aprobados para
+  184–223. R4.1-A reutiliza 223 sin alterar SQL, privilegios ni esquema Admin.
+- PostgreSQL por sucursal, lotes concurrentes, revocaciones y conciliación
+  221 poblada preparados en los arneses existentes. Pendientes junto con E2E
+  en Chromium y WebKit y la reconciliación exhaustiva de las 150 combinaciones.
+  Se conserva evidencia del bloqueo de memoria compartida y navegador de R4.
+- Las pruebas locales usan datos sintéticos y conexión inerte cuando no
+  necesitan PostgreSQL. No actualizar 217 desde este corte.
+
+## R4 · Validación coordinada de 217–223
+
+El generador por historial admite `BASELINE_TARGET_VERSION=223` y una ruta
+nueva mediante `CLEAN_INSTALL_BACKUP_PATH`; el verificador original 135 sigue
+en el recorrido. `R4_POSTGRES_TEST=1` en `postgres-complete.test.sh`, con
+`POSTGRES_TEST_BASELINE_DIRECTORY` apuntando al artefacto verificado 217,
+aplica preflight, upgrade y verify 218–223 en una base desechable. Con un
+baseline 223 recién generado, el mismo perfil ensaya restauración y pruebas.
+El arnés ejecuta el caso de programación bajo el rol runtime. Para repetir el
+control 220 debe usarse la composición correspondiente a 220, aparte de 223.
+Para Admin, usar `ALGOCREDITO_SOURCE_ROOT` con el árbol R4 y el harness de
+separación del árbol Admin R4.
+
+El resultado del compilador y de las pruebas sin base no acredita el esquema
+consolidado. El entorno actual permite HTTP TCP en loopback y bloquea memoria
+compartida, escucha Unix y arranque de Chromium/WebKit. Backend registró
+1.260 aprobadas, un fallo de escucha Unix y 280 omitidas. De los 64 casos
+previos, se resolvieron 63, incluidos P0 HTTP de Contabilidad y Préstamos.
+[Matriz de validación](REPORTS_R4_INSTITUTIONAL_CATALOG.md#validación-de-r4).
+
+## Reportes programados · R3.1-C
+
+- Backend: typecheck y 23/23 pruebas unitarias focales de Reportes y
+  exportaciones.
+- Frontend: `npm run verify`, compilación de plantillas sin emisión y 13/13
+  pruebas en Chromium Headless de la interfaz programada y el visor actual.
+- PostgreSQL 17 desechable, restaurado desde el artefacto 217 verificado:
+  `deployment/tests/report-schedules-223.test.sh` pasó 5/5 de programación y
+  distribución con rol de runtime sin `BYPASSRLS`. Cubre casos de calendario,
+  meses cortos y DST, concurrencia, idempotencia, las tres extensiones,
+  sucursal y cartera, revocación, expiración, cancelación y avisos privados.
+  El script usa `REPORT_SCHEDULE_BASELINE_DIRECTORY` si el respaldo verificado
+  vive en el worktree principal. Ejecuta el script real de privilegios de
+  Admin cuando el proyecto hermano está presente y verifica que ambos roles
+  administrativos carezcan de acceso a programación, entregas y archivos.
+- Regresiones PostgreSQL: catálogo paginado 1/1 con runtime y exportaciones
+  14/14 con propietario de fixtures desechables, incluido el caso de 5.001
+  filas en cada formato. El intento con runtime pasó las comprobaciones
+  funcionales y falló en el borrado de fixtures sobre
+  `account_enablement_documents`. La repetición usó propietario para esa
+  suite sin ampliar los privilegios del rol de aplicación.
+- Preflight y upgrade 223 rechazaron el salto desde 217. Se aplicaron dos
+  veces solo las estructuras nuevas en el ensayo, con el ledger en 217.
+  El upgrade oficial 222→223, el verificador sobre el esquema final y la
+  compatibilidad del par Admin004/principal223 quedan pendientes de la
+  cadena consolidada. El artefacto y el baseline persistente de 217
+  conservaron su referencia.
+
+## R3.1-A · Conciliación, fiscal y auditoría
+
+Para R3.1-A, el focal sin red es `backend/test/r31-native-reports.test.ts`. Con infraestructura autorizada, agregar pruebas contra el baseline desechable 217 y ejecutar `postgres-accounting-authorization.test.ts`, `postgres-cash-reconciliation.test.ts`, `postgres-fiscal-layer.test.ts` y `postgres-sod-supervision.test.ts`. Cotejar pantalla, PDF, Excel y CSV en Chromium y WebKit.
+[Matriz y fuentes](REPORTS_R3_INSTITUTIONAL_MATRIX.md#r31-a--fuentes-verificadas-y-límites).
+
+## R3 · Validación de reportes sobre 217
+
+La validación focal usa TypeScript sin emisión, `npm run verify` y
+`ngc --noEmit` en frontend, y `node --import tsx --test` en backend
+con una URL sintética sin credenciales reales. Ejecutar directamente los
+archivos de prueba evita los ganchos de limpieza de base del paquete.
+
+En un entorno autorizado, restaurar el baseline verificado 217 en una base
+desechable con el rol runtime. Ejecutar `postgres-financial-reporting.test.ts`,
+`postgres-accounting-authorization.test.ts`, las suites fiscales y C2–C8
+aplicables, incluyendo `postgres-compliance-program.test.ts`, y añadir
+cobertura focal de las rutas R3. Validar tenant, sucursal, cartera, revocación,
+contexto C7, ausencia de metadatos de C5/C6 en el Centro, respuestas sin caché
+y auditoría de descargas. Ensayar cortes, diferencias, cierres, moneda y rechazo
+al superar el límite con datos sintéticos. En Chromium y WebKit, cotejar
+los filtros aplicados y las filas y valores de pantalla, PDF, XLSX y CSV
+contra el conjunto original. Medir volumen representativo antes de certificar.
+
+La ejecución PostgreSQL y la de navegadores requieren un entorno autorizado.
+Los pendientes de R2.4-E.1 se conservan separados. Consultar la
+[evidencia R3](REPORTS_R3_INSTITUTIONAL_MATRIX.md#validación-de-este-corte).
+
+## R2.4-E.1 · Pruebas de integración 218–222 aplazadas
+
+El recorrido usa un PostgreSQL desechable. Para reconstruir por historial,
+usar `BASELINE_TARGET_VERSION=222` con `build-baseline-from-history.sh` y una
+salida nueva en el worktree. El perfil `REPORT_OBLIGATION_222_TEST=1`
+en `postgres-complete.test.sh` restaura 219 y aplica 220, 221 y 222 antes de
+las pruebas de Reportes, Conciliación y Core. Indicar las rutas con
+`POSTGRES_TEST_BASELINE_DIRECTORY`. El E2E de desarrollo usa
+`LOCAL_UI_BASELINE_DIRECTORY`, el mismo perfil y `VISUAL_BROWSER`.
+Los intentos de base y navegador se detuvieron en `initdb`. Karma se
+detuvo al abrir su puerto de prueba. Reanudar la certificación cuando una
+sesión local autorizada admita PostgreSQL desechable y HTTP en loopback.
+El checklist de reanudación conserva las pruebas pendientes.
+[Resultados y arneses](REPORTS_R24E_INTEGRATION.md).
+
+
+## Pruebas focales R2.4-B
+
+El [harness de Garantías 219](../database/staged/r24b-219/README.md#validación-local) comprueba la repetición, las guardas de tasación y la reconciliación de cobertura. El recorrido en dos navegadores utiliza el servidor local y PostgreSQL desechable.
+
+## Pruebas focales de Grupos económicos y exposición
+
+El [harness 218](../database/staged/r24a-218/README.md#validación-local-reproducible) restaura 217 y 218 en PostgreSQL desechable, valida las guardas y el cálculo, y reusa el servidor local para Chromium y WebKit.
+
+## Pruebas focales de Reportes R2.3
+
+Restaurar el artefacto 215 en una base desechable, aplicar preflight, upgrade y
+verify del candidato 216, y conceder los privilegios del runtime. Ejecutar
+`postgres-report-portfolio-capture.test.ts` y `postgres-report-methodology.test.ts`
+con `RUN_POSTGRES_TESTS=1`, `APP_TEST_DISPOSABLE_DATABASE=1`,
+`REPORT_PORTFOLIO_CAPTURE_TEST=1` y `REPORT_METHODOLOGY_TEST=1`. Las
+observaciones y las metodologías decididas son inmutables. El arnés elimina
+la base completa al finalizar, sin permisos adicionales para los tests.
+
+Para navegador, usar el arnés local de Onboarding con
+`LOCAL_UI_BASELINE_DIRECTORY="$PWD/database/staged/r23-216"`,
+`EXPECTED_SCHEMA_VERSION=216`, `LOCAL_UI_DEVELOPMENT=1`, `ACCOUNTS_UI_E2E=1`,
+`REPORT_PORTFOLIO_UI_E2E=1` y `LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.reports-modernization.config.ts`.
+Usar `VISUAL_BROWSER=chromium` o `VISUAL_BROWSER=webkit` y el filtro
+`--grep 'R2.3|R2.2-A'`. [Resultados](REPORTS_R2_INSTITUTIONAL_MATRIX.md#validación-local-r23).
+
+## Pruebas focales de Reportes R2.2-A
+
+El arnés local de Reportes acepta `LOCAL_UI_BASELINE_DIRECTORY` y
+`EXPECTED_SCHEMA_VERSION=214` para el candidato reservado, sin cambiar la
+base vigente. La prueba `postgres-report-methodology.test.ts` se habilita
+con `REPORT_METHODOLOGY_TEST=1` exclusivamente en una base desechable 214.
+Las suites de normalización de Reportes y estados de cuenta verifican los
+cortes persistidos, el PDF oficial y las descargas complementarias.
+[Resultados](REPORTS_R2_INSTITUTIONAL_MATRIX.md#validación-local-r22-a).
+
+## Pruebas focales de Reportes R2.1
+
+El arnés de Onboarding acepta `REPORT_EXPORT_UI_E2E=1` con `LOCAL_UI_DEVELOPMENT=1` y la configuración `playwright.reports-modernization.config.ts`. Ejecuta con PostgreSQL desechable el visor, la cola de más de 5.000 filas y la descarga autenticada. `postgres-data-export-integrity.test.ts` comprueba los tres formatos, revocación de sesión y de acceso a filas, alcance restringido, caducidad, cancelación, logotipo y avisos privados deduplicados. Incluye también un caso de PAR que distingue capital expuesto de cuota vencida. El arnés del custodio de Linux verifica que solo el lector de reportes pueda abrir el logotipo en su espacio privado. [Evidencia y límites](REPORTS_R2_INSTITUTIONAL_MATRIX.md).
+
+## K6.1 · Recertificación del esquema 212
+
+PostgreSQL completo sobre 212: **1850 aprobadas, 0 fallidas y 10 omitidas**, cubiertas en perfiles separados de Ahorros y SoD. La repetición ejecutó exactamente los 212 archivos del runner habitual en seis clústeres aislados, con las aserciones intactas. La frontera de autoridad y el cobro canónico pasaron 25/25. El [registro K6.1](customers/K61_BUSINESS_AUTHORIZATION.md) distingue las ejecuciones sobre 212 de la evidencia histórica de 211. Usar el arnés de PostgreSQL completo sobre el baseline vigente y ejecutar por separado el perfil extendido de Ahorros y el de volumen SoD. La prueba focal de operaciones empresariales incluye HTTP con sesión DPoP persistida, verificación negativa de lectores SQL, consumo indebido, concurrencia y arranque del trabajador canónico con su rol runtime.
+
+Para el esquema se comprobaron la reconstrucción desde historia, instalación limpia, compatibilidad focal 209–212, actualización desde ledger histórico, verificación de modo solo lectura y restauración con runtime sin propiedad ni BYPASSRLS. Los informes del panel registran su restauración independiente y la comprobación de privilegios del puente.
+
+## K6 · cobro automático empresarial y verificaciones focales
+
+`postgres-business-savings-operations.test.ts` ejecuta K6 desde la originación y el desembolso canónicos hasta el asiento del débito, con fondos insuficientes, reintento, vencimiento, revocación y fallo inducido. Usar el arnés `postgres-complete.test.sh` sobre el baseline 211. Para las nueve omisiones condicionadas de Ahorros ejecutar el perfil `POSTGRES_ACCOUNTS_EXTENDED=1`. Para volumen SoD ejecutar `postgres-sod-supervision.test.ts` con `SOD_PERF_ROWS=10000` y `SECURITY_SWEEP_ADMIN_URL` del PostgreSQL desechable. [Evidencia y límites](customers/K6_BUSINESS_CUSTOMERS_CONSOLIDATION.md).
+
+## Operaciones de ahorro de empresas v211 (K5-B)
+
+PostgreSQL focal `backend/test/postgres-business-savings-operations.test.ts`: prepara el expediente por los servicios de
+K1–K4 (como K4-B) y opera retiros, transferencias, cierres y mandatos con los servicios canónicos de Ahorros y Caja sobre
+211. Los préstamos sintéticos del mandato se insertan con el superusuario desechable (`COMPLIANCE_TEST_SUPER_URL`).
+`purge-tenant` fija la identidad de cumplimiento del propietario y la lectura de guardas de 211: sin ellas las tablas K5
+no son visibles y la limpieza se detiene. E2E: `e2e/business-savings/operations.e2e.ts` con `ACCOUNTS_UI_E2E=1` y
+`playwright.business-savings.config.ts`. [Resultados](customers/K5B_BUSINESS_SAVINGS_OPERATIONS.md#pruebas-bases-desechables-datos-sintéticos).
+
+## Preparación de ahorro empresarial v210
+
+Cobertura focal en `backend/test/postgres-business-savings.test.ts`; la prueba de navegador usa `frontend/playwright.business-savings.config.ts` con el arnés local de Onboarding en modo de desarrollo. El [registro K5-A](customers/K5A_BUSINESS_SAVINGS_FOUNDATIONS.md) enlaza evidencia de migración y restauración.
+
+## K4-B · Puertas del financiamiento empresarial (209)
+
+PostgreSQL focal `postgres-business-lending-gates.test.ts`: recorre estructura, KYB, riesgo, screening, poderes
+mancomunados, análisis, política apagada y habilitada, originación, firmas, desembolso y aval corporativo con los
+servicios reales. Las pruebas de SQL directo verifican las guardas de 209. Recertificación del Financial Core con
+`bash deployment/tests/postgres-complete.test.sh`. E2E: el mismo `financing.e2e.ts` comprueba que, apagado, la empresa
+no se ofrece como solicitante. [Resultados](customers/K4B_BUSINESS_LENDING_GATES.md#pruebas-bases-desechables-datos-sintéticos).
+
+## K4-A · Financiamiento empresarial (208)
+
+PostgreSQL focal `postgres-business-lending-foundations.test.ts` aplicando 208 sobre el baseline v207 en una base
+desechable. E2E: `LOCAL_UI_DEVELOPMENT=1 BUSINESS_STRUCTURE_UI_E2E=1 LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.business-structure.config.ts
+bash deployment/tests/onboarding-local-e2e.test.sh financing.e2e.ts` (con `UI_E2E_BROWSER=webkit` para WebKit); usa el
+inquilino `k4-*`. Admin: `CFG_MAIN_SCHEMA=208 bash deployment/tests/admin-settings-connections.test.sh` en el proyecto
+hermano. [Resultados](customers/K4A_BUSINESS_LENDING_FOUNDATIONS.md#pruebas-bases-desechables-datos-sintéticos).
+
+## Cumplimiento C8: regresión integrada y ejecución histórica
+
+Usar PostgreSQL desechable con las ACL reales del runtime para C5–C7. El backend unitario mantiene los casos PostgreSQL desactivados en su propia ejecución. Para incluir ROS y RTE en PostgreSQL configurar `RUN_C6_POSTGRES_TESTS=1`. Las E2E de Cumplimiento separan las semillas C5, C6 y C7, y las E2E empresariales separan K2 de K3. El ejecutor de shell y el de reconstrucción comparten el catálogo por SHA-256 para clasificar verificadores inmutables. [Evidencia C8](compliance/COMPLIANCE_C8_CONSOLIDATION.md).
+
+
+## K3 · KYB de clientes empresa
+
+PostgreSQL focal con `postgres-business-client-kyb.test.ts`, en un runner desechable sobre el baseline v207:
+- identidad entre sucursales mediante el contexto de sucursal restringido;
+- screening de contrapartes y su guarda en la base;
+- PEP y matriz KYB.
+
+El oficial no verifica un cliente contraparte de una sucursal no asignada (161); el lote completo lo ejecuta la
+propietaria.
+
+E2E: `LOCAL_UI_DEVELOPMENT=1 LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.business-structure.config.ts
+bash deployment/tests/onboarding-local-e2e.test.sh kyb.e2e.ts`.
+- Con `UI_E2E_BROWSER=webkit` se ejecuta WebKit.
+- Ejecuta K2 (`structure.e2e.ts`) por separado: la empresa de prueba gratuita admite un solo cliente.
+
+[Resultados y omisiones](customers/K3_BUSINESS_KYB.md#pruebas-bases-desechables-datos-sintéticos).
+
+## Programa institucional C7
+
+PostgreSQL focal con `bash deployment/tests/compliance-program-local.test.sh`. E2E con `playwright.compliance.config.ts`, `COMPLIANCE_UI_E2E=1`, `C7_UI_E2E=1` y baseline desechable.
+[Resultados](compliance/COMPLIANCE_C7_PROGRAM.md#pruebas-y-límites).
+
+## Reportes regulatorios C6
+
+Focal PostgreSQL con `bash deployment/tests/compliance-regulatory-reporting-local.test.sh`.
+E2E con `playwright.compliance.config.ts`, semilla `C6_UI_E2E=1` y configuración
+de desarrollo y base desechable del arnés de Cumplimiento.
+[Validaciones](compliance/COMPLIANCE_C6_REGULATORY_REPORTING.md#pruebas-locales).
+
+## Investigaciones C5
+
+`deployment/tests/compliance-investigations-local.test.sh` prueba 200 → 201 → 202
+en PostgreSQL desechable y con un rol runtime restringido. Mientras K1 esté en
+otro árbol, `K1_DATABASE_DIRECTORY` apunta a su directorio `database`. El E2E
+usa `playwright.compliance.config.ts` y la semilla `C5_UI_E2E=1`.
+[Pruebas y límites](compliance/COMPLIANCE_INVESTIGATIONS.md#evidencia-local).
+
+## C4 · Monitoreo transaccional
+
+Contrato de configuración en `compliance-monitoring.test.ts`. SQL,
+alcance y lotes en `postgres-compliance-monitoring.test.ts`. Para probar el
+worker por navegador, el harness local de Cumplimiento acepta `AML_UI_E2E=1`.
+[Resultados y límites](compliance/COMPLIANCE_C4_MONITORING.md).
+
+## Screening C3 · schema199
+
+Pruebas de parsing y coincidencias en `compliance-screening.test.ts`; pruebas
+PostgreSQL en `postgres-compliance-screening.test.ts`. Los E2E C1–C3 comparten
+`playwright.compliance.config.ts` y un servidor local con PostgreSQL desechable.
+[Resultados, rutas de migración y límites](compliance/COMPLIANCE_C3_SCREENING.md).
+
+## Nombre visible del cliente (K0) — 2026-11-25
+
+`backend/test/client-display-name.test.ts` recorre `src/modules` y falla si un módulo compone el nombre del cliente
+con `first_name`/`last_name` fuera de `clientNameSql`/`clientDisplayName`. Las excepciones son explícitas: empleados,
+nómina, compliance en curso y alias que no son clientes. `postgres-client-display-name.test.ts` (security-sweep) compara
+la expresión nueva con las variantes anteriores. Frontend: `shared/format/client-name.spec.ts`. Una spec que reemplaza
+los `imports` de un componente (`overrideComponent`) debe incluir `ClientNamePipe`.
+[Resultados](customers/K0_CLIENT_DISPLAY_NAME.md#pruebas).
+
+## Compliance C2
+
+- PostgreSQL focal 28/28, sin omisiones, sobre rol restringido. Incluye C2, C1,
+  revisión KYC y filtros de su cola. El escenario C2 comprueba configuración
+  inválida o en borrador, concurrencia, idempotencia, cálculo, revisión
+  independiente, historial, revocación de la matriz y aislamiento.
+- Backend 1.193 PASS, 0 FAIL y 259 omisiones condicionales de pruebas PostgreSQL
+  fuera de ese arnés. TypeScript sin emitir y frontend `verify` aprobados.
+  Frontend unitario 1.995/1.995.
+- PostgreSQL 198 aprueba instalación limpia, respaldo y restauración, rutas
+  históricas desde 1 y 2 y los 57 baselines de origen del catálogo. Las rutas
+  negativas se validaron sin escrituras.
+  [Evidencia de rutas](../deployment/reports/baseline-compatibility-evidence-v198.json).
+- Admin004 contra 198 aprueba 32/32 comprobaciones PostgreSQL, HTTP y CLI,
+  preflight 5/5, validaciones de manifiestos 15/15 y restauración. La conexión
+  rechaza 199 y permisos por columna sobre KYC.
+- Chromium 6/6 (escritorio, tableta y móvil) y WebKit 2/2 (móvil), incluidos
+  C1 y el recorrido C2 de configuración, aprobación independiente, captura
+  de la evaluación y revisión en Cliente 360°. Se usa
+  `LOCAL_UI_DEVELOPMENT=1 COMPLIANCE_UI_E2E=1 LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.compliance.config.ts`
+  con `deployment/tests/onboarding-local-e2e.test.sh`. Los límites
+  `AUTH_RATE_LIMIT_MAX=200` y `API_RATE_LIMIT_MAX=1500` se fijaron solo en el
+  proceso desechable que reúne los escenarios desde una misma IP.
+
+[Alcance y hallazgos](compliance/COMPLIANCE_C2_DUE_DILIGENCE.md).
+
+## Confirmación de designaciones C1 · esquema 213
+
+- `SECURITY_TEST_FILES='test/compliance-foundation.test.ts test/postgres-compliance-foundation.test.ts' bash deployment/tests/security-sweep-local.test.sh` usa el runtime restringido. La validación focal restauró v212, ejecutó preflight, upgrade, verify y repitió upgrade/verify antes de las pruebas, para comprobar la vía de actualización.
+- `BASELINE_COMPATIBILITY_SOURCES=212,213 bash deployment/tests/baseline-compatibility.test.sh` cubre los baselines originales, idempotencia, integridad y RLS. [Evidencia focal](../deployment/reports/baseline-compatibility-evidence-v213.json). `migrate-empty-database.test.sh` cubre instalación vacía y repetición.
+- La prueba C1 en `playwright.compliance.config.ts` comprueba en navegador que el proponente puede confirmar para otra persona y que el designado sigue excluido.
+
+## Compliance C1 — 2026-11-25
+
+Pruebas:
+- `SECURITY_TEST_FILES=test/postgres-compliance-foundation.test.ts bash deployment/tests/security-sweep-local.test.sh`
+  usa el rol runtime real. Los casos con dueño o superusuario usan `SECURITY_SWEEP_OWNER_URL` y
+  `SECURITY_SWEEP_ADMIN_URL`.
+- `bash deployment/tests/upgrade-196-197-compliance-foundation.test.sh` compara las 299 tablas previas y restaura el resultado.
+- `bash deployment/tests/postgres-complete.test.sh` aísla las pruebas C1 en el runtime real. La suite C1 utiliza las
+  conexiones de dueño y de superusuario únicamente para fixtures, comprobaciones del límite y limpieza.
+  Las omisiones condicionales se cubrieron con `POSTGRES_ACCOUNTS_EXTENDED=1` y con el barrido SoD de 200.000
+  cobros sintéticos (`SOD_PERF_ROWS=200000`).
+- `migration-matrix.test.sh`, `migrate-empty-database.test.sh` y `fresh-install.test.sh` cubren el artefacto sellado,
+  los rechazos e instalación limpia. `baseline-compatibility.test.sh` admite lotes por `BASELINE_COMPATIBILITY_SOURCES`.
+- E2E: `LOCAL_UI_DEVELOPMENT=1 COMPLIANCE_UI_E2E=1 LOCAL_UI_PLAYWRIGHT_CONFIG=playwright.compliance.config.ts bash deployment/tests/onboarding-local-e2e.test.sh`.
+  La semilla pasa la empresa a ESSENTIAL porque la prueba gratuita admite una sola persona.
+
+Notas:
+- `purgeTenant` quita `FORCE RLS` temporalmente, como dueño, a las tablas con política confidencial.
+- Al añadir catálogos que publica una migración, agrégalos a `KEEP_DATA_TABLES` del generador de baselines.
+
+[Resultados](compliance/COMPLIANCE_C1_FOUNDATION.md#cierre-de-validación).
+
 ## Consolidación WebApp y Admin196 — 2026-11-23
 
 [Resultados sobre el mismo árbol y omisiones](WEBAPP_SCHEMA196_INTEGRATION_2026-11-23.md).
 Usar `LOCAL_UI_DEVELOPMENT=1` con el arnés desechable de Playwright.
+
+## RLS de Reportes 217 y analizador de migraciones
+
+`bash deployment/tests/reporting-rls-initplan.test.sh` reproduce el alcance de
+empresa y sucursal de las dos políticas sobre baseline 216 y vuelve a probar
+tras cada aplicación de 217. Ejecuta con un rol sin BYPASSRLS y comprueba
+los dos InitPlans, permisos de escritura, conservación de filas y ledger.
+El generador de historia completa ejecuta verify 135 original sobre 217.
+El analizador tiene casos negativos para nombres, destinos, variables y orden
+distintos. [Contrato de la corrección](../database/staged/rls-217/README.md).
+
+## Integración principal 214–216 y Admin004
+
+La matriz real genera y restaura el esquema 216 y verifica la equivalencia con
+el linaje histórico. El migrador de base vacía comprueba la restauración única,
+checksum, runtime y repetición. El arnés Admin verifica las fronteras de base,
+tabla, columna y rutina, además de restaurar el par. El recorrido R2.3 de
+Chromium y WebKit valida el histórico y sus exportaciones. El generador que
+repite el verificador 135 al final presenta el fallo conocido descrito en
+[estado local](PROJECT_STATE.md#integración-local-214216--r23--2026-11-30).
+
+## Sueldo del cliente o socio · candidato 215
+
+El arnés local valida previsualización, permisos, versionado, aislamiento y el
+histórico mediante PostgreSQL desechable y Chromium/WebKit.
+[Comando y alcance](../database/staged/client-income-215/README.md).
 
 ## Evaluación crediticia 196 — 2026-11-23
 

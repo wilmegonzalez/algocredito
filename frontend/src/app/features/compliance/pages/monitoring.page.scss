@@ -1,0 +1,5 @@
+.field-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.options { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+label.inline { display: inline-flex; align-items: center; min-height: 2.5rem; }
+label.inline input { width: auto; }
+.identifier, .detail small { display: block; overflow-wrap: anywhere; }

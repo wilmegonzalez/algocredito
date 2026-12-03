@@ -213,6 +213,21 @@ test('PostgreSQL: reporte de movimientos de cuentas por período', { skip: !enab
     assert.equal(other.json.totals[0].movements, 1);
   });
 
+  await t.test('R2.1 concentración usa saldo contable, titular principal y alcance de cartera', async () => {
+    const { readDepositConcentration } = await import('../src/modules/reports/report-savings-source.js');
+    const filters = { from: today, to: today, operationalDate: today, status: '', search: '', userId: '',
+      assignedOnly: false, currentUserId: f.ownerId, productId: '', clientId: '', branchId: f.branchId };
+    const read = (fx: Fixture, filter: typeof filters) => withBranch(fx, () =>
+      withTenant(fx.tenantId, c => readDepositConcentration(c, fx.tenantId, filter, 1, 10)));
+    const main = await read(f, filters);
+    assert.equal(main.total, 1);
+    assert.deepEqual(main.rows, [{ clientId: dora, holder: 'Dora Hoy', currency: 'DOP', accounts: 1, balance: '200.00', share: '100.00' }]);
+    assert.equal((await read(f, { ...filters, assignedOnly: true, currentUserId: f.officerId })).total, 0);
+    const other = await read(g, { ...filters, branchId: g.branchId, currentUserId: g.ownerId });
+    assert.equal(other.rows[0]?.balance, '999.99');
+    assert.equal(other.rows.some(row => row.clientId === dora), false);
+  });
+
   await t.test('detalle: paginación y filtros en PostgreSQL, alcance, CSV sin fórmulas y ninguna escritura', async () => {
     const fingerprint = async () => (await sql(f, `SELECT
         (SELECT count(*) FROM customer_account_movements WHERE tenant_id=$1) AS movements,

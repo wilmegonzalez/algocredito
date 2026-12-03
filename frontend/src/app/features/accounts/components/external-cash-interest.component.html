@@ -1,0 +1,139 @@
+@if (state(); as data) {
+  @if (data.available) {
+    <section class="surface" aria-label="Liquidación de intereses en efectivo">
+      <div class="surface-header"><h3>{{ kind() === 'product' ? (mode() === 'BANK_TRANSFER' ? 'Reglas de transferencia simulada' : 'Reglas de liquidación en efectivo') : 'Liquidación en efectivo' }}</h3></div>
+      @if (kind() === 'product') {
+        @if (canPropose) {
+          <form #ruleForm="ngForm" (ngSubmit)="proposeRule()">
+            <label>Moneda <input name="currency" [(ngModel)]="draft.currency" required pattern="[A-Z]{3}" maxlength="3"></label>
+            <label>Vigente desde <input type="date" name="from" [(ngModel)]="draft.effectiveFrom" required></label>
+            <label>Vigente hasta <input type="date" name="until" [(ngModel)]="draft.effectiveUntil"></label>
+            <label><input type="checkbox" name="enabled" [(ngModel)]="draft.enabled"> Habilitar modalidad al aprobar</label>
+            <label>Intereses por pagar
+              <select name="payable" [(ngModel)]="draft.payableAccountId" required>
+                <option value="">Selecciona una cuenta</option>
+                @for (account of chart(); track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+              </select>
+            </label>
+            <label>{{ mode() === 'BANK_TRANSFER' ? 'Cuenta contable de banco' : 'Cuenta de Caja' }}
+              <select name="cash" [(ngModel)]="draft.cashAccountId" required>
+                <option value="">Selecciona una cuenta</option>
+                @for (account of chart(); track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+              </select>
+            </label>
+            <label>Tratamiento fiscal
+              <select name="taxMode" [(ngModel)]="draft.taxMode" required>
+                <option value="">Selecciona un tratamiento fiscal</option>
+                <option value="EXEMPT">Exención documentada</option>
+                <option value="WITHHOLD">Retención</option>
+              </select>
+            </label>
+            @if (draft.taxMode === 'WITHHOLD') {
+              <label>Tasa en puntos básicos <input type="number" name="rate" [(ngModel)]="draft.rateBps" min="1" max="9999" step="1" required></label>
+              <label>Bruto exento hasta <input name="exemptThrough" [(ngModel)]="draft.exemptThrough" inputmode="decimal" required></label>
+              <label>Retenciones por pagar
+                <select name="tax" [(ngModel)]="draft.taxAccountId" required>
+                  <option value="">Selecciona una cuenta</option>
+                  @for (account of chart(); track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+                </select>
+              </label>
+            }
+            <label>Referencia de aprobación contable y fiscal <input name="evidence" [(ngModel)]="draft.evidence" minlength="5" maxlength="500" required></label>
+            <button class="button secondary small" type="submit" [disabled]="busy() || ruleForm.invalid">Proponer regla</button>
+          </form>
+        }
+        <ul>
+          @for (row of rules; track row.id) {
+            <li>
+              {{ row.currency }} · {{ row.effective_from }}{{ row.effective_until ? ' a ' + row.effective_until : '' }}
+              · {{ row.enabled ? 'Habilitación' : 'Deshabilitación' }} · {{ row.decision ?? 'Pendiente de decisión' }}
+              <p>{{ row.tax_mode === 'EXEMPT' ? 'Exención documentada' : row.rate_bps + ' puntos básicos, exención hasta ' + row.exempt_through }} · {{ row.evidence }}</p>
+              @if (canReviewRule && !row.decision && row.proposed_by !== data.actorId) {
+                <button class="button secondary small" type="button" [disabled]="busy()" (click)="decideRule(row.id,'APPROVED')">Aprobar regla</button>
+                <button class="button secondary small" type="button" [disabled]="busy()" (click)="decideRule(row.id,'REJECTED')">Rechazar regla</button>
+              }
+            </li>
+          } @empty { <li>Sin reglas aprobadas. El canal permanece deshabilitado.</li> }
+        </ul>
+      } @else {
+        @if (canDecide) {
+          <label>Vencimiento de una nueva reserva <input type="datetime-local" [(ngModel)]="reserveUntil"></label>
+        }
+        @if (canDecide || canRequestReturn) {
+          <label>Motivo de cancelación o reverso <input [(ngModel)]="reason" maxlength="500"></label>
+        }
+        @if (canRequestReturn && !tender()) {
+          <label>Evidencia para solicitar reverso <input [(ngModel)]="evidence" maxlength="500"></label>
+        }
+        <ul>
+          @for (row of data.approvals ?? []; track row.id) {
+            <li>
+              {{ row.starts_on }} a {{ row.ends_on }} · Bruto {{ row.currency }} {{ row.amount }}
+              <p>{{ row.active ? 'Reserva vigente' : row.released ? 'Reserva liberada' : row.reserved ? 'Reserva vencida' : 'Preparación aprobada' }}
+                @if (row.estimated_tax !== null) { · Retención estimada {{ row.currency }} {{ row.estimated_tax }} }
+              </p>
+              @if (canDecide && row.rule_id && !row.reserved && row.decided_by === data.actorId) {
+                <button class="button secondary small" type="button" [disabled]="busy() || !reserveUntil" (click)="reserve(row)">Reservar</button>
+              }
+              @if (canDecide && row.reserved && !row.released && row.prepared_by !== data.actorId) {
+                <button class="button secondary small" type="button" [disabled]="busy() || reason.trim().length < 5" (click)="cancel(row)">Liberar reserva</button>
+              }
+              @if (canOperateCash && row.active && row.rule_id && row.prepared_by !== data.actorId && row.decided_by !== data.actorId) {
+                <button class="button secondary small" type="button" [disabled]="busy() || !data.sessions?.length" (click)="prepareTender({action:'pay',row})">Preparar pago</button>
+              }
+            </li>
+          } @empty { <li>Sin solicitudes aprobadas pendientes de pago en efectivo.</li> }
+        </ul>
+        @if (canReviewReturn && payments.length) {
+          <label><input type="checkbox" [(ngModel)]="withholdingUnremitted"> Verifiqué que la retención no fue remitida o no aplica</label>
+        }
+        <ul>
+          @for (row of payments; track row.id) {
+            <li>
+              {{ row.sequence_code }} · {{ row.operational_date }} · {{ row.kind === 'PAYMENT' ? 'Pago' : 'Restitución' }}
+              <p>Bruto {{ row.currency }} {{ row.gross }} · Retención {{ row.currency }} {{ row.withheld }} · Neto {{ row.currency }} {{ row.net }}</p>
+              <button class="button secondary small" type="button" (click)="receipt(row)">Descargar comprobante</button>
+              @if (row.kind === 'PAYMENT' && !returned(row)) {
+                @if (canRequestReturn && !row.requested_by) {
+                  <button class="button secondary small" type="button" [disabled]="busy() || reason.trim().length < 5 || evidence.trim().length < 5"
+                    (click)="requestReturn(row)">Solicitar reverso</button>
+                }
+                @if (canReviewReturn && row.requested_by && row.requested_by !== data.actorId && !row.approved_by) {
+                  <button class="button secondary small" type="button" [disabled]="busy() || !withholdingUnremitted" (click)="approveReturn(row)">Aprobar reverso</button>
+                }
+                @if (canOperateCash && row.approved_by && row.approved_by !== data.actorId && row.requested_by !== data.actorId) {
+                  <button class="button secondary small" type="button" [disabled]="busy() || !data.sessions?.length"
+                    (click)="prepareTender({action:'return',row})">Preparar restitución</button>
+                }
+              }
+            </li>
+          } @empty { <li>Sin pagos ni restituciones registrados.</li> }
+        </ul>
+        @if (tender(); as operation) {
+          <form #cashForm="ngForm" (ngSubmit)="executeTender()">
+            <h4>{{ operation.action === 'pay' ? 'Confirmar entrega de efectivo' : 'Confirmar restitución de efectivo' }}</h4>
+            <label>Jornada propia
+              <select name="session" [(ngModel)]="cashSessionId" required>
+                <option value="">Selecciona una jornada</option>
+                @for (session of data.sessions ?? []; track session.id) { <option [value]="session.id">{{ session.name }} · {{ session.currency }} · {{ session.operational_date }}</option> }
+              </select>
+            </label>
+            <label>Referencia de evidencia <input name="evidence" [(ngModel)]="evidence" minlength="5" maxlength="500" required></label>
+            <fieldset>
+              <legend>Denominaciones</legend>
+              @for (denomination of denominations(); track denomination.id) {
+                <label>{{ denomination.currency }} {{ denomination.faceValue }}
+                  <input type="number" min="0" step="1" [name]="denomination.id" [(ngModel)]="quantities[denomination.id]">
+                </label>
+              }
+            </fieldset>
+            <button class="button primary small" type="submit" [disabled]="busy() || cashForm.invalid || !denominations().length">Confirmar operación</button>
+            <button class="button secondary small" type="button" [disabled]="busy()" (click)="tender.set(null)">Cerrar</button>
+          </form>
+        }
+      }
+      @if (completed()) { <p role="status">Operación registrada.</p> }
+    </section>
+  }
+}
+@if (error()) { <p role="alert">{{ error() }}</p> }

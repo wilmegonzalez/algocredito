@@ -21,6 +21,8 @@ import { complianceSelfReviewPolicy } from './client-compliance-self-review.poli
  * como vigente. La auditoría registra quién y cuándo, no los valores.
  */
 const profileColumns = `p.id, p.version, p.nationality, p.residence_country AS "residenceCountry",
+  p.occupation_snapshot AS "occupation", p.relationship_purpose AS "relationshipPurpose",
+  p.economic_profile AS "economicProfile", p.expected_activity AS "expectedActivity",
   p.pep_status AS "pepStatus", p.economic_activity AS "economicActivity", p.source_of_funds AS "sourceOfFunds",
   p.source_of_funds_detail AS "sourceOfFundsDetail", p.expected_monthly_band AS "expectedMonthlyBand",
   p.risk_rating AS "riskRating", p.due_diligence_level AS "dueDiligenceLevel",
@@ -69,7 +71,7 @@ export async function complianceProfile(req: Request) {
       : ownReview.conflicted ? 'CONFLICT_OR_BRANCH' : !ownReview.declarationCurrent ? 'DECLARATION' : null;
     return {
       clientId: owner.rows[0].id,clientName:owner.rows[0].clientName,
-      defaults:{economicActivity:owner.rows[0].occupation??''},documents:documents.rows,reviewers:reviewers.rows,reviewBlockReason,
+      defaults:{economicActivity:owner.rows[0].occupation??'',occupation:owner.rows[0].occupation??null},documents:documents.rows,reviewers:reviewers.rows,reviewBlockReason,
       ...(isPreparer && !latest.decision ? { selfReviewPolicy: complianceSelfReviewPolicy } : {}),
       state: stateOf(latest, today),
       current: latest ?? null,
@@ -92,8 +94,8 @@ export async function prepareComplianceProfile(req: Request) {
   const auth = authOf(req), data = complianceProfileSchema.parse(req.body);
   const clientId = String(req.params.clientId);
   await repository.withTenant(auth.tenantId, async client => {
-    const owner = await client.query<{ is_anonymized: boolean }>(
-      'SELECT is_anonymized FROM clients WHERE tenant_id=$1 AND id=$2', [auth.tenantId, clientId]);
+    const owner = await client.query<{ is_anonymized: boolean; occupation: string | null }>(
+      'SELECT is_anonymized,occupation FROM clients WHERE tenant_id=$1 AND id=$2', [auth.tenantId, clientId]);
     await assertClientInScope(client, req, clientId);
     if (!owner.rows[0]) fail(404, 'CLIENT_NOT_FOUND', 'Cliente no encontrado.');
     if (owner.rows[0].is_anonymized) fail(422, 'CLIENT_COMPLIANCE_CLIENT_INVALID', 'Un cliente anonimizado no admite perfil de cumplimiento.');
@@ -105,11 +107,13 @@ export async function prepareComplianceProfile(req: Request) {
     const version = next.rows[0]!.version;
     const inserted = await client.query<{ id: string }>(`INSERT INTO client_compliance_profiles(tenant_id,client_id,version,
         nationality,residence_country,pep_status,economic_activity,source_of_funds,source_of_funds_detail,
-        expected_monthly_band,risk_rating,due_diligence_level,identity_document_id,notes,next_review_on,prepared_by)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
+        expected_monthly_band,risk_rating,due_diligence_level,identity_document_id,notes,next_review_on,prepared_by,
+        occupation_snapshot,relationship_purpose,economic_profile,expected_activity)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING id`,
     [auth.tenantId, clientId, version, data.nationality, data.residenceCountry, data.pepStatus, data.economicActivity,
       data.sourceOfFunds, data.sourceOfFundsDetail, data.expectedMonthlyBand, data.riskRating, data.dueDiligenceLevel,
-      data.identityDocumentId, data.notes, data.nextReviewOn, auth.userId]);
+      data.identityDocumentId, data.notes, data.nextReviewOn, auth.userId,
+      owner.rows[0].occupation, data.relationshipPurpose, data.economicProfile, data.expectedActivity]);
     await audit(client, auth.tenantId, auth.userId, 'CLIENT_COMPLIANCE_PROFILE_PREPARED', 'client-compliance',
       inserted.rows[0]!.id, { clientId, version });
   });

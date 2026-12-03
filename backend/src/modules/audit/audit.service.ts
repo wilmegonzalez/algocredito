@@ -1,4 +1,9 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
+import type { PoolClient } from 'pg';
+import { z } from 'zod';
+import { audit } from '../../shared/utils.js';
+import { renderDetailedReport } from '../reports/report-export.service.js';
+import { DETAILED_REPORT_FORMATS } from '../reports/report-catalog.js';
 import { AUDIT_RETENTION_MONTHS } from '../../core/database/database.js';
 import {
   assignedPortfolioOnly,
@@ -30,26 +35,7 @@ async function respondWithAuditLogs(
       actor = await findTenantUser(client, auth.tenantId, actorId);
       if (!actor) return null;
     }
-    /*
-     * Qué secciones puede leer esta persona. Se decide en el servidor y se
-     * aplica a la consulta, no a la pantalla: esconder una pestaña no impide
-     * pedir sus eventos, y estos son los registros de acceso y credenciales
-     * de toda la empresa.
-     */
-    const secciones = visibleAuditSections(auth.permissions ?? []);
-    const result = await findAuditLogs(
-      client,
-      auth.tenantId,
-      query,
-      forcedActorId,
-      branchContextOf(req)?.branchId ?? '',
-      secciones,
-      // AUD-08.3: con alcance de cartera, los eventos de préstamos, clientes y
-      // cobros se limitan a su cartera; el resto conserva su sección.
-      hasAssignedPortfolioScope(auth.roleCode, auth.permissions ?? []) ? auth.userId : null,
-      // C-12: los cierres contables son de toda la empresa. Sin alcance conocido no se muestran.
-      branchContextOf(req)?.canViewAll !== true
-    );
+    const result = await readVisibleLogs(client, req, query, forcedActorId);
     return {
       ...result,
       actor,
@@ -63,8 +49,78 @@ async function respondWithAuditLogs(
     });
     return;
   }
+  res.setHeader('Cache-Control', 'private, no-store');
   res.json(response);
 }
+
+function readVisibleLogs(client: PoolClient, req: Request, query: z.infer<typeof auditQuerySchema>, forcedActorId = '') {
+  const auth = authOf(req);
+  const branch = branchContextOf(req);
+  return findAuditLogs(
+    client, auth.tenantId, query, forcedActorId, branch?.branchId ?? '',
+    visibleAuditSections(auth.permissions ?? []),
+    hasAssignedPortfolioScope(auth.roleCode, auth.permissions ?? []) ? auth.userId : null,
+    branch?.canViewAll !== true
+  );
+}
+
+export const exportAuditLogs: RequestHandler = async (req, res, next) => {
+  try {
+    const auth = authOf(req);
+    const { format: rawFormat, ...filters } = req.query;
+    const format = z.enum(DETAILED_REPORT_FORMATS).parse(rawFormat);
+    const query = auditQuerySchema.parse(filters);
+    const limit = 5_000;
+    const file = await repository.withTenant(auth.tenantId, async client => {
+      const result = await readVisibleLogs(client, req, { ...query, page: 1, limit });
+      if (result.pagination.total > limit || result.pagination.total !== result.items.length) {
+        throw { status: 422, code: 'REPORT_EXPORT_LIMIT', message: 'Acota los filtros para exportar el conjunto completo de eventos.' };
+      }
+      const org = (await client.query<{ name: string; timezone: string; day: string }>(
+        `SELECT name, timezone, (statement_timestamp() AT TIME ZONE timezone)::date::text AS day
+         FROM organizations WHERE id = $1`, [auth.tenantId])).rows[0]!;
+      const rows = result.items.map(item => ({
+        id: item.id, timestamp: new Date(item.createdAt).toISOString(), section: item.section,
+        action: item.action, result: item.result, entityType: item.entityType, actor: item.actorId,
+        branch: item.branchName
+      }));
+      const exported = await renderDetailedReport({
+        definition: {
+          title: 'Bitácora interna de auditoría',
+          description: 'Eventos autorizados. Fechas UTC. Referencias de auditoría sin el contenido de la operación.',
+          supportsDateRange: true,
+          columns: [
+            { key: 'id', label: 'Evento', type: 'text' },
+            { key: 'timestamp', label: 'Fecha UTC', type: 'text' },
+            { key: 'section', label: 'Sección', type: 'text' },
+            { key: 'action', label: 'Acción', type: 'text' },
+            { key: 'result', label: 'Resultado', type: 'text' },
+            { key: 'entityType', label: 'Módulo', type: 'text' },
+            { key: 'actor', label: 'Actor', type: 'text' },
+            { key: 'branch', label: 'Sucursal', type: 'text' }
+          ]
+        },
+        organization: { ...org, currency: '' },
+        period: { from: query.from || 'Inicio de conservación', to: query.to || 'Consulta actual', operationalDate: org.day },
+        filters: { Sección: query.section, Acción: query.action, Módulo: query.entityType,
+          Grupo: query.group, Resultado: query.result, Sucursal: query.branchId },
+        summary: [{ label: 'Eventos', value: rows.length, type: 'integer' }],
+        rows
+      }, format);
+      await audit(client, auth.tenantId, auth.userId, 'REPORT_EXPORTED', 'organization', auth.tenantId,
+        { reportCode: 'AUDIT_ACTIVITY', format: format.toUpperCase(), rowCount: rows.length });
+      return exported;
+    });
+    res.set({
+      'Cache-Control': 'private, no-store',
+      'Content-Type': file.mime,
+      'Content-Disposition': `attachment; filename="auditoria-interna.${format}"`,
+      'X-Content-Type-Options': 'nosniff'
+    }).send(file.buffer);
+  } catch (error) {
+    next(error);
+  }
+};
 
 export const getAuditLogs: RequestHandler = async (req, res, next) => {
   try {

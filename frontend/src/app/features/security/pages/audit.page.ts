@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   inject,
   Input,
   OnInit
@@ -11,6 +12,9 @@ import {
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { AuditFilters } from '../../../core/http/api-client';
+import { BrowserFileService } from '../../../shared/services/browser-file.service';
 import {
   LucideActivity as Activity,
   LucideChevronDown as ChevronDown,
@@ -54,6 +58,9 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
   styleUrl: './audit.page.scss'
 })
 export class AuditPage implements OnInit {
+  private readonly life = inject(DestroyRef);
+  private readonly files = inject(BrowserFileService);
+  private appliedFilters?: AuditFilters;
   private readonly securityApi = inject(SecurityApiService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly route = inject(ActivatedRoute);
@@ -96,6 +103,7 @@ export class AuditPage implements OnInit {
   response: AuditResponse | null = null;
   loading = true;
   loadError = '';
+  exportError = '';
   expandedId = '';
   private readonly listState = inject(ListStateService);
   filters = this.emptyFilters();
@@ -240,16 +248,19 @@ export class AuditPage implements OnInit {
         search, action, entityType, result, from: fromDate, to: toDate, group, section, page
       });
     }
+    const applied = { ...filters, actorId: this.actorId || this.filters.actorId };
     const request = this.actorId
       ? this.securityApi.userAuditLogs(this.actorId, filters)
-      : this.securityApi.auditLogs({ ...filters, actorId: this.filters.actorId });
+      : this.securityApi.auditLogs(applied);
     request.pipe(
+      takeUntilDestroyed(this.life),
       finalize(() => {
         this.loading = false;
         this.cdr.detectChanges();
       })
     ).subscribe({
       next: (response) => {
+        this.appliedFilters = applied;
         this.response = response;
         if (!this.actorName && response.actor) {
           this.actorName = response.actor.name;
@@ -257,6 +268,22 @@ export class AuditPage implements OnInit {
       },
       error: (error) => {
         this.loadError = apiErrorMessage(error, 'No pudimos cargar la auditoría.');
+      }
+    });
+  }
+
+  get canExportAudit(): boolean {
+    return !this.embedded && this.session.hasPermission('reports.export');
+  }
+
+  downloadAudit(format: 'pdf' | 'xlsx' | 'csv'): void {
+    if (!this.canExportAudit || !this.appliedFilters || this.loading || this.loadError) return;
+    this.exportError = '';
+    this.securityApi.exportAuditLogs(this.appliedFilters, format).pipe(takeUntilDestroyed(this.life)).subscribe({
+      next: blob => this.files.download(blob, `auditoria-interna.${format}`),
+      error: (error: unknown) => {
+        this.exportError = apiErrorMessage(error, 'No pudimos exportar la auditoría.');
+        this.cdr.markForCheck();
       }
     });
   }

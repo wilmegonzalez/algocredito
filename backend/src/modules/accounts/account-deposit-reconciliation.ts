@@ -118,8 +118,27 @@ export async function depositsReconciliation(client: PoolClient, tenantId: strin
 /** Conciliación de intereses: devengado sin acreditar frente al saldo de intereses por pagar, y piezas completas. */
 export async function interestReconciliation(client: PoolClient, tenantId: string) {
   return companyWideRead(client, async () => {
-    const accrued = (await client.query<{ currency: string; amount: string }>(`SELECT currency, coalesce(sum(amount),0)::numeric(20,2)::text AS amount
-        FROM customer_account_interest_accruals WHERE tenant_id=$1 AND status='ACCRUED' GROUP BY currency ORDER BY currency`, [tenantId])).rows;
+    const cashInstalled = (await client.query<{ installed: boolean }>(
+      "SELECT to_regclass('public.external_interest_cash_postings_226') IS NOT NULL AS installed"
+    )).rows[0]?.installed;
+    const bankInstalled = cashInstalled && (await client.query<{installed:boolean}>(
+      "SELECT to_regclass('public.interest_bank_orders_227') IS NOT NULL AS installed"
+    )).rows[0]?.installed;
+    const accrued = (await client.query<{ currency: string; amount: string }>(`
+      SELECT a.currency,coalesce(sum(a.amount),0)::numeric(20,2)::text AS amount
+      FROM customer_account_interest_accruals a WHERE a.tenant_id=$1 AND a.status='ACCRUED'
+      ${cashInstalled ? `AND NOT EXISTS (
+        SELECT 1 FROM external_interest_cash_postings_226 p
+        WHERE (p.tenant_id,p.account_id,p.kind)=(a.tenant_id,a.account_id,'PAYMENT')
+          AND a.period_start>=p.starts_on AND a.period_end<=p.ends_on
+          AND NOT EXISTS (SELECT 1 FROM external_interest_cash_postings_226 r
+           WHERE (r.tenant_id,r.original_id)=(p.tenant_id,p.id))
+      )` : ''}
+      ${bankInstalled ? `AND NOT EXISTS (
+        SELECT 1 FROM interest_bank_orders_227 p WHERE (p.tenant_id,p.account_id,p.state)=(a.tenant_id,a.account_id,'CONFIRMED')
+          AND a.period_start>=p.starts_on AND a.period_end<=p.ends_on
+      )` : ''}
+      GROUP BY a.currency ORDER BY a.currency`,[tenantId])).rows;
     const payable = (await client.query<{ currency: string; balance: string }>(`SELECT r.currency,
         coalesce(sum(CASE WHEN l.direction='CREDIT' THEN l.amount ELSE -l.amount END), 0)::numeric(20,2)::text AS balance
         FROM (SELECT DISTINCT tenant_id, account_id, currency FROM accounting_account_roles

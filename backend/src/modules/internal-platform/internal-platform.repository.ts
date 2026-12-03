@@ -407,7 +407,7 @@ export async function tenantOverview(client: PoolClient, tenantId: string) {
             'Trabajo en segundo plano fallido' AS title,status,attempts AS occurrences,
             COALESCE(finished_at,updated_at) AS "lastSeenAt"
      FROM background_jobs
-     WHERE tenant_id=$1 AND status='FAILED'
+     WHERE tenant_id=$1 AND status='FAILED' AND job_type <> 'REPORT_EXPORT'
        AND COALESCE(finished_at,updated_at) >= CURRENT_TIMESTAMP - interval '30 days'
      ORDER BY "lastSeenAt" DESC
      LIMIT 8`,

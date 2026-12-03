@@ -46,3 +46,11 @@
   color: var(--text, var(--text-info-deep));
   border-style: solid;
 }
+
+.party-type {
+  display: grid;
+  gap: 6px;
+}
+.company-note {
+  margin: 0;
+}

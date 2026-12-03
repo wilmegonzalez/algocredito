@@ -8,6 +8,7 @@ import {
   DISBURSED_LOAN_STATUSES, LIVE_LOAN_STATUSES_SQL, statusListSql
 } from '../../shared/loan-status.js';
 import { minorToMoneyText, moneyToMinor } from '../../shared/money.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 export const reportsRepository = repository;
 
@@ -88,7 +89,7 @@ const CLIENT_OPTION_SCOPE_SQL = `
 const clientOptionsSql = (selectedOnly = false) => `COALESCE((
     SELECT jsonb_agg(jsonb_build_object(
       'id', option_client.id,
-      'name', btrim(option_client.first_name || ' ' || option_client.last_name)
+      'name', ${clientNameSql('option_client')}
     ) ORDER BY option_client.first_name, option_client.last_name, option_client.id)
     ${CLIENT_OPTION_SCOPE_SQL}
     ${selectedOnly ? 'AND option_client.id = $5::uuid' : ''}
@@ -110,9 +111,9 @@ export async function lookupReportClients(
 ) {
   const limit = 25;
   const result = await client.query<{ id: string; name: string }>(
-    `SELECT option_client.id, btrim(option_client.first_name || ' ' || option_client.last_name) AS name
+    `SELECT option_client.id, ${clientNameSql('option_client')} AS name
      ${CLIENT_OPTION_SCOPE_SQL}
-       AND strpos(lower(btrim(option_client.first_name || ' ' || option_client.last_name)), lower($5)) > 0
+       AND strpos(lower(${clientNameSql('option_client')}), lower($5)) > 0
      ORDER BY option_client.first_name, option_client.last_name, option_client.id
      LIMIT $6 OFFSET $7`,
     [tenantId, ...clientOptionParameters(scope), search, limit + 1, (page - 1) * limit]
@@ -362,7 +363,7 @@ export async function reportData(
   );
   // Ranking de clientes con nombre: solo para quien puede ver clientes.
   const delinquentClients = !filters.clientsVisible ? { rows: [] } : await client.query(
-    `SELECT client.id, btrim(client.first_name || ' ' || client.last_name) AS name,
+    `SELECT client.id, ${clientNameSql('client')} AS name,
             loan.id AS "loanId", loan.loan_number AS "loanNumber", loan.currency,
             MIN(installment.due_date)::text AS "oldestDueDate",
             ($10::date - MIN(installment.due_date))::int AS "daysOverdue",
@@ -394,7 +395,7 @@ export async function reportData(
             )::text AS amount,
             loan.id AS "loanId", loan.loan_number AS "loanNumber", loan.currency,
             client.id AS "clientId",
-            btrim(client.first_name || ' ' || client.last_name) AS "clientName"
+            ${clientNameSql('client')} AS "clientName"
      FROM installments installment
      JOIN loans loan
        ON loan.tenant_id = installment.tenant_id AND loan.id = installment.loan_id
@@ -769,7 +770,7 @@ function loanDetailQuery(code: ReportCode, sortPrefix: string): string {
     )
     SELECT loan.id AS "loanId", loan.loan_number AS "loanNumber",
       client.id AS "clientId",
-      btrim(client.first_name || ' ' || client.last_name) AS "clientName",
+      ${clientNameSql('client')} AS "clientName",
       product.name AS product, loan.status::text AS status, loan.currency,
       loan.principal::text AS principal, loan.total_payable::text AS "totalPayable",
       ROUND(${loanReportBalance},2)::text AS balance,
@@ -790,7 +791,7 @@ function loanDetailQuery(code: ReportCode, sortPrefix: string): string {
     LEFT JOIN schedule ON schedule.loan_id=loan.id
     WHERE ${detailedLoanScope('loan')} ${extra}
       AND ($12::text = '' OR loan.loan_number ILIKE $12
-        OR btrim(client.first_name || ' ' || client.last_name) ILIKE $12)
+        OR ${clientNameSql('client')} ILIKE $12)
     ORDER BY ${sortPrefix}COALESCE(schedule.next_due_date, schedule.end_date) NULLS LAST,
       loan.loan_number, loan.id
     LIMIT $13 OFFSET $14`;
@@ -802,7 +803,7 @@ function installmentDetailQuery(projection: boolean, sortPrefix: string): string
       installment.installment_number AS "installmentNumber",
       loan.id AS "loanId", loan.loan_number AS "loanNumber",
       client.id AS "clientId",
-      btrim(client.first_name || ' ' || client.last_name) AS "clientName",
+      ${clientNameSql('client')} AS "clientName",
       loan.currency,
       ROUND(installment.total_amount,2)::text AS amount,
       ROUND(GREATEST(installment.total_amount-installment.paid_amount,0),2)::text AS outstanding,
@@ -820,7 +821,7 @@ function installmentDetailQuery(projection: boolean, sortPrefix: string): string
       ${projection ? `AND installment.total_amount>installment.paid_amount AND ${liveLoan('loan')}` : ''}
       AND installment.due_date BETWEEN $2::date AND $3::date
       AND ($12::text = '' OR loan.loan_number ILIKE $12
-        OR btrim(client.first_name || ' ' || client.last_name) ILIKE $12)
+        OR ${clientNameSql('client')} ILIKE $12)
     ORDER BY ${sortPrefix}installment.due_date, loan.loan_number, installment.installment_number, installment.id
     LIMIT $13 OFFSET $14`;
 }
@@ -837,7 +838,7 @@ function agingDetailQuery(): string {
         AND installment.total_amount>installment.paid_amount
         AND ${liveLoan('loan')}
         AND ($12::text='' OR loan.loan_number ILIKE $12
-          OR btrim(client.first_name || ' ' || client.last_name) ILIKE $12)
+          OR ${clientNameSql('client')} ILIKE $12)
       GROUP BY loan.id
     ), bucketed AS (
       SELECT currency, client_id, amount,
@@ -878,7 +879,7 @@ function paymentDetailQuery(monthly = false): string {
         AND ($8::uuid IS NULL OR payment.collection_branch_id=$8)
         AND ($12::text='' OR payment.receipt_number ILIKE $12
           OR loan.loan_number ILIKE $12
-          OR btrim(client.first_name || ' ' || client.last_name) ILIKE $12)
+          OR ${clientNameSql('client')} ILIKE $12)
       GROUP BY date_trunc('month',payment.operational_date),payment.currency
     ) SELECT month,currency,payments,amount,COUNT(*) OVER()::int AS _total,
         ROUND(SUM(amount::numeric) OVER(),2)::text AS "_amountTotal",
@@ -889,8 +890,10 @@ function paymentDetailQuery(monthly = false): string {
   return `SELECT payment.id AS "paymentId", payment.operational_date::text AS "operationalDate",
       payment.receipt_number AS "receiptNumber", payment.method::text AS method,
       payment.reference, payment.amount::text AS amount, payment.currency,
+      distribution.principal::text AS "paidPrincipal", distribution.interest::text AS "paidInterest",
+      distribution.charges::text AS "paidCharges", distribution.late_fee::text AS "paidLateFee",
       loan.id AS "loanId",loan.loan_number AS "loanNumber",client.id AS "clientId",
-      btrim(client.first_name || ' ' || client.last_name) AS "clientName",
+      ${clientNameSql('client')} AS "clientName",
       user_account.name AS "receivedBy",COUNT(*) OVER()::int AS _total,
       ROUND(SUM(payment.amount) OVER(),2)::text AS "_amountTotal",
       (payment.amount)::numeric AS "_amount", payment.currency AS "_currency",
@@ -899,13 +902,19 @@ function paymentDetailQuery(monthly = false): string {
     JOIN loans loan ON loan.tenant_id=payment.tenant_id AND loan.id=payment.loan_id
     JOIN clients client ON client.tenant_id=loan.tenant_id AND client.id=loan.client_id
     LEFT JOIN users user_account ON user_account.id=payment.received_by
+    LEFT JOIN LATERAL (
+      SELECT sum(allocation.principal_amount) AS principal, sum(allocation.interest_amount) AS interest,
+             sum(allocation.charges_amount) AS charges, sum(allocation.late_fee_amount) AS late_fee
+        FROM payment_allocations allocation
+       WHERE allocation.tenant_id=payment.tenant_id AND allocation.payment_id=payment.id
+    ) distribution ON true
     WHERE ${detailedLoanScope('loan')} AND payment.status='CONFIRMED'
       AND payment.operational_date BETWEEN $2::date AND $3::date
       AND ($8::uuid IS NULL OR payment.collection_branch_id=$8)
       AND ($12::text='' OR payment.receipt_number ILIKE $12
         OR loan.loan_number ILIKE $12
-        OR btrim(client.first_name || ' ' || client.last_name) ILIKE $12)
-    ORDER BY payment.operational_date DESC,payment.created_at DESC
+        OR ${clientNameSql('client')} ILIKE $12)
+    ORDER BY payment.operational_date DESC,payment.created_at DESC,payment.id
     LIMIT $13 OFFSET $14`;
 }
 
@@ -917,7 +926,7 @@ function principalPrepaymentDetailQuery(): string {
       payment.amount::text AS amount, payment.currency,
       loan.id AS "loanId", loan.loan_number AS "loanNumber",
       client.id AS "clientId",
-      btrim(client.first_name || ' ' || client.last_name) AS "clientName",
+      ${clientNameSql('client')} AS "clientName",
       user_account.name AS "receivedBy", COUNT(*) OVER()::int AS _total,
       ROUND(SUM(payment.amount) OVER(),2)::text AS "_amountTotal",
       (payment.amount)::numeric AS "_amount", payment.currency AS "_currency",
@@ -932,7 +941,7 @@ function principalPrepaymentDetailQuery(): string {
       AND ($8::uuid IS NULL OR payment.collection_branch_id=$8)
       AND ($12::text='' OR payment.receipt_number ILIKE $12
         OR loan.loan_number ILIKE $12
-        OR btrim(client.first_name || ' ' || client.last_name) ILIKE $12)
+        OR ${clientNameSql('client')} ILIKE $12)
     ORDER BY payment.operational_date DESC,payment.created_at DESC
     LIMIT $13 OFFSET $14`;
 }
@@ -945,7 +954,7 @@ function workoutDetailQuery(): string {
       resulting.id AS "resultingLoanId",
       resulting.loan_number AS "resultingLoanNumber",
       client.id AS "clientId",
-      btrim(client.first_name || ' ' || client.last_name) AS "clientName",
+      ${clientNameSql('client')} AS "clientName",
       requester.name AS "requestedBy", workout.reason,
       COUNT(*) OVER()::int AS _total
     FROM loan_workouts workout
@@ -963,7 +972,7 @@ function workoutDetailQuery(): string {
         BETWEEN $2::date AND $3::date
       AND ($12::text='' OR source.loan_number ILIKE $12
         OR resulting.loan_number ILIKE $12
-        OR btrim(client.first_name || ' ' || client.last_name) ILIKE $12)
+        OR ${clientNameSql('client')} ILIKE $12)
     ORDER BY workout.requested_at DESC LIMIT $13 OFFSET $14`;
 }
 
@@ -971,7 +980,7 @@ function promiseDetailQuery(): string {
   return `SELECT promise.id AS "promiseId",promise.promised_date::text AS "promisedDate",
       promise.promised_amount::text AS amount,loan.currency,promise.status,
       loan.id AS "loanId",loan.loan_number AS "loanNumber",client.id AS "clientId",
-      btrim(client.first_name || ' ' || client.last_name) AS "clientName",
+      ${clientNameSql('client')} AS "clientName",
       user_account.name AS "recordedBy",COUNT(*) OVER()::int AS _total,
       ROUND(SUM(promise.promised_amount) OVER(),2)::text AS "_amountTotal",
       (promise.promised_amount)::numeric AS "_amount", loan.currency AS "_currency",
@@ -985,7 +994,7 @@ function promiseDetailQuery(): string {
       AND ($5::text='' OR promise.status=$5)
       AND ($8::uuid IS NULL OR promise.servicing_branch_id=$8)
       AND ($12::text='' OR loan.loan_number ILIKE $12
-        OR btrim(client.first_name || ' ' || client.last_name) ILIKE $12)
+        OR ${clientNameSql('client')} ILIKE $12)
     ORDER BY promise.promised_date,promise.created_at DESC LIMIT $13 OFFSET $14`;
 }
 
@@ -1020,7 +1029,8 @@ function clientDetailQuery(code: ReportCode): string {
         AND ($9::boolean=false OR loan.assigned_to=$10)
       GROUP BY loan.client_id,loan.currency
     ) SELECT client.id AS "clientId",
-      btrim(client.first_name || ' ' || client.last_name) AS "clientName",
+      ${clientNameSql('client')} AS "clientName",
+      CASE client.party_type WHEN 'COMPANY' THEN 'Empresa' ELSE 'Persona natural' END AS "partyTypeLabel",
       client.document_number AS "documentNumber",client.phone,client.email,
       client.status::text AS status,portfolio.currency,
       COALESCE(portfolio.active_loans,0)::int AS "activeLoans",
@@ -1033,14 +1043,15 @@ function clientDetailQuery(code: ReportCode): string {
     FROM clients client LEFT JOIN portfolio ON portfolio.client_id=client.id
     WHERE client.tenant_id=$1
       AND ($15::boolean OR (client.is_archived=false AND client.is_anonymized=false))
+      ${code === 'CLIENTS' ? "AND ($16::text='' OR client.party_type=$16::text)" : ''}
       AND ($7::uuid IS NULL OR client.id=$7)
       AND ($5::text='' OR client.status::text=$5)
       AND ($8::uuid IS NULL OR client.servicing_branch_id=$8)
       AND ($6::uuid IS NULL OR client.assigned_to=$6)
       AND ($9::boolean=false OR client.assigned_to=$10) ${extra}
-      AND ($12::text='' OR btrim(client.first_name || ' ' || client.last_name) ILIKE $12
+      AND ($12::text='' OR ${clientNameSql('client')} ILIKE $12
         OR client.document_number ILIKE $12 OR client.phone ILIKE $12)
-    ORDER BY client.first_name,client.last_name LIMIT $13 OFFSET $14`;
+    ORDER BY client.first_name,client.last_name,client.id,portfolio.currency LIMIT $13 OFFSET $14`;
 }
 
 /*
@@ -1071,7 +1082,7 @@ function disbursementDetailQuery(): string {
       CASE disbursement.method WHEN 'CASH' THEN 'Efectivo' WHEN 'TRANSFER' THEN 'Transferencia'
         WHEN 'CHECK' THEN 'Cheque' ELSE 'Interno' END AS "methodLabel",
       loan.id AS "loanId",loan.loan_number AS "loanNumber",client.id AS "clientId",
-      btrim(client.first_name || ' ' || client.last_name) AS "clientName",
+      ${clientNameSql('client')} AS "clientName",
       user_account.name AS "disbursedBy",COUNT(*) OVER()::int AS _total,
       ${currency} AS "_currency",
       MIN(${currency}) OVER() AS "_currencyMin", MAX(${currency}) OVER() AS "_currencyMax",
@@ -1087,7 +1098,7 @@ function disbursementDetailQuery(): string {
       AND disbursement.operational_date BETWEEN $2::date AND $3::date
       AND ($5::text='' OR disbursement.status=$5)
       AND ($12::text='' OR loan.loan_number ILIKE $12
-        OR btrim(client.first_name || ' ' || client.last_name) ILIKE $12)
+        OR ${clientNameSql('client')} ILIKE $12)
     ORDER BY disbursement.operational_date DESC,disbursement.disbursed_at DESC
     LIMIT $13 OFFSET $14`;
 }
@@ -1189,7 +1200,7 @@ function movementDetailQuery(): string {
         payment.id AS resource_id,'payment'::text AS resource_type,
         payment.receipt_number AS reference,payment.amount,payment.currency,
         loan.id AS loan_id,loan.loan_number,client.id AS client_id,
-        btrim(client.first_name || ' ' || client.last_name) AS client_name
+        ${clientNameSql('client')} AS client_name
       FROM payments payment JOIN loans loan ON loan.tenant_id=payment.tenant_id AND loan.id=payment.loan_id
       JOIN clients client ON client.tenant_id=loan.tenant_id AND client.id=loan.client_id
       WHERE ${detailedLoanScope('loan')} AND payment.status='CONFIRMED'
@@ -1198,7 +1209,7 @@ function movementDetailQuery(): string {
       UNION ALL
       SELECT disbursement.operational_date,'DISBURSEMENT',disbursement.id,'loan',
         loan.loan_number,loan.principal,loan.currency,loan.id,loan.loan_number,client.id,
-        btrim(client.first_name || ' ' || client.last_name)
+        ${clientNameSql('client')}
       FROM loan_disbursements disbursement JOIN loans loan
         ON loan.tenant_id=disbursement.tenant_id AND loan.id=disbursement.loan_id
       JOIN clients client ON client.tenant_id=loan.tenant_id AND client.id=loan.client_id
@@ -1246,7 +1257,7 @@ function operationalSummaryQuery(): string {
         FROM financial_organizations_177 organization LEFT JOIN overdue ON true
         WHERE organization.id=$1
     ) SELECT metric,currency,ROUND(amount,2)::text AS amount,
-      COUNT(*) OVER()::int AS _total FROM metrics ORDER BY metric LIMIT $13 OFFSET $14`;
+      COUNT(*) OVER()::int AS _total FROM metrics ORDER BY metric,currency LIMIT $13 OFFSET $14`;
 }
 
 function generalBalanceDetailQuery(): string {
@@ -1374,7 +1385,7 @@ function cashMovementsDetailQuery(): string {
         NULL::uuid AS movement_id,
         payment.id AS payment_id,loan.id AS loan_id,loan.loan_number,
         client.id AS client_id,
-        btrim(client.first_name || ' ' || client.last_name) AS client_name,
+        ${clientNameSql('client')} AS client_name,
         payment.received_by AS user_id
       FROM payments payment
       ${paymentScope}
@@ -1388,7 +1399,7 @@ function cashMovementsDetailQuery(): string {
         COALESCE(adjustment.amount,payment.amount),payment.currency,
         COALESCE(adjustment.reason,payment.void_reason),NULL,
         payment.id,loan.id,loan.loan_number,client.id,
-        btrim(client.first_name || ' ' || client.last_name),payment.voided_by
+        ${clientNameSql('client')},payment.voided_by
       FROM payments payment
       ${paymentScope}
       LEFT JOIN cash_post_closure_adjustments adjustment
@@ -1615,6 +1626,41 @@ const PAYROLL_REPORT_QUERIES: Partial<Record<ReportCode, () => string>> = {
   PAYROLL_EARNINGS_DEDUCTIONS: payrollConceptTotalsQuery
 };
 
+/* Lee los componentes del hecho original. El reverso formal conserva su asiento
+ * y referencia al original, sin volver a haberse generado los componentes. */
+function creditAccountingReport(provisions: boolean): string {
+  const components = provisions ? "('PROVISION_ALLOWANCE')"
+    : "('CHARGE_OFF_ALLOWANCE','CHARGE_OFF_LOSS','CHARGE_OFF_PRINCIPAL','CHARGE_OFF_INTEREST'," +
+      "'CHARGE_OFF_LATE_FEE','CHARGE_OFF_FEE','CHARGE_OFF_DEFERRED_FEE','CHARGE_OFF_CAPITALIZATION','RECOVERY')";
+  const recordedPolicy = provisions ? `adjustment.detail->>'policyVersion' AS "policyVersion",
+      adjustment.detail->>'exposureBase' AS "exposureBase",` : '';
+  const adjustmentSource = provisions ? `JOIN accounting_events origin
+      ON origin.tenant_id=event.tenant_id AND origin.id=component.event_id
+    LEFT JOIN loan_accounting_adjustments adjustment
+      ON adjustment.tenant_id=origin.tenant_id AND adjustment.loan_id=component.loan_id
+      AND origin.source_type='loan_accounting_adjustment' AND origin.source_id=adjustment.id` : '';
+  return `SELECT entry.operational_date::text AS "operationalDate", loan.id AS "loanId",
+      loan.loan_number AS "loanNumber", component.component, entry.currency, ${recordedPolicy}
+      component.amount::text AS amount,
+      CASE WHEN event.reversal_of_event_id IS NULL THEN component.direction
+        WHEN component.direction='DEBIT' THEN 'CREDIT' ELSE 'DEBIT' END AS direction,
+      CASE WHEN event.reversal_of_event_id IS NULL THEN 'Original' ELSE 'Reverso' END AS "entryClass",
+      COUNT(*) OVER()::int AS _total
+    FROM accounting_events event
+    JOIN accounting_journal_entries entry ON entry.tenant_id=event.tenant_id AND entry.id=event.journal_entry_id
+    JOIN accounting_event_components component ON component.tenant_id=event.tenant_id
+      AND component.event_id=COALESCE(event.reversal_of_event_id,event.id)
+    JOIN loans loan ON loan.tenant_id=component.tenant_id AND loan.id=component.loan_id
+    ${adjustmentSource}
+    WHERE event.tenant_id=$1 AND entry.entry_kind='POSTING' AND component.component IN ${components}
+      AND entry.operational_date BETWEEN $2::date AND $3::date
+      AND ($4::uuid IS NULL OR loan.product_id=$4)
+      AND ($8::uuid IS NULL OR component.branch_id=$8)
+      AND ($9::boolean=false OR loan.assigned_to=$10)
+      AND ($12::text='' OR loan.loan_number ILIKE $12)
+    ORDER BY entry.operational_date DESC, entry.id, component.id LIMIT $13 OFFSET $14`;
+}
+
 export async function detailedReportData(
   client: PoolClient,
   tenantId: string,
@@ -1624,6 +1670,10 @@ export async function detailedReportData(
   pageSize: number | null
 ): Promise<DetailedReportData> {
   const params = detailedParameters(tenantId, filters, page, pageSize);
+  if (code === 'CLIENTS') params.push(filters.partyType ?? '');
+  if (code === 'LOAN_LOSS_PROVISIONS' || code === 'LOAN_CHARGE_OFF_RECOVERIES') {
+    return runDetailedQuery(client, creditAccountingReport(code === 'LOAN_LOSS_PROVISIONS'), params);
+  }
   const expressions = reportSortExpressions(code);
   const sortPrefix = filters.sortBy && Object.hasOwn(expressions, filters.sortBy)
     ? `${expressions[filters.sortBy]} ${filters.sortDirection === 'desc' ? 'DESC' : 'ASC'} NULLS LAST, `

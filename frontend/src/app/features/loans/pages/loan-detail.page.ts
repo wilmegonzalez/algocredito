@@ -1,3 +1,4 @@
+import { EconomicGroupLinkComponent } from '../../../shared/components/economic-group-link.component';
 import { formatMoney } from '../../../shared/utils/currency';
 import { IdempotencyKeysService } from '../../../shared/services/idempotency-keys.service';
 import type { ConfirmationSummaryRow } from '../../../core/confirmation.service';
@@ -58,6 +59,8 @@ import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.
 
 import { CreditAssessmentHistoryComponent } from '../components/credit-assessment-history.component';
 
+import { LoanBusinessSignaturesComponent } from '../components/loan-business-signatures.component';
+
 /** Pestañas del expediente y el valor que cada una lleva en `?vista=`. */
 export type LoanFileTab = 'resumen' | 'pagos' | 'cronograma' | 'evaluacion' | 'documentos' | 'actividad' | 'administracion';
 const TAB_BY_VIEW: Record<string, LoanFileTab> = {
@@ -72,7 +75,7 @@ export interface LoanFileTabItem { id: LoanFileTab; label: string; hint: string;
 
 @Component({
   standalone: true,
-  imports: [
+  imports: [EconomicGroupLinkComponent,
     AmortizationScheduleComponent,
     LoanDetailHeaderComponent,
     LoanSummaryComponent,
@@ -84,7 +87,7 @@ export interface LoanFileTabItem { id: LoanFileTab; label: string; hint: string;
     LoanArchiveDialogComponent, QuickActionsComponent,
     EntityTimelineComponent,
     FavoriteToggleComponent,
-    LoanOverviewPanelComponent, AutoDebitMandatesComponent, LoanBranchTransferDialogComponent],
+    LoanOverviewPanelComponent, AutoDebitMandatesComponent, LoanBranchTransferDialogComponent, LoanBusinessSignaturesComponent],
   templateUrl: './loan-detail.page.html',
   styleUrl: './loan-detail.page.scss'
 })
@@ -122,6 +125,11 @@ export class LoanDetailPage implements OnInit {
   private readonly recentLease = this.recents.capture();
   loan: LoanDetail | null = null;
   contracts: LoanContract[] = [];
+  /** K4-B: contrato vigente pendiente de firmas de los representantes de la empresa. */
+  get currentBusinessContract(): LoanContract | null {
+    return this.contracts.find((c) => c.status === 'GENERATED') ?? this.contracts.find((c) => c.status === 'SIGNED') ?? null;
+  }
+  reloadAfterBusinessSignature(): void { this.load(); }
   documents: LoanDocument[] = [];
   /** `null` mientras se consulta la plantilla de contrato de la empresa. */
   hasContractTemplate: boolean | null = null;

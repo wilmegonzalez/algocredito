@@ -1,0 +1,200 @@
+<app-page-header eyebrow="Cumplimiento" title="Programa anual"
+  description="Gestiona obligaciones, capacitación, controles y remediaciones institucionales.">
+  <a routerLink="/cumplimiento" class="button ghost">Perfil y políticas</a>
+</app-page-header>
+
+<app-compliance-tabs panelId="program-panel" label="Vistas del programa" [tabs]="[
+    {id:'items',label:'Registros',description:'Actividades y responsables'},
+    {id:'calendar',label:'Calendario',description:'Fechas y vencimientos'},
+    {id:'report',label:'Informe de gestión',description:'Resultados del programa'}
+  ]"
+  [selected]="view" (tabChange)="openView($event)" />
+
+<section class="compliance-view" id="program-panel" role="tabpanel" tabindex="0"
+  [attr.aria-labelledby]="'program-panel-' + view">
+@if(error()){<p class="notice error" role="alert">{{error()}}</p>}
+@if(success()){<p class="notice success" role="status">{{success()}}</p>}
+@if(loading()){<p class="compliance-loading" role="status">Consultando el programa…</p>}
+<div class="workspace" [class.with-detail]="creating||itemId">
+  <section class="surface panel" aria-label="Seguimiento del programa">
+    <h2>{{view==='report'?'Informe de gestión':view==='calendar'?'Calendario de cumplimiento':'Registros del programa'}}</h2>
+    <form class="filters" (ngSubmit)="page=1;close();refresh()" #filters="ngForm">
+      <label>Año <input type="number" name="year" [(ngModel)]="year" min="2000" max="2200" required></label>
+      @if(view!=='report'){
+        <label>Tipo <select name="kindFilter" [(ngModel)]="kindFilter"><option value="">Todos</option>
+          @for(value of kinds;track value){<option [value]="value">{{descriptions[value]}}</option>}
+        </select></label>
+        <label>Estado <select name="status" [(ngModel)]="status"><option value="">Todos</option>
+          @for(value of ['DRAFT','ACTIVE','IN_REVIEW','COMPLETED'];track value){<option [value]="value">{{labels[value]}}</option>}
+        </select></label>
+      }
+      @if(view==='calendar'){
+        <label>Mes <select name="month" [(ngModel)]="month"><option value="">Todo el año</option>
+          @for(value of ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];track value){
+            <option [value]="$index+1">{{value}}</option>
+          }</select></label>
+      }
+      <button class="button secondary" type="submit" [disabled]="filters.invalid||loading()||busy()">Aplicar filtros</button>
+    </form>
+    @if(view==='report'){
+      @if(report();as summary){
+        <p class="muted">Año {{summary.year}} · avance del programa y políticas institucionales.</p>
+        <div class="summary-grid">
+          @for(row of summary.totals;track row.kind+row.status){
+            <div class="summary-card"><strong>{{row.total}}</strong><span>{{descriptions[row.kind]}} · {{labels[row.status]}}</span>
+              @if(row.overdue){<small>{{row.overdue}} con plazo vencido</small>}
+            </div>
+          }@empty{<app-empty-state compact title="Sin registros este año" />}
+        </div>
+        @if(summary.policyCounts.length){
+          <h3>Políticas del año</h3>
+          <ul class="record-list" role="list">@for(policy of summary.policyCounts;track policy.status){<li>{{labels[policy.status]||policy.status}} · {{policy.total}}</li>}</ul>
+        }
+        <div class="actions">
+          @if(canExportReport){
+            <button type="button" class="button secondary" [disabled]="loading()" (click)="downloadSummary('pdf')">PDF</button>
+            <button type="button" class="button secondary" [disabled]="loading()" (click)="downloadSummary('xlsx')">Excel</button>
+            <button type="button" class="button secondary" [disabled]="loading()" (click)="downloadSummary('csv')">CSV</button>
+          }
+          @if(listing()?.canManage){<button type="button" class="button secondary" (click)="exportReport(true)">Descargar índice de evidencias</button>}
+        </div>
+      }
+    }@else if(listing();as data){
+      @if(data.canManage){<button type="button" class="button primary" (click)="start()" [disabled]="creating||busy()">Nuevo registro</button>}
+      @for(item of data.items;track item.id){
+        <article class="record">
+          <div><h3>{{item.definition.title}}</h3><p class="muted">{{descriptions[item.kind]}} · {{item.assigneeName}}</p></div>
+          <div class="facts"><app-status-badge [value]="item.status" [label]="labels[item.status]" />
+            @if(item.definition.dueOn){<span>{{item.definition.dueOn | date:'mediumDate':'UTC'}}</span>}
+            @if(due(item,data.today);as label){<span>{{label}}</span>}
+          </div>
+          <button type="button" class="button secondary" (click)="open(item.id)" [disabled]="busy()">Ver registro</button>
+        </article>
+      }@empty{<app-empty-state compact title="Sin registros para estos filtros" />}
+      <div class="actions">
+        <button type="button" class="button secondary" [disabled]="page===1||loading()" (click)="page=page-1;refresh()">Anterior</button>
+        <button type="button" class="button secondary" [disabled]="!data.more||loading()" (click)="page=page+1;refresh()">Siguiente</button>
+      </div>
+    }
+  </section>
+
+  @if(creating){
+    <section class="surface panel" aria-labelledby="new-program">
+      <header class="actions between"><h2 id="new-program">Nuevo registro · {{year}}</h2>
+        <button type="button" class="button secondary" (click)="close()" [disabled]="busy()">Cancelar</button></header>
+      <form class="form" (ngSubmit)="create()" #newForm="ngForm">
+        <label>Tipo de registro <select name="kind" [ngModel]="kind" (ngModelChange)="changeKind($event)">
+          @for(value of kinds;track value){<option [value]="value">{{descriptions[value]}}</option>}
+        </select></label>
+        @if(!['PROGRAM','OBLIGATION'].includes(kind)){
+          <label>Registro de origen <select name="parent" [(ngModel)]="parentId" required><option value="">Seleccionar</option>
+            @for(parent of parentChoices;track parent.id){<option [value]="parent.id">{{parent.title}}</option>}
+          </select></label>
+          @if(!parentChoices.length){<p class="muted">Publica o activa un registro de origen compatible en este año.</p>}
+        }
+        <ng-container [ngTemplateOutlet]="definitionFields"></ng-container>
+        <label>Motivo <textarea name="note" rows="2" minlength="5" maxlength="2000" [(ngModel)]="note" required></textarea></label>
+        <button type="submit" class="button primary" [disabled]="busy()||newForm.invalid||!form.assigneeId||form.title.trim().length<3||form.description.trim().length<5">Guardar borrador</button>
+      </form>
+    </section>
+  }
+  @if(detail();as current){
+    <section class="surface panel" aria-labelledby="program-detail">
+      <header class="actions between"><h2 id="program-detail">{{current.item.definition.title}}</h2>
+        <button type="button" class="button secondary" (click)="close()" [disabled]="busy()">Volver</button></header>
+      <div class="facts"><app-status-badge [value]="current.item.status" [label]="labels[current.item.status]" /><span>{{descriptions[current.item.kind]}}</span><span>{{current.item.assigneeName}}</span></div>
+      <p class="narrative">{{current.item.definition.description}}</p>
+      @if(current.item.definition.frequency){<p>Periodicidad · {{current.item.definition.frequency}}</p>}
+      @if(current.item.definition.basis){<p>Fundamento · {{current.item.definition.basis}}</p>}
+      @if(current.item.definition.dueOn){<p>Vencimiento · {{current.item.definition.dueOn | date:'mediumDate':'UTC'}}</p>}
+      @if(current.published && current.item.status!=='ACTIVE'){
+        <details><summary>Última versión publicada · v{{current.published.revision}}</summary>
+          <p>{{current.published.definition.title}}</p><p class="narrative">{{current.published.definition.description}}</p></details>
+      }
+      @if(current.item.kind==='FINDING'&&current.item.status==='ACTIVE'&&listing()?.canManage){
+        <button type="button" class="button secondary" [disabled]="busy()" (click)="start('REMEDIATION',current.item.id)">Preparar remediación</button>
+      }
+      @if(choices.length){
+        <form class="form" (ngSubmit)="transition()" #eventForm="ngForm">
+          <label>Acción <select name="action" [ngModel]="action" (ngModelChange)="setAction($event)" required>
+            <option value="">Seleccionar</option>@for(value of choices;track value){<option [value]="value">{{labels[value]}}</option>}
+          </select></label>
+          @if(action==='EDIT'||action==='REVISE'){<ng-container [ngTemplateOutlet]="definitionFields"></ng-container>}
+          @if(action==='LOG'){
+            @if(current.item.kind==='TRAINING'){
+              <label>Participante <select name="participant" [(ngModel)]="log.participantId" required><option value="">Seleccionar</option>
+                @for(member of options()?.members;track member.id){<option [value]="member.id">{{member.name}}</option>}
+              </select></label>
+              <label>Asistencia <select name="attendance" [(ngModel)]="log.attendance" required><option value="">Seleccionar</option>
+                @for(value of ['PRESENT','ABSENT','EXCUSED'];track value){<option [value]="value">{{labels[value]}}</option>}
+              </select></label>
+            }
+            @if(current.item.kind==='CONTROL'){
+              <label>Efectividad <select name="effectiveness" [(ngModel)]="log.effectiveness" required><option value="">Seleccionar</option>
+                @for(value of ['EFFECTIVE','PARTIAL','INEFFECTIVE'];track value){<option [value]="value">{{labels[value]}}</option>}
+              </select></label>
+            }
+            <label>{{current.item.kind==='TRAINING'?'Evaluación o nota de asistencia':'Resultado'}}
+              <textarea name="result" rows="3" minlength="2" maxlength="1000" [(ngModel)]="log.result" required></textarea></label>
+          }
+          @if(action){
+            <label>Motivo de la acción <textarea name="eventNote" rows="2" minlength="5" maxlength="2000" [(ngModel)]="note" required></textarea></label>
+          }
+          <button type="submit" class="button primary" [disabled]="busy()||eventForm.invalid">Registrar acción</button>
+        </form>
+      }
+      @for(item of [current.item];track item.id){
+        <app-compliance-evidence target="PROGRAM_ITEM" [targetId]="item.id" label="el registro del programa"
+          [readOnly]="!listing()?.canManage||!['DRAFT','ACTIVE'].includes(item.status)" />
+      }
+      @if(current.attendance.length){
+        <section class="section"><h3>Asistencia y evaluaciones</h3><ul class="record-list" role="list">
+          @for(person of current.attendance;track person.participantId){<li>{{person.name}} · {{labels[person.attendance]}} · {{person.result}}</li>}
+        </ul>@if(current.moreAttendance){<p class="muted">Se muestran 100 participantes. El historial conserva los registros restantes.</p>}</section>
+      }
+      <section class="section"><h3>Historial</h3><ol class="timeline" role="list">
+        @for(event of current.history;track event.id){
+          <li><strong>{{labels[event.action]}} · v{{event.revision}}</strong><p>{{event.reason}}</p>
+            <small>{{event.actorName}} · {{event.createdAt | date:'short'}}</small>
+            @if(['CREATE','EDIT','REVISE','LOG'].includes(event.action)){
+              <details><summary>Ver datos registrados</summary><pre>{{event.payload | json}}</pre></details>
+            }
+          </li>
+        }
+      </ol><div class="actions">
+        @if(historyPage>1){<button type="button" class="button secondary" (click)="openHistory(-1)">Más recientes</button>}
+        @if(current.more){<button type="button" class="button secondary" (click)="openHistory(1)">Anteriores</button>}
+      </div></section>
+    </section>
+  }
+</div>
+<ng-template #definitionFields>
+  @if(activeKind==='OBLIGATION'){
+    <label>Obligación verificada <select [ngModel]="form.catalogCode" (ngModelChange)="changeCatalog($event)" [ngModelOptions]="{standalone:true}" [disabled]="!creating">
+      <option [ngValue]="null">Seleccionar</option>
+      @for(item of options()?.catalog;track item.code){<option [value]="item.code">{{item.title}}</option>}
+    </select></label>
+    @if(creating&&!options()?.catalog?.length){<p class="notice warning">Se necesita un perfil regulatorio C1 vigente y una obligación verificada aplicable.</p>}
+    <label>Fundamento y respaldo sectorial <textarea rows="2" maxlength="2000" [(ngModel)]="form.basis" [ngModelOptions]="{standalone:true}"></textarea></label>
+  }
+  <label>Título <input [(ngModel)]="form.title" maxlength="180" [ngModelOptions]="{standalone:true}"></label>
+  <label>{{activeKind==='PROGRAM'?'Objetivos':'Descripción'}}
+    <textarea rows="3" maxlength="4000" [(ngModel)]="form.description" [ngModelOptions]="{standalone:true}"></textarea></label>
+  <div class="field-grid">
+    <label>Filtrar responsables <input [(ngModel)]="search" maxlength="80" [ngModelOptions]="{standalone:true}" (change)="searchOptions()"></label>
+    <label>Responsable <select [(ngModel)]="form.assigneeId" [ngModelOptions]="{standalone:true}">
+      <option value="">Seleccionar</option>@for(member of options()?.members;track member.id){<option [value]="member.id">{{member.name}}</option>}
+    </select></label>
+    <label>Inicio <input type="date" [(ngModel)]="form.startOn" [ngModelOptions]="{standalone:true}"></label>
+    <label>Vencimiento <input type="date" [(ngModel)]="form.dueOn" [ngModelOptions]="{standalone:true}"></label>
+    <label>Recordar el <input type="date" [(ngModel)]="form.reminderOn" [ngModelOptions]="{standalone:true}"></label>
+    @if(activeKind==='OBLIGATION'||activeKind==='CONTROL'){
+      <label>Periodicidad autorizada <input [(ngModel)]="form.frequency" maxlength="180" [ngModelOptions]="{standalone:true}"></label>
+    }
+    <label>Política aprobada <select [(ngModel)]="form.policyVersionId" [ngModelOptions]="{standalone:true}">
+      <option [ngValue]="null">Sin vínculo</option>
+      @for(policy of options()?.policies;track policy.id){<option [value]="policy.id">{{policy.title}} · v{{policy.version}}</option>}
+    </select></label>
+  </div>
+</ng-template>
+</section>

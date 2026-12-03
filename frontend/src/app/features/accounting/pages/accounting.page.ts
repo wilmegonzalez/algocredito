@@ -27,6 +27,7 @@ import { PortfolioAccountingComponent } from '../components/portfolio-accounting
 import { OperationalAccountingComponent } from '../components/operational-accounting.component';
 import { FiscalLayerComponent } from '../components/fiscal-layer.component';
 import { AccountingCloseComponent } from '../components/accounting-close.component';
+import { NativeAccountingReportComponent } from '../components/native-accounting-report.component';
 import { FinancialStatementsComponent } from '../components/financial-statements.component';
 import { accountingPeriodStatusLabel } from '../domain/accounting-ledger.logic';
 import { ACCOUNTING_GROUPS, accountingGroupForTab, type AccountingTab } from '../domain/accounting-navigation';
@@ -69,7 +70,7 @@ const LARGE_CHART_THRESHOLD = 30;
   standalone: true,
   imports: [StatusBadgeComponent, MoneyPipe, MoneyAmountPipe,PageHeaderComponent, CommonModule, FormsModule, IconComponent, ModuleWriteAccessDirective,
     AccountingBooksComponent, ManualJournalComponent, PortfolioAccountingComponent, OperationalAccountingComponent, FiscalLayerComponent, FinancialStatementsComponent,
-    AccountingCloseComponent],
+    AccountingCloseComponent, NativeAccountingReportComponent],
   templateUrl: './accounting.page.html',
   styleUrls: ['./accounting.page.scss', './accounting-dialogs.scss']
 })

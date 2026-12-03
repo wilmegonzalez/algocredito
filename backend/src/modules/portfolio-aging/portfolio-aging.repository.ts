@@ -5,6 +5,7 @@ import type {
   AgingLoanFilters
 } from './portfolio-aging.schemas.js';
 import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 export const portfolioAgingRepository = repository;
 
@@ -151,7 +152,7 @@ export const currentPortfolioCte = `
             * nadie lo notara.
             */
            loan.interest_rate_day_count,
-           client.first_name || ' ' || client.last_name AS client_name,
+           ${clientNameSql('client')} AS client_name,
            client.document_number, client.phone, client.email, client.address,
            client.province, client.municipality, client.sector,
            product.name AS product_name,
@@ -350,6 +351,7 @@ export const currentPortfolioCte = `
            MIN(balance.due_date) FILTER (
              WHERE balance.scheduled_remaining > 0
            ) AS oldest_pending_due_date,
+           MIN(balance.due_date) FILTER (WHERE balance.principal_remaining > 0) AS oldest_principal_due_date,
            MIN(balance.due_date) FILTER (
              WHERE balance.scheduled_remaining > 0
                AND balance.due_date >= $2::date
@@ -426,7 +428,7 @@ export const currentPortfolioCte = `
            loan.collector_name, loan.currency, loan.status::text AS loan_status,
            loan.principal AS original_amount,
            loan.confirmed_disbursement_date AS disbursement_date,
-           schedule.oldest_pending_due_date, schedule.next_due_date,
+           schedule.oldest_pending_due_date, schedule.oldest_principal_due_date, schedule.next_due_date,
            GREATEST(
              $2::date - schedule.oldest_pending_due_date,
              0
@@ -783,4 +785,45 @@ export async function agingHistory(
     migrations: migrations.rows,
     recovery: recovery.rows
   };
+}
+
+/** Managerial projections of the existing active portfolio. This read does not seed buckets or write snapshots. */
+export async function readCapitalRisk(
+  client: PoolClient,
+  input: { tenantId: string; date: string; assignedOnly: boolean; userId: string;
+    branchId: string; productId: string; ownerId: string; byClient: boolean; readArchivedClients: boolean; page: number; limit: number }
+) {
+  const dimension = input.byClient
+    ? `SELECT currency, client_id AS "clientId", max(client_name) AS "clientName", sum(principal_balance) AS "exposedCapital",
+         round(sum(principal_balance)*100/nullif(sum(sum(principal_balance)) OVER (PARTITION BY currency),0),2) AS share
+       FROM capital GROUP BY currency,client_id`
+    : `SELECT currency, sum(principal_balance) AS "exposedCapital",
+         coalesce(sum(principal_balance) FILTER (WHERE $2::date-oldest_principal_due_date>30),0) AS "capital30",
+         coalesce(sum(principal_balance) FILTER (WHERE $2::date-oldest_principal_due_date>60),0) AS "capital60",
+         coalesce(sum(principal_balance) FILTER (WHERE $2::date-oldest_principal_due_date>90),0) AS "capital90",
+         round(coalesce(sum(principal_balance) FILTER (WHERE $2::date-oldest_principal_due_date>30),0)*100/nullif(sum(principal_balance),0),2) AS "par30",
+         round(coalesce(sum(principal_balance) FILTER (WHERE $2::date-oldest_principal_due_date>60),0)*100/nullif(sum(principal_balance),0),2) AS "par60",
+         round(coalesce(sum(principal_balance) FILTER (WHERE $2::date-oldest_principal_due_date>90),0)*100/nullif(sum(principal_balance),0),2) AS "par90"
+       FROM capital GROUP BY currency`;
+  const sql = `${currentPortfolioCte},
+    capital AS (
+      SELECT portfolio.* FROM calculated portfolio
+      WHERE portfolio.principal_balance>0
+        AND ($5::uuid IS NULL OR portfolio.servicing_branch_id=$5)
+        AND ($6::uuid IS NULL OR portfolio.product_id=$6)
+        AND ($7::uuid IS NULL OR portfolio.assigned_to=$7)
+        AND NOT EXISTS (SELECT 1 FROM loan_charge_offs c
+          WHERE c.tenant_id=$1 AND c.loan_id=portfolio.id AND c.status='APPLIED')
+    ), ranked AS (${dimension}), report_rows AS (
+      SELECT * FROM ranked ${input.byClient ? `WHERE EXISTS (SELECT 1 FROM clients c
+        WHERE c.tenant_id=$1 AND c.id=ranked."clientId" AND c.anonymized_at IS NULL AND (${input.readArchivedClients ? 'true' : 'false'} OR NOT c.is_archived))` : ''}
+    )`;
+  const args = [input.tenantId, input.date, input.assignedOnly, input.userId,
+    input.branchId || null, input.productId || null, input.ownerId || null];
+  const order = input.byClient ? 'currency, "exposedCapital" DESC, "clientId"' : 'currency';
+  const result = await client.query(`${sql} SELECT *,count(*) OVER()::int AS "__total" FROM report_rows
+    ORDER BY ${order} LIMIT $8 OFFSET $9`, [...args, input.limit, (input.page - 1) * input.limit]);
+  const total = result.rows[0]?.__total ?? (input.page > 1
+    ? (await client.query(`${sql} SELECT count(*)::int AS total FROM report_rows`, args)).rows[0]?.total ?? 0 : 0);
+  return { total, rows: result.rows.map(({ __total: _total, ...row }) => row) };
 }

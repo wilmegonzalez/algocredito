@@ -12,6 +12,7 @@ import { assertCommercialAccess, classAuthorized, fail, resolveCommercialAccess 
 import { assertDecisionAllowed } from './accounts.service.js';
 import { postMovement } from './account-ledger.service.js';
 import { depositCreateSchema, depositFingerprint, depositListSchema } from './account-deposit.rules.js';
+import { clientDisplayName } from '../../shared/client-display-name.js';
 
 /**
  * Depósito en efectivo a una cuenta de cliente (163).
@@ -173,7 +174,7 @@ async function voucherSnapshot(client: PoolClient, input: {
     register: { code: row.register_code, name: row.register_name },
     cashier: { name: row.cashier_name, code: row.cashier_code },
     account: { number: input.account.account_number, productName: input.account.product_name, currency: input.account.currency },
-    depositor: { name: `${row.first_name} ${row.last_name}`.trim(), documentType: row.document_type, documentMasked: document,
+    depositor: { name: clientDisplayName({ firstName: row.first_name, lastName: row.last_name }), documentType: row.document_type, documentMasked: document,
       relationship: 'PRIMARY_HOLDER' },
     amount: input.amount,
     receivedAmount: input.receivedAmount,

@@ -8,6 +8,7 @@ import {
 import { cashModuleEnabled } from '../cash/cash.repository.js';
 import { searchRepository as repository } from './search.repository.js';
 import { globalSearchSchema } from './search.schemas.js';
+import { clientNameSql, clientSortSql } from '../../shared/client-display-name.js';
 
 /**
  * Búsqueda global: el punto rápido para llegar a cualquier expediente.
@@ -125,9 +126,10 @@ async function clients(client: PoolClient, scope: Scope, can: (p: string) => boo
   const result = await client.query(
     `SELECT customer.id,
             'CLIENT'::text AS type,
-            btrim(customer.first_name || ' ' || customer.last_name) AS title,
+            ${clientNameSql('customer')} AS title,
             concat_ws(' · ',
               NULLIF(customer.client_code, ''),
+              customer.trade_name,
               NULLIF(customer.document_number, ''),
               NULLIF(customer.phone, '')
             ) AS subtitle,
@@ -141,7 +143,8 @@ async function clients(client: PoolClient, scope: Scope, can: (p: string) => boo
        AND customer.is_anonymized = false
        AND ($2::boolean = false OR customer.assigned_to = $3)
        AND (
-         ${fold("customer.first_name || ' ' || customer.last_name")} LIKE $4
+         ${fold(clientNameSql('customer'))} LIKE $4
+         OR ${fold("COALESCE(customer.trade_name, '')")} LIKE $4
          OR ($5::text IS NOT NULL AND (
            customer.normalized_document_number LIKE $5
            OR regexp_replace(COALESCE(customer.phone, ''), '\\D', '', 'g') LIKE $5
@@ -149,7 +152,7 @@ async function clients(client: PoolClient, scope: Scope, can: (p: string) => boo
          OR upper(COALESCE(customer.client_code, '')) LIKE $6
          OR upper(COALESCE(customer.document_number, '')) LIKE $6
        )
-     ORDER BY customer.last_name, customer.first_name, customer.id
+     ORDER BY ${clientSortSql('customer')}, customer.id
      LIMIT $7 OFFSET $8`,
     params(scope)
   );
@@ -171,7 +174,7 @@ async function loans(client: PoolClient, scope: Scope, can: (p: string) => boole
     `SELECT loan.id,
             'LOAN'::text AS type,
             loan.loan_number AS title,
-            btrim(customer.first_name || ' ' || customer.last_name)
+            ${clientNameSql('customer')}
               || ' · ' || loan.currency || ' ' || loan.principal::text AS subtitle,
             loan.status::text AS status,
             '/prestamos/' || loan.id::text AS url,
@@ -183,7 +186,7 @@ async function loans(client: PoolClient, scope: Scope, can: (p: string) => boole
        AND ($2::boolean = false OR loan.assigned_to = $3)
        AND (
          upper(loan.loan_number) LIKE $6
-         OR ${fold("customer.first_name || ' ' || customer.last_name")} LIKE $4
+         OR ${fold(clientNameSql('customer'))} LIKE $4
          OR ($5::text IS NOT NULL AND customer.normalized_document_number LIKE $5)
        )
      ORDER BY loan.created_at DESC, loan.id
@@ -205,7 +208,7 @@ async function payments(client: PoolClient, scope: Scope): Promise<SearchItem[]>
     `SELECT payment.id,
             'PAYMENT'::text AS type,
             payment.receipt_number AS title,
-            btrim(customer.first_name || ' ' || customer.last_name)
+            ${clientNameSql('customer')}
               || ' · ' || payment.currency || ' ' || payment.amount::text AS subtitle,
             payment.status::text AS status,
             '/pagos?search=' || payment.receipt_number AS url,
@@ -222,7 +225,7 @@ async function payments(client: PoolClient, scope: Scope): Promise<SearchItem[]>
          OR upper(COALESCE(payment.reference, '')) LIKE $6
          OR upper(COALESCE(payment.cash_sequence_code, '')) LIKE $6
          OR upper(loan.loan_number) LIKE $6
-         OR ${fold("customer.first_name || ' ' || customer.last_name")} LIKE $4
+         OR ${fold(clientNameSql('customer'))} LIKE $4
        )
        AND $5::text IS NOT DISTINCT FROM $5::text
      ORDER BY payment.payment_date DESC, payment.id

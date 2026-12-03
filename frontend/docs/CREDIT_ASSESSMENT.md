@@ -83,3 +83,91 @@ Implementación de origen `codex/evaluacion-crediticia`, integrada en WebApp
   Verificado en entornos desechables. Las pruebas generales de producción,
   la certificación Admin y las baterías financieras completas corresponden a
   sus respectivas integraciones.
+
+## Ingresos vigentes en el perfil del cliente o socio · candidato 215
+
+El perfil de la persona es la fuente del sueldo vigente y la afiliación de socio
+reutiliza ese mismo perfil. Las evaluaciones existentes mantienen los ingresos,
+gastos y obligaciones tal como se registraron en su fecha.
+
+### Registro en el perfil
+
+- **Perfil del cliente o socio → General → Ingresos.** Registrar y actualizar el sueldo desde esta sección. Mostrar el sueldo
+  vigente, moneda, periodicidad, fecha desde la que aplica y su estado declarado. Mostrar «Sin registrar» cuando se desconoce y permitir registrar
+  que la persona no percibe sueldo. Reservar los ingresos de negocios y otros
+  ingresos para categorías separadas, con historial propio.
+- Registrar el importe **neto** por período, con moneda explícita. Ofrecer
+  periodicidades inequívocas, por ejemplo mensual, dos veces al mes y cada 14
+  días. Aceptar un importe exacto con la precisión de la moneda. Derivar su
+  equivalente mensual en el servidor y conservar el valor original para poder
+  explicar el cálculo. Evitar conversión entre monedas en la primera entrega.
+- Crear una versión al actualizar, con fecha efectiva, autor y motivo. Distinguir
+  la fecha efectiva de la fecha de registro. Rechazar actualizaciones sobre una
+  revisión desactualizada. La primera entrega registra sueldo declarado. La
+  verificación documental queda pendiente de un soporte vinculado al registro y
+  de un circuito de verificación autorizado.
+- Separar la lectura y la edición del sueldo mediante permisos específicos,
+  con alcance de empresa, sucursal y cartera. Consultar la sección por separado
+  de la ficha general para evitar que el sueldo aparezca en listados, exportaciones
+  o registros de actividad generales. Auditar cambios con referencias de versión
+  y sin importes ni contenido de soportes. Integrar la información con las reglas
+  de archivo, anonimización y eliminación del cliente.
+### Consulta desde la solicitud de préstamo
+
+- Al seleccionar al cliente o socio, la solicitud carga automáticamente el
+  sueldo vigente de su perfil como dato de solo lectura, con moneda, frecuencia,
+  vigencia y estado de verificación. Aplicar los permisos de lectura y el alcance
+  del perfil también en la solicitud. Al cambiar de titular, retirar el dato
+  anterior y descartar cualquier respuesta tardía correspondiente a esa persona.
+- Si el sueldo está sin registrar o necesita corrección, dirigir a la sección
+  de Ingresos y ofrecer «Actualizar sueldo desde el perfil» para volver a consultarlo. Mostrar por separado
+  «Sin registrar» y «No percibe sueldo» cuando la persona pueda acceder al dato.
+- Al guardar una evaluación, el backend valida que la versión consultada
+  corresponda al cliente de la solicitud y siga vigente. Si cambió, pide
+  actualizar la consulta antes de guardar. La evaluación conserva el valor
+  utilizado y la referencia a su versión como evidencia histórica. La edición
+  del perfil mantiene intactos los valores de las evaluaciones ya guardadas.
+
+### Datos para un futuro puntaje de riesgo crediticio
+
+| Señal | Fuente a reutilizar | Criterio para su futura incorporación |
+| --- | --- | --- |
+| Ingresos | Perfil vigente propuesto | Importe original, fecha, moneda, procedencia y verificación. Tratar información faltante o antigua de forma explícita. |
+| Gastos y obligaciones externas | Partidas de la evaluación crediticia versionada | Usar solo datos válidos para el período. Distinguir de las cuotas propias para evitar contar la misma deuda dos veces. |
+| Préstamos y cuotas | Cartera y cronograma canónicos | Diferenciar saldo total de carga mensual. Calcular la morosidad con fechas de vencimiento, pagos aplicados y fecha operativa de corte. |
+| Puntualidad y atrasos | Historial de vencimientos y pagos aplicados | Definir ventana de observación, pagos parciales, reversos y reestructuraciones. Distinguir falta de historial de historial sin atraso. |
+| Dinero en cuentas | Saldos autorizados de las cuentas del cliente | Distinguir disponible de retenido. Un saldo observado es patrimonio líquido en una fecha, no ingreso periódico. |
+
+La captura propuesta es independiente de AML/KYC y de los indicadores actuales
+por préstamo. El puntaje queda para un alcance posterior con metodología,
+ventanas, tratamiento de faltantes y validación aprobados. La primera entrega no
+cambia aprobación, desembolso ni elegibilidad del cliente.
+
+### Contrato y validación
+
+- `GET /api/clients/:id/income` obtiene la versión vigente. La ficha pide también
+  las 20 versiones más recientes. `POST` agrega una versión o registra «No
+  percibe sueldo». `clients.income.view` permite consultar y
+  `clients.income.edit` permite registrar. Los permisos son explícitos para
+  roles delegados. `assessment=true` permite a Préstamos identificar el modo
+  disponible sin obtener importes ni historial si no tiene el permiso de lectura.
+- La evaluación envía una referencia al titular y a la versión observada.
+  PostgreSQL conserva el sueldo original por período. El backend obtiene el
+  equivalente mensual, lo incorpora a la evaluación y enmascara el sueldo y
+  los indicadores derivados al consultar el historial sin acceso al perfil.
+  `CLIENT_INCOME_RECORDED` audita versión, actor y expediente sin importes.
+- `client_income_versions` agrega versiones con RLS forzada y hereda el alcance
+  de sucursal del cliente. La API verifica cartera asignada. La anonimización
+  elimina el registro de sueldo y la eliminación definitiva lo arrastra por FK.
+- El [candidato 215](../../database/staged/client-income-215/README.md) se
+  incorporó al historial principal junto con 214 y 216. El [par local](../../docs/PROJECT_STATE.md)
+  incluye Admin004 con acceso denegado a los sueldos del cliente.
+
+Validación local del candidato: 210 pruebas de Clientes y Préstamos, `verify`
+del frontend y comprobación de tipos del backend. PostgreSQL con rol de
+runtime: 15/15 (4 casos específicos de sueldo, su prueba principal y 10 de
+Onboarding). El E2E nuevo pasó 3/3 en Chromium y 3/3 en WebKit. La regresión
+del flujo vigente en 213 pasó 7/7 en PostgreSQL y 3/3 en Chromium. Verificada
+la restauración limpia y el recorrido SQL 213 → 214 → 215 con preflight,
+verify, repetición y ledger previo intacto. La matriz de promoción y la
+compatibilidad del panel Admin quedan pendientes.

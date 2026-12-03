@@ -10,6 +10,7 @@ import type { PoolClient } from 'pg';
 import { repository } from '../../core/database/repository.js';
 import {
   NOTIFICATION_EVENT_CATALOG,
+  REPORT_EXPORT_NOTICE,
   type NotificationAudience,
   type NotificationEventType
 } from './notification-events.js';
@@ -226,21 +227,28 @@ async function processTenantOutbox(tenantId: string): Promise<number> {
           await client.query('RELEASE SAVEPOINT notification_event');
           continue;
         }
-        const settingResult = await client.query(
-          `SELECT enabled, audiences
-           FROM notification_event_settings
-           WHERE tenant_id = $1 AND event_type = $2`,
-          [tenantId, event.event_type]
-        );
-        const setting = settingResult.rows[0];
-        const enabled = setting?.enabled ?? true;
-        const audiences = (setting?.audiences
-          ?? defaults.get(event.event_type as NotificationEventType)
-          ?? []) as NotificationAudience[];
-        if (enabled) {
-          event.assigned_user_id = await assignedUserFor(client, event);
-          for (const channel of channels) {
-            await channel.deliver(client, event, audiences);
+        const privateReport = event.event_type === 'OPERATIONAL_ALERT' && event.aggregate_type === REPORT_EXPORT_NOTICE;
+        if (privateReport) {
+          // Export acknowledgments go to one authenticated account's inbox.
+          // Delivery never uses configurable institution audiences or push.
+          if (event.affected_user_id) await channels[0]!.deliver(client, event, [{ type: 'AFFECTED_USER' }]);
+        } else {
+          const settingResult = await client.query(
+            `SELECT enabled, audiences
+             FROM notification_event_settings
+             WHERE tenant_id = $1 AND event_type = $2`,
+            [tenantId, event.event_type]
+          );
+          const setting = settingResult.rows[0];
+          const enabled = setting?.enabled ?? true;
+          const audiences = (setting?.audiences
+            ?? defaults.get(event.event_type as NotificationEventType)
+            ?? []) as NotificationAudience[];
+          if (enabled) {
+            event.assigned_user_id = await assignedUserFor(client, event);
+            for (const channel of channels) {
+              await channel.deliver(client, event, audiences);
+            }
           }
         }
         await client.query(

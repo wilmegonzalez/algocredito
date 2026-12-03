@@ -1,0 +1,8 @@
+{
+  "formatVersion": 1,
+  "baselineVersion": 199,
+  "artifact": "algocredito_baseline_v199.backup",
+  "sha256": "594d10950a1d2bde4a1ba83cd7b142fac7e8537239ad5fde38c4d6e6136b56c1",
+  "schemaSha256": "903b9ae8610c3ce4224183a85cb9cff1007dde6727b60892cee97430a7656e4b",
+  "dataSha256": "f4ddc07149ead1188ca873e0317c4014eb6a943c627aa4ac2a002da305b5cb57"
+}

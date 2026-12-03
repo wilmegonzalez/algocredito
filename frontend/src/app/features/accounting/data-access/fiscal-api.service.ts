@@ -53,6 +53,11 @@ export class FiscalApiService extends ApiClient {
   report(report: FiscalReportCode, period: string) {
     return this.http.get<FiscalReportPreview>(`${this.root()}/reports/${report}`, { params: new HttpParams().set('period', period) });
   }
+  internalSummary(report: FiscalReportCode, period: string, format: 'pdf' | 'xlsx' | 'csv') {
+    return this.http.get(`${this.root()}/reports/${report}/internal-summary`, {
+      params: { period, format }, responseType: 'blob'
+    });
+  }
   createExport(report: FiscalReportCode | 'IR2', period: string) {
     return this.http.post<FiscalExport>(`${this.root()}/reports/${report}/exports`, { period });
   }

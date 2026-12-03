@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { dateText } from '../../shared/http/request-helpers.js';
-import { REPORT_CODES } from './report-catalog.js';
+import { DETAILED_REPORT_FORMATS, REPORT_CODES } from './report-catalog.js';
 
 const reportQueryObject = {
   from: z.union([dateText, z.literal('')]).default(''),
@@ -24,6 +24,16 @@ function validateDates(
   }
 }
 
+export function reportPeriod(filters: { from: string; to: string }, operationalDate: string) {
+  const to = filters.to || operationalDate;
+  const from = filters.from || `${to.slice(0, 7)}-01`;
+  if (from > to) {
+    throw { status: 400, code: 'REPORT_DATE_RANGE_INVALID',
+      message: 'La fecha final debe ser igual o posterior a la fecha inicial.' };
+  }
+  return { from, to };
+}
+
 export const reportQuerySchema = z.object(reportQueryObject)
   .strict()
   .superRefine(validateDates);
@@ -39,6 +49,7 @@ export const reportCodeParamSchema = z.object({
 
 const detailedReportQueryObject = {
   ...reportQueryObject,
+  partyType: z.enum(['', 'PERSON', 'COMPANY']).optional(),
   branchId: z.union([z.string().guid('Invalid uuid'), z.literal('')]).default(''),
   search: z.string().trim().max(120).default(''),
   sortBy: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/).optional(),
@@ -54,7 +65,8 @@ export const detailedReportQuerySchema = z.object({
 
 export const detailedReportExportQuerySchema = z.object({
   ...detailedReportQueryObject,
-  format: z.enum(['pdf', 'xlsx'])
+  format: z.enum(DETAILED_REPORT_FORMATS),
+  columns: z.string().max(2400).regex(/^[A-Za-z][A-Za-z0-9]*(,[A-Za-z][A-Za-z0-9]*)*$/).optional()
 }).strict().superRefine(validateDates);
 
 export type ReportFilters = z.infer<typeof reportQuerySchema> & {
@@ -81,6 +93,7 @@ export type DetailedReportFilters = Omit<ReportFilters, 'productId' | 'userId' |
   userId: string;
   clientId: string;
   branchId: string;
+  partyType?: 'PERSON' | 'COMPANY' | '';
   search: string;
   sortBy?: string;
   sortDirection?: 'asc' | 'desc';

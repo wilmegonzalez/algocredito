@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { SessionService } from '../../../core/session.service';
 import { of } from 'rxjs';
 import { OperationalAccountingComponent } from './operational-accounting.component';
 import { AccountingApiService } from '../data-access/accounting-api.service';
@@ -12,13 +14,15 @@ describe('Contabilidad operativa (141)', () => {
     const opened: Record<string,unknown>[]=[];
     const api={
       bankAccounts:()=>of([{id:'b1',name:'Banco',branchId:'s1',currency:'DOP',glAccountId:'a1',glAccountCode:'1120',isActive:true}]),
-      operationalExpenses:()=>of([]),payrollPayables:()=>of([]),bankReconciliations:()=>of([]),
+      operationalExpenses:()=>of([]),payrollPayables:()=>of([]),bankReconciliations:()=>of([]),integralBankStatements:()=>of({ available: false, statements: [] }),
       createOperationalExpense:(body:Record<string,unknown>)=>{submitted.push(body);return of({});},
       createBankReconciliation:(body:Record<string,unknown>)=>{opened.push(body);return of(null);}
     };
     await TestBed.configureTestingModule({
       imports:[OperationalAccountingComponent],
       providers:[
+        provideRouter([]),
+        {provide:SessionService,useValue:{hasPermission:()=>false}},
         {provide:AccountingApiService,useValue:api},
         {provide:AccountingOverviewFacade,useValue:{branches:[{id:'s1',name:'Principal'}],accounts:[]}},
         {provide:OperationalContextService,useValue:{context:()=>({branch:{id:'s1'}}),operationalDate:()=> '2026-09-27'}},
@@ -45,13 +49,15 @@ describe('Contabilidad operativa (141)', () => {
     const api={
       bankAccounts:()=>of([{id:'b1',name:'Banco',branchId:'s1',currency:'DOP',glAccountId:'a1',glAccountCode:'1120',isActive:true}]),
       operationalExpenses:()=>of([{id:'e1',status:'PENDING',businessDate:'2026-09-27',description:'Luz',currency:'DOP',amountDue:'10.00',branchId:'s1'}]),
-      payrollPayables:()=>of([]),bankReconciliations:()=>of([])
+      payrollPayables:()=>of([]),bankReconciliations:()=>of([]),integralBankStatements:()=>of({ available: false, statements: [] })
     };
     const mount = async (mayPayPayables: boolean) => {
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
         imports:[OperationalAccountingComponent],
         providers:[
+        provideRouter([]),
+        {provide:SessionService,useValue:{hasPermission:()=>false}},
           {provide:AccountingApiService,useValue:api},
           {provide:AccountingOverviewFacade,useValue:{branches:[{id:'s1',name:'Principal'}],accounts:[],mayPayPayables}},
           {provide:OperationalContextService,useValue:{context:()=>({branch:{id:'s1'}}),operationalDate:()=> '2026-09-27'}},

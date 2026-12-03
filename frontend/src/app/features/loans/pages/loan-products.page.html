@@ -47,6 +47,7 @@
                 <span>{{ product.requiredDocuments.length }} documentos</span>
               }
             </div>
+            <app-product-party-eligibility [productId]="product.id" [productName]="product.name" [canManage]="canManage && product.isActive" />
             @if (canManage) {
               <footer>
                 <button class="button secondary" type="button" (click)="openEdit(product)">

@@ -3,7 +3,7 @@
     <div class="modal-header">
       <div>
         <h2 id="lifecycle-title">Gestión del cliente</h2>
-        <p>{{ client.firstName }} {{ client.lastName }} · acciones protegidas y auditadas.</p>
+        <p>{{ client | clientName }} · acciones protegidas y auditadas.</p>
       </div>
       <button class="close-button" type="button" (click)="closed.emit()" aria-label="Cerrar" data-dialog-close>
         <lucide-icon [img]="icons.X" [size]="18" />

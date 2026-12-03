@@ -1,5 +1,5 @@
 import type { OrganizationPolicies } from '../../../shared/models/organization-policy.models';
-import type { Client } from '../models/customers.models';
+import type { Client, ClientPartyType } from '../models/customers.models';
 
 export type ClientReviewAction = 'REJECT' | 'RETURN' | 'REOPEN';
 
@@ -8,6 +8,10 @@ export type ClientReviewDecision = 'APPROVE' | 'REJECT' | 'RETURN';
 export type ClientDestructiveAction = 'ANONYMIZE' | 'PURGE';
 
 export interface ClientForm {
+  /** K1: persona o empresa; se elige al crear y no cambia después. */
+  partyType: ClientPartyType;
+  legalName: string;
+  tradeName: string;
   firstName: string;
   lastName: string;
   documentType: Client['documentType'];
@@ -24,11 +28,10 @@ export interface ClientForm {
   status: Client['status'];
 }
 
-export type ClientCreatePayload = Omit<ClientForm, 'status'>;
+/** Persona: el mismo cuerpo de siempre. Empresa: RNC, razón social y contacto. */
+export type ClientCreatePayload = Record<string, unknown>;
 
-export type ClientUpdatePayload = {
-  [Key in keyof ClientForm]: ClientForm[Key];
-};
+export type ClientUpdatePayload = Record<string, unknown>;
 
 export type ClientLoanPolicies = Pick<
   OrganizationPolicies,

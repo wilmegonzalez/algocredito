@@ -2,6 +2,16 @@
       eyebrow="ORGANIZACIÓN"
       title="Sucursales"
       description="Administra unidades operativas sin perder el aislamiento por empresa.">
+      @if (canOpenMetricsReport) {
+        <a class="button secondary" routerLink="/reportes/branch-performance">Reporte de desempeño</a>
+        <a class="button secondary" routerLink="/reportes/branch-institutional-goals">Metas institucionales</a>
+      }
+      @if (canOpenSavingsReport) {
+        <a class="button secondary" routerLink="/reportes/savings-balance-history">Histórico de captaciones</a>
+      }
+      @if (canOpenClientHistory) {
+        <a class="button secondary" routerLink="/reportes/client-registration-history">Histórico de clientes</a>
+      }
       @if (canManage) {
         <button class="button primary" type="button" (click)="openCreate()">
           <lucide-icon [img]="icons.Plus" [size]="17" /> Nueva sucursal

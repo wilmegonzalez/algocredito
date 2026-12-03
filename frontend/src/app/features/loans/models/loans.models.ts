@@ -157,6 +157,10 @@ export interface LoanClientOption {
   id: string;
   firstName: string;
   lastName: string;
+  /** K0/K4-A: nombre visible que entrega el servidor y razón social de una empresa. */
+  name?: string;
+  legalName?: string | null;
+  partyType?: 'PERSON' | 'COMPANY';
   documentNumber?: string;
   phone: string;
 }
@@ -342,6 +346,7 @@ export interface LoanPaymentHistory {
 }
 
 export interface LoanDetail extends Loan {
+  clientPartyType?: 'PERSON' | 'COMPANY';
   productSnapshot?: Record<string, unknown>;
   phone: string;
   firstPaymentDate?: string | null;
@@ -582,3 +587,23 @@ export interface LoanInterestRateChangeResult extends LoanInterestRateChange {
 
 /** Motivo por el que una persona no aprueba un préstamo (lo decide el backend). */
 export type LoanReviewRestriction = 'CREATOR' | 'MATERIAL_EDITOR' | 'EVIDENCE_INCOMPLETE';
+
+/** K4-A: tipos de cliente que admite un producto. Sin revisión, solo personas naturales. */
+export interface LoanProductEligibility {
+  current: { revision: number; partyTypes: ('PERSON' | 'COMPANY')[]; reason: string | null; changedAt: string | null; changedByName: string | null };
+  history: { revision: number; partyTypes: string[]; reason: string; changedAt: string; changedByName: string }[];
+  canManage: boolean; companyLoansEnabled: false;
+}
+
+/** K4-B · requisitos de una empresa para solicitar o desembolsar. La API decide; la pantalla los muestra. */
+export interface BusinessGateCheck { code: string; status: 'PASS' | 'WARN' | 'FAIL' | 'NOT_APPLICABLE'; detail: string }
+export interface BusinessGatesReadiness {
+  clientId: string; financialOperationsEnabled: boolean; ready: boolean; preparedForK4B: boolean;
+  checks: BusinessGateCheck[]; checksSha256: string; policy: { versionId: string; version: number } | null;
+}
+export interface BusinessContractSignatures {
+  contractId: string; contractVersion: number; status: string; canRecord: boolean; legalValidityNotice: string;
+  signatures: { id: string; contractVersion: number; signerName: string; method: string; signedAt: string; evidenceSha256: string; recordedByName: string }[];
+  representatives: { powerId: string; name: string; signatureMode: 'INDIVIDUAL' | 'JOINT'; requiredSignatures: number; signed: boolean }[];
+  requirement: { satisfied: boolean; signers: number; required: number; mode: 'INDIVIDUAL' | 'JOINT' | null };
+}

@@ -4,6 +4,7 @@
     .profile-heading .button { text-decoration:none }
     .surface-header select,.upload-grid input { min-height:36px;border:1px solid var(--border);border-radius:8px;background:var(--bg-neutral-surface);padding:0 10px }
     .icon-link { display:grid;place-items:center;width:31px;height:31px;border:1px solid var(--border);border-radius:8px;color:var(--text-accent-strong) }
+    .loan-actions { display:flex;justify-content:flex-end;gap:6px }
     .pager { display:flex;align-items:center;justify-content:center;gap:12px;padding:14px }
     .pager span { color:var(--text-neutral-muted);font-size:11px }
     .compact { min-height:180px }

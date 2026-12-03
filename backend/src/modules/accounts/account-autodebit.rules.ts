@@ -45,6 +45,9 @@ export function outcomeForError(code: string | undefined): AttemptOutcome {
     case 'ACCOUNT_AUTHORIZATION_REQUIRED': return 'AUTHORIZATION_REQUIRED';
     case 'ACCOUNTS_COMMERCIAL_UNAVAILABLE': case 'ACCOUNTS_MODULE_UNAVAILABLE': return 'LICENSE_UNAVAILABLE';
     case 'ACCOUNT_AUTODEBIT_MANDATE_INACTIVE': case 'ACCOUNT_AUTODEBIT_MANDATE_MISMATCH': return 'MANDATE_INACTIVE';
+    // K5-B: sin instrumento empresarial vigente o sin política, el cobro se cancela; ningún reintento lo evita.
+    case 'BUSINESS_SAVINGS_MANDATE_NOT_AUTHORIZED': case 'BUSINESS_SAVINGS_NOT_ENABLED': case 'BUSINESS_SAVINGS_AUTHORIZATION_REQUIRED':
+      return 'MANDATE_INACTIVE';
     case 'ACCOUNT_AUTODEBIT_MANDATE_EXPIRED': return 'MANDATE_EXPIRED';
     case 'ACCOUNT_AUTODEBIT_LIMIT_EXCEEDED': return 'LIMIT_EXCEEDED';
     case 'ACCOUNT_AUTODEBIT_PRODUCT_DISABLED': case 'ACCOUNT_LOAN_PAYMENT_NOT_ENABLED': return 'PRODUCT_DISABLED';
@@ -86,6 +89,8 @@ export const mandateCreateSchema = z.object({
   endDate: isoDate.nullable().default(null),
   replacesMandateId: z.string().guid('Invalid uuid').nullable().default(null),
   idempotencyKey: z.string().guid('Invalid uuid'),
+  /** K5-B: mandato empresarial aprobado (K5-A) cuando la cuenta es de una empresa. */
+  businessInstrumentId: z.string().guid('Invalid uuid').nullable().default(null),
   consent: z.object({
     /** Quien atiende confirma que verificó la identidad del titular presente. */
     identityVerified: z.literal(true, { error: 'Confirma que verificaste la identidad del titular.' }),
@@ -145,7 +150,8 @@ export const autoDebitContextSchema = z.object({ loanId: z.string().guid('Invali
 export function mandateFingerprint(actorId: string, data: MandateCreate): string {
   return fingerprint(['ACCOUNT_AUTODEBIT_MANDATE', actorId, data.loanId, data.accountId, data.maxAmount ?? '', data.startDate,
     data.endDate ?? '', data.replacesMandateId ?? '', data.consent.method, data.consent.reference,
-    data.consent.evidenceDocumentId ?? '', data.consent.archiveLocation ?? '', data.consent.notes ?? '']);
+    data.consent.evidenceDocumentId ?? '', data.consent.archiveLocation ?? '', data.consent.notes ?? '',
+    ...(data.businessInstrumentId ? [`business:${data.businessInstrumentId}`] : [])]);
 }
 
 /** Día de la semana (0 domingo … 6 sábado) de una fecha civil AAAA-MM-DD. */

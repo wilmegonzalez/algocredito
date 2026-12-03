@@ -11,6 +11,7 @@ import { assertDecisionAllowed } from './accounts.service.js';
 import {
   explainFailure, exceptionListSchema, exceptionNoteSchema, nextStepOf, requiresAttention, situationOf, type ObligationState
 } from './account-autodebit-exceptions.rules.js';
+import { clientDisplayName, clientNameSql } from '../../shared/client-display-name.js';
 
 /**
  * Gestión de excepciones de débitos automáticos (sin migración, sobre 171/172).
@@ -66,7 +67,7 @@ function present(row: Row, showHolder: boolean) {
     ...rest,
     // El registro técnico (primera palabra del error) no se muestra: se explica.
     lastDetail: failure?.failureClass === 'TECHNICAL' ? null : row.lastDetail,
-    holderName: showHolder ? [holderFirstName, holderLastName].filter(Boolean).join(' ') || null : null,
+    holderName: showHolder ? clientDisplayName({ firstName: holderFirstName, lastName: holderLastName }) || null : null,
     situation: situationOf(row.status),
     failure,
     requiresAttention: requiresAttention({ status: row.status, obligation: row.obligationState, hasOpenAlert }),
@@ -86,7 +87,7 @@ function filtersOf(req: Request) {
     AND ($6::date IS NULL OR x.obligation_due_date >= $6) AND ($7::date IS NULL OR x.obligation_due_date <= $7)
     AND ($8::text IS NULL OR x.status=$8)
     AND ($9::text IS NULL OR l.loan_number ILIKE $9 OR a.account_number ILIKE $9
-      OR ($10::boolean AND concat_ws(' ', c.first_name, c.last_name) ILIKE $9))`;
+      OR ($10::boolean AND ${clientNameSql('c')} ILIKE $9))`;
   const values = [auth.tenantId, scopeUser, filters.branchId ?? null, filters.loanId ?? null, filters.clientId ?? null,
     filters.from ?? null, filters.to ?? null, filters.status ?? null, search, showHolder];
   return { auth, filters, showHolder, scope, values };

@@ -64,6 +64,7 @@ export async function jobs(
 ) {
   const filters = `
     job.tenant_id = $1
+    AND job.job_type <> 'REPORT_EXPORT'
     AND ($2::text = '' OR job.status = $2)
     AND ($3::text = '' OR job.job_type = $3)`;
   const params = [input.tenantId, input.status, input.jobType];
@@ -100,7 +101,7 @@ export async function jobById(
     `SELECT id, job_type AS "jobType", status, attempts,
             max_attempts AS "maxAttempts"
      FROM background_jobs
-     WHERE tenant_id = $1 AND id = $2
+     WHERE tenant_id = $1 AND id = $2 AND job_type <> 'REPORT_EXPORT'
      ${lock ? 'FOR UPDATE' : ''}`,
     [tenantId, jobId]
   );
@@ -115,7 +116,7 @@ export async function cancelJob(
   const result = await client.query(
     `UPDATE background_jobs
      SET status = 'CANCELED', finished_at = CURRENT_TIMESTAMP
-     WHERE tenant_id = $1 AND id = $2 AND status = 'PENDING'
+     WHERE tenant_id = $1 AND id = $2 AND status = 'PENDING' AND job_type <> 'REPORT_EXPORT'
      RETURNING id, status`,
     [tenantId, jobId]
   );
@@ -132,7 +133,7 @@ export async function jobSummary(client: PoolClient, tenantId: string) {
          WHERE status = 'SUCCEEDED'
            AND finished_at >= CURRENT_TIMESTAMP - interval '24 hours'
        )::int AS "succeededLast24Hours"
-     FROM background_jobs WHERE tenant_id = $1`,
+     FROM background_jobs WHERE tenant_id = $1 AND job_type <> 'REPORT_EXPORT'`,
     [tenantId]
   );
   return result.rows[0];
@@ -427,7 +428,7 @@ export async function pendingWork(
        ) AS "criticalFindings",
        (
          SELECT COUNT(*)::int FROM background_jobs
-         WHERE tenant_id = $1 AND status = 'FAILED'
+         WHERE tenant_id = $1 AND status = 'FAILED' AND job_type <> 'REPORT_EXPORT'
        ) AS "failedJobs",
        (
          SELECT COUNT(*)::int FROM memberships AS membership

@@ -1,0 +1,174 @@
+<app-page-header eyebrow="Cumplimiento" title="Reportes regulatorios"
+  description="Prepara expedientes ROS y RTE, revisa vencimientos y conserva las constancias.">
+  <button type="button" class="button ghost" (click)="refresh()" [disabled]="loading()">Actualizar</button>
+</app-page-header>
+
+<app-compliance-tabs panelId="reports-panel" label="Tipos de reporte" [tabs]="[
+    {id:'ROS',label:'Operaciones sospechosas',description:'Expedientes ROS'},
+    {id:'RTE',label:'Transacciones en efectivo',description:'Reportes RTE'}
+  ]"
+  [selected]="kind" [disabled]="busy()" (tabChange)="selectKind($event)" />
+
+<section class="compliance-view" id="reports-panel" role="tabpanel" tabindex="0"
+  [attr.aria-labelledby]="'reports-panel-' + kind">
+<p class="notice info">Los archivos de esta sección son de uso interno. La presentación se realiza por el canal autorizado de la institución.</p>
+@if(error()){<p class="notice error" role="alert">{{error()}}</p>}
+@if(success()){<p class="notice success" role="status">{{success()}}</p>}
+@if(loading()){<p class="compliance-loading" role="status">Consultando reportes…</p>}
+@if(overview(); as data){
+  <div class="workspace" [class.with-detail]="selected || creating">
+    <section class="surface panel" aria-labelledby="report-list">
+      <div class="actions between">
+        <h2 id="report-list">{{kind==='ROS'?'Reportes ROS':'Reportes RTE'}}</h2>
+        @if(data.canPrepare && (kind==='ROS'||data.hasPolicy)){
+          <button type="button" class="button primary" (click)="startDraft()" [disabled]="busy()||creating">Preparar reporte</button>
+        }
+      </div>
+      @if(kind==='RTE'&&!data.hasPolicy){<p class="notice warning">Aprueba un procedimiento aplicable con sus tipos de cambio y evidencias antes de preparar un RTE.</p>}
+      <form class="filters" (ngSubmit)="page=1;refresh()">
+        <label>Estado
+        <select id="reg-status" name="status" [(ngModel)]="status">
+          <option value="">Todos los estados</option>
+          @for(value of ['DRAFT','IN_REVIEW','APPROVED','EXPORTED','RECORDED'];track value){<option [value]="value">{{labels[value]}}</option>}
+        </select></label>
+        <button class="button secondary" type="submit">Aplicar filtro</button>
+      </form>
+      @for(item of data.items;track item.id){
+        <article class="record">
+          <h3>{{item.title || (item.period | date:'MMMM y':'UTC')}}</h3>
+          <div class="facts"><app-status-badge [value]="item.status" [label]="labels[item.status]" />
+            <span>{{dueState(item,data.today)}}</span>
+            @if(item.dueOn){<span>Vence {{item.dueOn | date:'mediumDate':'UTC'}}</span>}
+          </div>
+          <button type="button" class="button secondary" (click)="open(item.id)" [disabled]="busy()">Abrir reporte</button>
+        </article>
+      }@empty{<app-empty-state compact title="Sin reportes en esta vista" />}
+      <div class="actions">
+        <button type="button" class="button secondary" [disabled]="page===1||loading()" (click)="page=page-1;refresh()">Anterior</button>
+        <button type="button" class="button secondary" [disabled]="!data.more||loading()" (click)="page=page+1;refresh()">Siguiente</button>
+      </div>
+    </section>
+
+    @if(creating){
+      <section class="surface panel" aria-labelledby="new-report">
+        <div class="actions between"><h2 id="new-report">Preparar {{kind}}</h2>
+          <button type="button" class="button secondary" (click)="cancelDraft()" [disabled]="busy()">Cancelar</button></div>
+        @if(kind==='RTE'){
+          <form class="filters" (ngSubmit)="searchOrigins()">
+            <label>Mes cerrado <input name="month" type="month" [(ngModel)]="month" required></label>
+            <label>Nombre del beneficiario <input name="search" [(ngModel)]="search" minlength="2" maxlength="80"></label>
+            <button type="submit" class="button secondary" [disabled]="!month||search.trim().length<2||searching()">Buscar</button>
+          </form>
+        }
+        @if(searching()){<p class="compliance-loading" role="status">Buscando registros de origen…</p>}
+        @if(searched()&&!origins().length){<p>No se encontraron registros elegibles. Para ROS, comprueba que el caso esté escalado.</p>}
+        <form class="form" (ngSubmit)="create()" #draft="ngForm">
+          <label for="reg-origin">{{kind==='ROS'?'Investigación escalada':'Beneficiario'}}</label>
+          <select id="reg-origin" name="origin" [(ngModel)]="origin" required>
+            <option value="">Seleccionar</option>
+            @for(item of origins();track item.id){<option [value]="item.id">{{item.label}}</option>}
+          </select>
+          @if(kind==='ROS'){
+            <label>Fecha de la operación realizada o intentada <input type="date" name="operationDay" [(ngModel)]="form.operationDay" required></label>
+            <label>Clientes relacionados (identificadores) <input name="relatedClients" [(ngModel)]="form.relatedClients"></label>
+            <label>Usuarios internos investigados (identificadores) <input name="relatedUsers" [(ngModel)]="form.relatedUsers"></label>
+          }
+          <label>Operaciones y referencias <textarea name="refs" rows="2" maxlength="4000" [(ngModel)]="form.operationReferences"></textarea></label>
+          <label>Conclusión <textarea name="conclusion" rows="3" minlength="10" maxlength="12000" [(ngModel)]="form.conclusion" required></textarea></label>
+          @if(kind==='RTE'){<label class="check"><input type="checkbox" name="coverage" [(ngModel)]="form.limitationsAcknowledged">
+            Verifiqué fuera del sistema el beneficiario efectivo, los reversos y las operaciones que no tienen un beneficiario identificable en Caja.</label>}
+          <label>Motivo <textarea name="reason" rows="2" minlength="10" maxlength="2000" [(ngModel)]="form.reason" required></textarea></label>
+          <button type="submit" class="button primary" [disabled]="draft.invalid||busy()">Guardar borrador</button>
+        </form>
+      </section>
+    }
+    @if(selected){
+      <section class="surface panel" aria-labelledby="report-detail" [attr.aria-busy]="detailLoading()">
+        <div class="actions between"><h2 id="report-detail">Expediente {{kind}}</h2>
+          <button type="button" class="button secondary" [disabled]="busy()" (click)="close()">Volver</button></div>
+        @if(detailLoading()){<p class="compliance-loading" role="status">Cargando expediente…</p>}
+        @if(detail();as entry){
+    @if (overview()?.canExport && (entry.report.status === 'EXPORTED' || entry.report.status === 'RECORDED')) {
+        <app-compliance-report-download
+          endpoint="/compliance/regulatory-reports/release-file"
+          [payload]="{reportId: entry.report.id, revision: entry.report.revision}"
+          permission="compliance.reports.export" [disabled]="busy() || detailLoading()"
+          label="Descargar revisión interna aprobada y sellada" />
+      }
+          <div class="facts"><app-status-badge [value]="entry.report.status" [label]="labels[entry.report.status]" />
+            @if(entry.report.snapshot.dueOn){<span>Vencimiento {{entry.report.snapshot.dueOn | date:'mediumDate':'UTC'}}</span>}
+            @else {<span>Calendario aprobado pendiente</span>}
+          </div>
+          <h3>{{entry.report.snapshot.original?.title || 'Conclusión'}}</h3>
+          <p class="narrative">{{entry.report.snapshot.conclusion}}</p>
+          @if(entry.report.snapshot.original;as caseData){<p>{{caseData.escalationBasis}}</p>}
+          @if(entry.report.snapshot.operationReferences){<p class="narrative">{{entry.report.snapshot.operationReferences}}</p>}
+          @if(entry.report.snapshot.evidence?.length){<details><summary>Evidencias del caso</summary>
+            <ul class="record-list" role="list">@for(item of entry.report.snapshot.evidence;track item.id){<li>{{item.title}} · {{item.sha256.slice(0,12)}}…</li>}</ul></details>}
+          @if(entry.report.snapshot.cash;as cash){
+            <section class="section"><h3>Ventanas móviles de 24 horas</h3>
+              <p>{{cash.windows.length}} ventanas sobre el umbral · {{cash.facts.length}} operaciones únicas.</p>
+              @if(!cash.complete){<p class="notice warning">Revisa las fechas, tasas y cobertura antes de enviar a revisión.</p>}
+              @if(cash.missingRates.length){<p>Tasas pendientes: {{cash.missingRates.join(', ')}}</p>}
+              <details><summary>Operaciones y conversiones</summary><ul class="record-list" role="list">
+                @for(fact of cash.facts.slice((factPage-1)*40,factPage*40);track fact.ref){<li>{{fact.day}} · {{fact.amount}} {{fact.currency}} @if(fact.usd){· US$ {{fact.usd}}}</li>}
+              </ul>
+              @if(cash.facts.length>40){
+                <div class="actions" aria-label="Páginas de operaciones">
+                  <button type="button" class="button secondary" [disabled]="factPage===1" (click)="factPage=factPage-1">Operaciones anteriores</button>
+                  <button type="button" class="button secondary" [disabled]="factPage*40>=cash.facts.length" (click)="factPage=factPage+1">Operaciones siguientes</button>
+                </div>
+              }</details>
+            </section>
+          }
+          @if(choices.length){
+            <form class="form" (ngSubmit)="transition()" #eventForm="ngForm">
+              <label for="reg-action">Acción</label>
+              <select id="reg-action" name="action" [ngModel]="action" (ngModelChange)="setAction($event)" required>
+                <option value="">Seleccionar</option>
+                @for(value of choices;track value){<option [value]="value">{{labels[value]}}</option>}
+              </select>
+              @if(action==='CORRECT'){
+                @if(kind==='ROS'){<label>Fecha de operación <input type="date" name="newDay" [(ngModel)]="form.operationDay" required></label>}
+                <label>Operaciones y referencias <textarea name="newRefs" rows="2" maxlength="4000" [(ngModel)]="form.operationReferences"></textarea></label>
+                <label>Conclusión <textarea name="newConclusion" rows="3" minlength="10" maxlength="12000" [(ngModel)]="form.conclusion" required></textarea></label>
+                @if(kind==='RTE'){<label class="check"><input type="checkbox" name="newCoverage" [(ngModel)]="form.limitationsAcknowledged">Validé beneficiario, reversos y cobertura de Caja.</label>}
+              }
+              @if(action==='RECORD'){
+                <p>Registra la constancia obtenida tras una presentación por el canal oficial.</p>
+                <label>Referencia de constancia <input name="receipt" [(ngModel)]="receipt.reference" required minlength="3" maxlength="300"></label>
+                <label>Huella SHA-256 del acuse <input name="receiptHash" [(ngModel)]="receipt.sha256" pattern="[a-f0-9]{64}" required></label>
+                <label>Fecha de presentación <input type="date" name="filedOn" [(ngModel)]="receipt.filedOn" required></label>
+              }
+              @if(action){<label>Motivo de la acción <textarea name="why" rows="2" minlength="10" maxlength="2000" [(ngModel)]="form.reason" required></textarea></label>}
+              <button type="submit" class="button primary" [disabled]="eventForm.invalid||busy()||detailLoading()">Registrar acción</button>
+            </form>
+          }
+          <section class="section" aria-label="Versiones e historial">
+            <h3>Versiones e historial</h3>
+            <ol class="timeline" role="list">
+              @for(item of entry.history;track item.id){
+                <li><strong>{{labels[item.event] || item.event}} · v{{item.revision}}</strong> <p>{{item.reason}}</p>
+                  <small>{{item.actorName}} · {{item.createdAt | date:'short'}}</small>
+                  @if(item.sha256){<div><button type="button" class="button ghost" (click)="showVersion(item.revision)">Ver versión</button></div>}
+                  @if(item.receipt){<details><summary>Ver constancia</summary><pre>{{item.receipt | json}}</pre></details>}
+                </li>
+              }
+            </ol>
+            <div class="actions">
+              @if(historyPage>1){<button type="button" class="button secondary" (click)="changeHistory(-1)">Más recientes</button>}
+              @if(entry.more){<button type="button" class="button secondary" (click)="changeHistory(1)">Anteriores</button>}
+            </div>
+            @if(oldVersion();as version){
+              <article class="panel"><div class="actions between"><h3>Versión {{version.revision}}</h3>
+                <button type="button" class="button secondary" (click)="showVersion(null)">Cerrar versión</button></div>
+                <p class="narrative">{{version.snapshot?.conclusion}}</p><small class="hash">SHA-256 {{version.sha256}}</small>
+              </article>
+            }
+          </section>
+        }
+      </section>
+    }
+  </div>
+}
+</section>

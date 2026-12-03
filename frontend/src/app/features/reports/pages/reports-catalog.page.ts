@@ -7,7 +7,7 @@ import {
   inject
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, finalize } from 'rxjs';
 import {
@@ -22,6 +22,7 @@ import { IconComponent } from '../../../shared/ui/icon.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { FavoriteToggleComponent } from '../../../shared/ui/favorite-toggle.component';
+import { SessionService } from '../../../core/session.service';
 import { RecentItemsService } from '../../../shared/services/recent-items.service';
 import { ReportsApiService } from '../data-access/reports-api.service';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
@@ -88,6 +89,9 @@ export function readCatalogView(raw: string | null | undefined): CatalogView {
   styleUrl: './reports-catalog.page.scss'
 })
 export class ReportsCatalogPage implements OnInit {
+  readonly session = inject(SessionService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly reportsApi = inject(ReportsApiService);
   private readonly recents = inject(RecentItemsService);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -116,6 +120,7 @@ export class ReportsCatalogPage implements OnInit {
   tier: ReportTierFilter = '';
   listView: CatalogView = 'CARDS';
   search = '';
+  category = '';
   loading = true;
   loadError = '';
   private readonly searchInput = new Subject<string>();
@@ -133,6 +138,10 @@ export class ReportsCatalogPage implements OnInit {
     ).subscribe(() => this.cdr.detectChanges());
     this.listView = readCatalogView(this.leerPreferencia(CATALOG_VIEW_STORAGE_KEY));
     this.tier = readReportTierFilter(this.leerPreferencia(CATALOG_TIER_STORAGE_KEY));
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.category = params.get('categoria') ?? '';
+      this.cdr.markForCheck();
+    });
     this.load();
   }
 
@@ -157,6 +166,28 @@ export class ReportsCatalogPage implements OnInit {
   updateSearch(term: string): void {
     this.search = term;
     this.searchInput.next(term);
+  }
+
+  setCategory(value: string): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { categoria: value || null }, queryParamsHandling: 'merge' });
+  }
+
+  get visibleModuleReports() {
+    const search = this.search.trim().toLocaleLowerCase('es');
+    return (this.catalog.moduleReports ?? []).filter(report =>
+      `${report.title} ${report.module}`.toLocaleLowerCase('es').includes(search)
+    );
+  }
+
+  get activeCategory(): string {
+    return this.catalog.categories.some(item => item.code === this.category) ? this.category : '';
+  }
+
+  get showIssuedStatements(): boolean {
+    const term = this.search.trim().toLocaleLowerCase('es');
+    return this.tab === 'ALL' && this.activeCategory === 'SAVINGS' && !this.tier
+      && this.catalog.reports.some(report => report.code === 'ACCOUNT_MOVEMENTS')
+      && (!term || 'estados de cuenta emitidos ahorros extractos pdf excel csv'.includes(term));
   }
 
   setTab(tab: CatalogTab): void {
@@ -210,10 +241,11 @@ export class ReportsCatalogPage implements OnInit {
   }
 
   get groups(): CatalogGroup[] {
+    const category = this.activeCategory;
     const visible = filterByTier(visibleReports(
       this.catalog, this.tab, this.search,
       this.favoriteCodes, this.recentCodes
-    ), this.tier);
+    ), this.tier).filter(report => !category || report.category === category);
     /*
      * Los recientes no se agrupan por categoría: su valor es el orden de
      * uso, y repartirlos en secciones lo destruye.

@@ -1,6 +1,6 @@
 {
   "name": "algocredito-backend",
-  "version": "1.5.16",
+  "version": "1.6.0",
   "author": "Wilme Gonzalez",
   "private": true,
   "type": "module",
@@ -45,6 +45,7 @@
     "otpauth": "^9.5.1",
     "pg": "^8.13.1",
     "qrcode": "^1.5.4",
+    "saxes": "^6.0.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

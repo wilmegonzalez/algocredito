@@ -124,6 +124,7 @@ describe('AppShellComponent', () => {
         provideRouter([
           { path: 'inicio', children: [] },
           { path: 'clientes', children: [] },
+          { path: 'cumplimiento/expedientes', children: [] },
           { path: 'clientes/:id', children: [] },
           { path: 'prestamos', children: [] },
           { path: 'caja', children: [] },
@@ -623,8 +624,8 @@ describe('AppShellComponent', () => {
       const items = shell.visibleNavGroups.flatMap((group) => group.items);
       const active = () => items.filter((item) => shell.isItemActive(item)).map((item) => item.label);
 
-      await router.navigateByUrl('/clientes/cumplimiento');
-      expect(active()).toEqual(['Revisión de cumplimiento']);
+      await router.navigateByUrl('/cumplimiento/expedientes');
+      expect(active()).toEqual(['Expedientes KYC']);
       await router.navigateByUrl('/clientes/3f2504e0-4f89-41d3-9a0c-0305e82c3301');
       expect(active()).toEqual(['Clientes']);
       await router.navigateByUrl('/clientes');

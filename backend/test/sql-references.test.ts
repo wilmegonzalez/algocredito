@@ -42,11 +42,10 @@ function archivosTypeScript(dir: string, acc: string[] = []): string[] {
 }
 
 /** Tablas y vistas que el esquema define, leídas del SQL del repositorio. */
-function objetosDelEsquema(): Set<string> {
+function objetosDelEsquema(archivos: string[]): Set<string> {
   const objetos = new Set<string>();
-  for (const archivo of readdirSync(DATABASE_ROOT).filter(name => name.endsWith('.sql'))) {
-    if (!archivo.endsWith('.sql')) continue;
-    const sql = readFileSync(join(DATABASE_ROOT, archivo), 'utf8');
+  for (const archivo of archivos) {
+    const sql = readFileSync(archivo, 'utf8');
     const patron =
       /CREATE\s+(?:OR\s+REPLACE\s+)?(?:UNLOGGED\s+)?(?:TABLE|VIEW|MATERIALIZED\s+VIEW)\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:public\.)?([a-z_][a-z0-9_]*)/gi;
     for (const encontrado of sql.matchAll(patron)) {
@@ -61,7 +60,7 @@ function nombresLocales(sql: string): Set<string> {
   const locales = new Set<string>();
   // `WITH x AS (`, `, x AS (`, y las variantes MATERIALIZED.
   const derivadas =
-    /(?:\bWITH\s+|,\s*)([a-z_][a-z0-9_]*)\s+AS\s+(?:NOT\s+)?(?:MATERIALIZED\s+)?\(/gi;
+    /(?:\bWITH\s+|,\s*)([a-z_][a-z0-9_]*)(?:\s*\(\s*[a-z_][a-z0-9_]*(?:\s*,\s*[a-z_][a-z0-9_]*)*\s*\))?\s+AS\s+(?:NOT\s+)?(?:MATERIALIZED\s+)?\(/gi;
   for (const encontrado of sql.matchAll(derivadas)) {
     locales.add(encontrado[1]!.toLowerCase());
   }
@@ -80,8 +79,21 @@ function nombresLocales(sql: string): Set<string> {
   return locales;
 }
 
+test('un CTE con columnas declaradas no admite referencias a nombres ausentes', () => {
+  const local = nombresLocales('WITH first AS (SELECT 1), control_roles(custody, role_code) AS (VALUES (1,2)) SELECT * FROM control_roles JOIN missing ON true');
+  assert.ok(local.has('control_roles'));
+  assert.ok(local.has('first'));
+  assert.ok(!local.has('missing'));
+});
+
 test('ninguna consulta referencia una tabla derivada inexistente', () => {
-  const objetos = objetosDelEsquema();
+  const objetos = objetosDelEsquema(readdirSync(DATABASE_ROOT)
+    .filter(name => name.endsWith('.sql')).map(name => join(DATABASE_ROOT, name)));
+  // Las rutas de 221 son opcionales sobre 217. Solo se reconocen relaciones
+  // declaradas por el upgrade candidato con detección en el módulo que las usa.
+  const migration221 = join(DATABASE_ROOT, 'staged', 'r24d-221',
+    'algocredito_upgrade_221_integral_bank_statements.sql');
+  const candidatos = objetosDelEsquema([migration221]);
   assert.ok(
     objetos.size > 100,
     `Se esperaban más de cien tablas en el esquema; se leyeron ${objetos.size}. ` +
@@ -111,6 +123,7 @@ test('ninguna consulta referencia una tabla derivada inexistente', () => {
         if (referencia[2] === '(') continue;
         if (PALABRAS_SQL.has(nombre) || esCatalogo(nombre)) continue;
         if (objetos.has(nombre) || locales.has(nombre)) continue;
+        if (candidatos.has(nombre) && fuente.includes(`to_regclass('public.${nombre}')`)) continue;
         rotas.push(`${relativo}: "${nombre}" no es tabla, vista ni derivada de esa consulta`);
       }
     }

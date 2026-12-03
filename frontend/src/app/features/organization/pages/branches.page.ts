@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import {
   LucideArchive as Archive,
   LucideBuilding2 as Building2,
@@ -32,7 +33,7 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 
 @Component({
   standalone: true,
-  imports: [StatusBadgeComponent, EmptyStateComponent, PageHeaderComponent, CommonModule, FormsModule, IconComponent, AccessibleDialogDirective],
+  imports: [StatusBadgeComponent, EmptyStateComponent, PageHeaderComponent, CommonModule, FormsModule, RouterLink, IconComponent, AccessibleDialogDirective],
   templateUrl: './branches.page.html',
   styleUrl: './branches.page.scss'
 })
@@ -63,6 +64,19 @@ export class BranchesPage implements OnInit {
 
   get canViewMetrics(): boolean {
     return this.session.hasPermission('branches.reports.view');
+  }
+
+  get canOpenMetricsReport(): boolean {
+    return this.canViewMetrics && this.session.hasPermission('reports.view')
+      && this.session.session()?.roleCode !== 'COLLECTOR' && !this.session.session()?.permissions.includes('portfolio.assigned');
+  }
+
+  get canOpenSavingsReport(): boolean {
+    return this.canOpenMetricsReport && this.session.hasPermission('accounts.view');
+  }
+
+  get canOpenClientHistory(): boolean {
+    return this.canViewMetrics && this.session.hasPermission('reports.view') && this.session.hasPermission('clients.view');
   }
 
   get actionTitle(): string {

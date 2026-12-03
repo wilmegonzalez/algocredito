@@ -6,6 +6,10 @@
         <a class="button secondary" routerLink="/analisis-cartera/tasas">
           Tasa ponderada
         </a>
+        <app-economic-group-link [exposure]="true" />
+        @if (canReadHistoricalPortfolio) {
+          <a class="button secondary" routerLink="/reportes/portfolio-observation-series">Histórico de cartera y PAR</a>
+        }
         @if (canManage) {
           <button class="button secondary" type="button" (click)="openSettings()">
             <lucide-icon [img]="icons.Settings2" [size]="16" /> Configurar rangos

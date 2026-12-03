@@ -117,6 +117,15 @@
         <span class="integrity"><lucide-icon [img]="icons.ShieldCheck" [size]="14" /> Conservación: {{ response?.retentionMonths }} meses</span>
       </div>
 
+      @if (canExportAudit && response && !loading && !loadError) {
+        <div class="row-actions" aria-label="Exportar eventos de auditoría">
+          <button class="button secondary small" type="button" (click)="downloadAudit('pdf')">PDF</button>
+          <button class="button secondary small" type="button" (click)="downloadAudit('xlsx')">Excel</button>
+          <button class="button secondary small" type="button" (click)="downloadAudit('csv')">CSV</button>
+        </div>
+      }
+      @if (exportError) { <p class="load-error" role="alert">{{ exportError }}</p> }
+
       @if (loadError) {
         <div class="load-error"><span>{{ loadError }}</span><button class="button secondary" (click)="load()">Reintentar</button></div>
       }

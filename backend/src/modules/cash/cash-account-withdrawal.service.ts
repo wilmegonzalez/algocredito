@@ -41,6 +41,7 @@ export interface CashAccountWithdrawalInput {
   cashSessionId: string | null;
   /** Internal compensation command, never taken from the cash API payload. */
   reversal?: { evidence: string };
+  savingsInterest?: boolean;
   deliveredLines: ReadonlyArray<WithdrawalDenominationLine>;
 }
 
@@ -133,18 +134,21 @@ export async function deliverAccountWithdrawal(
     tenantId: input.tenantId,
     branchId: session.branch_id,
     sessionId: session.id,
-    movementType: input.reversal ? 'ACCOUNT_DEPOSIT_REVERSAL' : 'CUSTOMER_ACCOUNT_WITHDRAWAL',
+    movementType: input.savingsInterest ? 'SAVINGS_INTEREST_CASH'
+      : input.reversal ? 'ACCOUNT_DEPOSIT_REVERSAL' : 'CUSTOMER_ACCOUNT_WITHDRAWAL',
     direction: 'OUTFLOW',
-    category: 'Retiro de cuenta de cliente',
-    amount: Number(input.amount),
+    category: input.savingsInterest ? 'Pago de intereses de ahorro' : 'Retiro de cuenta de cliente',
+    amount: input.savingsInterest ? input.amount : Number(input.amount),
     currency: input.currency,
     operationalDate,
-    reason: `Retiro en efectivo de la cuenta ${input.accountNumber}.`,
+    reason: input.savingsInterest ? 'Liquidación de intereses de ahorro en efectivo.'
+      : `Retiro en efectivo de la cuenta ${input.accountNumber}.`,
     evidenceUrls: [],
     actorId: input.actorId,
     idempotencyKey: input.withdrawalId,
     sequenceCode,
-    sourceType: input.reversal ? 'account_cash_reversal' : 'customer_account_withdrawal',
+    sourceType: input.savingsInterest ? 'savings_interest_cash'
+      : input.reversal ? 'account_cash_reversal' : 'customer_account_withdrawal',
     sourceId: input.withdrawalId
   });
   if (!movement.inserted) {
@@ -167,7 +171,8 @@ export async function deliverAccountWithdrawal(
     cashierUserId: session.responsible_user_id,
     currency: input.currency,
     direction: 'OUT',
-    sourceType: input.reversal ? 'ACCOUNT_CASH_REVERSAL' : 'CUSTOMER_ACCOUNT_WITHDRAWAL',
+    sourceType: input.savingsInterest ? 'SAVINGS_INTEREST_CASH'
+      : input.reversal ? 'ACCOUNT_CASH_REVERSAL' : 'CUSTOMER_ACCOUNT_WITHDRAWAL',
     sourceId: input.withdrawalId,
     operationalDate,
     actorId: input.actorId,

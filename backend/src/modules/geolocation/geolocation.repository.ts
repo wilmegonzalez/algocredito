@@ -4,6 +4,7 @@ import type {
   GeolocationCaptureInput,
   GeolocationListInput
 } from './geolocation.schemas.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 export const geolocationRepository = repository;
 
@@ -299,7 +300,7 @@ export async function listRecords(
             location.risk_flags AS "riskFlags",
             location.is_current AS "isCurrent",
             location.supersedes_id AS "supersedesId",
-            client.first_name || ' ' || client.last_name AS "clientName",
+            ${clientNameSql('client')} AS "clientName",
             loan.loan_number AS "loanNumber",
             user_account.name AS "capturedBy",
             COUNT(*) OVER()::int AS total

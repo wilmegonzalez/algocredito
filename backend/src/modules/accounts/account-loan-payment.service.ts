@@ -16,12 +16,14 @@ import { paymentRequestFingerprint } from '../payments/payment-idempotency.servi
 import { computePaymentPreview } from '../payments/payment-preview.service.js';
 import { assertCommercialAccess, classAuthorized, fail, resolveCommercialAccess } from './account-gates.js';
 import { assertDecisionAllowed } from './accounts.service.js';
+import { authorize, companyHolder } from '../business-savings/business-savings-operations.js';
 import { postMovement, releaseReserve, reserveFunds } from './account-ledger.service.js';
 import { maskAccountNumber } from './account-transfer.rules.js';
 import {
   documentLast4, loanMovementType, loanPaymentContextSchema, loanPaymentCreateSchema, loanPaymentDecisionSchema,
   loanPaymentFingerprint, loanPaymentListSchema, loanPaymentRejectSchema, type LoanPaymentCreate
 } from './account-loan-payment.rules.js';
+import { clientDisplayName } from '../../shared/client-display-name.js';
 
 /**
  * Pagos de préstamos desde cuentas de clientes (170).
@@ -326,7 +328,7 @@ async function issueVoucher(client: PoolClient, input: {
     collectionBranch: { name: row.collection_branch },
     operator: { name: row.operator },
     account: { accountNumber: input.account.account_number, productName: input.account.product_name,
-      holderName: `${input.account.holder_first_name ?? ''} ${input.account.holder_last_name ?? ''}`.trim(),
+      holderName: clientDisplayName({ firstName: input.account.holder_first_name, lastName: input.account.holder_last_name }),
       ledgerBalanceAfter: row.balance_after },
     loan: { number: row.loan_number, receiptNumber: row.receipt_number,
       paymentType: row.payment_type, principalStrategy: row.principal_strategy },
@@ -458,6 +460,10 @@ export async function createLoanPayment(req: Request) {
     await assertCommercialAccess(client, auth.tenantId);
     const account = await readAccount(client, auth.tenantId, accountId);
     const loan = await readLoan(client, auth.tenantId, data.loanId, assignedOnly, auth.userId);
+    if (await companyHolder(client, auth.tenantId, account.id)) {
+      fail(409, 'BUSINESS_SAVINGS_LOAN_PAYMENT_MANDATE_ONLY',
+        'Una cuenta de empresa paga préstamos solo mediante un mandato autorizado por sus firmantes.');
+    }
     await assertPayable(client, auth.tenantId, account, loan);
     // Una autorización presencial respalda una sola operación de la cuenta.
     const reused = await client.query('SELECT 1 FROM customer_account_loan_payments WHERE tenant_id=$1 AND account_id=$2 AND authorization_reference=$3',
@@ -710,7 +716,7 @@ export { AUTODEBIT_EXECUTOR_ID };
  */
 export async function executeMandateDebit(client: PoolClient, input: {
   tenantId: string; accountId: string; loanId: string; amount: string; collectionBranchId: string;
-  mandate: { id: string; consentReference: string }; executionId: string; attemptNo: number;
+  mandate: { id: string; consentReference: string; businessInstrumentId?: string | null }; executionId: string; attemptNo: number;
 }) {
   const account = await readAccount(client, input.tenantId, input.accountId);
   const loan = await readLoan(client, input.tenantId, input.loanId, false, AUTODEBIT_EXECUTOR_ID);
@@ -731,6 +737,12 @@ export async function executeMandateDebit(client: PoolClient, input: {
       'PROCESSING',NULL,NULL,$11,$12,$13,'AUTO_DEBIT',$14,$15)`,
   [requestId, input.tenantId, account.id, loan.id, loan.client_id, account.branch_id, input.collectionBranchId, account.currency,
     input.amount, `AUTO-${input.executionId}`, AUTODEBIT_EXECUTOR_ID, requestId, print, input.mandate.id, input.executionId]);
+  if (input.mandate.businessInstrumentId) {
+    // K5-B: la autorización del instrumento se revalida bajo bloqueo y la consume el débito.
+    await authorize(client, { tenantId: input.tenantId, actorId: AUTODEBIT_EXECUTOR_ID, accountId: account.id,
+      clientId: loan.client_id, act: 'AUTODEBIT_EXECUTE', stage: 'EXECUTION', operationRef: `autodebit:${requestId}`, operationFingerprint: print,
+      amount: input.amount, currency: account.currency, loanId: loan.id, mandateInstrumentId: input.mandate.businessInstrumentId });
+  }
   const executed = await execute(client, { auth, assignedOnly: false, account,
     request: { id: requestId, loan_id: loan.id, collection_branch_id: input.collectionBranchId, amount: input.amount,
       currency: account.currency, payment_type: 'INSTALLMENT', principal_strategy: null, notes: null,

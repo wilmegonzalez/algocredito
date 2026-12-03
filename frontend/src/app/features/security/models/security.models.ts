@@ -318,6 +318,8 @@ export interface RoleDefinition {
 export interface RolesResponse {
   roles: RoleDefinition[];
   permissionCatalog: PermissionGroup[];
+  permissionDependencies?: Record<string, string[]>;
+  ownerOnlyGrantPermissions?: string[];
 }
 
 /**

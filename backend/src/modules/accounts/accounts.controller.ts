@@ -1,3 +1,6 @@
+import * as businessOperations from '../business-savings/business-savings-operations.js';
+import { accountsRepository } from './accounts.repository.js';
+import { authOf } from '../../shared/http/request-helpers.js';
 import * as bankDocuments from './bank-document.service.js';
 import {retryAutoDebit} from './account-autodebit-manual-retry.service.js';
 import * as bankStatements from './bank-statement.service.js';
@@ -153,6 +156,12 @@ export const cancelWithdrawal = handle(withdrawals.cancelWithdrawal);
 export const accountWithdrawals = handle(withdrawals.accountWithdrawals);
 export const pendingWithdrawals = handle(withdrawals.pendingWithdrawals);
 export const withdrawalContext = handle(withdrawals.withdrawalContext);
+/** K5-B: firmantes, mandatos y evidencias de la empresa titular (solo lectura). */
+export const businessAuthorities = handle((req: Request) => {
+  const auth = authOf(req);
+  return accountsRepository.withTenant(auth.tenantId, db => businessOperations.businessAuthorities(db, auth.tenantId, auth.userId,
+    String(req.params.accountId)));
+});
 export const withdrawalDetail = handle(withdrawals.withdrawalDetail);
 export const withdrawalVoucher = handle(withdrawals.withdrawalVoucher);
 
@@ -170,6 +179,7 @@ export const accountStatements = handle(statements.accountStatements);
 export const issueStatement = handle(statements.issueStatement);
 export const statementDetail = handle(statements.statementDetail);
 export const statementPdf = file(statements.statementPdf);
+export const statementExport = file(statements.statementExport);
 export const myAccountStatement = handle(statements.myAccountStatement);
 export const myAccountStatements = handle(statements.myAccountStatements);
 export const issueMyStatement = handle(statements.issueMyStatement);

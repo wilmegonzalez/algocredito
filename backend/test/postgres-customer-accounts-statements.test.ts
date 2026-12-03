@@ -2,6 +2,7 @@ import { expiredAccountSubscription } from './helpers/expired-account-subscripti
 import { grantPlatformEligibility } from './helpers/platform-eligibility.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { strFromU8, unzipSync } from 'fflate';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -399,6 +400,23 @@ test('PostgreSQL 168: estados de cuenta de cuentas de clientes', { skip: !enable
     const detail = await call(f, () => statements.statementDetail(rq(f, f.ownerId, { params: { statementId: issued.body.id } }))) as any;
     assert.equal(detail.snapshot.summary.movementCount, 60);
     assert.equal(sha256Hex(canonicalJson(detail.snapshot)), detail.snapshotSha256);
+    const supplement = async (format: string, fx = f) => {
+      const output = capture();
+      await call(fx, () => statements.statementExport(rq(fx, fx.ownerId, {
+        params: { statementId: issued.body.id }, query: { format }
+      }), output.res));
+      return output.read();
+    };
+    const csv = await supplement('csv');
+    assert.equal(csv.headers['Cache-Control'], 'private, no-store');
+    assert.equal((String(csv.body).match(new RegExp(issued.body.statementNumber, 'g')) ?? []).length, 60,
+      'el CSV sale del documento emitido, no de la vista actual de 61 movimientos');
+    const excel = await supplement('xlsx');
+    const sheet = strFromU8(unzipSync(new Uint8Array(excel.body))['xl/worksheets/sheet1.xml']!);
+    assert.ok(sheet.includes(`<v>${Number(detail.snapshot.summary.closingBalance)}</v>`),
+      'el Excel conserva el saldo final emitido como número');
+    assert.equal((await audits('ACCOUNT_STATEMENT_DATA_DOWNLOADED')), 2);
+    await rejects(supplement('csv', await fixture('estado-export-ajeno')), 'ACCOUNT_STATEMENT_NOT_FOUND', 404);
     const list = await call(f, () => statements.accountStatements(rq(f, f.ownerId, { params: { accountId: paged.id } }))) as any;
     assert.deepEqual(list.items.map((item: any) => item.id), [issued.body.id]);
     assert.ok(list.items[0].issuedByName);
@@ -433,6 +451,7 @@ test('PostgreSQL 168: estados de cuenta de cuentas de clientes', { skip: !enable
       await client.query('COMMIT');
     } finally { client.release(); }
     await rejects(download(issued.body.id), 'ACCOUNT_STATEMENT_INTEGRITY_FAILED', 409);
+    await rejects(supplement('xlsx'), 'ACCOUNT_STATEMENT_INTEGRITY_FAILED', 409);
   });
 
   await t.test('8: zona horaria de la empresa decide el día operativo y el límite de futuro', async () => {

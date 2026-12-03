@@ -1,5 +1,10 @@
     <div class="page-heading">
       <div><span class="eyebrow">CARTERA</span><h1>Préstamos</h1><p>Consulta saldos, progreso y condiciones de cada crédito.</p></div>
+      <app-economic-group-link [exposure]="true" />
+      <app-collateral-valuation-link />
+      @if (canViewAllowanceBalance) {
+        <a class="button secondary" routerLink="/reportes/provision-allowance-balance">Saldos de provisión</a>
+      }
       @if (canCreate) {
         <div class="heading-actions">
           <button class="button primary" (click)="openForm()"><lucide-icon [img]="icons.Plus" [size]="17" /> Nuevo préstamo</button>
@@ -270,7 +275,7 @@
                   <div class="selected-client">
                     <span class="cell-avatar">{{ clientInitials(selectedClient) }}</span>
                     <span>
-                      <strong>{{ selectedClient.firstName }} {{ selectedClient.lastName }}</strong>
+                      <strong>{{ selectedClient | clientName }}</strong>
                       <small>{{ selectedClient.documentNumber || 'Sin identificación' }} · {{ selectedClient.phone }}</small>
                     </span>
                     <button type="button" (click)="clearClient()" aria-label="Cambiar cliente">
@@ -303,7 +308,7 @@
                             <button type="button" role="option" (click)="selectClient(client)">
                               <span class="cell-avatar">{{ clientInitials(client) }}</span>
                               <span>
-                                <strong>{{ client.firstName }} {{ client.lastName }}</strong>
+                                <strong>{{ client | clientName }}</strong>
                                 <small>{{ client.documentNumber || 'Sin identificación' }} · {{ client.phone }}</small>
                               </span>
                             </button>
@@ -417,6 +422,15 @@
               @if (error) { <div class="form-error">{{ error }}</div> }
             </div>
             <div class="modal-actions">
+              @if (selectedClient?.partyType === 'COMPANY') {
+                <p class="notice info" role="status">Solicitud de empresa: antes de crearla se comprueban su KYB, poderes, firmas,
+                  documentos y análisis financiero.</p>
+              }
+              @if (businessChecks.length) {
+                <ul class="business-checks" aria-label="Requisitos pendientes de la empresa">
+                  @for (item of businessChecks; track item.code) { <li>{{ item.detail }}</li> }
+                </ul>
+              }
               @if (!selectedClient || !model.productId || !operationalDate) {
                 <p class="submit-guidance">
                   {{ !model.productId

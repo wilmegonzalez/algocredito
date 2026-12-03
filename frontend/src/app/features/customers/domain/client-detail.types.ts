@@ -1,4 +1,3 @@
-import type { Client } from '../models/customers.models';
 import type {
   GeolocationCaptureDraft,
   GeolocationType
@@ -12,6 +11,11 @@ export type ClientDetailTab =
   | 'approval'
   | 'accounts'
   | 'guarantees'
+  | 'company'
+  | 'structure'
+  | 'representation'
+  | 'beneficial'
+  | 'financing'
   | 'activity';
 
 export type ClientDocumentSide = 'FRONT' | 'BACK';
@@ -39,7 +43,8 @@ export type ClientLocationCorrectionPayload = ClientLocationCapturePayload & {
 };
 
 export interface ClientDocumentUploadMetadata {
-  documentType: Client['documentType'];
+  /** Documento de identidad de una persona; una empresa usa su expediente societario. */
+  documentType: 'CEDULA' | 'PASSPORT';
   issuingCountry?: string;
   expiresOn?: string;
 }

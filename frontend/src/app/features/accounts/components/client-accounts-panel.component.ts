@@ -1,3 +1,5 @@
+import { ComplianceEvidenceComponent } from '../../compliance/components/compliance-evidence.component';
+import type { EvidenceTarget } from '../../compliance/data-access/compliance-api.service';
 import { OpeningNavigationService } from '../../../shared/services/opening-navigation.service';
 import { COUNTRIES,countryName } from '../../../shared/utils/countries';
 import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
@@ -39,7 +41,7 @@ function emptyProfile(): ProfileDraft {
 @Component({
   selector: 'app-client-accounts-panel',
   standalone: true,
-  imports: [UnsavedChangesDirective, CommonModule, FormsModule, RouterLink, StatusBadgeComponent],
+  imports: [ComplianceEvidenceComponent, UnsavedChangesDirective, CommonModule, FormsModule, RouterLink, StatusBadgeComponent],
   templateUrl: './client-accounts-panel.component.html',
   styleUrl: './client-accounts-panel.component.scss'
 })
@@ -48,6 +50,11 @@ export class ClientAccountsPanelComponent implements OnChanges {
 
   @Input({ required: true }) clientId = '';
   @Input() clientApproved = false;
+  /** K5-B: una empresa abre con un contrato aprobado por sus firmantes. */
+  @Input() isCompany = false;
+  businessContracts: { id: string; title: string }[] = [];
+  businessContractId = '';
+  businessOperationsEnabled = false;
   @Input() openingReturn:AccountOpeningNavigation|null=null;
   @Input() section: ClientAccountsSection | null = null;
   /** Dentro de la bandeja de revisión no se ofrece volver a ella. */
@@ -148,6 +155,8 @@ export class ClientAccountsPanelComponent implements OnChanges {
   get canManageNumbering(){return this.session.hasPermission('organization.manage');}
   get canManage() { return this.session.hasPermission('accounts.manage'); }
   get canViewCompliance() { return this.session.hasPermission('clients.compliance.view'); }
+  evidenceType: EvidenceTarget = 'KYC_INCOME';
+  get canViewComplianceDocuments() { return this.session.hasPermission('clients.documents.view'); }
   get canEditCompliance() { return this.session.hasPermission('clients.compliance.edit'); }
   get canReviewCompliance() { return this.session.hasPermission('clients.compliance.review'); }
   get openableProducts() { return this.products.filter(product => product.status === 'ACTIVE'); }
@@ -185,14 +194,27 @@ export class ClientAccountsPanelComponent implements OnChanges {
         .subscribe({ next: data => {if(current()){this.compliance = data;if(data.clientName)this.clientLoaded.emit(data.clientName);}}, error: e => {if(current())this.error = apiErrorMessage(e, 'No pudimos consultar el cumplimiento.');} });
     }
     this.checkOpeningRequirements();
+    if (this.isCompany) {
+      this.api.businessContracts(this.clientId).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+        next: data => {
+          if (!current()) return;
+          this.businessOperationsEnabled = data.financialOperationsEnabled;
+          this.businessContracts = data.items.filter(item => item.kind === 'CONTRACT' && item.status === 'APPROVED'
+            && !item.suspended && !item.accountId).map(item => ({ id: item.id, title: item.title }));
+          this.cdr.markForCheck();
+        },
+        error: () => { if (current()) this.businessContracts = []; }
+      });
+    }
   }
 
   // --- Cuentas ------------------------------------------------------------------
   requestOpening() {
-    if (this.busy || !this.opening.productId || !this.openingAllowed) return;
+    if (this.busy || !this.opening.productId || !this.openingAllowed || (this.isCompany && !this.businessContractId)) return;
     if (!this.opening.key) this.opening.key = newIdempotencyKey();
     this.busy = true;
-    this.api.requestOpening(this.opening.productId, this.clientId, this.opening.key, this.opening.reason.trim() || null)
+    this.api.requestOpening(this.opening.productId, this.clientId, this.opening.key, this.opening.reason.trim() || null,
+      this.isCompany ? this.businessContractId : null)
       .pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
       .subscribe({
         next: account => {
@@ -244,6 +266,7 @@ export class ClientAccountsPanelComponent implements OnChanges {
       nationality: current.nationality, residenceCountry: current.residenceCountry, pepStatus: current.pepStatus,
       economicActivity: current.economicActivity, sourceOfFunds: current.sourceOfFunds,
       sourceOfFundsDetail: current.sourceOfFundsDetail, expectedMonthlyBand: current.expectedMonthlyBand,
+      relationshipPurpose: current.relationshipPurpose, economicProfile: current.economicProfile, expectedActivity: current.expectedActivity,
       riskRating: current.riskRating, dueDiligenceLevel: current.dueDiligenceLevel, identityDocumentId:current.identityDocumentId??null, notes: null, nextReviewOn: current.nextReviewOn
     } : {...emptyProfile(),economicActivity:this.compliance?.defaults?.economicActivity??''};
   }

@@ -73,7 +73,7 @@ export class CreditAssessmentHistoryComponent implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['loan']?.previousValue?.id === this.loan.id) return;
-    this.client = { id: this.loan.clientId, firstName: this.loan.clientName, lastName: '', phone: this.loan.phone };
+    this.client = { id: this.loan.clientId, firstName: this.loan.clientName, lastName: '', phone: this.loan.phone, partyType: this.loan.clientPartyType };
     this.current = null;
     this.comparison = null;
     this.compareVersion = 0;
@@ -272,7 +272,7 @@ export class CreditAssessmentHistoryComponent implements OnChanges {
 
   save(): void {
     const worksheet = this.worksheet();
-    if (!this.canEdit || !this.editing || !worksheet || this.saving || this.reason.trim().length < 3) return;
+    if (!this.canEdit || !this.editing || !worksheet || !worksheet.canSaveDraft || this.saving || this.reason.trim().length < 3) return;
     const payload = {
       ...worksheet.draft(), reason: this.reason.trim(), expectedVersion: this.savedFrom?.version ?? 0,
       documentIds: this.documentIds, scenarios: this.candidates.map(item => item.reference),

@@ -154,15 +154,34 @@ describe('NativeControlPopupService', () => {
     (fixture.nativeElement as HTMLElement).remove();
   });
 
-  it('sin el menú propio cargado, el control conserva su menú nativo', () => {
+  it('un gesto antes de cargar el menú propio espera y abre ese, no el del sistema sin estilos', async () => {
     const service = TestBed.inject(NativeControlPopupService) as unknown as { popups: unknown };
-    const loaded = service.popups;
     service.popups = null;
     const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 });
     select('status').dispatchEvent(event);
-    service.popups = loaded;
-    expect(event.defaultPrevented).toBeFalse();
+    expect(event.defaultPrevented).toBeTrue();
+    await TestBed.inject(NativeControlPopupService).ready;
+    await settle();
+    expect(service.popups).not.toBeNull();
+    expect(panel()).not.toBeNull();
+  });
+
+  it('si el menú propio no carga, abre el del sistema y reintenta en el siguiente gesto', async () => {
+    const service = TestBed.inject(NativeControlPopupService) as unknown as { popups: unknown; load: () => Promise<boolean> };
+    const loaded = service.popups;
+    const realLoad = service.load;
+    service.popups = null;
+    let attempts = 0;
+    service.load = () => { attempts += 1; return Promise.resolve(false); };
+    select('status').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    await settle();
+    expect(document.activeElement).toBe(select('status'));
     expect(panel()).toBeNull();
+    select('status').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    await settle();
+    expect(attempts).toBe(2);
+    service.load = realLoad;
+    service.popups = loaded;
   });
 
   it('solo intercepta los controles sencillos y habilitados', () => {

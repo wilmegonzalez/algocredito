@@ -85,7 +85,15 @@ COMMIT;
 SQL
  before="$(run -Atc "BEGIN;SELECT set_config('app.tenant_id','$TENANT',true);SELECT md5(to_jsonb(c)::text) FROM clients c WHERE id='33333333-3333-4333-8333-333333333163';COMMIT;" | tail -1)"
  migrate || { tail -15 "$WORK/migrate.log"; echo "FAIL: official upgrade $v -> $CURRENT"; exit 1; }
- after="$(run -Atc "BEGIN;SELECT set_config('app.tenant_id','$TENANT',true);SELECT md5(to_jsonb(c)::text) FROM clients c WHERE id='33333333-3333-4333-8333-333333333163';COMMIT;" | tail -1)"
+ # K1 deliberately adds company fields to clients. Verify the default and then
+ # compare the entire historical row projection, including all other columns.
+ projection='to_jsonb(c)'
+ if (( v < 201 && CURRENT >= 201 )); then
+  person="$(run -Atc "BEGIN;SELECT set_config('app.tenant_id','$TENANT',true);SELECT party_type='PERSON' AND legal_name IS NULL AND trade_name IS NULL FROM clients WHERE id='33333333-3333-4333-8333-333333333163';COMMIT;" | tail -1)"
+  [[ "$person" == t ]] || { echo "FAIL: invalid K1 default for client from $v"; exit 1; }
+  projection="to_jsonb(c) - ARRAY['party_type','legal_name','trade_name']"
+ fi
+ after="$(run -Atc "BEGIN;SELECT set_config('app.tenant_id','$TENANT',true);SELECT md5(($projection)::text) FROM clients c WHERE id='33333333-3333-4333-8333-333333333163';COMMIT;" | tail -1)"
  [[ "$before" == "$after" ]] || { echo "FAIL: upgrade changed client $v"; exit 1; }
  [[ "$(run -Atc 'SELECT max(version) FROM schema_migrations')" == "$CURRENT" ]] || exit 1
  RUNTIME="postgresql://compat_runtime@127.0.0.1:$PORT/compat_$v"

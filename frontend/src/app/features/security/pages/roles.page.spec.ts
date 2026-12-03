@@ -77,7 +77,8 @@ async function montar(): Promise<ComponentFixture<RolesPage>> {
       {
         provide: SecurityApiService,
         useValue: {
-          roles: jasmine.createSpy('roles').and.returnValue(of({ roles: ROLES, permissionCatalog: CATALOGO })),
+          roles: jasmine.createSpy('roles').and.returnValue(of({ roles: ROLES, permissionCatalog: CATALOGO,
+            permissionDependencies: { 'payments.void': ['loans.view'], 'loans.view': ['clients.view'] } })),
           users: jasmine.createSpy('users').and.returnValue(of(MEMBERS)),
           rolePeople: jasmine.createSpy('rolePeople').and.callFake((role, group, _status, search) => {
             const assigned = MEMBERS.filter(member => member.roles?.some(item => item.roleId === role));
@@ -98,7 +99,7 @@ async function montar(): Promise<ComponentFixture<RolesPage>> {
           session: () => ({ roleCode: 'OWNER' })
         }
       },
-      { provide: ConfirmationService, useValue: { ask: async () => false } },
+      { provide: ConfirmationService, useValue: { ask: jasmine.createSpy('ask').and.resolveTo(false) } },
       { provide: ToastService, useValue: { success: () => {}, error: () => {} } }
     ]
   });
@@ -268,21 +269,34 @@ describe('roles y permisos', () => {
    * Doce permisos de caja dados uno a uno son doce clics y una oportunidad de
    * saltarse uno sin notarlo.
    */
-  it('un grupo entero se marca de una vez, arrastrando dependencias', async () => {
+  it('pide todos los requisitos del grupo de una vez y cancela sin marcar permisos', async () => {
     const fixture = await montar();
-    const componente = fixture.componentInstance;
-    componente.openCreate();
-    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const confirmation = TestBed.inject(ConfirmationService) as jasmine.SpyObj<ConfirmationService>;
+    page.openCreate();
+    const group = page.catalogSummary.find((item) => item.group === 'Pagos')!;
+    await page.toggleGroup(group, true);
+    expect(confirmation.ask).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+      summary: [{ label: 'loans.view', value: 'Requerido' }, { label: 'Ver clientes', value: 'Requerido' }]
+    }));
+    expect(page.model.permissions).toEqual([]);
 
-    const pagos = componente.catalogSummary.find((g) => g.group === 'Pagos')!;
-    expect(componente.groupState(pagos)).toBe('NONE');
-    componente.toggleGroup(pagos, true);
-    fixture.detectChanges();
+    confirmation.ask.and.resolveTo(true);
+    await page.toggleGroup(group, true);
+    expect(page.model.permissions).toEqual(['payments.view', 'payments.void', 'loans.view', 'clients.view']);
+    await page.togglePermission('clients.view', false);
+    expect(page.model.permissions).toEqual(['payments.view']);
+  });
 
-    expect(componente.hasPermission('payments.view')).toBeTrue();
-    expect(componente.hasPermission('payments.void')).toBeTrue();
-    // `payments.void` depende de ver préstamos: se arrastra sola.
-    expect(componente.hasPermission('loans.view')).toBeTrue();
+  it('explica un requisito que el administrador no puede conceder', async () => {
+    const fixture = await montar();
+    const page = fixture.componentInstance;
+    spyOn(page, 'canGrantPermission').and.callFake((permission) => permission !== 'clients.view');
+    page.openCreate();
+    await page.togglePermission('payments.void', true);
+    fixture.detectChanges();
+    expect(page.model.permissions).toEqual([]);
+    expect(fixture.nativeElement.querySelector('.modal-actions [role=alert]').textContent).toContain('Ver clientes');
   });
 
   it('la navegación por grupos acota a uno solo', async () => {

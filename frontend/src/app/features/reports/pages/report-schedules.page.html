@@ -1,0 +1,208 @@
+<app-page-header title="Reportes programados" eyebrow="ANÁLISIS" backLink="/reportes" backLabel="Centro de reportes">
+  @if (available() && !formOpen()) {
+    <button class="button primary" type="button" (click)="openForm()">Nueva programación</button>
+  }
+</app-page-header>
+
+@if (error()) { <p class="error-message" role="alert">{{ error() }}</p> }
+@if (success()) { <p role="status">{{ success() }}</p> }
+
+@if (!available()) {
+  @if (loading()) { <p role="status">Consultando disponibilidad…</p> }
+  @else { <button class="button secondary" type="button" (click)="openContext()">Reintentar</button> }
+} @else {
+  @if (formOpen()) {
+    <section class="panel schedule-section" aria-labelledby="schedule-form-title">
+      <h2 id="schedule-form-title">Nueva programación</h2>
+      <form (ngSubmit)="save()">
+        <fieldset [disabled]="busy()">
+          <legend>Reporte y frecuencia</legend>
+          <div class="form-grid">
+            <label>Reporte
+              <select name="report" [(ngModel)]="form.report" (ngModelChange)="updateScope(true)" required>
+                <option value="">Elige un reporte</option>
+                @for (report of reports(); track report.code) { <option [value]="report.code">{{ report.title }}</option> }
+              </select>
+            </label>
+            <label>Frecuencia
+              <select name="frequency" [(ngModel)]="form.frequency" required>
+                @for (option of frequencyOptions; track option) { <option [value]="option">{{ frequencies[option] }}</option> }
+              </select>
+            </label>
+            <label>Primera fecha
+              <input type="date" name="startsOn" [(ngModel)]="form.startsOn" required>
+            </label>
+            <label>Hora local
+              <input type="time" name="localTime" [(ngModel)]="form.localTime" required>
+            </label>
+            <label>Zona horaria
+              <input name="timezone" [(ngModel)]="form.timezone" required maxlength="100" placeholder="America/Santo_Domingo">
+            </label>
+          </div>
+        </fieldset>
+        <fieldset [disabled]="busy()">
+          <legend>Sucursales</legend>
+          <div class="schedule-actions">
+            @for (branch of branches(); track branch.id) {
+              <label class="checkbox-label">
+                <input type="checkbox" [checked]="form.branchIds.includes(branch.id)"
+                  [disabled]="!form.branchIds.includes(branch.id) && form.branchIds.length >= branchLimit"
+                  (change)="toggleBranch(branch.id)">
+                {{ branch.name }}
+              </label>
+            } @empty {
+              <p>No hay sucursales disponibles en este contexto.</p>
+            }
+          </div>
+          @if (form.branchIds.length > 1) {
+            <p class="hint">Se creará una programación por sucursal. Cada persona debe tener acceso a todas las seleccionadas.</p>
+          }
+        </fieldset>
+        @if (definition(); as report) {
+          <fieldset [disabled]="busy()">
+            <legend>Filtros</legend>
+            <div class="form-grid">
+              @if (report.supportsDateRange) {
+                <label>Desde <input type="date" name="from" [(ngModel)]="form.filters.from"></label>
+                <label>Hasta <input type="date" name="to" [(ngModel)]="form.filters.to" [min]="form.filters.from ?? ''"></label>
+              }
+              @if (report.statusFilter; as status) {
+                <label>{{ status.label }}
+                  <select name="status" [(ngModel)]="form.filters.status">
+                    <option value="">Todos</option>
+                    @for (value of status.values; track value) { <option [value]="value">{{ statusLabel(value) }}</option> }
+                  </select>
+                </label>
+              }
+              @if (report.supportsSearch !== false) {
+                <label>Texto en el reporte <input name="reportText" [(ngModel)]="form.filters.search" maxlength="120"></label>
+              }
+            </div>
+            @if (report.supportsDateRange) {
+              <p class="hint">Si dejas las fechas vacías, se usa desde el inicio del mes hasta la fecha operativa al registrar la ejecución.</p>
+            }
+          </fieldset>
+        }
+        <fieldset [disabled]="busy()">
+          <legend>Formatos</legend>
+          <div class="schedule-actions">
+            @for (format of formatOptions; track format) {
+              <label class="checkbox-label">
+                <input type="checkbox" [checked]="form.formats.includes(format)" (change)="toggleFormat(format)">
+                {{ format.toUpperCase() }}
+              </label>
+            }
+          </div>
+        </fieldset>
+        <fieldset [disabled]="busy() || !form.report || !form.branchIds.length">
+          <legend>Destinatarios autorizados</legend>
+          <p class="hint">Selecciona hasta cinco personas. Cada una recibe una descarga privada ajustada a su acceso.</p>
+          <div class="recipient-search">
+            <label>Buscar por nombre
+              <input type="search" name="recipientSearch" [(ngModel)]="recipientSearch" maxlength="100"
+                (keydown.enter)="$event.preventDefault(); findRecipients()">
+            </label>
+            <button class="button secondary" type="button" (click)="findRecipients()">Buscar</button>
+          </div>
+          @if (findingRecipients()) { <p role="status">Buscando destinatarios…</p> }
+          <div class="schedule-actions">
+            @for (person of people(); track person.id) {
+              <label class="checkbox-label">
+                <input type="checkbox" [checked]="selectedPerson(person.id)"
+                  [disabled]="!selectedPerson(person.id) && selected.length >= 5" (change)="togglePerson(person)">
+                {{ person.name }}
+              </label>
+            }
+          </div>
+          @if (selected.length) {
+            <div class="schedule-actions">
+              @for (person of selected; track person.id) {
+                <button class="button secondary" type="button" (click)="togglePerson(person)"
+                  [attr.aria-label]="'Quitar a ' + person.name">{{ person.name }} ×</button>
+              }
+            </div>
+          }
+        </fieldset>
+        <div class="schedule-actions">
+          <button class="button primary" type="submit"
+            [disabled]="busy() || !form.report || !form.branchIds.length || !form.startsOn || !form.localTime || !form.timezone || !selected.length || !form.formats.length">
+            Guardar programación
+          </button>
+          <button class="button secondary" type="button" [disabled]="busy()" (click)="formOpen.set(false)">Volver</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <section class="panel schedule-section" aria-labelledby="schedules-title">
+    <div class="section-heading">
+      <h2 id="schedules-title">Mis programaciones</h2>
+      <button type="button" class="button secondary" [disabled]="loading()" (click)="refreshSchedules()">Actualizar</button>
+    </div>
+    @if (loading()) { <p role="status">Cargando programaciones…</p> }
+    @else if (!schedules().length) { <p>No tienes programaciones en este contexto.</p> }
+    <div class="schedule-list">
+      @for (schedule of schedules(); track schedule.id) {
+        <article class="schedule-row">
+          <div>
+            <h3>{{ title(schedule.report) }}</h3>
+            <p>{{ branchName(schedule.branchId) }} · {{ frequencies[schedule.frequency] }} · {{ schedule.localTime }} ({{ schedule.timezone }})</p>
+            <p>{{ schedule.recipientCount }} destinatarios · {{ schedule.formats.join(', ').toUpperCase() }}</p>
+          </div>
+          <div>
+            <strong>{{ states[schedule.status] }}</strong>
+            @if (schedule.nextAt) { <p>Próxima ejecución {{ schedule.nextAt | date:'medium' }} <small>(hora del dispositivo)</small></p> }
+          </div>
+          <div class="schedule-actions">
+            <button class="button secondary" type="button" (click)="viewHistory(schedule)">Ver historial</button>
+            @if (schedule.status === 'ACTIVE') {
+              <button class="button secondary" type="button" [disabled]="busy()" (click)="run(schedule)">Ejecutar ahora</button>
+              <button class="button secondary" type="button" [disabled]="busy()" (click)="change(schedule, 'SUSPENDED')">Suspender</button>
+            } @else if (schedule.status === 'SUSPENDED') {
+              <button class="button secondary" type="button" [disabled]="busy()" (click)="change(schedule, 'ACTIVE')">Activar</button>
+            }
+            @if (schedule.status !== 'CANCELED') {
+              <button class="button secondary" type="button" [disabled]="busy()" (click)="change(schedule, 'CANCELED')">Cancelar</button>
+            }
+          </div>
+        </article>
+      }
+    </div>
+    @if (offset || moreSchedules()) {
+      <div class="schedule-actions">
+        <button class="button secondary" type="button" [disabled]="loading() || !offset" (click)="refreshSchedules(offset - 25)">Anterior</button>
+        <button class="button secondary" type="button" [disabled]="loading() || !moreSchedules()" (click)="refreshSchedules(offset + 25)">Siguiente</button>
+      </div>
+    }
+  </section>
+
+  <section class="panel schedule-section" aria-labelledby="schedule-history-title">
+    <div class="section-heading">
+      <h2 id="schedule-history-title">{{ historyFor() ? 'Historial de ' + title(historyFor()!.report) : 'Mis archivos programados' }}</h2>
+      <div class="schedule-actions">
+        @if (historyFor()) {
+          <button class="button secondary" type="button" (click)="viewHistory(null)">Ver mis archivos</button>
+        }
+        <button class="button secondary" type="button" [disabled]="loadingHistory()" (click)="refreshHistory()">Actualizar</button>
+      </div>
+    </div>
+    @if (loadingHistory()) { <p role="status">Consultando ejecuciones…</p> }
+    @else if (!files().length) { <p>Todavía no hay archivos o ejecuciones en esta página.</p> }
+    @for (file of files(); track file.id) {
+      <div class="file-row">
+        <div><strong>{{ title(file.report) }}</strong><p>{{ branchName(file.branchId) }} · {{ file.format.toUpperCase() }}</p></div>
+        <div>{{ file.dueAt | date:'medium' }} · {{ file.runKey.startsWith('manual:') ? 'Manual' : 'Programada' }} · {{ states[file.status] }}</div>
+        @if (file.downloadId) {
+          <button class="button secondary" type="button" [disabled]="busy()" (click)="download(file)"
+            [attr.aria-label]="'Descargar ' + title(file.report) + ' en ' + file.format.toUpperCase()">Descargar</button>
+        }
+      </div>
+    }
+    @if (historyOffset || moreFiles()) {
+      <div class="schedule-actions">
+        <button class="button secondary" type="button" [disabled]="loadingHistory() || !historyOffset" (click)="refreshHistory(historyOffset - 25)">Anterior</button>
+        <button class="button secondary" type="button" [disabled]="loadingHistory() || !moreFiles()" (click)="refreshHistory(historyOffset + 25)">Siguiente</button>
+      </div>
+    }
+  </section>
+}

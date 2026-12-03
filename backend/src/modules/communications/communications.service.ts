@@ -21,6 +21,7 @@ import {
   usableEmail
 } from './communications.templates.js';
 import { MAX_ATTEMPTS, insertCommunication, manualDedupKey } from './communications.worker.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 /** Envíos manuales de una misma operación en 24 horas. */
 export const MANUAL_SEND_LIMIT = 5;
@@ -163,7 +164,7 @@ export async function history(req: Request) {
       `SELECT item.id, item.event_code AS "eventCode", item.status, item.attempts, item.last_error AS "reason",
               item.recipient_masked AS recipient, item.trigger_kind AS trigger, item.entity_type AS "entityType",
               item.client_id AS "clientId", item.created_at AS "createdAt", item.accepted_at AS "acceptedAt",
-              CASE WHEN $7::boolean THEN trim(customer.first_name || ' ' || coalesce(customer.last_name,'')) END AS "clientName"
+              CASE WHEN $7::boolean THEN ${clientNameSql('customer')} END AS "clientName"
          ${from} WHERE ${where}
         ORDER BY item.created_at DESC, item.id DESC LIMIT $8 OFFSET $9`,
       [...params, canSeeClients, query.limit, (query.page - 1) * query.limit]

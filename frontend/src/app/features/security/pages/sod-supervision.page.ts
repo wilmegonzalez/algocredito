@@ -21,6 +21,7 @@ import { PaginationBarComponent } from '../../../shared/ui/pagination-bar.compon
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { blobErrorBody } from '../../../shared/utils/blob-error';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
+import { SessionService } from '../../../core/session.service';
 import { SecurityApiService } from '../data-access/security-api.service';
 import {
   SOD_CLASSIFICATIONS, SOD_CONTROLS, SOD_CONTROL_LABELS, SOD_STEP_LABELS,
@@ -47,6 +48,7 @@ const PAGE_SIZE = 25;
   styleUrl: './sod-supervision.page.scss'
 })
 export class SodSupervisionPage implements OnInit {
+  private readonly session = inject(SessionService, { optional: true });
   private readonly api = inject(SecurityApiService);
   private readonly files = inject(BrowserFileService);
   private readonly destroyRef = inject(DestroyRef);
@@ -145,14 +147,21 @@ export class SodSupervisionPage implements OnInit {
       });
   }
 
-  exportCsv(): void {
-    if (this.exporting()) return;
+  get canExportReport(): boolean {
+    return this.session?.hasRolePermission('reports.export') ?? false;
+  }
+
+  exportCsv(format: 'csv' | 'pdf' | 'xlsx' = 'csv'): void {
+    if (this.exporting() || (format !== 'csv' && !this.canExportReport)) return;
     this.exporting.set(true);
     this.exportError.set(null);
-    this.api.sodOperationsCsv(sodQueryParams(this.applied))
+    const filters = this.applied;
+    const params = sodQueryParams(filters);
+    const request = format === 'csv' ? this.api.sodOperationsCsv(params) : this.api.sodOperationsReport(params, format);
+    request
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.exporting.set(false)))
       .subscribe({
-        next: (blob) => this.files.download(blob, `supervision-funciones-${this.applied.from}-${this.applied.to}.csv`),
+        next: (blob) => this.files.download(blob, `supervision-funciones-${filters.from}-${filters.to}.${format}`),
         error: async (error: unknown) => {
           // La respuesta de error llega como archivo; se lee para mostrar su motivo.
           const body = await blobErrorBody(error);

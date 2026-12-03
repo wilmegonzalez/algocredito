@@ -70,8 +70,15 @@ import {
 import { getEffectiveEntitlements } from '../subscriptions/effective-entitlements.service.js';
 import { captureCreditScenario, creditAssessmentInput } from './credit-assessment-snapshot.js';
 import { recordCreditAssessment } from './credit-assessments.service.js';
+import { clientNameSql, clientSearchTextSql } from '../../shared/client-display-name.js';
+import { attestLoanGates, precheckOrigination } from '../business-lending/business-lending.service.js';
 
-const loanWithAssessmentSchema = loanSchema.extend({ creditAssessment: creditAssessmentInput.optional() });
+const loanWithAssessmentSchema = loanSchema.extend({
+  creditAssessment: creditAssessmentInput.optional(),
+  // K4-B: contrato de capacidad. Una solicitud de empresa reenvía la huella de los requisitos que se le
+  // mostraron; un cliente que no la conoce (p. ej. una versión anterior de la app móvil) queda rechazado.
+  businessLending: z.object({ checksSha256: z.string().regex(/^[0-9a-f]{64}$/) }).strict().optional()
+});
 
 /*
  * Por qué se encuentra un préstamo al cobrar: número, nombre o documento
@@ -86,7 +93,7 @@ const PLAIN = 'aaaaaeeeeiiiiooooouuuuncaaaaaeeeeiiiiooooouuuunc';
 const LOAN_SEARCH_PREDICATE = `
              $5 = ''
              OR upper(l.loan_number) LIKE '%' || upper($5) || '%'
-             OR translate(lower(concat_ws(' ', c.first_name, c.last_name, c.document_number)), '${ACCENTED}', '${PLAIN}')
+             OR translate(lower(${clientSearchTextSql('c')}), '${ACCENTED}', '${PLAIN}')
                 LIKE '%' || translate(lower($5), '${ACCENTED}', '${PLAIN}') || '%'
              OR (
                length(regexp_replace($5, '\\D', '', 'g')) >= 4
@@ -300,23 +307,25 @@ export const getLoanClientOptions: RequestHandler = async (req, res, next) => {
       ];
       const matches = await client.query(
         `SELECT c.id, c.client_code AS "clientCode",
-                c.first_name AS "firstName", c.last_name AS "lastName",
-                c.document_number AS "documentNumber", c.phone
+                c.first_name AS "firstName", c.last_name AS "lastName", ${clientNameSql('c')} AS name,
+                c.legal_name AS "legalName", c.party_type AS "partyType", c.document_number AS "documentNumber", c.phone
          FROM clients c
          WHERE c.tenant_id = $1
            AND c.status = 'ACTIVE'
            AND c.approval_status = 'APPROVED'
+           -- K4-B: una empresa solo se ofrece como solicitante si la política K4 lo habilita.
+           AND (c.party_type = 'PERSON' OR business_lending_enabled_209(c.tenant_id))
            AND ($3::boolean = false OR NULLIF(btrim(c.document_number), '') IS NOT NULL)
            AND ($4::boolean = false OR NULLIF(btrim(c.email), '') IS NOT NULL)
            AND ($5::boolean = false OR NULLIF(btrim(c.address), '') IS NOT NULL)
            AND (
              $2 = ''
              OR POSITION($2 IN lower(concat_ws(
-               ' ', c.first_name, c.last_name, c.document_number,
+               ' ', ${clientNameSql('c')}, c.document_number,
                c.phone, c.client_code
              ))) > 0
            )
-         ORDER BY lower(c.last_name), lower(c.first_name), c.id
+         ORDER BY lower(${clientNameSql('c')}), c.id
          LIMIT $6 OFFSET $7`,
         values
       );
@@ -326,8 +335,8 @@ export const getLoanClientOptions: RequestHandler = async (req, res, next) => {
       if (query.selectedId) {
         const selectedResult = await client.query(
           `SELECT c.id, c.client_code AS "clientCode",
-                  c.first_name AS "firstName", c.last_name AS "lastName",
-                  c.document_number AS "documentNumber", c.phone
+                  c.first_name AS "firstName", c.last_name AS "lastName", ${clientNameSql('c')} AS name,
+                  c.legal_name AS "legalName", c.party_type AS "partyType", c.document_number AS "documentNumber", c.phone
            FROM clients c
            WHERE c.tenant_id = $1
              AND c.id = $2
@@ -400,7 +409,7 @@ export const getLoans: RequestHandler = async (req, res, next) => {
         `SELECT l.id, l.loan_number AS "loanNumber", l.client_id AS "clientId",
                 l.product_id AS "productId",
                 l.product_snapshot->>'name' AS "productName",
-                c.first_name || ' ' || c.last_name AS "clientName",
+                ${clientNameSql('c')} AS "clientName",
                 l.principal::float, l.annual_interest_rate::float AS "annualInterestRate",
                 l.installment_count AS "installmentCount", l.frequency,
                 l.currency,
@@ -577,7 +586,7 @@ export const getLoansById: RequestHandler = async (req, res, next) => {
                 l.product_id AS "productId",
                 l.product_snapshot->>'name' AS "productName",
                 l.product_snapshot AS "productSnapshot",
-                c.first_name || ' ' || c.last_name AS "clientName", c.phone,
+                ${clientNameSql('c')} AS "clientName", c.party_type AS "clientPartyType", c.phone,
                 l.principal::float, l.annual_interest_rate::float AS "annualInterestRate",
                 l.installment_count AS "installmentCount", l.frequency,
                 l.currency,
@@ -978,7 +987,7 @@ export const postLoans: RequestHandler = async (req, res, next) => {
       }
       const validClient = await client.query(
         `SELECT id, document_number AS "documentNumber", email, address,
-                assigned_to AS "assignedToId"
+                assigned_to AS "assignedToId", party_type AS "partyType"
          FROM clients
          WHERE tenant_id = $1 AND id = $2
            AND status = 'ACTIVE'
@@ -989,6 +998,24 @@ export const postLoans: RequestHandler = async (req, res, next) => {
       const requirementErrors = clientRequirementErrors(policy, validClient.rows[0]);
       if (Object.keys(requirementErrors).length) {
         return { error: 'CLIENT_REQUIREMENTS', requirementErrors } as const;
+      }
+      const isCompany = validClient.rows[0].partyType === 'COMPANY';
+      const gateSubject = { clientId: data.clientId, productId: product.id, principal: data.principal.toFixed(2),
+        currency: policy.currency, installmentCount: data.installmentCount, frequency: data.frequency };
+      if (isCompany) {
+        if (!data.businessLending) {
+          throw { status: 409, code: 'BUSINESS_LOAN_CLIENT_UNSUPPORTED',
+            message: 'Esta versión de la aplicación no admite solicitudes de empresas. Usa la aplicación web para revisar sus requisitos.' };
+        }
+        const precheck = await precheckOrigination(client, req, gateSubject);
+        if (!precheck.ready) {
+          throw { status: 409, code: 'BUSINESS_GATES_FAILED', message: 'La empresa no cumple los requisitos para solicitar.',
+            details: { stage: 'ORIGINATION', checks: precheck.checks } };
+        }
+        if (precheck.checksSha256 !== data.businessLending.checksSha256) {
+          throw { status: 409, code: 'BUSINESS_GATES_STALE', message: 'Los requisitos cambiaron desde que los revisaste. Vuelve a comprobarlos.',
+            details: { stage: 'ORIGINATION', checks: precheck.checks, checksSha256: precheck.checksSha256 } };
+        }
       }
       const approvalRequirement = loanApprovalRequirement({
         policy,
@@ -1084,6 +1111,8 @@ export const postLoans: RequestHandler = async (req, res, next) => {
         branchId
       });
       const loan = result.rows[0];
+      // K4-B: la constancia de puertas acompaña al préstamo de empresa en la misma transacción (209).
+      if (isCompany) await attestLoanGates(client, req, { ...gateSubject, loanId: loan.id }, 'ORIGINATION');
       if (inheritedOfficerId) {
         await businessOfficers.recordOfficerChange(client, {
           tenantId: auth.tenantId,
@@ -1179,7 +1208,7 @@ export const postLoans: RequestHandler = async (req, res, next) => {
         `SELECT l.id, l.loan_number AS "loanNumber", l.client_id AS "clientId",
                 l.product_id AS "productId",
                 l.product_snapshot->>'name' AS "productName",
-                c.first_name || ' ' || c.last_name AS "clientName",
+                ${clientNameSql('c')} AS "clientName",
                 l.principal::float, l.annual_interest_rate::float AS "annualInterestRate",
                 l.installment_count AS "installmentCount", l.frequency,
                 l.currency,

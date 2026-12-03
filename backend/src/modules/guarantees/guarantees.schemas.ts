@@ -37,6 +37,9 @@ export const guarantorSchema = z.object({
   }
 });
 
+/** K4-B (FC-5): aval corporativo. La empresa garante es un cliente empresa con su propio expediente. */
+export const companyGuarantorSchema = z.object({ companyClientId: uuid }).strict();
+
 export const guarantorContactSchema = z.object(contactFields).strict();
 
 const relatedPage = {
@@ -62,6 +65,8 @@ export const collateralSchema = z.object({
   estimatedValue: z.coerce.number().min(0).max(999_999_999)
     .refine(hasAtMostTwoDecimals, 'El monto puede tener como máximo dos decimales.'),
   ownerName: z.string().trim().min(2).max(180),
+  // K4-B (FC-5): el bien puede pertenecer a una empresa cliente; su poder GUARANTEE_GRANT lo valida.
+  ownerClientId: z.union([uuid, z.null()]).optional(),
   ownershipReference: optionalText(200),
   location: embeddedGeolocationCaptureSchema.optional()
 }).strict();

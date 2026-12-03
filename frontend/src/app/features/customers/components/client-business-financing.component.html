@@ -1,0 +1,141 @@
+@if (readiness && readiness.financialOperationsEnabled) {
+  <p class="notice info" role="status">La política de la institución habilita el financiamiento a empresas. Cada solicitud y cada desembolso vuelven a comprobar estos requisitos.</p>
+} @else {
+  <p class="notice warning" role="status">El financiamiento a empresas está apagado: lo habilita una política aprobada por otra persona. Esta sección prepara los requisitos.</p>
+}
+@if (error) { <p class="notice warning" role="alert">{{ error }}</p> }
+
+<section class="surface" aria-labelledby="financing-readiness-title">
+  <h3 id="financing-readiness-title">Requisitos para financiar</h3>
+  <form class="form-grid" (ngSubmit)="check()">
+    @if (canViewProducts) {
+      <label>Producto
+        <select name="productId" [(ngModel)]="query.productId">
+          <option value="">Sin producto</option>
+          @for (product of products; track product.id) { <option [value]="product.id">{{ product.name }}</option> }
+        </select>
+      </label>
+    }
+    <label>Monto <input name="amount" [(ngModel)]="query.amount" inputmode="decimal" placeholder="0.00"></label>
+    <label>Moneda <input name="currency" [(ngModel)]="query.currency" maxlength="3"></label>
+    <label>Plazo en meses <input name="termMonths" type="number" min="1" max="600" [(ngModel)]="query.termMonths"></label>
+    <div class="actions full"><button type="submit" class="button secondary small" [disabled]="checking">{{ checking ? 'Comprobando…' : 'Comprobar' }}</button></div>
+  </form>
+  @if (readiness; as r) {
+    <p>
+      @if (r.ready) { <strong>La empresa cumple los requisitos para solicitar.</strong> }
+      @else if (r.preparedForK4B) { <strong>Los requisitos se cumplen, pero el financiamiento a empresas está apagado.</strong> }
+      @else { <strong>Hay requisitos pendientes.</strong> }
+    </p>
+    <ul class="checks" aria-label="Requisitos">
+      @for (item of r.checks; track item.code) {
+        <li>
+          <strong>{{ labels[item.code] ?? item.code }}</strong>
+          <span class="pill" [ngClass]="tone(item.status)">{{ statusLabels[item.status] }}</span>
+          <span>{{ item.detail }}</span>
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+<section class="surface" aria-labelledby="financing-analysis-title">
+  <div class="actions"><h3 id="financing-analysis-title">Análisis financiero</h3>
+    @if (analyses?.canPrepare && !readOnly && !preparing) {
+      <button type="button" class="button primary small" (click)="startPreparation()">{{ latest ? 'Nueva versión' : 'Registrar análisis' }}</button>
+    }
+  </div>
+  @if (loading) { <p role="status">Consultando…</p> }
+  @if (analyses && !analyses.policy) {
+    <p class="muted">No hay una política de financiamiento empresarial vigente: los indicadores se calculan, pero no se comparan con mínimos.</p>
+  }
+  @if (latest; as a) {
+    <p>Versión {{ a.version }} · {{ a.currency }} · corte {{ a.indicators.referencePeriod | date: 'mediumDate' }} · preparada por {{ a.preparedByName }}</p>
+    <dl class="facts" aria-label="Indicadores">
+      <div><dt>EBITDA anualizado</dt><dd>{{ latestPeriod?.annualizedEbitda }}</dd></div>
+      <div><dt>Margen operativo</dt><dd>{{ percent(latestPeriod?.operatingMargin ?? null) }}</dd></div>
+      <div><dt>Liquidez corriente</dt><dd>{{ times(latestPeriod?.currentRatio ?? null) }}</dd></div>
+      <div><dt>Deuda / patrimonio</dt><dd>{{ times(latestPeriod?.debtToEquity ?? null) }}</dd></div>
+      <div><dt>Servicio anual de la deuda</dt><dd>{{ a.indicators.annualDebtServiceWithProposal }}</dd></div>
+      <div><dt>Cobertura (DSCR)</dt><dd>{{ times(a.indicators.dscrWithProposal ?? a.indicators.dscr) }} · {{ comparisonLabels[a.policyComparison.dscr] }}</dd></div>
+      <div><dt>Flujo operativo / servicio</dt><dd>{{ times(a.indicators.operatingCashFlowCoverage) }}</dd></div>
+      <div><dt>Deuda / EBITDA</dt><dd>{{ times(a.indicators.debtToAnnualEbitda) }}</dd></div>
+    </dl>
+    <p class="muted">{{ a.reason }}</p>
+  } @else if (!loading) { <p>Todavía no hay análisis financiero de la empresa.</p> }
+
+  @if (preparing) {
+    <form #analysisForm="ngForm" class="form-grid" (ngSubmit)="submit(analysisForm)" aria-label="Análisis financiero">
+      <label>Moneda * <input name="currency" [(ngModel)]="draft.currency" required maxlength="3" pattern="[A-Za-z]{3}"></label>
+      @for (period of draft.periods; track $index; let i = $index) {
+        <fieldset class="full">
+          <legend>Estado financiero {{ i + 1 }}</legend>
+          <div class="form-grid">
+            <label>Período * <input [name]="'label' + i" [(ngModel)]="period.label" required maxlength="80" placeholder="Ejercicio 2025"></label>
+            <label>Fecha de corte * <input [name]="'end' + i" type="date" [(ngModel)]="period.endDate" required></label>
+            <label>Meses * <input [name]="'months' + i" type="number" min="1" max="12" [(ngModel)]="period.months" required></label>
+            <label class="checkbox"><input type="checkbox" [name]="'audited' + i" [(ngModel)]="period.audited"> Auditado</label>
+            <label>Ingresos * <input [name]="'rev' + i" [(ngModel)]="period.revenue" required inputmode="decimal"></label>
+            <label>Costo de ventas * <input [name]="'cogs' + i" [(ngModel)]="period.costOfSales" required inputmode="decimal"></label>
+            <label>Gastos operativos * <input [name]="'opex' + i" [(ngModel)]="period.operatingExpenses" required inputmode="decimal"></label>
+            <label>Depreciación <input [name]="'dep' + i" [(ngModel)]="period.depreciation" required inputmode="decimal"></label>
+            <label>Gastos financieros <input [name]="'int' + i" [(ngModel)]="period.interestExpense" required inputmode="decimal"></label>
+            <label>Impuestos <input [name]="'tax' + i" [(ngModel)]="period.taxes" required inputmode="decimal"></label>
+            <label>Activo corriente * <input [name]="'ca' + i" [(ngModel)]="period.currentAssets" required inputmode="decimal"></label>
+            <label>Pasivo corriente * <input [name]="'cl' + i" [(ngModel)]="period.currentLiabilities" required inputmode="decimal"></label>
+            <label>Activo total * <input [name]="'ta' + i" [(ngModel)]="period.totalAssets" required inputmode="decimal"></label>
+            <label>Pasivo total * <input [name]="'tl' + i" [(ngModel)]="period.totalLiabilities" required inputmode="decimal"></label>
+            <label>Patrimonio * <input [name]="'eq' + i" [(ngModel)]="period.equity" required inputmode="decimal"></label>
+          </div>
+          @if (draft.periods.length > 1) { <button type="button" class="button ghost small" (click)="remove(draft.periods, i)">Quitar período</button> }
+        </fieldset>
+      }
+      <div class="actions full"><button type="button" class="button secondary small" (click)="addPeriod()">Agregar período</button></div>
+
+      @for (flow of draft.cashFlows; track $index; let i = $index) {
+        <fieldset class="full">
+          <legend>Flujo de efectivo {{ i + 1 }}</legend>
+          <div class="form-grid">
+            <label>Período * <input [name]="'cfl' + i" [(ngModel)]="flow.label" required maxlength="80"></label>
+            <label>Fecha de corte * <input [name]="'cfe' + i" type="date" [(ngModel)]="flow.endDate" required></label>
+            <label>Meses * <input [name]="'cfm' + i" type="number" min="1" max="12" [(ngModel)]="flow.months" required></label>
+            <label>Tipo <select [name]="'cfk' + i" [(ngModel)]="flow.kind"><option value="HISTORICAL">Histórico</option><option value="PROJECTED">Proyectado</option></select></label>
+            <label>Operativo * <input [name]="'cfo' + i" [(ngModel)]="flow.operating" required inputmode="decimal"></label>
+            <label>Inversión <input [name]="'cfi' + i" [(ngModel)]="flow.investing" required inputmode="decimal"></label>
+            <label>Financiamiento <input [name]="'cff' + i" [(ngModel)]="flow.financing" required inputmode="decimal"></label>
+          </div>
+          <button type="button" class="button ghost small" (click)="remove(draft.cashFlows, i)">Quitar flujo</button>
+        </fieldset>
+      }
+      <div class="actions full"><button type="button" class="button secondary small" (click)="addCashFlow()">Agregar flujo de efectivo</button></div>
+
+      @for (debt of draft.debts; track $index; let i = $index) {
+        <fieldset class="full">
+          <legend>Deuda vigente {{ i + 1 }}</legend>
+          <div class="form-grid">
+            <label>Acreedor * <input [name]="'dc' + i" [(ngModel)]="debt.creditor" required minlength="2" maxlength="160"></label>
+            <label>Saldo * <input [name]="'db' + i" [(ngModel)]="debt.balance" required inputmode="decimal"></label>
+            <label>Cuota mensual * <input [name]="'dm' + i" [(ngModel)]="debt.monthlyPayment" required inputmode="decimal"></label>
+            <label>Vencimiento <input [name]="'dv' + i" type="date" [(ngModel)]="debt.maturityDate"></label>
+          </div>
+          <button type="button" class="button ghost small" (click)="remove(draft.debts, i)">Quitar deuda</button>
+        </fieldset>
+      }
+      <div class="actions full"><button type="button" class="button secondary small" (click)="addDebt()">Agregar deuda</button></div>
+
+      <label class="full checkbox"><input type="checkbox" name="withProposal" [(ngModel)]="draft.withProposal"> Incluir el financiamiento propuesto</label>
+      @if (draft.withProposal) {
+        <label>Monto propuesto * <input name="pAmount" [(ngModel)]="draft.proposal.amount" required inputmode="decimal"></label>
+        <label>Plazo en meses * <input name="pTerm" type="number" min="1" max="600" [(ngModel)]="draft.proposal.termMonths" required></label>
+        <label>Cuota mensual estimada * <input name="pPayment" [(ngModel)]="draft.proposal.estimatedMonthlyPayment" required inputmode="decimal"></label>
+      }
+      <label class="full">Justificación * <textarea name="reason" [(ngModel)]="draft.reason" required minlength="3" maxlength="2000"
+        placeholder="Fuente de los estados financieros y observaciones"></textarea></label>
+      @if (saveError) { <app-api-error class="full" [error]="saveError" /> }
+      <div class="actions full">
+        <button type="button" class="button secondary small" (click)="preparing = false">Cancelar</button>
+        <button type="submit" class="button primary small" [disabled]="saving">{{ saving ? 'Guardando…' : 'Registrar versión' }}</button>
+      </div>
+    </form>
+  }
+</section>

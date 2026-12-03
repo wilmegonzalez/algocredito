@@ -11,6 +11,7 @@ import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { AccountsApi } from '../accounts-api.service';
 import { LINK_BASIS_LABELS, LINK_STATUS_LABELS, RELATIONSHIP_LABELS } from '../accounts.labels';
 import type { DeclarationReviewItem, IdentityLink } from '../accounts.models';
+import { clientDisplayName, ClientNamePipe } from '../../../shared/format/client-name';
 
 type LinkDecision = 'CONFIRMED' | 'DISMISSED' | 'ENDED';
 
@@ -22,7 +23,7 @@ type LinkDecision = 'CONFIRMED' | 'DISMISSED' | 'ENDED';
 @Component({
   selector: 'app-identity-conflicts',
   standalone: true,
-  imports: [CommonModule, FormsModule, StatusBadgeComponent],
+  imports: [ClientNamePipe, CommonModule, FormsModule, StatusBadgeComponent],
   templateUrl: './identity-conflicts.component.html',
   styleUrl: './identity-conflicts.component.scss'
 })
@@ -64,7 +65,7 @@ export class IdentityConflictsComponent implements OnInit {
       CONFIRMED: 'Confirmar vínculo', DISMISSED: 'Descartar coincidencia', ENDED: 'Terminar vínculo'
     };
     const messages: Record<LinkDecision, string> = {
-      CONFIRMED: `${link.userName} quedará vinculado a ${link.clientFirstName} ${link.clientLastName}: no podrá decidir sobre sus cuentas ni su perfil de cumplimiento.`,
+      CONFIRMED: `${link.userName} quedará vinculado a ${clientDisplayName(link)}: no podrá decidir sobre sus cuentas ni su perfil de cumplimiento.`,
       DISMISSED: 'Solo procede si son personas distintas con el mismo documento. Queda auditado con tu nombre.',
       ENDED: 'El vínculo deja de bloquear decisiones desde hoy. La historia se conserva.'
     };

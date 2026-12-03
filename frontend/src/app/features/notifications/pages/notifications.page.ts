@@ -4,7 +4,7 @@ import { QuantityPipe } from '../../../shared/format/format.pipes';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Subscription, finalize } from 'rxjs';
 import {
   LucideBell as Bell,
@@ -61,7 +61,7 @@ import { notificationSettingValidationError } from '../domain/notifications-page
 
 @Component({
   standalone: true,
-  imports: [PaginationBarComponent, AppDatePipe, QuantityPipe, CommonModule, FormsModule, IconComponent, PageHeaderComponent],
+  imports: [PaginationBarComponent, AppDatePipe, QuantityPipe, CommonModule, FormsModule, RouterLink, IconComponent, PageHeaderComponent],
   templateUrl: './notifications.page.html',
   styleUrl: './notifications.page.scss'
 })
@@ -87,6 +87,8 @@ export class NotificationsPage implements OnInit {
     UsersRound,
     X
   };
+  hasComplianceTasks = false;
+  hasCollateralTasks = false;
   items: AppNotification[] = this.initialState.items;
   settings: NotificationSettingsResponse | null = this.initialState.settings;
   recipientSelection = this.initialState.recipientSelection;
@@ -175,6 +177,8 @@ export class NotificationsPage implements OnInit {
     // consulta anterior: una respuesta tardía no puede pintar otra bandeja.
     this.request?.unsubscribe();
     this.loading = true;
+    this.hasComplianceTasks = false;
+    this.hasCollateralTasks = false;
     this.error = '';
     const query = createNotificationListQuery(this.page, this.unreadOnly);
     this.request = this.notificationsApi.notifications(
@@ -191,6 +195,8 @@ export class NotificationsPage implements OnInit {
       next: (response) => {
         const view = notificationListView(response);
         this.items = view.items;
+        this.hasComplianceTasks = response.hasComplianceTasks === true;
+        this.hasCollateralTasks = response.hasCollateralTasks === true;
         this.notificationState.setFromServer(view.unreadCount, response.actionCount);
         this.total = view.total;
         this.totalPages = view.totalPages;

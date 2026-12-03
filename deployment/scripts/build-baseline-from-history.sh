@@ -98,7 +98,7 @@ for migration in "$DATABASE_DIR"/algocredito_upgrade_*.sql; do
   # tipo que 162 dejó RESERVED). La última versión se verifica además al final.
   if ((version >= 137)); then
     for verification in "$DATABASE_DIR"/algocredito_verify_"$(printf '%03d' "$version")"_*.sql; do
-      [[ "$(head -1 "$verification")" == *'verify-mode: read-only'* ]] || continue
+      [[ "$(app_verification_mode "$verification" "$DATABASE_DIR/algocredito_verify_legacy_modes.json")" == read-only ]] || continue
       run_psql -q -f "$verification" >"$WORK/verify.log" 2>&1 \
         || { tail -4 "$WORK/verify.log" >&2; fail "$(basename "$verification") no pasó tras su migración."; }
     done
@@ -134,7 +134,7 @@ for verification in "$DATABASE_DIR"/algocredito_verify_*.sql; do
     [[ -z "$TARGET" ]] || ((verify_version <= 10#$TARGET)) || continue
     ((verify_version <= 136 || verify_version == LATEST)) || continue
   fi
-  [[ "$(head -1 "$verification")" == *'verify-mode: read-only'* ]] || continue
+  [[ "$(app_verification_mode "$verification" "$DATABASE_DIR/algocredito_verify_legacy_modes.json")" == read-only ]] || continue
   run_psql -q -f "$verification" >"$WORK/verify.log" 2>&1 \
     || { tail -4 "$WORK/verify.log" >&2; fail "$(basename "$verification") no pasó."; }
 done

@@ -1,3 +1,4 @@
+import { ClientNamePipe } from '../../../shared/format/client-name';
 import { AccountsApi } from '../../accounts/accounts-api.service';
 import { MoneyPipe } from '../../../shared/format/format.pipes';
 import { CommonModule } from '@angular/common';
@@ -42,7 +43,7 @@ describe('expediente del cliente: permisos de préstamos', () => {
       {provide:BrowserFileService,useValue:{}}, {provide:RecentItemsService,useValue:{visit:jasmine.createSpy(),capture:()=>null}}
     ] }).overrideComponent(ClientDetailPage,{set:{
       // Se conserva el template real; los componentes secundarios no son la autoridad bajo prueba.
-      imports:[CommonModule,FormsModule,RouterLink,MoneyPipe], schemas:[NO_ERRORS_SCHEMA]
+      imports:[CommonModule,FormsModule,RouterLink,MoneyPipe,ClientNamePipe], schemas:[NO_ERRORS_SCHEMA]
     }}).compileComponents();
     const fixture = TestBed.createComponent(ClientDetailPage); fixture.detectChanges();
     return {fixture,api,savings};

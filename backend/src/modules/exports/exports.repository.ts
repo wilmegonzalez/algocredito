@@ -2,6 +2,7 @@ import { LIVE_LOAN_STATUSES_SQL } from '../../shared/loan-status.js';
 import type { PoolClient } from 'pg';
 import { repository } from '../../core/database/repository.js';
 import { findingPortfolioScopeSql } from '../reconciliation/reconciliation.repository.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 export const exportsRepository = repository;
 
@@ -43,7 +44,7 @@ const QUERIES: Record<string, string> = {
 
   LOANS: `
     SELECT loan.loan_number AS "loanNumber",
-           btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+           ${clientNameSql('customer')} AS "clientName",
            branch.name AS "branchName", loan.currency,
            loan.principal::text AS principal,
            loan.total_payable::text AS "totalPayable",
@@ -72,7 +73,7 @@ const QUERIES: Record<string, string> = {
     SELECT payment.receipt_number AS "receiptNumber",
            payment.operational_date::text AS "operationalDate",
            loan.loan_number AS "loanNumber",
-           btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+           ${clientNameSql('customer')} AS "clientName",
            branch.name AS "branchName", payment.currency,
            payment.amount::text AS amount, payment.method::text AS method,
            payment.status::text AS status,
@@ -100,7 +101,7 @@ const QUERIES: Record<string, string> = {
 
   OVERDUE_INSTALLMENTS: `
     SELECT loan.loan_number AS "loanNumber",
-           btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+           ${clientNameSql('customer')} AS "clientName",
            customer.phone, branch.name AS "branchName",
            installment.installment_number AS "installmentNumber",
            installment.due_date::text AS "dueDate",
@@ -136,7 +137,7 @@ const QUERIES: Record<string, string> = {
 
   PAYMENT_PROMISES: `
     SELECT loan.loan_number AS "loanNumber",
-           btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+           ${clientNameSql('customer')} AS "clientName",
            branch.name AS "branchName", loan.currency,
            promise.promised_amount::text AS "promisedAmount",
            promise.promised_date::text AS "promisedDate",
@@ -163,7 +164,7 @@ const QUERIES: Record<string, string> = {
 
   DISBURSEMENTS: `
     SELECT loan.loan_number AS "loanNumber",
-           btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+           ${clientNameSql('customer')} AS "clientName",
            branch.name AS "branchName",
            disbursement.operational_date::text AS "operationalDate",
            -- Importe y moneda del hecho (DIS-03), no el capital actual del
@@ -227,10 +228,7 @@ const QUERIES: Record<string, string> = {
   RECONCILIATION_FINDINGS: `
     SELECT finding.finding_type AS "findingType", finding.severity,
            loan.loan_number AS "loanNumber",
-           NULLIF(btrim(
-             COALESCE(customer.first_name, '') || ' '
-             || COALESCE(customer.last_name, '')
-           ), '') AS "clientName",
+           nullif(${clientNameSql('customer')}, '') AS "clientName",
            -- Moneda del hecho revisado; sin préstamo ni cobro no se inventa.
            COALESCE(loan.currency, payment.currency) AS currency,
            finding.expected_amount::text AS "expectedAmount",

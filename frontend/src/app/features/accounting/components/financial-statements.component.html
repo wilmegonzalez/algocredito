@@ -7,8 +7,9 @@
     </div>
     <div class="row-actions">
       @if (canExport) {
-        <button class="button secondary small" type="button" (click)="download('xlsx')">Excel</button>
-        <button class="button secondary small" type="button" (click)="download('pdf')">PDF</button>
+        <button class="button secondary small" type="button" [disabled]="!report()" (click)="download('xlsx')">Excel</button>
+        <button class="button secondary small" type="button" [disabled]="!report()" (click)="download('pdf')">PDF</button>
+        <button class="button secondary small" type="button" [disabled]="!report()" (click)="download('csv')">CSV</button>
       }
       <button class="button secondary small" type="button" (click)="toggleConfiguration()">Mapeos</button>
     </div>
@@ -69,6 +70,17 @@
   } @else if (report(); as current) {
     <p class="books-total" [class.mismatch]="tone() === 'danger'">{{ current.source }} · {{ current.currency }}
       @if (current.comparative) { · comparativo {{ current.comparative.from }} a {{ current.comparative.to }} }</p>
+    @if (current.mappingVersions; as versions) {
+      <p class="books-total">@for (column of columns(); track column.key) {
+        <span>{{ column.label }} · mapeo {{ versions[column.key] }} </span>
+      }</p>
+    }
+    @if (current.statement === 'CASH_FLOW' && current.totals) {
+      <p class="books-total">Efectivo inicial {{ current.totals['openingCash'] }} · efectivo final {{ current.totals['closingCash'] }}</p>
+      @if (current.comparativeTotals; as previous) {
+        <p class="books-total">Comparativo · efectivo inicial {{ previous['openingCash'] }} · efectivo final {{ previous['closingCash'] }}</p>
+      }
+    }
     @if (current.validations.length) {
       <ul class="acct-blockers">
         @for (item of current.validations; track $index) {
@@ -80,16 +92,17 @@
     @switch (current.statement) {
       @case ('TRIAL_BALANCE') {
         <div class="table-wrap"><table class="data-table">
-          <thead><tr><th>CUENTA</th><th class="numeric">SALDO INICIAL</th><th class="numeric">DÉBITOS</th><th class="numeric">CRÉDITOS</th><th class="numeric">SALDO FINAL</th></tr></thead>
+          <thead><tr><th>CUENTA</th><th class="numeric">SALDO INICIAL</th><th class="numeric">DÉBITOS</th><th class="numeric">CRÉDITOS</th><th class="numeric">SALDO FINAL</th>@if (current.comparative) { <th class="numeric">SALDO COMPARATIVO</th> }</tr></thead>
           <tbody>
             @for (row of current.rows; track row['accountId']) {
               <tr><td><button class="link-button" type="button" (click)="openAccount(row['accountId'])">{{ row['accountCode'] }} · {{ row['accountName'] }}</button></td>
                 <td class="numeric">{{ row['opening'] }}</td><td class="numeric">{{ row['debits'] }}</td><td class="numeric">{{ row['credits'] }}</td>
-                <td class="numeric" [class.negative]="isNegative(row['closing'])">{{ row['closing'] }}</td></tr>
+                <td class="numeric" [class.negative]="isNegative(row['closing'])">{{ row['closing'] }}</td>
+                @if (current.comparative) { <td class="numeric">{{ row['comparativeClosing'] }}</td> }</tr>
             }
           </tbody>
           <tfoot><tr><td>Totales</td><td class="numeric">{{ current.totals?.['opening'] }}</td><td class="numeric">{{ current.totals?.['debits'] }}</td>
-            <td class="numeric">{{ current.totals?.['credits'] }}</td><td class="numeric">{{ current.totals?.['closing'] }}</td></tr></tfoot>
+            <td class="numeric">{{ current.totals?.['credits'] }}</td><td class="numeric">{{ current.totals?.['closing'] }}</td>@if (current.comparative) { <td></td> }</tr></tfoot>
         </table></div>
       }
       @case ('JOURNAL') {
@@ -174,6 +187,9 @@
       <div class="journal-entry">
         <header><strong>{{ drill.line.label }}</strong><small class="cell-subtle">cuentas que forman la línea</small></header>
         <table class="data-table compact-lines">
+          @if (drill.columns; as headings) {
+            <thead><tr><th>Cuenta</th>@for (column of headings; track column.key) { <th class="numeric">{{ column.label }}</th> }</tr></thead>
+          }
           <tbody>
             @for (account of drill.accounts; track account.accountId) {
               <tr><td><button class="link-button" type="button" (click)="openAccount(account.accountId)">{{ account.accountCode }} · {{ account.accountName }}</button></td>
@@ -200,6 +216,10 @@
         </table>
       </div>
     }
+  }
+
+  @if (showConfiguration() && (statement()==='BALANCE_SHEET' || statement()==='INCOME_STATEMENT')) {
+    <app-report-governance kind="MAP" [reportDate]="filters.to" (updated)="load()" />
   }
 
   @if (showConfiguration() && configuration(); as config) {

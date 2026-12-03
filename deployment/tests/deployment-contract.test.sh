@@ -205,8 +205,9 @@ import hashlib,json,pathlib,sys
 policy=json.load(open(sys.argv[1]));p=pathlib.Path(sys.argv[2])
 entry=policy['verifications'].get(p.name,{})
 assert entry.get('mode')=='read-only' and entry.get('sha256')==hashlib.sha256(p.read_bytes()).hexdigest(), 'Unclassified or changed verification: '+p.name
-assert entry.get('supersededBy')==167
-assert '-- verify-mode: read-only' in (p.parent/'algocredito_verify_167_customer_accounts_restore_contract.sql').read_text()
+if p.name.startswith(('algocredito_verify_165_', 'algocredito_verify_166_')):
+    assert entry.get('supersededBy') == 167
+    assert '-- verify-mode: read-only' in (p.parent/'algocredito_verify_167_customer_accounts_restore_contract.sql').read_text()
 PYVERIFY
   fi
 done
@@ -347,19 +348,12 @@ contains "$RUNTIME_PRIVILEGES" "REVOKE UPDATE, DELETE ON accounting_periods"
 contains "$RUNTIME_PRIVILEGES" "REVOKE INSERT, UPDATE, DELETE ON accounting_period_transitions"
 contains "$RUNTIME_PRIVILEGES" "REVOKE EXECUTE ON FUNCTION accounting_period_transition_124"
 before "$RUNTIME_PRIVILEGES" "GRANT EXECUTE ON ROUTINE" "REVOKE UPDATE, DELETE ON accounting_periods"
-# Toda función que una migración retira de PUBLIC se retira también aquí: el
-# baseline y los respaldos se restauran con --no-privileges y perdían ese
-# REVOKE, dejando EXECUTE a PUBLIC en instalaciones nuevas y restauradas.
-while read -r funcion_revocada; do
-  [[ -n "$funcion_revocada" ]] || continue
-  grep -qE "REVOKE ALL ON FUNCTION ${funcion_revocada}\(.*FROM PUBLIC" "$RUNTIME_PRIVILEGES" \
-    || fail "$funcion_revocada se revoca a PUBLIC en una migración pero no en lib/runtime-privileges.sql."
-done < <(
-  for migracion in "$DATABASE_DIR"/algocredito_upgrade_*.sql; do
-    sed -E 's/--.*$//' "$migracion"
-  done | tr '\n' ' ' | grep -oiE 'REVOKE[^;]*FROM[[:space:]]+PUBLIC' \
-    | grep -oiE '(FUNCTION|ROUTINE)[[:space:]]+[a-z_0-9]+' | awk '{print $2}' | sort -u
-)
+# La restauración sin ACL restaura EXECUTE de PUBLIC. El aprovisionamiento
+# revoca por catálogo, también las funciones con nombre calificado en el SQL.
+# PostgreSQL comprueba la revocación efectiva en postgres-platform-authority-boundary.
+contains "$RUNTIME_PRIVILEGES" 'REVOKE EXECUTE ON ROUTINE %s FROM PUBLIC'
+contains "$RUNTIME_PRIVILEGES" 'p.oid::regprocedure'
+contains "$RUNTIME_PRIVILEGES" "n.nspname='public' AND p.prokind IN ('f','a','w')"
 # Y ninguna copia suelta que pueda volver a separarse.
 for script_con_privilegios in "$RESTORE" "$MIGRATE"; do
   if grep -qE 'GRANT [A-Z, ]+ ON (ALL |TABLE |ROUTINE |FUNCTION )' <<< "$(grep -vE '^[[:space:]]*#' "$script_con_privilegios")"; then
@@ -532,7 +526,9 @@ contains "$SCRIPTS/lib/runtime-privileges.sql" "ON fiscal_document_types FROM"
 # al restaurar y el runtime no lo escribe.
 contains "$SCRIPTS/build-clean-install-backup.sh" "fiscal_document_types accounting_retention_classes"
 # 160: los catálogos de plataforma de Cuentas de Clientes viajan en el baseline.
-contains "$SCRIPTS/build-clean-install-backup.sh" "account_regulatory_classes account_product_types account_movement_types)"
+contains "$SCRIPTS/build-clean-install-backup.sh" "account_regulatory_classes account_product_types account_movement_types"
+contains "$SCRIPTS/build-clean-install-backup.sh" "compliance_supervisors compliance_institution_types compliance_obligation_catalog"
+contains "$SCRIPTS/build-clean-install-backup.sh" "compliance_retention_rules)"
 # 162: el catálogo de tipos de movimiento viaja en el baseline y el runtime solo
 # añade movimientos e historia de retenciones; nunca reescribe el catálogo.
 contains "$SCRIPTS/build-clean-install-backup.sh" "optional_count('account_movement_types')"

@@ -33,6 +33,8 @@ interface FinancialStatementHeader {
   source: string;
   columns?: FinancialColumn[];
   totals?: Record<string, string>;
+  mappingVersions?: Record<string,string>;
+  comparativeTotals?: Record<string, string>;
   validations: FinancialValidation[];
   total?: number;
 }
@@ -45,6 +47,7 @@ interface FinancialTrialBalanceRow {
   debits: string;
   credits: string;
   closing: string;
+  comparativeClosing?: string | null;
 }
 
 type FinancialJournalRow = Pick<FinancialAccountLine,

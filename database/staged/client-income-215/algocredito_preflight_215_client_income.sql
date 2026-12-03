@@ -1,0 +1,6 @@
+\set ON_ERROR_STOP on
+DO $$ BEGIN
+  IF COALESCE((SELECT max(version) FROM public.schema_migrations),0) NOT IN (214,215) THEN
+    RAISE EXCEPTION 'CLIENT_INCOME_215_REQUIRES_214';
+  END IF;
+END $$;

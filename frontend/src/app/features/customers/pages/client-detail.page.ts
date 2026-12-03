@@ -1,5 +1,8 @@
+import { CollateralValuationLinkComponent } from '../../../shared/components/collateral-valuation-link.component';
+import { EconomicGroupLinkComponent } from '../../../shared/components/economic-group-link.component';
 import { OpeningNavigationService } from '../../../shared/services/opening-navigation.service';
 import { ClientEmailPreferenceComponent } from '../../communications/components/client-email-preference.component';
+import { ClientIncomeComponent } from '../components/client-income.component';
 import { ClientEditDialogComponent } from '../components/client-edit-dialog.component';
 import { CommonModule } from '@angular/common';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
@@ -17,6 +20,7 @@ import {
   LucideArrowLeft as ArrowLeft,
   LucideDownload as Download,
   LucideEye as Eye,
+  LucideHandCoins as HandCoins,
   LucideFileCheck2 as FileCheck,
   LucideLandmark as Landmark,
   LucideUpload as Upload
@@ -86,14 +90,24 @@ import { allowedActions, clientQuickActions } from '../../../shared/utils/quick-
 import { FavoriteToggleComponent } from '../../../shared/ui/favorite-toggle.component';
 import { RecentItemsService } from '../../../shared/services/recent-items.service';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
+import { BusinessSavingsComponent } from '../../accounts/components/business-savings.component';
 import { ClientAccountsPanelComponent } from '../../accounts/components/client-accounts-panel.component';
+import { clientDisplayName, ClientNamePipe } from '../../../shared/format/client-name';
+import { ClientCompanyFileComponent } from '../components/client-company-file.component';
+import { ClientCompanyStructureComponent } from '../components/client-company-structure.component';
+import { ClientRepresentationPowersComponent } from '../components/client-representation-powers.component';
+import { ClientBeneficialOwnersComponent } from '../components/client-beneficial-owners.component';
+import { ClientKybSummaryComponent } from '../components/client-kyb-summary.component';
+import { ClientBusinessFinancingComponent } from '../components/client-business-financing.component';
+import { ClientPowerLimitsComponent } from '../components/client-power-limits.component';
 
 @Component({
   standalone: true,
-  imports: [
+  imports: [CollateralValuationLinkComponent, EconomicGroupLinkComponent, BusinessSavingsComponent, ClientNamePipe, ClientCompanyFileComponent, ClientCompanyStructureComponent, ClientRepresentationPowersComponent, ClientKybSummaryComponent, ClientBusinessFinancingComponent, ClientPowerLimitsComponent, ClientBeneficialOwnersComponent,
     ClientEmailPreferenceComponent,
     CommonModule,
     MoneyPipe, AccessibleTablesDirective,
+    ClientIncomeComponent,
     ClientEditDialogComponent,
     FormsModule,
     RouterLink,
@@ -136,7 +150,7 @@ export class ClientDetailPage implements OnInit {
   private readonly recents = inject(RecentItemsService);
   private readonly recentLease = this.recents.capture();
   private readonly initialLocationState = createClientLocationState();
-  readonly icons = { ArrowLeft, Download, Eye, FileCheck, Landmark, Upload };
+  readonly icons = { ArrowLeft, Download, Eye, FileCheck, HandCoins, Landmark, Upload };
   client: Client | null = null;
   loans: ClientLoansResponse = createEmptyClientLoansResponse();
   documents: ClientIdentityDocument[] = [];
@@ -169,7 +183,9 @@ export class ClientDetailPage implements OnInit {
       const section = this.route.snapshot.queryParamMap?.get('seccion');
       this.tab = section === 'documents' && this.canViewDocuments ? 'documents'
         : section === 'accounts' && this.canViewAccounts ? 'accounts'
-        : section === 'approval' && this.canReturnToOpening ? 'approval' : 'general';
+        : section === 'approval' && this.canReturnToOpening ? 'approval'
+        // K3: el expediente KYB enlaza directamente a las secciones societarias de la empresa.
+        : section === 'structure' || section === 'representation' || section === 'beneficial' || section === 'financing' ? section : 'general';
       this.selectedFile = null;
       this.editing = false;
       this.loanStatus = '';
@@ -222,7 +238,7 @@ export class ClientDetailPage implements OnInit {
     this.recents.visit({
       kind: 'CLIENT',
       id: client.id,
-      label: `${client.firstName} ${client.lastName}`.trim(),
+      label: clientDisplayName(client),
       caption: clientDocumentLabel(client),
       route: `/clientes/${client.id}`
     }, this.recentLease);
@@ -230,7 +246,7 @@ export class ClientDetailPage implements OnInit {
 
   get favoriteLabel(): string {
     if (!this.client) return '';
-    return `${this.client.firstName} ${this.client.lastName}`.trim();
+    return clientDisplayName(this.client);
   }
 
   /**
@@ -243,12 +259,16 @@ export class ClientDetailPage implements OnInit {
       clientQuickActions({
         clientId: this.client.id,
         status: this.client.status,
-        approvalStatus: this.client.approvalStatus
+        approvalStatus: this.client.approvalStatus,
+        partyType: this.client.partyType
       }),
       (permission) => this.session.hasPermission(permission)
     );
   }
 
+  get canViewIncome(): boolean {
+    return this.session.hasPermission('clients.income.view');
+  }
   get canEditClient(): boolean {
     return this.session.hasPermission('clients.edit') && !!this.client && !this.client.isArchived && !this.client.isAnonymized;
   }
@@ -258,7 +278,16 @@ export class ClientDetailPage implements OnInit {
     this.editing = false;
     this.load();
   }
-  registered(value?: string): string { return value?.trim() || 'No registrado'; }
+  registered(value?: string | null): string { return value?.trim() || 'No registrado'; }
+  /** K1: cliente empresa. Sin el campo (respuestas antiguas) es persona. */
+  get isCompany(): boolean { return this.client?.partyType === 'COMPANY'; }
+  /** K2: secciones societarias de una empresa, en el orden en que se trabajan. */
+  readonly companySections: ReadonlyArray<{ tab: ClientDetailTab; title: string; hint: string }> = [
+    { tab: 'structure', title: 'Estructura', hint: 'Socios, cadena de propiedad, gerencia y control' },
+    { tab: 'representation', title: 'Representación', hint: 'Poderes, vigencia y quién puede actuar' },
+    { tab: 'beneficial', title: 'Beneficiarios finales', hint: 'Cálculo, revisión y aprobación' },
+    { tab: 'financing', title: 'Financiamiento', hint: 'Requisitos y análisis financiero de la empresa' }
+  ];
   get canCreateLoan(): boolean { return this.session.hasPermission('loans.create'); }
   get canViewPayments(): boolean { return this.session.hasPermission('payments.view'); }
   get canViewSavings(): boolean { return this.session.hasPermission('accounts.view'); }
@@ -267,6 +296,9 @@ export class ClientDetailPage implements OnInit {
   }
   get canViewLoans(): boolean { return this.session.hasPermission('loans.view'); }
   get canViewDocuments(): boolean { return this.session.hasPermission('clients.documents.view'); }
+
+  get canViewBusinessSavings() { return this.session.hasPermission('accounts.view') && this.session.hasPermission('clients.compliance.view'); }
+
   get canViewAccounts(): boolean {
     return this.session.hasPermission('accounts.view') || this.session.hasPermission('clients.compliance.view');
   }

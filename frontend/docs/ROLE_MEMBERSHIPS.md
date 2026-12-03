@@ -8,6 +8,12 @@ La evidencia siguiente corresponde al cierre funcional anterior; no sustituye lo
 No se cambia AlgoCrédito Admin, Financial Core, versión, schema, migraciones,
 baselines, bases persistentes ni servicios de producción. Sin commit, push o deploy.
 
+## Asignación de roles explícitos de Cumplimiento — 2026-11-29
+
+El componente compartido de membresías reconoce la autoridad del Propietario para asignar y retirar roles adicionales aunque su sesión carezca de permisos operativos explícitos de ese rol. Conserva `team.manage`, las protecciones del rol principal, de la cuenta propietaria y de la autoedición. El servidor conserva sus validaciones y auditoría vigentes. La ficha explica los bloqueos y enlaza a **Oficial de cumplimiento** cuando el rol contiene permisos de gobierno, programa, investigaciones o reportes. Asignar el rol y confirmar la designación son operaciones separadas.
+
+Validación local: `npm run verify`, 34 pruebas frontend y cuatro recorridos con API y base desechables. Chromium cubrió escritorio, tableta y móvil; WebKit cubrió móvil. El recorrido crea el rol, lo asigna desde su ficha, comprueba el miembro y navega a designaciones, que siguen vacías hasta registrar la propuesta por separado.
+
 ## Modelo confirmado y recorrido
 
 La relación canónica `membership_roles` ya admite un rol principal y adicionales.

@@ -730,9 +730,7 @@ verify_checksum() {
 # ---------------------------------------------------------------------------
 verification_mode() {
   local declarado
-  declarado="$(
-    sed -nE 's/^--[[:space:]]*verify-mode:[[:space:]]*([a-z-]+).*/\1/p' "$1" | head -1
-  )"
+  declarado="$(app_verification_mode "$1" "$DATABASE_DIR/algocredito_verify_legacy_modes.json")"
   case "$declarado" in
     read-only|fixtures) printf '%s' "$declarado" ;;
     *)                  printf 'sin-declarar' ;;

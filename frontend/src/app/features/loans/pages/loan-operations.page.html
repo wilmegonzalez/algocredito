@@ -87,6 +87,21 @@
             } @empty { <p class="empty-copy">Sin garantes vinculados.</p> }
           </div>
           @if (canCreateGuarantees) {
+            <details class="inline-form">
+              <summary>Aval de una empresa</summary>
+              <p class="empty-copy">La empresa garante necesita su KYB aprobado y un poder vigente para otorgar garantías antes de validarse.</p>
+              <form #companyForm="ngForm" (ngSubmit)="saveCompanyGuarantor(companyForm)" aria-label="Aval de una empresa">
+                <label>Buscar empresa por razón social o RNC
+                  <input name="companySearch" [(ngModel)]="companySearch" (input)="searchCompanies()" minlength="2" maxlength="100"></label>
+                <label>Empresa garante *
+                  <select name="companyGuarantorId" [(ngModel)]="companyGuarantorId" required>
+                    <option value="">Selecciona una empresa</option>
+                    @for (c of companyOptions; track c.id) { <option [value]="c.id">{{ c.name }} · {{ c.documentNumber }}</option> }
+                  </select></label>
+                <label>Relación con el prestatario *<input name="companyRelationship" [(ngModel)]="companyRelationship" required minlength="2" maxlength="120"></label>
+                <button class="button secondary" type="submit" [disabled]="saving || companyForm.invalid">Vincular empresa garante</button>
+              </form>
+            </details>
             <div class="inline-form">
               <h3>Vincular garante</h3>
               @if (!savedGuarantorId) {
@@ -136,7 +151,7 @@
         </section>
 
         <section class="surface guarantee-section">
-          <div class="surface-header"><div><h2>Bienes en garantía</h2><p>Propietario, valor estimado y vigencia del vínculo</p></div></div>
+          <div class="surface-header"><div><h2>Bienes en garantía</h2><p>Propietario, valor estimado y vigencia del vínculo</p></div><app-collateral-valuation-link [loanId]="loanId" /></div>
           <div class="list guarantee-list">
             @for (item of records.collateral; track item.linkId) {
               <article>

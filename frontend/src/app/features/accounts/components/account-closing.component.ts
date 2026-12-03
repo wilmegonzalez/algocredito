@@ -10,6 +10,7 @@ import { IconComponent } from '../../../shared/ui/icon.component';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { AccountsApi } from '../accounts-api.service';
+import { BusinessInstructionComponent, type BusinessInstructionState } from './business-instruction.component';
 import { centsText, formatMoneyText, moneyCents, newIdempotencyKey } from '../accounts.labels';
 import type {
   AccountClosing, ClosingContext, ClosingMethod, CustomerAccountDetail, WithdrawalInventoryLine, WithdrawalSession
@@ -39,7 +40,7 @@ const STAGE_TEXT: Record<string, string> = {
   selector: 'app-account-closing',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, IconComponent],
+  imports: [BusinessInstructionComponent, CommonModule, FormsModule, IconComponent],
   templateUrl: './account-closing.component.html',
   styleUrl: './account-closing.component.scss'
 })
@@ -60,6 +61,9 @@ export class AccountClosingComponent implements OnChanges {
   form: ClosingForm | null = null;
   completion: CompletionForm | null = null;
   busy = false; error = '';
+  /** K5-B: firmantes con el acto expreso de cierre; una empresa devuelve fondos siempre con aprobación de otra persona. */
+  business: BusinessInstructionState = { company: false, instruction: null };
+  get companyHolder() { return this.account?.holderPartyType === 'COMPANY'; }
 
   ngOnChanges() { this.loadOpen(); }
 
@@ -112,6 +116,7 @@ export class AccountClosingComponent implements OnChanges {
   get zero() { return this.amountCents === 0n; }
   get needsApproval() {
     if (!this.context || !this.form || this.zero) return false;
+    if (this.companyHolder) return true;
     return this.form.method === 'CASH' ? this.context.cash.requiresApproval : this.context.transfer.requiresApproval;
   }
   get transferAvailable() {
@@ -127,6 +132,7 @@ export class AccountClosingComponent implements OnChanges {
     if (!c || !f) return '';
     if (c.blockers.length) return c.blockers[0]!;
     if (f.reason.trim().length < REASON_MIN_LENGTH) return 'Indica el motivo del cierre.';
+    if (this.companyHolder && !this.business.instruction) return 'Indica los firmantes con facultad de cierre y su evidencia.';
     if (this.zero || this.needsApproval) return '';
     if (f.method === 'TRANSFER') return f.destinationAccountId ? '' : 'Elige la cuenta de destino.';
     if (!c.cash.canDeliver) return 'Entregar efectivo requiere el permiso de entrega en caja.';
@@ -155,7 +161,8 @@ export class AccountClosingComponent implements OnChanges {
       version: context.version, method: form.method, holderClientId: context.holderClientId, expectedAmount: context.expectedAmount,
       destinationAccountId: form.method === 'TRANSFER' ? form.destinationAccountId : null,
       cashSessionId: cash ? form.sessionId : null, deliveredLines: cash ? this.linesOf(form.delivered) : [],
-      reason: form.reason.trim(), idempotencyKey: form.key
+      reason: form.reason.trim(), idempotencyKey: form.key,
+      ...(this.companyHolder ? { businessInstruction: this.business.instruction } : {})
     }).pipe(finalize(() => { this.busy = false; this.cdr.markForCheck(); }), takeUntilDestroyed(this.destroy))
       .subscribe({
         next: closing => {

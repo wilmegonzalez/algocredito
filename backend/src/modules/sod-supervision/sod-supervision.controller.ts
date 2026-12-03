@@ -2,7 +2,7 @@ import type { RequestHandler } from 'express';
 import * as service from './sod-supervision.service.js';
 
 export const getSodOperations: RequestHandler = async (req, res, next) => {
-  try { res.json(await service.listSodOperations(req)); } catch (error) { next(error); }
+  try { res.set('Cache-Control', 'private, no-store').json(await service.listSodOperations(req)); } catch (error) { next(error); }
 };
 
 export const getSodOperationsCsv: RequestHandler = async (req, res, next) => {

@@ -1,11 +1,9 @@
 import type { RequestHandler } from 'express';
 import {
-  hasPermission
-} from '../../core/security/auth.middleware.js';
-import {
   OWNER_ONLY_GRANT_PERMISSIONS,
   PERMISSION_CATALOG,
-  PERMISSION_DEPENDENCIES
+  PERMISSION_DEPENDENCIES,
+  canAdministerRolePermissions
 } from '../../core/security/permissions.js';
 import {
   authOf,
@@ -33,7 +31,8 @@ export const getRoles: RequestHandler = async (req, res, next) => {
     res.json({
       roles,
       permissionCatalog: PERMISSION_CATALOG,
-      permissionDependencies: PERMISSION_DEPENDENCIES
+      permissionDependencies: PERMISSION_DEPENDENCIES,
+      ownerOnlyGrantPermissions: OWNER_ONLY_GRANT_PERMISSIONS
     });
   } catch (error) {
     next(error);
@@ -46,17 +45,17 @@ export const postRoles: RequestHandler = async (req, res, next) => {
     const data = rolePayloadSchema.parse(req.body);
     const permissions = [...new Set(data.permissions)];
     if (
-      auth.role !== 'OWNER'
+      (auth.role !== 'OWNER' || auth.roleCode !== 'OWNER')
       && permissions.some((permission) =>
         OWNER_ONLY_GRANT_PERMISSIONS.includes(permission as never)
       )
     ) {
       res.status(403).json({
-        message: 'Solo el propietario puede conceder permisos sensibles de MFA.'
+        message: 'Los permisos seleccionados incluyen permisos que solo puede conceder el Propietario.'
       });
       return;
     }
-    if (permissions.some((permission) => !hasPermission(auth, permission))) {
+    if (!canAdministerRolePermissions(auth, permissions)) {
       res.status(403).json({
         message: 'No puedes conceder permisos que tu propio acceso no posee.'
       });
@@ -95,17 +94,17 @@ export const patchRolesByRoleId: RequestHandler = async (req, res, next) => {
     const data = rolePayloadSchema.parse(req.body);
     const permissions = [...new Set(data.permissions)];
     if (
-      auth.role !== 'OWNER'
+      (auth.role !== 'OWNER' || auth.roleCode !== 'OWNER')
       && permissions.some((permission) =>
         OWNER_ONLY_GRANT_PERMISSIONS.includes(permission as never)
       )
     ) {
       res.status(403).json({
-        message: 'Solo el propietario puede conceder permisos sensibles de MFA.'
+        message: 'Los permisos seleccionados incluyen permisos que solo puede conceder el Propietario.'
       });
       return;
     }
-    if (permissions.some((permission) => !hasPermission(auth, permission))) {
+    if (!canAdministerRolePermissions(auth, permissions)) {
       res.status(403).json({
         message: 'No puedes conceder permisos que tu propio acceso no posee.'
       });
@@ -120,9 +119,7 @@ export const patchRolesByRoleId: RequestHandler = async (req, res, next) => {
       );
       if (!current.rowCount) return { error: 'NOT_FOUND' } as const;
       if (current.rows[0].is_owner) return { error: 'OWNER_PROTECTED' } as const;
-      if (current.rows[0].permissions.some(
-        (permission: string) => !hasPermission(auth, permission)
-      )) return { error: 'TARGET_ROLE_HIGHER' } as const;
+      if (!canAdministerRolePermissions(auth, current.rows[0].permissions)) return { error: 'TARGET_ROLE_HIGHER' } as const;
 
       const result = await client.query(
         `UPDATE roles
@@ -197,9 +194,7 @@ export const deleteRolesByRoleId: RequestHandler = async (req, res, next) => {
       );
       if (!current.rowCount) return { error: 'NOT_FOUND' } as const;
       if (current.rows[0].is_owner) return { error: 'OWNER_PROTECTED' } as const;
-      if (current.rows[0].permissions.some(
-        (permission: string) => !hasPermission(auth, permission)
-      )) return { error: 'TARGET_ROLE_HIGHER' } as const;
+      if (!canAdministerRolePermissions(auth, current.rows[0].permissions)) return { error: 'TARGET_ROLE_HIGHER' } as const;
       if (current.rows[0].is_system) return { error: 'SYSTEM_PROTECTED' } as const;
       const assigned = await client.query(
         `SELECT COUNT(DISTINCT membership_id)::int AS count

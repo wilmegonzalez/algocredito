@@ -282,7 +282,16 @@
         }
         <main class="page" appAccessibleTables>
           @if (session.session()?.deployment?.deploymentMode === 'CLOUD' && session.hasPermission('organization.manage')) { <app-onboarding-banner /> }
-          @if (routedViewVisible) { <router-outlet /> }
+          @if (routedViewVisible) {
+            @if (reportCategoryForCurrentModule; as category) {
+              <div class="module-reports-link">
+                <a class="button secondary small" routerLink="/reportes" [queryParams]="{categoria: category}">
+                  <lucide-icon [img]="icons.FileBarChart" [size]="16" /> Reportes de este módulo
+                </a>
+              </div>
+            }
+            <router-outlet />
+          }
         </main>
       </section>
     </div>

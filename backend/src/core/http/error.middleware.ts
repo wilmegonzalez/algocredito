@@ -111,6 +111,16 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
       customer_account_bank_deposits_check_189: {code:'ACCOUNT_BANK_DEPOSIT_DUPLICATE',message:'Ese cheque ya está registrado.'},
       customer_account_bank_deposits_representation_189: {code:'ACCOUNT_BANK_DEPOSIT_DUPLICATE',message:'Ese cheque devuelto ya se volvió a presentar.'},
       customer_account_bank_deposit_reversals_live_189: {code:'ACCOUNT_BANK_DEPOSIT_REVERSAL_EXISTS',message:'Este depósito ya tiene un reverso pedido, en revisión o hecho.'},
+      // 197: una carrera entre dos propuestas o confirmaciones de cumplimiento.
+      compliance_profile_one_proposed_197: {code:'COMPLIANCE_PROFILE_PENDING',message:'Ya hay una propuesta de perfil regulatorio pendiente. Decide o retira esa antes de proponer otra.'},
+      compliance_profile_one_approved_197: {code:'COMPLIANCE_STALE',message:'Otra persona cambió el perfil regulatorio. Vuelve a consultarlo.'},
+      compliance_officer_one_proposed_role_197: {code:'COMPLIANCE_DESIGNATION_PENDING',message:'Ya hay una designación pendiente para ese cargo.'},
+      compliance_officer_one_active_role_197: {code:'COMPLIANCE_STALE',message:'Otra persona cambió la designación vigente. Vuelve a consultarla.'},
+      compliance_officer_one_active_user_197: {code:'COMPLIANCE_DESIGNEE_ALREADY_ACTIVE',message:'Esa persona ya tiene una designación vigente.'},
+      compliance_policy_one_draft_197: {code:'COMPLIANCE_POLICY_DRAFT_EXISTS',message:'La política ya tiene un borrador pendiente.'},
+      compliance_policy_one_approved_197: {code:'COMPLIANCE_STALE',message:'Otra persona cambió la política. Vuelve a consultarla.'},
+      compliance_policies_tenant_id_code_key: {code:'COMPLIANCE_POLICY_CODE_EXISTS',message:'Ya existe una política con ese código.'},
+      compliance_evidence_tenant_id_target_type_target_id_sha256_key: {code:'COMPLIANCE_EVIDENCE_DUPLICATE',message:'Ese archivo ya está adjunto a este registro.'},
       users_normalized_email_key: {
         code: 'EMAIL_ALREADY_REGISTERED',
         message: 'Este correo electrónico ya está registrado.'
@@ -312,8 +322,17 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
    * Antes caía al 500 «Ocurrió un error inesperado» y la persona no sabía
    * si reintentar, corregir o pedir ayuda.
    */
+  if (pgError.code === '23514' && error instanceof Error
+    && ['STATEMENT_MATCH_INVALID', 'STATEMENT_MATCH_INDEPENDENT', 'STATEMENT_MATCH_AMOUNT',
+      'STATEMENT_MATCH_RESERVED', 'STATEMENT_IMPORT_SCOPE', 'STATEMENT_ISOLATION',
+      'STATEMENT_TRANSACTION_EXISTS', 'STATEMENT_BANK_SCOPE', 'STATEMENT_EVIDENCE_IMMUTABLE',
+      'STATEMENT_PERIOD_OVERLAP', 'STATEMENT_PERIOD_BALANCE', 'STATEMENT_ROW_INVALID',
+      'STATEMENT_CLOSING_BALANCE', 'STATEMENT_RUNNING_BALANCE'].includes(error.message)) {
+    res.status(409).json({ code: error.message, message: databaseGuardMessage(error.message) });
+    return;
+  }
   if (pgError.code === 'P0001' && error instanceof Error && isDomainGuardCode(error.message)) {
-    res.status(409).json({
+    res.status(error.message === 'BUSINESS_MOBILE_READ_ONLY' ? 403 : 409).json({
       code: error.message,
       message: databaseGuardMessage(error.message)
     });

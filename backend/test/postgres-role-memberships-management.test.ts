@@ -23,6 +23,18 @@ test('PostgreSQL: membresías bidireccionales, deltas atómicos y controles exis
  const auditCount=async()=>Number((await withTenant(f.tenantId,c=>c.query("SELECT count(*) FROM audit_logs WHERE tenant_id=$1 AND entity_id=$2 AND action='MEMBER_UPDATED'",[f.tenantId,target.id]))).rows[0].count);
  try{
  await t.test('dos altas concurrentes conservan ambos roles y principal',async()=>{const r=await Promise.all([run(handlers.putMemberRole,request(a)),run(handlers.putMemberRole,request(b))]);assert.deepEqual(r.map(x=>x.status),[200,200]);assert.deepEqual(new Set(await roles()),new Set([target.role_id,a,b]));assert.equal(await auditCount(),2);});
+ await t.test('Owner asigna y retira un rol explícito de Cumplimiento sin adquirir sus facultades', async () => {
+   const complianceRole = randomUUID();
+   await withTenant(f.tenantId, client => client.query(
+     "INSERT INTO roles(id,tenant_id,code,name,permissions) VALUES($1,$2,'COMPLIANCE_TEST','Informes',ARRAY['compliance.view','branches.view','branches.view-all','compliance.reports.view'])",
+     [complianceRole, f.tenantId]
+   ));
+   assert.equal((await run(handlers.putMemberRole, request(complianceRole, target.id, f.officerId, ['team.manage']))).status, 403);
+   assert.equal((await run(handlers.putMemberRole, request(complianceRole))).status, 200);
+   assert.ok((await roles()).includes(complianceRole));
+   assert.equal((await run(handlers.deleteMemberRole, request(complianceRole))).status, 200);
+   assert.ok(!(await roles()).includes(complianceRole));
+ });
  await t.test('reintento idempotente no duplica relación ni auditoría',async()=>{const before=await auditCount();await Promise.all(Array.from({length:4},()=>run(handlers.putMemberRole,request(a))));assert.equal((await roles()).filter(r=>r===a).length,1);assert.equal(await auditCount(),before);});
  await t.test('retiro conserva otras relaciones y auditoría previous/next',async()=>{assert.equal((await run(handlers.deleteMemberRole,request(a))).status,200);assert.deepEqual(new Set(await roles()),new Set([target.role_id,b]));const audit=(await withTenant(f.tenantId,c=>c.query("SELECT metadata FROM audit_logs WHERE tenant_id=$1 AND entity_id=$2 AND action='MEMBER_UPDATED' ORDER BY created_at DESC LIMIT 1",[f.tenantId,target.id]))).rows[0].metadata;assert.ok(audit.previous.additionalRoleIds.includes(a));assert.ok(!audit.next.additionalRoleIds.includes(a));});
  await t.test('gestión institucional de acceso conserva las asignaciones de sucursal', async () => {

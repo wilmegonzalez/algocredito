@@ -1,6 +1,7 @@
 import { financialLoanIssuer } from '../../core/policies/financial-operator.js';
 import type { RequestHandler } from 'express';
 import { randomUUID } from 'node:crypto';
+import { grantsPermission } from '../../core/security/permissions.js';
 import { isLiveLoanStatus } from '../../shared/loan-status.js';
 import type { PaymentFrequency } from '../../modules/loans/amortization.service.js';
 import {
@@ -67,6 +68,7 @@ import {
 } from '../accounting/loan-accounting.service.js';
 import type { PoolClient } from 'pg';
 import type { z } from 'zod';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 /**
  * Valida y registra las denominaciones físicas de un cobro en efectivo (lo
@@ -213,6 +215,9 @@ export const postPayments: RequestHandler = async (req, res, next) => {
     const auth = authOf(req);
     const collectionBranchId = operationalBranchId(req);
     const data = paymentSchema.parse(req.body);
+    if (data.collectionActionId && !grantsPermission(auth.permissions, 'collections.view')) {
+      throw { status: 403, code: 'COLLECTION_ACTION_RECEIPT_FORBIDDEN', message: 'Se requiere acceso a las gestiones de cobranza.' };
+    }
     /*
      * La fecha y hora del cobro las pone el servidor.
      *
@@ -248,6 +253,7 @@ export const postPayments: RequestHandler = async (req, res, next) => {
       actorUserId: auth.userId,
       collectionBranchId,
       loanId: data.loanId,
+      collectionActionId: data.collectionActionId,
       amount: data.amount,
       method: data.method,
       paymentType: data.paymentType,
@@ -276,6 +282,10 @@ export const postPayments: RequestHandler = async (req, res, next) => {
     }
     res.status(payment.idempotentReplay ? 200 : 201).json(payment);
   } catch (error) {
+    if ((error as Error)?.message === 'REPORT_ACTION_RECEIPT_INVALID') {
+      next({ status: 409, code: 'REPORT_ACTION_RECEIPT_INVALID', message: 'Selecciona una gestión anterior del mismo préstamo y sucursal.' });
+      return;
+    }
     next(error);
   }
 };
@@ -314,7 +324,7 @@ export async function registerPayment(client: PoolClient, input: RegisterPayment
             p.latitude::float, p.longitude::float,
             p.evidence_urls AS "evidenceUrls",
             l.id AS "loanId", l.loan_number AS "loanNumber",
-            c.first_name || ' ' || c.last_name AS "clientName",
+            ${clientNameSql('c')} AS "clientName",
             recorder.name AS "receivedBy",
             recorder.name AS "recordedBy",
             collector.name AS "collectedBy",
@@ -360,7 +370,7 @@ export async function registerPayment(client: PoolClient, input: RegisterPayment
             l.annual_interest_rate::float AS annual_interest_rate,
             l.frequency, l.status, l.loan_number,
             l.calculation_method AS "calculationMethod",
-            c.first_name || ' ' || c.last_name AS client_name,
+            ${clientNameSql('c')} AS client_name,
             c.document_number, l.assigned_to,
             l.product_snapshot AS "productSnapshot",
             l.interest_rate_day_count AS "interestRateDayCount",
@@ -700,6 +710,16 @@ export async function registerPayment(client: PoolClient, input: RegisterPayment
     )
   );
   const created = result.rows[0];
+  if (data.collectionActionId) {
+    const { rows: [availability] } = await client.query<{ installed: boolean }>(
+      "SELECT to_regclass('public.report_collection_action_receipts') IS NOT NULL AS installed");
+    if (!availability?.installed) {
+      throw { status: 409, code: 'COLLECTION_ACTION_RECEIPT_UNAVAILABLE', message: 'El registro de atribución requiere el esquema 228.' };
+    }
+    await client.query(`INSERT INTO report_collection_action_receipts
+      (tenant_id,payment_id,action_id,branch_id,recorded_by) VALUES ($1,$2,$3,$4,$5)`,
+    [auth.tenantId, created.id, data.collectionActionId, collectionBranchId, auth.userId]);
+  }
   await cashLimitsService.consumeException(client, {
     tenantId: auth.tenantId,
     exceptionRequestId: paymentLimitCheck.approvedExceptionId,
@@ -1316,6 +1336,7 @@ export async function registerPayment(client: PoolClient, input: RegisterPayment
       operationalDate,
       collectedByUserId,
       recordedByUserId: auth.userId,
+      ...(data.collectionActionId ? { collectionActionId: data.collectionActionId } : {}),
       responsibleUserId,
       attributionSource,
       attributionReason,
@@ -1350,7 +1371,7 @@ export async function registerPayment(client: PoolClient, input: RegisterPayment
             p.latitude::float, p.longitude::float,
             p.evidence_urls AS "evidenceUrls",
             l.id AS "loanId", l.loan_number AS "loanNumber",
-            c.first_name || ' ' || c.last_name AS "clientName",
+            ${clientNameSql('c')} AS "clientName",
             recorder.name AS "receivedBy",
             recorder.name AS "recordedBy",
             collector.name AS "collectedBy",

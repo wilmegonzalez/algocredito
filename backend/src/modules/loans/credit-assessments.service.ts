@@ -5,6 +5,7 @@ import { hasPermission } from '../../core/security/auth.middleware.js';
 import { assignedPortfolioOnly, authOf, uuid } from '../../shared/http/request-helpers.js';
 import { audit } from '../../shared/utils.js';
 import { selectedBranchId } from '../branches/branch-access.service.js';
+import { assessmentClientIncome, canReadAssessmentIncome, clientIncomeAvailable } from '../customers/client-income.service.js';
 import { loansRepository } from './loans.repository.js';
 import {
   buildCreditIndicators, creditAssessmentInput, fingerprint, verifiedCreditScenario,
@@ -29,12 +30,12 @@ async function assessmentScope(db: PoolClient, req: Request): Promise<void> {
 
 async function visibleLoan(db: PoolClient, req: Request, loanId: string, writing = false) {
   const auth = authOf(req);
-  const result = await db.query<EvaluatedLoanTerms & { branchId: string; recordedDate: string }>(
+  const result = await db.query<EvaluatedLoanTerms & { branchId: string; recordedDate: string; clientId: string }>(
     `SELECT l.terms_revision AS "termsRevision", l.product_id AS "productId", l.currency,
        l.principal::float, l.annual_interest_rate::float AS "annualInterestRate",
        l.installment_count AS "installmentCount", l.frequency,
        coalesce(l.first_payment_date,l.planned_first_payment_date)::text AS "firstPaymentDate",
-       l.servicing_branch_id AS "branchId",
+       l.servicing_branch_id AS "branchId", l.client_id AS "clientId",
        (CURRENT_TIMESTAMP AT TIME ZONE o.timezone)::date::text AS "recordedDate"
      FROM loans l JOIN organizations o ON o.id=l.tenant_id
      WHERE l.tenant_id=$1 AND l.id=$2 AND (NOT $3 OR l.assigned_to=$4)
@@ -45,9 +46,20 @@ async function visibleLoan(db: PoolClient, req: Request, loanId: string, writing
   return result.rows[0];
 }
 
-function redactDocuments<T extends { snapshot: Record<string, unknown> }>(req: Request, row: T): T {
-  if (hasPermission(authOf(req), 'loans.contracts.view')) return row;
-  const { documents: _documents, ...snapshot } = row.snapshot;
+async function visibleAssessment<T extends {
+  snapshot: { profileIncome?: unknown; entries: CreditAssessmentInput['entries']; indicators: ReturnType<typeof buildCreditIndicators>; documents?: unknown };
+}>(db: PoolClient, req: Request, clientId: string, row: T): Promise<T> {
+  const snapshot = { ...row.snapshot };
+  if (!hasPermission(authOf(req), 'loans.contracts.view')) delete snapshot.documents;
+  if (snapshot.profileIncome && !await canReadAssessmentIncome(db, req, clientId)) {
+    delete snapshot.profileIncome;
+    snapshot.entries = snapshot.entries.filter(entry => entry.kind !== 'income');
+    snapshot.indicators = {
+      ...snapshot.indicators,
+      budgets: snapshot.indicators.budgets.map(budget => ({ ...budget, income: null, available: null })),
+      comparison: null
+    };
+  }
   return { ...row, snapshot };
 }
 
@@ -56,7 +68,7 @@ export async function recordCreditAssessment(db: PoolClient, req: Request, loanI
   const auth = authOf(req);
   await assessmentScope(db, req);
   // FOR SHARE mantiene los términos y el alcance estables durante la escritura.
-  const { branchId, recordedDate, ...terms } = await visibleLoan(db, req, loanId, true);
+  const { branchId, recordedDate, clientId, ...terms } = await visibleLoan(db, req, loanId, true);
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`loan-credit-assessment:${auth.tenantId}:${loanId}`]);
   const requestHash = fingerprint(input);
   const replay = (await db.query(
@@ -66,7 +78,7 @@ export async function recordCreditAssessment(db: PoolClient, req: Request, loanI
   if (replay) {
     if (replay.request_hash !== requestHash || replay.author_id !== auth.userId) throw conflict;
     const { request_hash: _hash, author_id: _actor, ...existing } = replay;
-    return { created: false, assessment: redactDocuments(req, existing) };
+    return { created: false, assessment: await visibleAssessment(db, req, clientId, existing) };
   }
   const last = (await db.query(
     `SELECT version, snapshot FROM loan_credit_assessments WHERE tenant_id=$1 AND loan_id=$2
@@ -96,10 +108,31 @@ export async function recordCreditAssessment(db: PoolClient, req: Request, loanI
     }
   }
   const selected = input.selectedScenario === null ? undefined : scenarios[input.selectedScenario];
+  let entries = input.entries;
+  if (!input.profileIncomeRef && (hasPermission(auth, 'clients.income.view') || entries.some(entry => entry.kind === 'income'))
+      && await clientIncomeAvailable(db)) {
+    const { rows } = await db.query(
+      "SELECT 1 FROM clients WHERE tenant_id=$1 AND id=$2 AND party_type='COMPANY'", [auth.tenantId, clientId]);
+    if (!rows.length) {
+      throw { status: 400, code: 'CLIENT_INCOME_FROM_PROFILE', message: 'Consulta el sueldo desde el perfil del cliente antes de guardar.' };
+    }
+  }
+  let profileIncome;
+  if (input.profileIncomeRef) {
+    if (input.profileIncomeRef.clientId !== clientId) throw conflict;
+    if (entries.some(entry => entry.kind === 'income')) {
+      throw { status: 400, code: 'CLIENT_INCOME_FROM_PROFILE', message: 'Actualiza el sueldo en el perfil del cliente.' };
+    }
+    profileIncome = await assessmentClientIncome(db, req, clientId, input.profileIncomeRef.version);
+    if (profileIncome?.monthlyAmount && profileIncome.currency) {
+      entries = [{ kind: 'income', currency: profileIncome.currency, amount: Number(profileIncome.monthlyAmount) }, ...entries];
+    }
+  }
   const snapshot = {
-    format: 1, loan: terms, branchId, entries: input.entries,
+    format: 1, loan: terms, branchId, entries,
+    ...(profileIncome ? { profileIncome } : {}),
     reviewDate: input.reviewDate, sources: input.sources, observations: input.observations,
-    indicators: buildCreditIndicators(input, selected, terms, recordedDate),
+    indicators: buildCreditIndicators({ ...input, entries }, selected, terms, recordedDate),
     scenarios, selectedScenario: input.selectedScenario, documents
   };
   const version = input.expectedVersion + 1;
@@ -113,7 +146,7 @@ export async function recordCreditAssessment(db: PoolClient, req: Request, loanI
   await audit(db, auth.tenantId, auth.userId, 'LOAN_CREDIT_ASSESSMENT_RECORDED', 'loan', loanId, {
     version, termsRevision: terms.termsRevision, snapshotSha256: assessment.sha256, servicingBranchId: branchId
   });
-  return { created: true, assessment: redactDocuments(req, assessment) };
+  return { created: true, assessment: await visibleAssessment(db, req, clientId, assessment) };
 }
 
 export const postCreditAssessment: RequestHandler = async (req, res, next) => {
@@ -148,13 +181,13 @@ export const getCreditAssessment: RequestHandler = async (req, res, next) => {
     const version = positiveVersion.parse(req.params.version);
     const tenantId = authOf(req).tenantId;
     const assessment = await loansRepository.withTenant(tenantId, async db => {
-      await visibleLoan(db, req, loanId);
+      const { clientId } = await visibleLoan(db, req, loanId);
       await assessmentScope(db, req);
       const row = (await db.query(
         `SELECT ${headerSql}, snapshot FROM loan_credit_assessments WHERE tenant_id=$1 AND loan_id=$2 AND version=$3`,
         [tenantId, loanId, version])).rows[0];
       if (!row) throw notFound;
-      return redactDocuments(req, row);
+      return visibleAssessment(db, req, clientId, row);
     });
     res.json(assessment);
   } catch (error) { next(error); }

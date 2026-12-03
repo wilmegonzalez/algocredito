@@ -1,0 +1,64 @@
+<section class="surface" aria-labelledby="profitability-methodology-title">
+  <button type="button" class="button secondary" id="profitability-methodology-title"
+    aria-controls="profitability-methodology-panel" [attr.aria-expanded]="opened()" (click)="toggle()">
+    Metodología de rentabilidad
+  </button>
+  <div id="profitability-methodology-panel" [hidden]="!opened()">
+    @if (busy()) { <p role="status">Consultando metodología…</p> }
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    @if (success()) { <p role="status">{{ success() }}</p> }
+    @if (!busy() && !error() && !available()) {
+      <p>La gestión de metodologías requiere el esquema 214.</p>
+    }
+    @if (available()) {
+      @if (!versions().length) { <p>Todavía no hay versiones registradas.</p> }
+      @for (version of versions(); track version.id) {
+        <details>
+          <summary>Versión {{ version.version }} · {{ labels[version.status] }} · Desde {{ version.effectiveOn }}</summary>
+          <p>{{ version.basis }}</p>
+          <dl class="classifications">
+            @for (entry of entries(version.classifications); track entry[0]) {
+              <dt>{{ accountName(entry[0]) }}</dt><dd>{{ labels[entry[1]] }}</dd>
+            }
+          </dl>
+          @if (version.decisionReason) { <p>{{ version.decisionReason }}</p> }
+          @if (canDecide(version)) {
+            <label>Fundamento de la decisión
+              <textarea rows="2" maxlength="1000" [(ngModel)]="reasons[version.id]"></textarea>
+            </label>
+            <div class="decisions">
+              <button type="button" class="button primary" [disabled]="busy()" (click)="decide(version, 'APPROVED')">Aprobar versión</button>
+              <button type="button" class="button secondary" [disabled]="busy()" (click)="decide(version, 'REJECTED')">Rechazar versión</button>
+            </div>
+          }
+        </details>
+      }
+      @if (nextBefore; as older) {
+        <button type="button" class="button secondary" [disabled]="busy()" (click)="load(older)">Ver versiones anteriores</button>
+      }
+      @if (canPropose && postableAccounts.length) {
+        <details>
+          <summary>Preparar nueva versión</summary>
+          <div class="fields">
+            <label>Vigente a partir de <input type="date" [(ngModel)]="effectiveOn"></label>
+            <label>Fundamento <textarea rows="2" maxlength="1000" [(ngModel)]="basis"></textarea></label>
+          </div>
+          <label>Buscar en el plan de cuentas <input type="search" [(ngModel)]="search"></label>
+          <div class="fields classifications">
+            @for (account of visibleAccounts; track account.id) {
+              <label>{{ account.code }} · {{ account.name }}
+                <select [(ngModel)]="classifications[account.id]">
+                  <option value="">Selecciona clasificación</option>
+                  @for (category of categories(account); track category) {
+                    <option [value]="category">{{ labels[category] }}</option>
+                  }
+                </select>
+              </label>
+            } @empty { <p>No hay cuentas que coincidan con la búsqueda.</p> }
+          </div>
+          <button type="button" class="button primary" [disabled]="busy()" (click)="submit()">Enviar a revisión</button>
+        </details>
+      }
+    }
+  </div>
+</section>

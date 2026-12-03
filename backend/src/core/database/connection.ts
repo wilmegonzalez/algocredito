@@ -230,12 +230,14 @@ export async function runTenantTransaction<T>(
          set_config('app.tenant_id', $1, true),
          set_config('app.branch_scope_enabled', $2, true),
          set_config('app.branch_all', $3, true),
-         set_config('app.branch_ids', $4, true)`,
+         set_config('app.branch_ids', $4, true),
+         set_config('app.request_mobile_write', $5, true)`,
       [
         tenantId,
         branchContext ? 'true' : 'false',
         branchContext?.mode === 'ALL' ? 'true' : 'false',
-        selectedBranchIds.join(',')
+        selectedBranchIds.join(','),
+        currentRequestContext()?.mobileWrite ? 'true' : 'false'
       ]
     );
     const started = performance.now();

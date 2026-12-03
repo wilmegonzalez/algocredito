@@ -1,3 +1,4 @@
+import { ExternalInterestPreparationComponent } from './external-interest-preparation.component';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, inject, Input, OnChanges, Output
@@ -32,7 +33,7 @@ const RATE_PATTERN = /^\d{1,2}(\.\d{1,6})?$/;
   selector: 'app-product-interest-terms',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, IconComponent, StatusBadgeComponent],
+  imports: [ExternalInterestPreparationComponent, CommonModule, FormsModule, IconComponent, StatusBadgeComponent],
   templateUrl: './product-interest-terms.component.html',
   styleUrl: './product-interest-terms.component.scss'
 })

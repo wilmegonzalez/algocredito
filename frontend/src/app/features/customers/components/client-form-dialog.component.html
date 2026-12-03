@@ -6,7 +6,7 @@
   <section class="modal" role="dialog" aria-modal="true" aria-labelledby="client-title">
     <div class="modal-header">
       <div>
-        <h2 id="client-title">{{ editingClient ? 'Editar cliente' : 'Nuevo cliente' }}</h2>
+        <h2 id="client-title">{{ editingClient ? 'Editar cliente' : (model.partyType === 'COMPANY' ? 'Nuevo cliente empresa' : 'Nuevo cliente') }}</h2>
         <p>{{ editingClient ? 'Actualiza la información y el estado del cliente.' : 'Un solo expediente para préstamos, cuentas o ambos. La afiliación como socio y la apertura se tramitan por separado.' }}</p>
       </div>
       <button class="close-button" type="button" (click)="closed.emit()" aria-label="Cerrar" data-dialog-close>
@@ -38,6 +38,47 @@
     <form #clientForm="ngForm" #validation="validationFocus" appValidationFocus appUnsavedChanges (ngSubmit)="submitted.emit(clientForm)">
       <div class="form-grid panel-body">
               <app-form-error-summary [items]="validation.errors" [root]="validation.root" />
+        <!-- K1: la naturaleza se elige al crear y no cambia después. -->
+        @if (!editingClient) {
+          <div class="full party-type">
+            <span id="client-party-type">Tipo de cliente</span>
+            <div class="segmented-control" role="group" aria-labelledby="client-party-type">
+              <button type="button" [class.active]="model.partyType !== 'COMPANY'" [attr.aria-pressed]="model.partyType !== 'COMPANY'"
+                (click)="selectPartyType('PERSON')">Persona</button>
+              <button type="button" [class.active]="model.partyType === 'COMPANY'" [attr.aria-pressed]="model.partyType === 'COMPANY'"
+                (click)="selectPartyType('COMPANY')">Empresa</button>
+            </div>
+          </div>
+        }
+        @if (model.partyType === 'COMPANY') {
+          <p class="full field-hint company-note">
+            Los préstamos, cuentas y demás operaciones para empresas aún no están disponibles. Después del registro
+            completa el perfil societario y los documentos constitutivos desde la ficha.
+          </p>
+          <label class="full">Razón social *
+            <input #legalName="ngModel" name="legalName" [(ngModel)]="model.legalName" required minlength="2" maxlength="200" autocomplete="organization" placeholder="Distribuidora Ejemplo, S.R.L.">
+            @if (legalName.invalid && legalName.touched) {
+              <small class="field-error">Escribe la razón social tal como figura en el RNC.</small>
+            }
+          </label>
+          <label>Nombre comercial
+            <input name="tradeName" [(ngModel)]="model.tradeName" maxlength="200" placeholder="Opcional">
+          </label>
+          <label>RNC *
+            <input #rnc="ngModel" name="documentNumber" [(ngModel)]="model.documentNumber" appInputMask="RNC" required
+              inputmode="numeric" maxlength="11" pattern="[0-9-]+" autocomplete="off" placeholder="1-01-00000-1"
+              (blur)="documentBlurred.emit()">
+            @if (rnc.invalid && rnc.touched) {
+              <small class="field-error">{{ rnc.errors?.['required'] ? 'El RNC es obligatorio.' : 'El RNC solo admite números y guiones.' }}</small>
+            }
+            @if (checkingDocument) {
+              <small class="field-hint">Comprobando el RNC…</small>
+            }
+            @if (documentWarning) {
+              <small class="field-warning">{{ documentWarning }}</small>
+            }
+          </label>
+        } @else {
         <label>Nombre *
           <input #firstName="ngModel" name="firstName" [(ngModel)]="model.firstName" required minlength="2" maxlength="80" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' -]+" autocomplete="given-name" placeholder="Ana">
           @if (firstName.invalid && firstName.touched) {
@@ -120,6 +161,7 @@
             }
           </label>
         }
+        }
         <label>Teléfono *
           <input #phone="ngModel" name="phone" type="tel" [(ngModel)]="model.phone" appInputMask="PHONE" required minlength="7" maxlength="12" pattern="[0-9-]+" inputmode="tel" autocomplete="tel" placeholder="809-999-9999">
           @if (phone.invalid && phone.touched) {
@@ -168,7 +210,9 @@
                   <input name="address" [(ngModel)]="model.address" maxlength="500" placeholder="Calle, sector, ciudad">
                 </label>
               }
-              <label>Ocupación<input name="occupation" [(ngModel)]="model.occupation" placeholder="Comerciante"></label>
+              @if (model.partyType !== 'COMPANY') {
+                <label>Ocupación<input name="occupation" [(ngModel)]="model.occupation" placeholder="Comerciante"></label>
+              }
               <label>Provincia<input name="province" [(ngModel)]="model.province" maxlength="120" placeholder="Provincia"></label>
               <label>Municipio<input name="municipality" [(ngModel)]="model.municipality" maxlength="120" placeholder="Municipio"></label>
               <label>Sector<input name="sector" [(ngModel)]="model.sector" maxlength="160" placeholder="Sector o localidad"></label>

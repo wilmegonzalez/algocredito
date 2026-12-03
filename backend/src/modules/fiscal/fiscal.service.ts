@@ -24,6 +24,9 @@ import {
   paymentBatchSchema, paymentDocumentSchema, receivedDocumentSchema, reportCodeSchema, reportPeriodSchema,
   sequenceSchema, taxAccountSchema, taxCodeSchema, taxProfileSchema, voidFactSchema, voidSchema, yearQuerySchema
 } from './fiscal.schemas.js';
+import { DETAILED_REPORT_FORMATS } from '../reports/report-catalog.js';
+import { renderDetailedReport } from '../reports/report-export.service.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 /**
  * Capa fiscal dominicana (142). Documenta hechos que ya existen (cobros,
@@ -417,7 +420,7 @@ async function issueForPayment(
             p.method::text AS method, p.loan_id AS "loanId",
             coalesce(p.collection_branch_id, l.servicing_branch_id) AS "branchId", l.charges,
             c.id AS "clientId", c.document_type AS "documentType", c.document_number AS "documentNumber",
-            btrim(c.first_name || ' ' || c.last_name) AS name,
+            ${clientNameSql('c')} AS name,
             coalesce(sum(a.interest_amount),0)::text AS interest, coalesce(sum(a.late_fee_amount),0)::text AS "lateFee",
             coalesce(sum(a.charges_amount),0)::text AS charges_paid, coalesce(sum(a.other_amount),0)::text AS other
        FROM payments p
@@ -762,6 +765,49 @@ export async function previewReport(req: Request) {
          FROM fiscal_report_exports WHERE tenant_id=$1 AND report_code=$2 AND period=$3 ORDER BY version DESC`,
       [auth.tenantId, report, period])).rows;
     return { report, period, rows: result.rows, totals: result.totals, validation: result.validation, exports };
+  });
+}
+
+export async function exportInternalSummary(req: Request) {
+  requireCompanyScope(req);
+  const auth = authOf(req);
+  const report = reportCodeSchema.parse(req.params.report);
+  const { period, format } = reportPeriodSchema.extend({ format: z.enum(DETAILED_REPORT_FORMATS) }).parse(req.query);
+  return fiscalRepository.withTenant(auth.tenantId, async client => {
+    const result = await buildReport(client, auth.tenantId, report, period);
+    const org = (await client.query<{ name: string; timezone: string; day: string }>(
+      `SELECT name, timezone, (statement_timestamp() AT TIME ZONE timezone)::date::text AS day
+       FROM organizations WHERE id = $1`, [auth.tenantId])).rows[0]!;
+    const rows = [
+      ...Object.entries(result.totals).map(([metric, value]) => ({
+        report, period, metric, count: typeof value === 'number' ? value : null,
+        amount: typeof value === 'string' ? value : null
+      })),
+      { report, period, metric: 'Errores de validación', count: result.validation.errorCount, amount: null },
+      { report, period, metric: 'Advertencias de validación', count: result.validation.warningCount, amount: null }
+    ];
+    const file = await renderDetailedReport({
+      definition: {
+        title: `Resumen fiscal interno ${report}`,
+        description: 'Consulta interna de totales y validaciones de los comprobantes del período.',
+        supportsDateRange: true,
+        columns: [
+          { key: 'report', label: 'Formato de origen', type: 'text' },
+          { key: 'period', label: 'Período', type: 'text' },
+          { key: 'metric', label: 'Concepto', type: 'text' },
+          { key: 'count', label: 'Cantidad', type: 'integer' },
+          { key: 'amount', label: 'Importe DOP', type: 'money' }
+        ]
+      },
+      organization: { ...org, currency: 'DOP' },
+      period: { ...periodRange(period), operationalDate: org.day },
+      filters: { Período: period },
+      summary: [],
+      rows
+    }, format);
+    await audit(client, auth.tenantId, auth.userId, 'REPORT_EXPORTED', 'organization', auth.tenantId,
+      { reportCode: `FISCAL_INTERNAL_${report}`, format: format.toUpperCase(), period, rowCount: rows.length });
+    return { ...file, fileName: `resumen-fiscal-interno-${report}-${period}.${format}` };
   });
 }
 

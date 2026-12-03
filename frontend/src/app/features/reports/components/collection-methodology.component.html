@@ -1,0 +1,111 @@
+<section class="surface" aria-label="Metodología de cobranza">
+  <nav aria-label="Análisis relacionados">
+    <button class="button secondary" type="button" (click)="toggle()" [attr.aria-expanded]="opened()">Metodología institucional</button>
+    <a class="button secondary" routerLink="/reportes/recorded-collection-attribution">Cobros por responsable del recibo</a>
+    <a class="button secondary" routerLink="/reportes/payment-promises">Promesas de pago</a>
+    <button class="button secondary" type="button" (click)="toggleRevisions()" [attr.aria-expanded]="revisionsOpen()">Recálculos de cortes</button>
+    @if (canSeeCrossLoanRecovery) { <a class="button secondary" routerLink="/reportes/cross-loan-recovery">Recuperaciones entre préstamos</a> }
+    @if (canSeeChargeOffs) {
+      <a class="button secondary" routerLink="/reportes/collection-cohort-reconciliation">Conciliar movimientos y ajustes</a>
+    }
+    @if (canSeeChargeOffs) { <a class="button secondary" routerLink="/reportes/loan-charge-off-recoveries">Castigos y recuperaciones contabilizadas</a> }
+    @if (canSeeGoals) { <a class="button secondary" routerLink="/reportes/collection-goal-attainment">Cumplimiento de metas</a> }
+  </nav>
+  @if (opened()) {
+    <p>La metodología compara el capital de las cuotas pendientes al abrir el período con sus cobros confirmados al cierre. La efectividad divide el capital recuperado por el capital exigible de la cohorte. Los anticipos y reversos se presentan por separado. Se requiere aprobación independiente antes de la vigencia.</p>
+    @if (busy()) { <p role="status">Procesando…</p> }
+    @if (notice()) { <p role="status">{{ notice() }}</p> }
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+      <button type="button" class="button secondary" (click)="load()">Volver a consultar</button>
+    }
+    @if (available()) {
+      @if (canPropose) {
+        <form (ngSubmit)="propose()">
+          <label>Vigencia desde el primer día de un mes
+            <input type="date" name="effectiveOn" [(ngModel)]="effectiveOn" required />
+          </label>
+          <label>Fundamento institucional
+            <textarea name="basis" [(ngModel)]="basis" minlength="10" maxlength="1000" required></textarea>
+          </label>
+          <div><button class="button primary" type="submit" [disabled]="busy() || !effectiveOn.endsWith('-01') || basis.trim().length < 10">Enviar a revisión</button></div>
+        </form>
+      }
+      @for (item of items(); track item.version) {
+        <details>
+          <summary>Versión {{ item.version }} · {{ labels[item.status] }} · {{ item.effectiveOn }}</summary>
+          <p>{{ item.basis }}</p>
+          @if (item.decisionReason) { <p>{{ item.decisionReason }}</p> }
+          @if (canDecide(item)) {
+            <label>Fundamento de la decisión
+              <textarea [(ngModel)]="reasons[item.version]" maxlength="1000"></textarea>
+            </label>
+            <div class="actions">
+              <button class="button primary" type="button" [disabled]="busy() || (reasons[item.version] || '').trim().length < 10" (click)="decide(item.version, 'APPROVED')">Aprobar versión</button>
+              <button class="button secondary" type="button" [disabled]="busy() || (reasons[item.version] || '').trim().length < 10" (click)="decide(item.version, 'REJECTED')">Rechazar</button>
+            </div>
+          }
+        </details>
+      } @empty { <p>No hay metodologías registradas.</p> }
+      @if (nextBefore) {
+        <button type="button" class="button secondary" [disabled]="busy()" (click)="load(nextBefore)">Ver versiones anteriores</button>
+      }
+    } @else if (!busy() && !error()) {
+      <p>La gestión de metodologías requiere el esquema 220.</p>
+    }
+  }
+  @if (revisionsOpen()) {
+    <section aria-label="Recálculos de cortes">
+      <h3>Recálculos de cortes</h3>
+      @if (busy()) { <p role="status">Procesando…</p> }
+      @if (error()) { <p role="alert">{{ error() }}</p> }
+      @if (notice()) { <p role="status">{{ notice() }}</p> }
+      @if (revisionsAvailable()) {
+        <a class="button secondary" routerLink="/reportes/collection-approved-revisions">Ver revisiones aprobadas</a>
+        @if (canPropose) {
+          <form (ngSubmit)="proposeRevision()">
+            <label>Apertura del período
+              <input name="revisionStart" type="date" [(ngModel)]="revisionStart" required />
+            </label>
+            <label>Fecha de corte de cierre
+              <input name="revisionEnd" type="date" [(ngModel)]="revisionEnd" required />
+            </label>
+            <label>Fundamento del recálculo
+              <textarea name="revisionReason" [(ngModel)]="revisionReason" minlength="10" maxlength="1000" required></textarea>
+            </label>
+            <div>
+              <button class="button primary" type="submit"
+                [disabled]="busy() || !revisionStart || !revisionEnd || revisionReason.trim().length<10">Proponer recálculo</button>
+            </div>
+          </form>
+        }
+        @for (revision of revisions(); track revision.id) {
+          <details>
+            <summary>{{ revision.opensOn }} a {{ revision.closesOn }} · Revisión {{ revision.version }} · {{ labels[revision.status] }}</summary>
+            <p>{{ revision.reason }}</p>
+            @for (row of revision.amounts; track row.currency) {
+              <p>{{ row.currency }} · Vencido inicial {{ row.openingOverdue }} · Exigible inicial {{ row.periodDue }} · Nuevas originaciones {{ row.originatedDue }} · Recuperado {{ row.recovered }} · Reversos anteriores {{ row.priorReversals }}</p>
+            }
+            @if (revision.decisionReason) { <p>{{ revision.decisionReason }}</p> }
+            @if (canDecideRevision(revision)) {
+              <label>Fundamento de la decisión
+                <textarea [(ngModel)]="revisionReasons[revision.id]" maxlength="1000"></textarea>
+              </label>
+              <div class="actions">
+                <button class="button primary" type="button" (click)="decideRevision(revision,'APPROVED')"
+                  [disabled]="busy() || (revisionReasons[revision.id] || '').trim().length<10">Aprobar recálculo</button>
+                <button class="button secondary" type="button" (click)="decideRevision(revision,'REJECTED')"
+                  [disabled]="busy() || (revisionReasons[revision.id] || '').trim().length<10">Rechazar recálculo</button>
+              </div>
+            }
+          </details>
+        } @empty { <p>Todavía no hay revisiones guardadas.</p> }
+        @if (revisionOffset !== null) {
+          <button class="button secondary" type="button" [disabled]="busy()" (click)="loadRevisions(revisionOffset)">Ver más revisiones</button>
+        }
+      } @else if (!busy() && !error()) {
+        <p>Los recálculos requieren el esquema 222.</p>
+      }
+    </section>
+  }
+</section>

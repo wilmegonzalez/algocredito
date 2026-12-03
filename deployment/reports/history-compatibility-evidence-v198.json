@@ -1,0 +1,18 @@
+{
+  "date": "2026-11-25",
+  "target": 198,
+  "executed": [
+    "baseline-compatibility.test.sh",
+    "fresh-install.test.sh",
+    "migrate-empty-database.test.sh",
+    "upgrade-001-current.test.sh",
+    "backup-restore-runtime.test.sh"
+  ],
+  "history1": "PASS",
+  "history2": "PASS",
+  "freshInstall": "PASS",
+  "baselineMatrixRoutes": 57,
+  "upgrade197_198": "PASS",
+  "restore": "PASS",
+  "productBuilds": "NOT RUN"
+}

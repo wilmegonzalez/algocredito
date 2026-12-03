@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { businessInstructionSchema, instructionKey } from '../business-savings/business-savings-operations.js';
 import { amountText, fingerprint } from './account-ledger.rules.js';
 
 /**
@@ -30,7 +31,9 @@ export const withdrawalCreateSchema = z.object({
   deliveredLines: lines.default([]),
   description: z.string().trim().max(300).nullable().default(null)
     .transform(value => value ? value : null),
-  idempotencyKey: z.string().guid('Invalid uuid')
+  idempotencyKey: z.string().guid('Invalid uuid'),
+  /** K5-B: firmantes autorizados de una empresa titular y su evidencia. */
+  businessInstruction: businessInstructionSchema.nullable().default(null)
 }).strict();
 export type WithdrawalCreate = z.infer<typeof withdrawalCreateSchema>;
 
@@ -65,7 +68,7 @@ const sortedLines = (items: WithdrawalCreate['deliveredLines']) =>
 /** Huella de la solicitud: repetirla es un replay; otro contenido con la misma clave, un conflicto. */
 export function withdrawalFingerprint(accountId: string, actorId: string, data: WithdrawalCreate): string {
   return fingerprint(['ACCOUNT_WITHDRAWAL', accountId, actorId, data.holderClientId, data.amount, data.cashSessionId,
-    sortedLines(data.deliveredLines), data.description]);
+    sortedLines(data.deliveredLines), data.description, ...(data.businessInstruction ? [instructionKey(data.businessInstruction)] : [])]);
 }
 
 /** Huella de la entrega de una solicitud aprobada. */

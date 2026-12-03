@@ -1,0 +1,171 @@
+<section class="structure">
+  <p class="notice info">
+    Una empresa actúa por medio de un representante con poder vigente y aprobado para cada acto. Préstamos, cuentas y
+    demás operaciones financieras para empresas todavía no están disponibles.
+  </p>
+  @if (loading && !powers.length) { <p class="notice info" role="status">Cargando los poderes…</p> }
+  @if (error) {
+    <div class="notice warning" role="alert">{{ error }}
+      <button type="button" class="button secondary small" (click)="load()">Reintentar</button>
+    </div>
+  }
+  @for (power of expiringSoon; track power.id) {
+    <p class="notice warning" role="status">El poder de {{ power.representativeName }} vence en {{ power.expiresInDays }} día(s), el {{ power.validUntil }}.</p>
+  }
+
+  <section class="surface">
+    <div class="section-heading">
+      <div>
+        <h2>Poderes de representación</h2>
+        <p>Cada poder lo prepara una persona y lo aprueba otra; se respalda con un documento del expediente.</p>
+      </div>
+      @if (canManage && !preparing) {
+        <button type="button" class="button primary small" [disabled]="!representatives.length || !documents.length" (click)="startPreparation()">
+          Registrar poder
+        </button>
+      }
+    </div>
+    @if (canManage && !representatives.length) {
+      <p class="muted">Primero declara un representante legal o apoderado en la pestaña Estructura.</p>
+    } @else if (canManage && !documents.length) {
+      <p class="muted">Primero agrega el documento del poder en el Expediente societario.</p>
+    }
+
+    @if (powers.length) {
+      <ul class="power-list">
+        @for (power of powers; track power.id) {
+          <li class="power">
+            <div class="power-head">
+              <div class="who">
+                <strong>{{ power.representativeName }}</strong>
+                <small class="muted">{{ typeLabels[power.relationshipType] }} · {{ signatureText(power) }}</small>
+              </div>
+              <app-status-badge [label]="effectLabels[power.effect].text" [tone]="effectLabels[power.effect].tone" />
+            </div>
+            <dl class="details-grid">
+              <div class="full"><dt>Actos</dt><dd>{{ actsText(power) }}</dd></div>
+              @if (power.limits) { <div class="full"><dt>Límites declarados</dt><dd>{{ power.limits }}</dd></div> }
+              <div><dt>Vigencia</dt><dd>{{ power.validFrom }} – {{ power.validUntil || 'sin fecha de fin' }}</dd></div>
+              <div><dt>Respaldo</dt><dd>{{ power.documentTitle }}</dd></div>
+              <div><dt>Preparado por</dt><dd>{{ power.preparedByName }}</dd></div>
+              @if (power.reviewedByName) { <div><dt>Decidido por</dt><dd>{{ power.reviewedByName }}</dd></div> }
+            </dl>
+            @if (power.reason && power.effect !== 'PENDING_REVIEW') { <p class="muted">{{ power.reason }}</p> }
+            @if (power.reviewNotes) { <p class="muted">Motivo del rechazo: {{ power.reviewNotes }}</p> }
+            @if (power.revokeReason) { <p class="muted">Revocado por {{ power.revokedByName }}: {{ power.revokeReason }}</p> }
+
+            @if (!readOnly) {
+              <div class="actions">
+                @if (power.canReview) {
+                  <button type="button" class="button primary small" [disabled]="busyId === power.id" (click)="approve(power)">Aprobar</button>
+                  <button type="button" class="button ghost small danger" (click)="startDecision(power, 'REJECT')">Rechazar</button>
+                } @else if (power.status === 'PENDING_REVIEW') {
+                  <small class="muted">Lo revisa una persona distinta de quien lo preparó.</small>
+                }
+                @if (canManage && (power.status === 'APPROVED' || power.status === 'PENDING_REVIEW')) {
+                  <button type="button" class="button ghost small danger" (click)="startDecision(power, 'REVOKE')">Revocar</button>
+                }
+              </div>
+            }
+            @if (decision?.powerId === power.id) {
+              <div class="decision">
+                <label>{{ decision!.kind === 'REJECT' ? 'Motivo del rechazo *' : 'Motivo de la revocación *' }}
+                  <textarea [(ngModel)]="decisionNotes" maxlength="1000"></textarea>
+                </label>
+                @if (decisionError) { <app-api-error [error]="decisionError" /> }
+                <div class="actions">
+                  <button type="button" class="button secondary small" (click)="decision = null">Cancelar</button>
+                  <button type="button" class="button danger small" [disabled]="busyId === power.id" (click)="confirmDecision()">Confirmar</button>
+                </div>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    } @else if (!loading) {
+      <p class="muted">Sin poderes registrados.</p>
+    }
+
+    @if (preparing) {
+      <form #powerForm="ngForm" class="form-grid add-form" (ngSubmit)="submit(powerForm)" aria-labelledby="power-title">
+        <h3 id="power-title" class="full">Registrar poder</h3>
+        <label class="full">Representante *
+          <select name="relationshipId" [(ngModel)]="draft.relationshipId" required>
+            @for (rep of representatives; track rep.id) {
+              <option [value]="rep.id">{{ rep.counterpart.name }} · {{ typeLabels[rep.type] }}</option>
+            }
+          </select>
+        </label>
+        <fieldset class="full acts">
+          <legend>Actos que cubre *</legend>
+          @for (act of acts; track act) {
+            <label><input type="checkbox" [name]="'act-' + act" [(ngModel)]="draft.acts[act]"> {{ actLabels[act] }}</label>
+          }
+          @if (powerForm.submitted && !selectedActs.length) { <small class="field-error">Elige al menos un acto.</small> }
+        </fieldset>
+        <label>Firma
+          <select name="signatureMode" [(ngModel)]="draft.signatureMode" (ngModelChange)="signatureModeChanged()">
+            <option value="INDIVIDUAL">Individual</option>
+            <option value="JOINT">Conjunta</option>
+          </select>
+        </label>
+        @if (draft.signatureMode === 'JOINT') {
+          <label>Firmas requeridas *
+            <input name="requiredSignatures" type="number" min="2" max="20" [(ngModel)]="draft.requiredSignatures" required>
+          </label>
+        }
+        <label>Vigente desde *
+          <input name="validFrom" type="date" [(ngModel)]="draft.validFrom" required>
+        </label>
+        <label>Vigente hasta
+          <input name="validUntil" type="date" [(ngModel)]="draft.validUntil">
+        </label>
+        <label class="full">Documento que lo respalda *
+          <select name="documentId" [(ngModel)]="draft.documentId" required>
+            @for (document of documents; track document.id) { <option [value]="document.id">{{ document.title }}</option> }
+          </select>
+        </label>
+        <label class="full">Límites declarados
+          <textarea name="limits" [(ngModel)]="draft.limits" maxlength="1000" placeholder="Montos, materias o condiciones que indica el poder"></textarea>
+        </label>
+        @if (saveError) { <app-api-error class="full" [error]="saveError" /> }
+        <div class="full actions">
+          <button type="button" class="button secondary small" (click)="preparing = false">Cancelar</button>
+          <button class="button primary small" [disabled]="saving || powerForm.invalid || !selectedActs.length">
+            {{ saving ? 'Enviando…' : 'Enviar a revisión' }}
+          </button>
+        </div>
+      </form>
+    }
+  </section>
+
+  <section class="surface">
+    <div class="section-heading">
+      <div>
+        <h2>¿Quién puede actuar?</h2>
+        <p>Comprueba con el backend quién representa a la empresa para un acto, en la fecha de hoy.</p>
+      </div>
+    </div>
+    <div class="lookup">
+      <label class="grow">Acto
+        <select [(ngModel)]="checkAct" (ngModelChange)="runCheck()" name="checkAct">
+          @for (act of acts; track act) { <option [value]="act">{{ actLabels[act] }}</option> }
+        </select>
+      </label>
+    </div>
+    @if (check) {
+      @if (check.representationAvailable) {
+        <ul class="check-list">
+          @for (rep of check.representatives; track rep.powerId) {
+            <li><strong>{{ rep.name }}</strong> · {{ signatureText(rep) }} · hasta {{ rep.validUntil || 'sin fecha de fin' }}</li>
+          }
+        </ul>
+      }
+      <ul class="check-reasons">
+        @for (reason of check.blockedReasons; track reason) { <li>{{ reason }}</li> }
+      </ul>
+    } @else if (checking) {
+      <p class="muted">Comprobando…</p>
+    }
+  </section>
+</section>

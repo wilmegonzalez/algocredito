@@ -176,6 +176,24 @@ export interface StatementRow {
   accountCount?: number;
 }
 
+export function compareCashFlowRows(current: readonly StatementRow[], comparative: readonly StatementRow[]): StatementRow[] {
+  const key = (row: StatementRow) => row.lineId ?? `${row.section}:${row.kind}`;
+  const byPeriod = [new Map(current.map(row => [key(row), row])),new Map(comparative.map(row => [key(row), row]))];
+  const ordered = [...current];
+  // Optional contra entries appear just before the net total in either period.
+  for (const row of comparative) {
+    if (byPeriod[0]!.has(key(row))) continue;
+    const net = ordered.findIndex(item => item.section==='NET');
+    ordered.splice(net<0 ? ordered.length : net,0,row);
+  }
+  return ordered.map(row => ({
+    ...row, amounts: {
+      current: byPeriod[0]!.get(key(row))?.amounts.current ?? '0.00',
+      comparative: byPeriod[1]!.get(key(row))?.amounts.current ?? '0.00'
+    }
+  }));
+}
+
 export interface Validation {
   code: string;
   severity: 'ERROR' | 'WARNING';
@@ -190,7 +208,8 @@ function sectionRows(
   accountLines: Map<string, string>,
   columns: ReadonlyArray<StatementColumn>,
   balances: Record<string, ColumnBalances>,
-  scale: Scale
+  scale: Scale,
+  mappingsByColumn?: Readonly<Record<string, Map<string,string>>>
 ) {
   const rows: StatementRow[] = [];
   const exactTotals: Record<string, Record<string, bigint>> = {};
@@ -203,17 +222,20 @@ function sectionRows(
     const unmapped: Record<string, bigint> = {};
     const lineAccounts = new Map<string, number>();
     for (const account of sectionAccounts) {
-      const lineId = accountLines.get(account.id);
+      const counted = new Set<string>();
       for (const column of columns) {
+        const mapping = mappingsByColumn?.[column.key] ?? accountLines;
+        const lineId = mapping.get(account.id);
         const amount = natural(section, balances[column.key]!.byAccount.get(account.id) ?? 0n);
         if (amount === 0n && !lineId) continue;
         const target = lineId ? (lineTotals.get(lineId) ?? {}) : unmapped;
         target[column.key] = (target[column.key] ?? 0n) + amount;
-        if (lineId) lineTotals.set(lineId, target);
+        if (lineId) {
+          lineTotals.set(lineId, target);
+          if (amount !== 0n) counted.add(lineId);
+        }
       }
-      if (lineId && columns.some((column) => (balances[column.key]!.byAccount.get(account.id) ?? 0n) !== 0n)) {
-        lineAccounts.set(lineId, (lineAccounts.get(lineId) ?? 0) + 1);
-      }
+      for (const id of counted) lineAccounts.set(id,(lineAccounts.get(id) ?? 0)+1);
     }
     const presented: Record<string, bigint> = {};
     for (const line of sectionLines) {
@@ -267,6 +289,7 @@ export function buildBalanceSheet(input: {
   accounts: ReadonlyArray<AccountNode>;
   lines: ReadonlyArray<ReportLine>;
   accountLines: Map<string, string>;
+  mappingsByColumn?: Readonly<Record<string, Map<string,string>>>;
   columns: ReadonlyArray<StatementColumn>;
   /** Saldo acumulado a la fecha de cada columna. */
   balances: Record<string, ColumnBalances>;
@@ -276,7 +299,7 @@ export function buildBalanceSheet(input: {
   partialDimension: boolean;
 }) {
   const { rows, exactTotals, roundingDifferences } = sectionRows(['ASSET', 'LIABILITY', 'EQUITY'], input.lines,
-    input.accounts, input.accountLines, input.columns, input.balances, input.scale);
+    input.accounts, input.accountLines, input.columns, input.balances, input.scale, input.mappingsByColumn);
   const output: StatementRow[] = [];
   const validations: Validation[] = [...roundingDifferences];
   const totals: Record<string, Record<string, bigint>> = { ASSET: {}, LIABILITY: {}, EQUITY: {} };
@@ -337,13 +360,14 @@ export function buildIncomeStatement(input: {
   accounts: ReadonlyArray<AccountNode>;
   lines: ReadonlyArray<ReportLine>;
   accountLines: Map<string, string>;
+  mappingsByColumn?: Readonly<Record<string, Map<string,string>>>;
   columns: ReadonlyArray<StatementColumn>;
   /** Movimiento del rango de cada columna. */
   balances: Record<string, ColumnBalances>;
   scale: Scale;
 }) {
   const { rows, exactTotals, roundingDifferences } = sectionRows(['INCOME', 'EXPENSE'], input.lines, input.accounts,
-    input.accountLines, input.columns, input.balances, input.scale);
+    input.accountLines, input.columns, input.balances, input.scale, input.mappingsByColumn);
   const output: StatementRow[] = [];
   for (const section of ['INCOME', 'EXPENSE']) {
     output.push(...rows.filter((row) => row.section === section));

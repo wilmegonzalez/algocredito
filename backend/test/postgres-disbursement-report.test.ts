@@ -298,15 +298,17 @@ test('PostgreSQL: DIS-03 — desembolsos por moneda, externos, reversados e inte
       assert.ok(text.includes(`Neto externo ${currency}: ${currency} ${values.EXTERNAL_NET}`));
     }
     assert.equal(exported.rows.length, 7);
+    const normalized = (value: string) => value.replace(/\s+/g, '');
+    const pdfRows = normalized(text);
     for (const row of exported.rows) {
-      const line = `${row.loanNumber} | Lucía Báez | ${row.originLabel} | ${row.methodLabel}`
-        + ` | ${row.status} | ${row.amount} | ${row.currency}`;
-      assert.ok(text.includes(line), line);
+      const fields = [row.operationalDate, row.loanNumber, 'Lucía Báez', row.originLabel,
+        row.methodLabel, row.status, row.amount, row.currency];
+      assert.ok(pdfRows.includes(normalized(fields.join(' '))), fields.join(' | '));
     }
-    assert.ok(text.includes(`DS3-B-${suffix} | Lucía Báez | Externo | Transferencia | REVERSED | 400.00 | DOP`),
-      'el reversado con el importe del hecho');
-    assert.ok(text.includes(`DS3-W-${suffix} | Lucía Báez | Reestructuración interna | Interno | CONFIRMED | 600.00 | DOP`),
-      'el interno visible con su origen');
+    assert.ok(pdfRows.includes(normalized(
+      `DS3-B-${suffix} Lucía Báez Externo Transferencia REVERSED 400.00 DOP`)), 'el reversado con el importe del hecho');
+    assert.ok(pdfRows.includes(normalized(
+      `DS3-W-${suffix} Lucía Báez Reestructuración interna Interno CONFIRMED 600.00 DOP`)), 'el interno visible con su origen');
   });
 
   await t.test('sin permiso de reportes: 403 antes de consultar', async () => {

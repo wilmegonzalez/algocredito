@@ -1,8 +1,9 @@
-import { createModernPdf } from '../../shared/modern-pdf.js';
+import type { TablePageFormat } from '../../shared/modern-pdf.js';
+import { createModernPdf, createModernTablePdf, type PdfJpeg } from '../../shared/modern-pdf.js';
 import { strToU8, zipSync } from 'fflate';
 import { config } from '../../core/config/environment.js';
-import type { ReportDefinition } from './report-catalog.js';
-import { csvReportCell as csvCell } from '../exports/export-catalog.js';
+import type { DetailedReportFormat, ReportDefinition } from './report-catalog.js';
+import { csvCell, csvReportCell } from '../exports/export-catalog.js';
 
 type Report = Record<string, any>;
 
@@ -61,7 +62,7 @@ export function createReportCsv(report: Report): Buffer {
     rows.push([item.type, item.currency, item.count, item.amount]);
   }
   return Buffer.from(
-    `\uFEFF${rows.map((row) => row.map(csvCell).join(';')).join('\n')}`,
+    `\uFEFF${rows.map((row) => row.map(csvReportCell).join(';')).join('\n')}`,
     'utf8'
   );
 }
@@ -114,7 +115,9 @@ export function createReportPdf(report: Report): Buffer {
 }
 
 export interface DetailedExportReport {
-  definition: ReportDefinition;
+  logo?: PdfJpeg;
+  pdfPageFormat?: TablePageFormat;
+  definition: Partial<ReportDefinition> & Pick<ReportDefinition, 'title' | 'description' | 'columns' | 'supportsDateRange'>;
   organization: {
     name: string;
     currency: string;
@@ -129,6 +132,7 @@ export interface DetailedExportReport {
     currency?: string;
   }>;
   rows: Record<string, unknown>[];
+  selectedColumns?: readonly string[];
 }
 
 function exportValue(value: unknown): string {
@@ -150,11 +154,14 @@ function filterDescription(filters: Record<string, string | null>): string {
  * una cartera en DOP y USD mostraría cifras indistinguibles.
  */
 export function exportColumns(
-  report: Pick<DetailedExportReport, 'definition' | 'rows'> & {
+  report: Pick<DetailedExportReport, 'definition' | 'rows' | 'selectedColumns'> & {
     organization?: { currency?: string };
   }
 ) {
-  const columns = report.definition.columns;
+  const { selectedColumns } = report;
+  const columns = selectedColumns
+    ? report.definition.columns.filter((column) => selectedColumns.includes(column.key))
+    : report.definition.columns;
   const hasMoney = columns.some((column) => column.type === 'money');
   const currencies = new Set(report.rows
     .map((row) => row.currency)
@@ -167,37 +174,83 @@ export function exportColumns(
   return [...columns, { key: 'currency', label: 'Moneda', type: 'text' as const }];
 }
 
-export function createDetailedReportPdf(report: DetailedExportReport): Buffer {
+export function createDetailedReportCsv(report: DetailedExportReport): Buffer {
   const columns = exportColumns(report);
-  const lines = [
-    `Empresa: ${report.organization.name}`,
-    `Zona horaria: ${report.organization.timezone}`,
-    `Periodo: ${report.period.from} al ${report.period.to}`,
-    `Fecha operativa: ${report.period.operationalDate}`,
-    `Filtros: ${filterDescription(report.filters)}`,
-    '',
-    'RESUMEN',
-    ...report.summary.map((item) => (
-      `${item.label}: ${item.currency ? `${item.currency} ` : ''}${item.value}`
-    )),
-    '',
-    columns.map((column) => column.label).join(' | '),
-    ...report.rows.map((row) => columns
-      .map((column) => exportValue(row[column.key]))
-      .join(' | '))
-  ];
-  return createModernPdf(
-    `${config.APP_DISPLAY_NAME.toUpperCase()} - ${report.definition.title.toUpperCase()}`,
-    lines,
-    report.organization.name
-  );
+  // Conservar las cifras de control y el alcance del reparto en las tres salidas.
+  // Las columnas dedicadas conservan el ancho de todas las filas del archivo.
+  const includeCutoffSummary = ['SAVINGS_INTEREST_ACTIVITY','SAVINGS_CONCENTRATION','SAVINGS_GROUP_CONCENTRATION',
+    'SAVINGS_INSURED_COVERAGE','CROSS_LOAN_RECOVERY'].includes(report.definition.code ?? '');
+  const headers = columns.map((column) => csvCell(column.label));
+  if (includeCutoffSummary) headers.push(csvCell('Indicador'), csvCell('Valor del indicador'), csvCell('Moneda del indicador'));
+  const rows = report.rows.map((row) => {
+    const cells = columns.map((column) => {
+      const cell = ['money', 'integer', 'number', 'percent'].includes(column.type) ? csvReportCell : csvCell;
+      return cell(row[column.key]);
+    });
+    if (includeCutoffSummary) cells.push(csvCell(''), csvCell(''), csvCell(''));
+    return cells.join(';');
+  });
+  if (includeCutoffSummary) {
+    const blanks = columns.map(() => csvCell(''));
+    for (const item of report.summary) {
+      const value = item.type === 'text' ? csvCell(item.value) : csvReportCell(item.value);
+      rows.push([...blanks, csvCell(item.label), value, csvCell(item.currency ?? '')].join(';'));
+    }
+  }
+  return Buffer.from(`\uFEFF${[headers.join(';'), ...rows].join('\r\n')}\r\n`, 'utf8');
+}
+
+export function createDetailedReportPdf(report: DetailedExportReport, institutional = false): Buffer {
+  const columns = exportColumns(report);
+  const details = institutional ? {
+    description: report.definition.description,
+    generatedAt: `Generado: ${new Intl.DateTimeFormat('es-DO', { dateStyle: 'short', timeStyle: 'short',
+      timeZone: report.organization.timezone }).format(new Date())} · ${report.organization.timezone}`,
+    adaptiveOrientation: true,
+    logo: report.logo
+  } : {};
+  return createModernTablePdf({
+    title: report.definition.title,
+    brand: report.organization.name,
+    period: !institutional || report.definition.supportsDateRange
+      ? `Período solicitado: ${report.period.from} al ${report.period.to}` : 'Consulta de datos vigentes',
+    cutoff: `Fecha operativa: ${report.period.operationalDate} · ${report.organization.timezone}`,
+    ...details,
+    pageFormat: report.pdfPageFormat ?? (report.definition.code==='BRANCH_INSTITUTIONAL_GOALS' && columns.length>12 ? 'A3_LANDSCAPE' : undefined),
+    filters: `Filtros: ${filterDescription(report.filters)}`,
+    summary: report.summary.map((item) =>
+      `${item.label}: ${item.currency ? `${item.currency} ` : ''}${item.value}`),
+    columns: columns.map((column) => ({
+      label: column.label,
+      numeric: ['money', 'integer', 'number', 'percent'].includes(column.type),
+      weight: column.type === 'text' ? 1.6 : 1
+    })),
+    rows: report.rows.map((row) => columns.map((column) => {
+      const text = exportValue(row[column.key]);
+      return column.type === 'percent' && text ? `${text}%` : text;
+    }))
+  });
+}
+
+const detailedRenderers = {
+  pdf: { render: (report: DetailedExportReport) => createDetailedReportPdf(report, true), mime: 'application/pdf' },
+  xlsx: { render: createDetailedReportXlsx, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+  csv: { render: createDetailedReportCsv, mime: 'text/csv; charset=utf-8' }
+} satisfies Record<DetailedReportFormat, {
+  render: (report: DetailedExportReport) => Buffer | Promise<Buffer>;
+  mime: string;
+}>;
+
+export async function renderDetailedReport(report: DetailedExportReport, format: DetailedReportFormat) {
+  const { render, mime } = detailedRenderers[format];
+  return { buffer: await render(report), mime };
 }
 
 export async function createDetailedReportXlsx(
   report: DetailedExportReport
 ): Promise<Buffer> {
   const exported = exportColumns(report);
-  const columnCount = Math.max(exported.length, 2);
+  const columnCount = Math.max(exported.length, report.summary.some((item) => item.currency) ? 3 : 2);
   const rows: string[] = [];
   let rowNumber = 1;
   const addRow = (cells: Array<{ value: unknown; style?: number; type?: 'number' | 'date' }>) => {
@@ -213,7 +266,8 @@ export async function createDetailedReportXlsx(
   };
   addRow([{ value: report.definition.title, style: 2 }]);
   addRow([{ value: 'Empresa', style: 6 }, { value: report.organization.name }]);
-  addRow([{ value: 'Periodo', style: 6 }, { value: `${report.period.from} - ${report.period.to}` }]);
+  addRow([{ value: 'Periodo', style: 6 }, { value: report.definition.supportsDateRange === false
+    ? 'Datos vigentes' : `${report.period.from} - ${report.period.to}` }]);
   addRow([{ value: 'Fecha operativa', style: 6 }, { value: report.period.operationalDate, style: 5, type: 'date' }]);
   addRow([{ value: 'Zona horaria', style: 6 }, { value: report.organization.timezone }]);
   addRow([{ value: 'Filtros', style: 6 }, { value: filterDescription(report.filters) }]);
@@ -225,7 +279,8 @@ export async function createDetailedReportXlsx(
         value: item.value,
         style: item.type === 'money' ? 3 : item.type === 'integer' ? 4 : 0,
         type: item.type === 'money' || item.type === 'integer' ? 'number' : undefined
-      }
+      },
+      ...(item.currency ? [{ value: item.currency }] : [])
     ]);
   }
   addRow([]);
@@ -233,11 +288,12 @@ export async function createDetailedReportXlsx(
   addRow(exported.map((column) => ({ value: column.label, style: 1 })));
   for (const source of report.rows) {
     addRow(exported.map((column) => ({
-      value: source[column.key],
-      style: column.type === 'money' ? 3
+      value: column.type === 'percent' && source[column.key] != null && source[column.key] !== ''
+        ? Number(source[column.key]) / 100 : source[column.key],
+      style: column.type === 'money' || column.type === 'number' ? 3
         : column.type === 'integer' ? 4
-          : column.type === 'date' ? 5 : 0,
-      type: column.type === 'money' || column.type === 'integer'
+          : column.type === 'date' ? 5 : column.type === 'percent' ? 7 : 0,
+      type: ['money', 'integer', 'number', 'percent'].includes(column.type)
         ? 'number'
         : column.type === 'date' ? 'date' : undefined
     })));
@@ -250,10 +306,10 @@ export async function createDetailedReportXlsx(
     <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
       <sheetViews><sheetView workbookViewId="0"><pane ySplit="${headerRow}" topLeftCell="A${headerRow + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
       <cols>${columns}</cols><sheetData>${rows.join('')}</sheetData>
+      <autoFilter ref="A${headerRow}:${xlsxColumnName(exported.length)}${Math.max(headerRow, rowNumber - 1)}"/>
       <mergeCells count="1"><mergeCell ref="A1:${lastColumn}1"/></mergeCells>
-      <autoFilter ref="A${headerRow}:${lastColumn}${Math.max(headerRow, rowNumber - 1)}"/>
       <pageSetup orientation="${columnCount > 5 ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0" paperSize="9"/>
-      <headerFooter><oddHeader>&amp;C&amp;B${xml(report.organization.name)}</oddHeader><oddFooter>&amp;L${xml(config.APP_DISPLAY_NAME)}&amp;C&amp;P de &amp;N&amp;R&amp;D</oddFooter></headerFooter>
+      <headerFooter><oddHeader>&amp;C&amp;B${xml(report.organization.name.replaceAll('&', '&&'))}</oddHeader><oddFooter>&amp;L${xml(config.APP_DISPLAY_NAME)}&amp;C&amp;P de &amp;N&amp;R&amp;D</oddFooter></headerFooter>
     </worksheet>`;
   const created = new Date().toISOString();
   const files: Record<string, Uint8Array> = {
@@ -330,8 +386,9 @@ function xlsxCell(
 ): string {
   const reference = `${xlsxColumnName(column)}${row}`;
   if (value == null || value === '') return `<c r="${reference}" s="${style}"/>`;
-  const number = type === 'date' ? xlsxDateSerial(value) : Number(value);
-  if ((type === 'number' || type === 'date') && number != null && Number.isFinite(number)) {
+  const number = type === 'date' ? xlsxDateSerial(value)
+    : typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : value;
+  if ((type === 'number' || type === 'date') && typeof number === 'number' && Number.isFinite(number)) {
     return `<c r="${reference}" s="${style}"><v>${number}</v></c>`;
   }
   return `<c r="${reference}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xml(value)}</t></is></c>`;
@@ -344,7 +401,7 @@ function xlsxStyles(): string {
       <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF287A50"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF183B2A"/><bgColor indexed="64"/></patternFill></fill></fills>
       <borders count="2"><border/><border><left style="thin"><color rgb="FFE2E7E3"/></left><right style="thin"><color rgb="FFE2E7E3"/></right><top style="thin"><color rgb="FFE2E7E3"/></top><bottom style="thin"><color rgb="FFE2E7E3"/></bottom></border></borders>
       <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-      <cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFill="1" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFill="1" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>
+      <cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFill="1" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFill="1" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>
       <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
     </styleSheet>`;
 }

@@ -120,6 +120,7 @@ export function createApp() {
     ],
     maxAge: 600
   }));
+  app.post('/api/reports/governance/proposals', express.json({ limit: '600kb', strict: true, type: 'application/json' }));
   app.use(express.json({ limit: '100kb', strict: true, type: 'application/json' }));
   app.use(morgan(config.NODE_ENV === 'production'
     ? ':method :status :response-time ms :res[content-length]'

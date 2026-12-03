@@ -31,6 +31,19 @@ export function isNumericType(type: string): boolean {
   return type === 'money' || type === 'number' || type === 'integer' || type === 'percent';
 }
 
+const reportStatusLabels: Record<string, string> = {
+  GROUP: 'Grupo económico', BORROWER: 'Deudor', SECTOR: 'Sector económico',
+  PRODUCT: 'Producto', CURRENCY: 'Moneda', BRANCH: 'Sucursal',
+  DORMANT: 'Inactiva', RESTRICTED: 'Con restricción', REQUESTED: 'Solicitud registrada',
+  ORIGINAL: 'Original', CORRECTION: 'Corrección', PENDING_REVIEW: 'Por revisar',
+  FALSE_POSITIVE: 'Falso positivo', CANCELLED: 'Cancelado',
+  MONTHLY: 'Mensual', QUARTERLY: 'Trimestral', ANNUAL: 'Anual'
+};
+
+export function reportStatusLabel(value: string): string {
+  return reportStatusLabels[value] ?? statusLabel(value);
+}
+
 /** `2026-08-26` → `26/08/2026` (DATE.short). Sin zona: es un día, no un instante. */
 export function calendarDate(value: string): string {
   if (!ISO_DATE.test(value)) return value;
@@ -47,7 +60,7 @@ export function formatReportValue(value: unknown, type: string, currency: string
     case 'integer': return quantity(Number(value));
     case 'number': return quantity(Number(value), 2);
     case 'date': return calendarDate(String(value));
-    case 'status': return statusLabel(String(value));
+    case 'status': return reportStatusLabel(String(value));
     default: return String(value);
   }
 }
@@ -78,6 +91,7 @@ export function restoreReportFilters(saved: Partial<DetailedReportFilters> | nul
     clientId: id(value.clientId),
     branchId: id(value.branchId),
     status: STATUS.test(value.status) ? value.status : '',
+    partyType: value.partyType === 'PERSON' || value.partyType === 'COMPANY' ? value.partyType : '',
     search: value.search.slice(0, 120),
     page: Number.isInteger(value.page) && value.page >= 1 ? value.page : 1,
     pageSize: (REPORT_PAGE_SIZES as readonly number[]).includes(value.pageSize) ? value.pageSize : 25
@@ -113,7 +127,7 @@ export function dropUnavailableFilters(
 }
 
 export interface ReportFilterChip {
-  field: 'dates' | 'branch' | 'product' | 'status' | 'user' | 'client' | 'search';
+  field: 'dates' | 'branch' | 'product' | 'status' | 'user' | 'client' | 'search' | 'partyType';
   label: string;
 }
 
@@ -139,7 +153,10 @@ export function reportFilterChips(
     chips.push({ field: 'product', label: `Producto: ${name(options?.products, filters.productId)}` });
   }
   if (fields.has('status') && filters.status) {
-    chips.push({ field: 'status', label: `${definition.statusFilter?.label ?? 'Estado'}: ${statusLabel(filters.status)}` });
+    chips.push({ field: 'status', label: `${definition.statusFilter?.label ?? 'Estado'}: ${reportStatusLabel(filters.status)}` });
+  }
+  if (fields.has('partyType') && filters.partyType) {
+    chips.push({ field: 'partyType', label: filters.partyType === 'PERSON' ? 'Persona natural' : 'Empresa' });
   }
   if (fields.has('user') && filters.userId) {
     chips.push({ field: 'user', label: `Usuario: ${name(options?.users, filters.userId)}` });
@@ -163,6 +180,7 @@ export function withoutFilter(
   if (field === 'branch') next.branchId = '';
   if (field === 'product') next.productId = '';
   if (field === 'status') next.status = '';
+  if (field === 'partyType') next.partyType = '';
   if (field === 'user') next.userId = '';
   if (field === 'client') next.clientId = '';
   if (field === 'search') next.search = '';
@@ -177,7 +195,7 @@ export function withoutFilter(
 export function relatedRoute(
   row: Record<string, unknown>,
   columnKey: string,
-  can: { loans: boolean; clients: boolean }
+  can: { loans: boolean; clients: boolean; accounts?: boolean }
 ): string[] | null {
   const id = (key: string) => {
     const value = row[key];
@@ -185,5 +203,6 @@ export function relatedRoute(
   };
   if (columnKey === 'loanNumber' && can.loans && id('loanId')) return ['/prestamos', id('loanId')];
   if (columnKey === 'clientName' && can.clients && id('clientId')) return ['/clientes', id('clientId')];
+  if (columnKey === 'accountNumber' && can.accounts && id('accountId')) return ['/cuentas', id('accountId')];
   return null;
 }

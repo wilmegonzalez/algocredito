@@ -6,6 +6,8 @@ import { assignedPortfolioOnly, authOf } from '../../shared/http/request-helpers
 import { assertAuthorizedBranch, branchContextOf } from '../branches/branch-access.service.js';
 import { cashModuleEnabled, operationalDate as tenantOperationalDate } from '../cash/cash.repository.js';
 import { booleanQueryFlag } from '../../shared/http/query-flags.js';
+import { hasCollateralRenewalTasks } from '../guarantees/collateral-valuation.service.js';
+import { complianceReminders } from '../compliance/compliance-reminders.service.js';
 import { operationsRepository } from './operations.repository.js';
 import * as inbox from './work-inbox.repository.js';
 import * as approvals from './approvals.repository.js';
@@ -201,6 +203,8 @@ export async function listTasks(req: Request, query: TasksQuery = parseTasksQuer
       ? [context.branchId]
       : context.canViewAll ? [] : context.allowedBranchIds;
 
+  const reminders = query.filter !== 'COMPLETED' && (!query.branchId || query.branchId === context.branchId)
+    ? await complianceReminders(req) : [];
   return operationsRepository.withTenant(auth.tenantId, async (client) => {
     const operationalDate = await tenantOperationalDate(client, auth.tenantId);
     const cashEnabled = await cashModuleEnabled(client, auth.tenantId);
@@ -211,6 +215,28 @@ export async function listTasks(req: Request, query: TasksQuery = parseTasksQuer
       seen.add(task.id);
       items.push(task);
     };
+
+    for (const reminder of reminders) {
+      const program = reminder.code === 'COMPLIANCE_PROGRAM_DUE';
+      push({
+        id: reminder.code, code: reminder.code, entityKind: 'COMPLIANCE', entityId: reminder.code,
+        title: program ? 'Actividades del programa por atender' : 'Revisiones de clientes por atender',
+        kindLabel: 'Cumplimiento', subtitle: null, clientName: null, loanNumber: null, branchName: null,
+        status: reminder.overdue ? 'OVERDUE' : 'PENDING', priority: 'NORMAL',
+        dueDate: null, daysOverdue: null, amount: null, currency: null, requiresAction: true,
+        action: { label: 'Consultar', route: program ? '/cumplimiento/programa-anual' : '/cumplimiento',
+          ...(program ? {} : { query: { seccion: 'resumen' } }) }
+      });
+    }
+
+    if (query.filter!=='COMPLETED' && !query.branchId && await hasCollateralRenewalTasks(req,client,query.mine)) {
+      push({
+        id:'COLLATERAL_REAPPRAISAL',code:'COLLATERAL_REAPPRAISAL',entityKind:'COLLATERAL',entityId:'COLLATERAL_REAPPRAISAL',
+        kindLabel:'Garantías',title:'Garantías por revalorar',subtitle:null,clientName:null,loanNumber:null,branchName:null,
+        status:'PENDING',priority:'NORMAL',dueDate:null,daysOverdue:null,amount:null,currency:null,requiresAction:true,
+        action:{label:'Consultar garantías',route:'/valoracion-garantias',query:{revalorar:'1',...(query.mine ? {mias:'1'} : {})}}
+      });
+    }
 
     // --- Cartera -------------------------------------------------------
     const inboxScope: inbox.WorkInboxScope = {

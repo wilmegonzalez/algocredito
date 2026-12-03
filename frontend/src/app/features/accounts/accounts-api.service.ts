@@ -2,7 +2,7 @@ import { HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import type { EnablementView } from './account-enablement.models';
 import { ApiClient } from '../../core/http/api-client';
-import type {
+import type { BusinessAuthorities,
   ComplianceSelfReviewPolicy,
   AccountOperation, AccountDeposit, AccountVoucher, DepositContext, DepositInput, DepositPage,
   AccountTransfer, TransferContext, TransferDestination, TransferInput, TransferPage, TransferReversal, TransferReversalPage,
@@ -85,8 +85,14 @@ export class AccountsApi extends ApiClient {
     return this.http.get(`${this.base}/accounts/movements/export`, { params: this.optionalParams({ ...filters }), responseType: 'blob' });
   }
   account(id: string) { return this.http.get<CustomerAccountDetail>(`${this.base}/accounts/${id}`); }
-  requestOpening(productId: string, clientId: string, idempotencyKey: string, reason: string | null) {
-    return this.http.post<CustomerAccountDetail>(`${this.base}/accounts`, { productId, clientId, idempotencyKey, reason });
+  requestOpening(productId: string, clientId: string, idempotencyKey: string, reason: string | null, businessContractId: string | null = null) {
+    return this.http.post<CustomerAccountDetail>(`${this.base}/accounts`, { productId, clientId, idempotencyKey, reason,
+      ...(businessContractId ? { businessContractId } : {}) });
+  }
+  /** K5-B: contratos de apertura aprobados de una empresa que aún no tienen cuenta. */
+  businessContracts(clientId: string) {
+    return this.http.get<{ items: { id: string; kind: string; title: string; status: string; suspended: boolean; accountId: string | null }[];
+      financialOperationsEnabled: boolean }>(`${this.base}/clients/${clientId}/business-savings`);
   }
   decide(id: string, action: 'approve' | 'reject' | 'suspend' | 'reactivate' | 'close', version: number, reason: string) {
     return this.http.post<CustomerAccountDetail>(`${this.base}/accounts/${id}/${action}`, { version, reason });
@@ -132,6 +138,9 @@ export class AccountsApi extends ApiClient {
   }
   pendingWithdrawals(page = 1) {
     return this.http.get<WithdrawalPage>(`${this.base}/accounts/withdrawals/pending`, { params: { page, pageSize: 20 } });
+  }
+  businessAuthorities(id: string) {
+    return this.http.get<BusinessAuthorities>(`${this.base}/accounts/${id}/business-authorities`);
   }
   createWithdrawal(id: string, input: WithdrawalInput) {
     return this.http.post<AccountWithdrawal>(`${this.base}/accounts/${id}/withdrawals`, input);
@@ -266,10 +275,15 @@ export class AccountsApi extends ApiClient {
     const path = self ? `me/accounts/${accountId}/statements/${statementId}/pdf` : `accounts/statements/${statementId}/pdf`;
     return this.http.get(`${this.base}/${path}`, { params: this.optionalParams({ disposition }), responseType: 'blob' });
   }
+  statementData(statementId: string, format: 'csv' | 'xlsx') {
+    return this.http.get(`${this.base}/accounts/statements/${statementId}/export`, { params: { format }, responseType: 'blob' });
+  }
   /** Clientes aprobados para elegir titular; usa el listado autorizado existente de clientes. */
   approvedClients(search: string) {
     return this.http.get<{ items: ApprovedClientOption[] }>(`${this.base}/clients`, { params: new HttpParams()
-      .set('search', search).set('includeArchived', false).set('approval', 'APPROVED').set('page', 1).set('limit', 10) });
+      .set('search', search).set('includeArchived', false).set('approval', 'APPROVED').set('page', 1).set('limit', 10)
+      // K1: una empresa aún no puede ser titular de una cuenta; no se ofrece.
+      .set('partyType', 'PERSON') });
   }
   // --- 161: cuentas propias, declaración y conflictos de interés -------------
   myAccounts() { return this.http.get<{ items: MyAccount[] }>(`${this.base}/me/accounts`); }

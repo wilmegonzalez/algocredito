@@ -602,10 +602,12 @@ export async function transferHistory(
 export async function branchMetrics(
   client: PoolClient,
   tenantId: string,
-  branchId: string | null
+  branchId: string | null,
+  page?: { limit: number; offset: number }
 ) {
   const result = await client.query(
     `SELECT branch.id, branch.code, branch.name, branch.is_main AS "isMain",
+            ${page ? 'COUNT(*) OVER()::int AS "totalCount",' : ''}
             COUNT(DISTINCT client.id)::int AS "clientCount",
             COUNT(DISTINCT loan.id)::int AS "loanCount",
             COUNT(DISTINCT loan.id) FILTER (
@@ -634,8 +636,9 @@ export async function branchMetrics(
        AND ($2::uuid IS NULL OR branch.id = $2)
        AND branch.status <> 'ARCHIVED'
      GROUP BY branch.id
-     ORDER BY branch.is_main DESC, lower(branch.name)`,
-    [tenantId, branchId]
+     ORDER BY branch.is_main DESC, lower(branch.name), branch.id
+     ${page ? 'LIMIT $3 OFFSET $4' : ''}`,
+    page ? [tenantId, branchId, page.limit, page.offset] : [tenantId, branchId]
   );
   return result.rows;
 }

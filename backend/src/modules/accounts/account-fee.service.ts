@@ -18,6 +18,7 @@ import {
   cents, feeCancelSchema, feeDecisionSchema, feeHistorySchema, feeRefundRequestSchema, feeTermsFingerprint,
   feeTermsRequestSchema, monthEndOf, nextMonth
 } from './account-fee.rules.js';
+import { clientDisplayName } from '../../shared/client-display-name.js';
 
 /**
  * Comisión de mantenimiento mensual de cuentas (188): tarifas aprobadas por otra persona,
@@ -60,7 +61,7 @@ async function lockOpenPeriod(client: PoolClient, tenantId: string, date: string
 }
 
 function holder(account: FeeAccount) {
-  return [account.holder_first_name, account.holder_last_name].filter(Boolean).join(' ') || null;
+  return clientDisplayName({ firstName: account.holder_first_name, lastName: account.holder_last_name }) || null;
 }
 
 async function voucherContext(client: PoolClient, tenantId: string, actorId: string, entryId: string, branchId: string) {

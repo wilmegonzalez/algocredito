@@ -1,0 +1,6 @@
+\set ON_ERROR_STOP on
+DO $$ BEGIN
+  IF (SELECT max(version) FROM public.schema_migrations) NOT IN (213,214) THEN
+    RAISE EXCEPTION 'REPORT_METHODOLOGY214_REQUIRES213';
+  END IF;
+END $$;

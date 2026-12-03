@@ -2,6 +2,7 @@
   eyebrow="DIRECTORIO"
   title="Clientes"
   description="Personas y negocios que forman parte de tu cartera.">
+  <app-economic-group-link />
   @if (canCreate) {
     <button class="button primary" type="button" (click)="createRequested.emit()">
       <lucide-icon [img]="icons.Plus" [size]="17" /> Nuevo cliente
@@ -33,6 +34,13 @@
         (click)="approvalFilterChange.emit(item.value)">{{ item.label }}</button>
     }
   </div>
+  <!-- K1: persona o empresa, filtrado en el servidor. -->
+  <select class="party-filter" [ngModel]="partyType" (ngModelChange)="partyTypeChange.emit($event)"
+    aria-label="Filtrar clientes por tipo">
+    <option value="">Personas y empresas</option>
+    <option value="PERSON">Personas</option>
+    <option value="COMPANY">Empresas</option>
+  </select>
   <div class="view-switch segmented-control" role="group"
     aria-label="Forma de ver el directorio">
     @for (view of listViews; track view.value) {
@@ -86,7 +94,7 @@
               <span class="cell-avatar">{{ initials(client) }}</span>
               <a class="card-title" [routerLink]="['/clientes', client.id]">
                 <strong>{{ fullName(client) }}</strong>
-                <small>{{ client.occupation || 'Sin ocupación registrada' }}</small>
+                <small>{{ subtitle(client) }}</small>
               </a>
               @if (client.isAnonymized) {
                 <app-status-badge value="ANONYMIZED" />
@@ -149,7 +157,7 @@
                 <td data-label="Cliente">
                   <a class="client-link" [routerLink]="['/clientes', client.id]">
                     <span class="cell-avatar">{{ initials(client) }}</span>
-                    <span class="cell-copy"><strong>{{ fullName(client) }}</strong>@if (client.occupation) {<small>{{ client.occupation }}</small>}</span>
+                    <span class="cell-copy"><strong>{{ fullName(client) }}</strong>@if (client.partyType === 'COMPANY' || client.occupation) {<small>{{ subtitle(client) }}</small>}</span>
                   </a>
                 </td>
                 <td data-label="Contacto">
@@ -161,7 +169,7 @@
                 <td data-label="Identificación">
                   @if (client.documentNumber) {
                     <strong>{{ client.documentNumber }}</strong>
-                    <small class="contact subtle">{{ client.documentType === 'PASSPORT' ? 'Pasaporte · ' + (client.issuingCountry || 'Sin país') : 'Cédula' }}</small>
+                    <small class="contact subtle">{{ documentLabel(client) }}</small>
                   } @else { — }
                 </td>
                 <td data-label="Crédito activo" class="money multi-money numeric">{{ activeCredit(client) }}</td>
@@ -220,7 +228,7 @@
             <span class="cell-avatar">{{ initials(client) }}</span>
             <a class="row-copy" [routerLink]="['/clientes', client.id]">
               <strong>{{ fullName(client) }}</strong>
-              <small>{{ client.documentNumber || 'Sin documento' }} · {{ client.phone }}</small>
+              <small>{{ client.partyType === 'COMPANY' ? 'Empresa · ' : '' }}{{ client.documentNumber || 'Sin documento' }} · {{ client.phone }}</small>
             </a>
             <span class="row-amount">
               <strong>{{ activeCredit(client) }}</strong>

@@ -79,6 +79,9 @@
         <label class="field">Motivo del cierre *
           <textarea name="reason" rows="2" maxlength="1000" [(ngModel)]="form.reason" data-testid="closing-reason"></textarea>
         </label>
+        @if (account.holderPartyType === 'COMPANY') {
+            <app-business-instruction [accountId]="account.id" act="ACCOUNT_CLOSE" (stateChange)="business = $event" />
+          }
         @if (pending) {
           <p class="hint" data-testid="closing-pending"><lucide-icon [img]="icons.Info" [size]="15" aria-hidden="true" /> {{ pending }}</p>
         }

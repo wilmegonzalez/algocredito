@@ -30,16 +30,9 @@ printf '%s\n' 'TRUNCATE TABLE prestamo;' | grep -qiE "$WRITE_PATTERN"||fail 'TRU
 
 # El mismo catálogo histórico ya usado por deployment-contract: no editar165/166.
 # Solo acepta nombre, modo y SHA publicados; archivos nuevos/alterados no se eximen.
+source "$REPO_ROOT/deployment/scripts/lib/migration-policy.sh"
 declared_mode() {
-  local header
-  header="$(sed -nE 's/^--[[:space:]]*verify-mode:[[:space:]]*([a-z-]+).*/\1/p' "$1" | head -n 1)"
-  if [[ -n "$header" ]];then printf '%s' "$header";return;fi
-  python3 - "$DATABASE_DIR/algocredito_verify_legacy_modes.json" "$1" <<'PYMODE'
-import hashlib,json,pathlib,sys
-catalog,file=map(pathlib.Path,sys.argv[1:])
-entry=json.loads(catalog.read_text()).get('verifications',{}).get(file.name,{})
-print(entry.get('mode','') if hashlib.sha256(file.read_bytes()).hexdigest()==entry.get('sha256') else '')
-PYMODE
+  app_verification_mode "$1" "$DATABASE_DIR/algocredito_verify_legacy_modes.json"
 }
 
 MODE_TEST="$(mktemp -d /tmp/verify-mode-contract.XXXXXX)"

@@ -1,3 +1,4 @@
+import { ExternalInterestPreparationComponent } from './external-interest-preparation.component';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, inject, Input, OnChanges, Output
@@ -32,7 +33,7 @@ import type { AccountInterestSummary, CustomerAccountDetail, InterestPosting, In
   selector: 'app-account-interest',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, IconComponent, StatusBadgeComponent],
+  imports: [ExternalInterestPreparationComponent, CommonModule, IconComponent, StatusBadgeComponent],
   templateUrl: './account-interest.component.html',
   styleUrl: './account-interest.component.scss'
 })

@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { CLOSED_DIFFERENCE_STATUSES } from '../cash/cash-differences.repository.js';
 import { repository } from '../../core/database/repository.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 export const reconciliationRepository = repository;
 
@@ -163,7 +164,7 @@ export async function findings(
       OR ($10::boolean AND EXISTS (
       SELECT 1 FROM clients AS searched_client
        WHERE searched_client.tenant_id = finding.tenant_id AND searched_client.id = finding.client_id
-         AND concat_ws(' ', searched_client.first_name, searched_client.last_name) ILIKE '%' || $9 || '%')))`;
+         AND ${clientNameSql('searched_client')} ILIKE '%' || $9 || '%')))`;
   const params = [
     input.tenantId,
     input.branchId,
@@ -182,10 +183,7 @@ export async function findings(
             finding.severity,
             finding.branch_id AS "branchId",
             finding.client_id AS "clientId",
-            CASE WHEN $10::boolean THEN NULLIF(btrim(
-              COALESCE(customer.first_name, '') || ' '
-              || COALESCE(customer.last_name, '')
-            ), '') END AS "clientName",
+            CASE WHEN $10::boolean THEN nullif(${clientNameSql('customer')}, '') END AS "clientName",
             finding.loan_id AS "loanId",
             loan.loan_number AS "loanNumber",
             loan.currency,
@@ -213,7 +211,7 @@ export async function findings(
        CASE finding.severity
          WHEN 'CRITICAL' THEN 1 WHEN 'WARNING' THEN 2 ELSE 3
        END,
-       finding.detected_at DESC
+       finding.detected_at DESC, finding.id
      LIMIT $11 OFFSET $12`,
     [...params, input.limit, (input.page - 1) * input.limit]
   );
@@ -315,9 +313,7 @@ export async function findingDetail(
   const result = await client.query(
     `SELECT finding.id, finding.finding_type AS "findingType", finding.severity,
             finding.branch_id AS "branchId", finding.client_id AS "clientId",
-            CASE WHEN $3::boolean THEN NULLIF(btrim(
-              COALESCE(customer.first_name, '') || ' ' || COALESCE(customer.last_name, '')
-            ), '') END AS "clientName",
+            CASE WHEN $3::boolean THEN nullif(${clientNameSql('customer')}, '') END AS "clientName",
             finding.loan_id AS "loanId", loan.loan_number AS "loanNumber", loan.currency,
             finding.payment_id AS "paymentId",
             finding.expected_amount::text AS "expectedAmount",
@@ -506,7 +502,7 @@ export async function duplicatePaymentCandidates(
           AND ($4::date IS NULL OR first.operational_date <= $4::date)
      )
      SELECT candidate.*, loan.loan_number AS "loanNumber",
-            CASE WHEN $8::boolean THEN concat_ws(' ', customer.first_name, customer.last_name) END AS "clientName",
+            CASE WHEN $8::boolean THEN ${clientNameSql('customer')} END AS "clientName",
             count(*) OVER()::int AS "totalCount"
        FROM candidate
        JOIN loans AS loan ON loan.tenant_id = $1 AND loan.id = candidate."loanId"

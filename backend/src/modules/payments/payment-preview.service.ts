@@ -1,3 +1,4 @@
+import { clientNameSql } from '../../shared/client-display-name.js';
 import type { Request } from 'express';
 import {
   assignedPortfolioOnly,
@@ -78,8 +79,7 @@ export async function computePaymentPreview(client: PoolClient, input: {
               loan.loan_number AS "loanNumber",
               loan.product_snapshot AS "productSnapshot",
               loan.interest_rate_day_count AS "interestRateDayCount",
-              client_account.first_name AS "firstName",
-              client_account.last_name AS "lastName"
+              ${clientNameSql('client_account')} AS "clientName"
          FROM loans AS loan
          JOIN clients AS client_account
            ON client_account.id = loan.client_id
@@ -201,7 +201,7 @@ export async function computePaymentPreview(client: PoolClient, input: {
     return {
       loanId: loan.id,
       loanNumber: loan.loanNumber,
-      clientName: `${loan.firstName} ${loan.lastName}`.trim(),
+      clientName: loan.clientName,
       currency: loan.currency,
       operationalDate,
       amount: minorToMoneyNumber(paymentMinor),

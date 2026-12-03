@@ -5,6 +5,7 @@ export interface RequestContext {
   ipAddress?: string;
   userAgent?: string;
   clientType?: 'WEB' | 'MOBILE';
+  mobileWrite?: boolean;
   /** Only cancels waiting for admission; never cancels an active transaction. */
   abortSignal?: AbortSignal;
 }
@@ -19,7 +20,9 @@ export const runWithRequestContext = (
 export const currentRequestContext = (): RequestContext | undefined =>
   requestContext.getStore();
 
-export function setRequestClientType(clientType: 'web' | 'mobile' | undefined): void {
+export function setRequestClientType(clientType: 'web' | 'mobile', method: string): void {
   const context = currentRequestContext();
-  if (context) context.clientType = clientType === 'mobile' ? 'MOBILE' : 'WEB';
+  if (!context) return;
+  context.clientType = clientType === 'mobile' ? 'MOBILE' : 'WEB';
+  context.mobileWrite = clientType === 'mobile' && !['GET', 'HEAD', 'OPTIONS'].includes(method);
 }

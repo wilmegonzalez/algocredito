@@ -38,6 +38,9 @@ describe('clients page domain', () => {
     const second = createEmptyClientForm();
 
     expect(first).toEqual({
+      partyType: 'PERSON',
+      legalName: '',
+      tradeName: '',
       firstName: '',
       lastName: '',
       documentType: 'CEDULA',
@@ -70,6 +73,9 @@ describe('clients page domain', () => {
       notes: undefined,
       status: 'INACTIVE'
     }))).toEqual({
+      partyType: 'PERSON',
+      legalName: '',
+      tradeName: '',
       firstName: 'Ana',
       lastName: 'Pérez',
       documentType: 'PASSPORT',
@@ -121,8 +127,29 @@ describe('clients page domain', () => {
       notes: 'Cliente preferente'
     });
     expect('status' in createPayload).toBeFalse();
-    expect(updateClientPayload(form)).toEqual(form);
-    expect(updateClientPayload(form)).not.toBe(form);
+    // Una persona envía el mismo cuerpo de siempre, sin campos de empresa.
+    const { partyType: _party, legalName: _legal, tradeName: _trade, ...personFields } = form;
+    expect(updateClientPayload(form)).toEqual(personFields);
+    expect(updateClientPayload(form) as unknown).not.toBe(form);
+  });
+
+  it('K1: una empresa envía RNC, razón social y contacto, sin nombre de persona', () => {
+    const company: ClientForm = {
+      ...createEmptyClientForm('COMPANY'),
+      legalName: 'Distribuidora Caribe, S.R.L.', tradeName: 'Caribe Express',
+      documentNumber: '1-01-00001-5', phone: '809-555-0111', email: 'empresa@example.com',
+      firstName: 'ignorado', lastName: 'ignorado', occupation: 'ignorada'
+    };
+    expect(company.documentType).toBe('RNC');
+    const created = createClientPayload(company);
+    expect(created).toEqual(jasmine.objectContaining({
+      partyType: 'COMPANY', documentType: 'RNC', documentNumber: '1-01-00001-5',
+      legalName: 'Distribuidora Caribe, S.R.L.', tradeName: 'Caribe Express'
+    }));
+    expect('firstName' in created || 'lastName' in created || 'occupation' in created).toBeFalse();
+    const updated = updateClientPayload(company);
+    expect('partyType' in updated || 'firstName' in updated).toBeFalse();
+    expect(updated['status']).toBe('ACTIVE');
   });
 
   it('actualiza la lista con el mismo orden al guardar', () => {
@@ -322,6 +349,9 @@ describe('clients page domain', () => {
 
 function populatedForm(): ClientForm {
   return {
+    partyType: 'PERSON',
+    legalName: '',
+    tradeName: '',
     firstName: 'Ana',
     lastName: 'Pérez',
     documentType: 'PASSPORT',

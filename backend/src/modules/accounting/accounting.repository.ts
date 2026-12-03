@@ -1,9 +1,11 @@
 import type { PoolClient } from 'pg';
 import { repository } from '../../core/database/repository.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 export const accountingRepository = repository;
 
 export type AccountingOperationType =
+  | 'SAVINGS_INTEREST_CASH' | 'SAVINGS_INTEREST_BANK'
   | 'VAULT_FUNDING'
   | 'VAULT_WITHDRAWAL'
   | 'OFFICER_FUNDING'
@@ -1387,7 +1389,7 @@ export async function lines(client: PoolClient, tenantId: string, entryId: strin
             line.branch_id AS "branchId", branch.name AS "branchName",
             line.loan_id AS "loanId", prestamo.loan_number AS "loanNumber",
             line.client_id AS "clientId",
-            nullif(btrim(coalesce(cliente.first_name, '') || ' ' || coalesce(cliente.last_name, '')), '') AS "clientName",
+            nullif(${clientNameSql('cliente')}, '') AS "clientName",
             line.loan_product_id AS "loanProductId"
      FROM accounting_journal_lines AS line
      JOIN accounting_chart_of_accounts AS account

@@ -6,17 +6,15 @@ import {
   authOf
 } from '../../shared/http/request-helpers.js';
 import {
-  assertAuthorizedBranch,
-  branchContextOf,
-  selectedBranchId
+  branchContextOf
 } from '../branches/branch-access.service.js';
 import { audit } from '../../shared/utils.js';
 import {
   createReportCsv,
   createReportPdf,
-  createDetailedReportPdf,
-  createDetailedReportXlsx
+  renderDetailedReport
 } from './report-export.service.js';
+import { moduleReportsFor } from './r3-module-catalog.js';
 import * as repository from './reports.repository.js';
 import {
   detailedReportExportQuerySchema,
@@ -24,6 +22,7 @@ import {
   reportCodeParamSchema,
   reportClientLookupSchema,
   reportExportQuerySchema,
+  reportPeriod,
   reportQuerySchema,
   type DetailedReportFilters,
   type ReportFilters
@@ -34,9 +33,17 @@ import {
   STATUS_FILTER_LABELS,
   type ReportDefinition
 } from './report-catalog.js';
-import { hasPermission } from '../../core/security/auth.middleware.js';
+import { grantsPermission } from '../../core/security/permissions.js';
+import { hasAssignedPortfolioScope } from '../customers/client-workflow.service.js';
+import type { BranchContext, SessionUser } from '../../shared/types.js';
+import type { PoolClient } from 'pg';
+import { readReportData } from './report-native-sources.js';
+import { loadCustodiedReportLogo } from '../companies/report-logo.service.js';
 import { canReadArchivedClients } from '../customers/client-lifecycle.rules.js';
 import { maskSensitive } from '../exports/export-catalog.js';
+
+export type ReportActor = Pick<SessionUser, 'tenantId' | 'userId' | 'role' | 'roleCode' | 'permissions'>;
+const SNAPSHOT_REPORTS = new Set(['OPERATIONAL_SUMMARY', 'SAVINGS_INTEREST_ACTIVITY', 'SAVINGS_CONCENTRATION', 'SAVINGS_GROUP_CONCENTRATION', 'SAVINGS_INSURED_COVERAGE', 'CROSS_LOAN_RECOVERY', 'BRANCH_INSTITUTIONAL_GOALS']);
 
 const DATE_BASIS = [
   { metric: 'Cartera actual', basis: 'Snapshot al cierre de la fecha operativa actual de la empresa.' },
@@ -54,20 +61,33 @@ const REPORT_CATEGORIES = [
   { code: 'CLIENTS', name: 'Clientes' },
   { code: 'OPERATIONS', name: 'Operaciones y general' },
   { code: 'CASH', name: 'Cajas' },
+  { code: 'SAVINGS', name: 'Ahorros' },
+  { code: 'RECONCILIATION', name: 'Conciliación' },
   { code: 'PAYROLL', name: 'Personal y nómina' }
 ] as const;
 
 export function reportIsAvailable(
-  auth: ReturnType<typeof authOf>,
+  auth: ReportActor,
   report: ReportDefinition,
   cashModuleEnabled: boolean
 ) {
-  return (!report.requiredPermission || hasPermission(auth, report.requiredPermission))
+  return (!report.requiredPermission || grantsPermission(auth.permissions, report.requiredPermission))
+    && (!report.additionalReadPermission || grantsPermission(auth.permissions, report.additionalReadPermission))
+    && (!report.excludesAssignedPortfolio || !hasAssignedPortfolioScope(auth.roleCode, auth.permissions))
+    && (report.code !== 'ECONOMIC_GROUP_EXPOSURE' || (grantsPermission(auth.permissions, 'clients.view')
+      && grantsPermission(auth.permissions, 'branches.view-all')))
+    && (report.code !== 'SAVINGS_GROUP_CONCENTRATION' || (grantsPermission(auth.permissions, 'clients.view')
+      && grantsPermission(auth.permissions, 'branches.view-all')))
+    && (report.code !== 'SAVINGS_INSURED_COVERAGE' || (grantsPermission(auth.permissions, 'clients.view')
+      && grantsPermission(auth.permissions, 'branches.view-all')))
+    && (report.code !== 'CROSS_LOAN_RECOVERY' || grantsPermission(auth.permissions, 'loans.view'))
+    && (report.code !== 'COLLATERAL_COVERAGE' || (grantsPermission(auth.permissions, 'clients.view')
+      && grantsPermission(auth.permissions, 'loans.view')))
     && (!report.requiresCashModule || cashModuleEnabled);
 }
 
-function assertReportAvailable(
-  auth: ReturnType<typeof authOf>,
+export function assertReportAvailable(
+  auth: ReportActor,
   report: ReportDefinition,
   cashModuleEnabled: boolean
 ) {
@@ -80,13 +100,13 @@ function assertReportAvailable(
   }
 }
 
-function canExportReport(
-  auth: ReturnType<typeof authOf>,
+export function canExportReport(
+  auth: ReportActor,
   report: ReportDefinition
 ) {
-  return hasPermission(auth, 'reports.export')
+  return grantsPermission(auth.permissions, 'reports.view') && grantsPermission(auth.permissions, 'reports.export')
     && (!report.requiredExportPermission
-      || hasPermission(auth, report.requiredExportPermission));
+      || grantsPermission(auth.permissions, report.requiredExportPermission));
 }
 
 /**
@@ -95,16 +115,16 @@ function canExportReport(
  * agregado sigue con `reports.view`. `sensitive.export` y la regla de
  * archivados se aplican aparte.
  */
-function canSeeClients(auth: ReturnType<typeof authOf>): boolean {
-  return auth.role === 'OWNER' || hasPermission(auth, 'clients.view');
+function canSeeClients(auth: ReportActor): boolean {
+  return auth.role === 'OWNER' || grantsPermission(auth.permissions, 'clients.view');
 }
 
-function canReadArchived(auth: ReturnType<typeof authOf>): boolean {
+export function canReadArchived(auth: ReportActor): boolean {
   return auth.role === 'OWNER' || canReadArchivedClients(auth.permissions);
 }
 
 /** Filtrar por un cliente lo identifica: exige poder ver clientes. */
-function assertClientFilterAllowed(auth: ReturnType<typeof authOf>, clientId: string | undefined | null) {
+function assertClientFilterAllowed(auth: ReportActor, clientId: string | undefined | null) {
   if (clientId && !canSeeClients(auth)) {
     throw {
       status: 403,
@@ -123,10 +143,6 @@ function clientOptionScope(req: Parameters<RequestHandler>[0]): repository.Clien
   };
 }
 
-function firstDay(date: string): string {
-  return `${date.slice(0, 7)}-01`;
-}
-
 async function buildReport(req: Parameters<RequestHandler>[0], exportMode = false) {
   const auth = authOf(req);
   const query = exportMode
@@ -136,8 +152,7 @@ async function buildReport(req: Parameters<RequestHandler>[0], exportMode = fals
   return repository.reportsRepository.withTenant(auth.tenantId, async (client) => {
     const organization = await repository.operationalContext(client, auth.tenantId);
     const filters: ReportFilters = {
-      from: query.from || firstDay(organization.operationalDate),
-      to: query.to || organization.operationalDate,
+      ...reportPeriod(query, organization.operationalDate),
       productId: query.productId,
       status: query.status,
       userId: query.userId,
@@ -239,29 +254,31 @@ function detailedFilters(
   query: z.infer<typeof detailedReportQuerySchema> |
     z.infer<typeof detailedReportExportQuerySchema>,
   operationalDate: string,
-  req: Parameters<RequestHandler>[0],
+  auth: ReportActor,
+  branch: BranchContext,
   definition: ReportDefinition
 ): DetailedReportFilters {
-  const auth = authOf(req);
-  if (query.branchId) assertAuthorizedBranch(req, query.branchId);
+  if (query.branchId && !branch.allowedBranchIds.includes(query.branchId) && !branch.canViewAll) {
+    throw { status: 403, code: 'BRANCH_ACCESS_DENIED', message: 'No tienes acceso a la sucursal seleccionada.' };
+  }
   assertClientFilterAllowed(auth, query.clientId);
   if ((query.sortBy && !definition.columns.some(column => column.key === query.sortBy && column.sortable))
     || (query.sortDirection && !query.sortBy)) {
     throw { status: 400, code: 'REPORT_SORT_INVALID', message: 'Ese orden no está disponible para este reporte.' };
   }
   return {
-    from: query.from || firstDay(operationalDate),
-    to: query.to || operationalDate,
-    productId: query.productId,
+    ...reportPeriod(query, operationalDate),
+    productId: definition.supportsProduct ? query.productId : '',
     status: reportStatus(definition, query.status),
-    userId: query.userId,
-    clientId: query.clientId,
-    branchId: query.branchId || selectedBranchId(req) || '',
-    search: query.search,
+    userId: definition.supportsUser ? query.userId : '',
+    clientId: definition.supportsClient !== false ? query.clientId : '',
+    partyType: definition.supportsPartyType ? query.partyType : undefined,
+    branchId: query.branchId || branch.branchId || '',
+    search: definition.supportsSearch !== false ? query.search : '',
     sortBy: query.sortBy,
     sortDirection: query.sortDirection,
     operationalDate,
-    assignedOnly: assignedPortfolioOnly(req),
+    assignedOnly: hasAssignedPortfolioScope(auth.roleCode, auth.permissions),
     currentUserId: auth.userId,
     readArchivedClients: canReadArchived(auth)
   };
@@ -273,9 +290,15 @@ function appliedFilters(filters: DetailedReportFilters) {
     status: filters.status || null,
     userId: filters.userId || null,
     clientId: filters.clientId || null,
+    ...(filters.partyType ? { partyType: filters.partyType } : {}),
     branchId: filters.branchId || null,
     search: filters.search || null
   };
+}
+
+function reportStatusExportLabel(definition: ReportDefinition, selectedStatus: string) {
+  const value = selectedStatus || definition.statusFilter?.defaultValue;
+  return value ? STATUS_FILTER_LABELS[value] ?? value : null;
 }
 
 function exportFilterLabels(
@@ -290,13 +313,13 @@ function exportFilterLabels(
       ? nameOf(options.branches, filters.branchId) : null,
     Producto: filters.productId
       ? nameOf(options.products, filters.productId) : null,
-    [definition.statusFilter?.label ?? 'Estado']: filters.status
-      ? STATUS_FILTER_LABELS[filters.status] ?? filters.status : null,
+    [definition.statusFilter?.label ?? 'Estado']: reportStatusExportLabel(definition, filters.status),
     'Cobrador o usuario': filters.userId
       ? nameOf(options.users, filters.userId) : null,
     Cliente: filters.clientId
       ? nameOf(options.clients, filters.clientId) : null,
-    Búsqueda: filters.search || null
+    Búsqueda: filters.search || null,
+    'Tipo de cliente': filters.partyType === 'PERSON' ? 'Persona natural' : filters.partyType === 'COMPANY' ? 'Empresa' : null
   };
 }
 
@@ -311,10 +334,12 @@ export const getReportCatalog: RequestHandler = async (req, res, next) => {
       auth, report, organization.cashModuleEnabled === true
     ));
     const activeCategories = new Set(reports.map((report) => report.category));
+    res.setHeader('Cache-Control', 'private, no-store');
     res.json({
       categories: REPORT_CATEGORIES.filter((category) =>
         activeCategories.has(category.code)
       ),
+      moduleReports: await moduleReportsFor(req),
       reports: reports.map((report) => ({
         ...report,
         canExport: canExportReport(auth, report)
@@ -353,11 +378,11 @@ export const getDetailedReport: RequestHandler = async (req, res, next) => {
         assertReportAvailable(
           auth, definition, organization.cashModuleEnabled === true
         );
-        const filters = detailedFilters(query, organization.operationalDate, req, definition);
+        const filters = detailedFilters(query, organization.operationalDate, auth, branchContextOf(req), definition);
         const [data, options] = await Promise.all([
-          repository.detailedReportData(
+          readReportData(
             client,
-            auth.tenantId,
+            auth, branchContextOf(req),
             filters,
             reportCode,
             query.page,
@@ -378,7 +403,8 @@ export const getDetailedReport: RequestHandler = async (req, res, next) => {
           }, clientOptionScope(req))
         ]);
         return {
-          report: { ...definition, canExport: canExportReport(auth, definition) },
+          report: { ...definition, canExport: canExportReport(auth, definition),
+            canExportAsync: config.REPORT_EXPORT_ASYNC_ENABLED && canExportReport(auth, definition) },
           organization,
           period: {
             from: filters.from,
@@ -403,7 +429,8 @@ export const getDetailedReport: RequestHandler = async (req, res, next) => {
             }))
           }
         };
-      }
+      },
+      SNAPSHOT_REPORTS.has(reportCode) ? { readOnlySnapshot: true } : undefined
     );
     res.json(response);
   } catch (error) {
@@ -411,94 +438,125 @@ export const getDetailedReport: RequestHandler = async (req, res, next) => {
   }
 };
 
+// One synchronous result for all formats, bounded before rendering or sending it.
+export const MAX_SYNCHRONOUS_REPORT_ROWS = 5_000;
+
+export type DetailedExportQuery = z.infer<typeof detailedReportExportQuerySchema>;
+
+export async function readDetailedExport(
+  client: PoolClient, auth: ReportActor, branch: BranchContext,
+  definition: ReportDefinition, query: DetailedExportQuery, rowLimit: number
+) {
+  const selectedColumns = query.columns?.split(',');
+  const organization = await repository.operationalContext(client, auth.tenantId);
+  assertReportAvailable(
+    auth, definition, organization.cashModuleEnabled === true
+  );
+  if (!canExportReport(auth, definition)) {
+    throw {
+      status: 403,
+      code: 'REPORT_EXPORT_FORBIDDEN',
+      message: 'No tienes permiso para exportar este reporte.'
+    };
+  }
+  const filters = detailedFilters(query, organization.operationalDate, auth, branch, definition);
+  if (selectedColumns && (new Set(selectedColumns).size !== selectedColumns.length
+    || selectedColumns.some((key) => !definition.columns.some((column) => column.key === key)))) {
+    throw { status: 400, code: 'REPORT_COLUMNS_INVALID', message: 'Selecciona columnas disponibles para este reporte.' };
+  }
+  const data = await readReportData(
+    client, auth, branch, filters, definition.code, 1, rowLimit + 1
+  );
+  if (data.total > rowLimit || data.rows.length > rowLimit) {
+    throw {
+      status: 413, code: 'REPORT_EXPORT_LIMIT',
+      message: 'El reporte supera el límite de filas para esta exportación. Acota los filtros y vuelve a intentarlo.'
+    };
+  }
+  const options = await repository.detailedReportOptions(
+    client, auth.tenantId, {
+      products: Boolean(filters.productId),
+      users: Boolean(filters.userId),
+      clients: canSeeClients(auth),
+      clientId: filters.clientId,
+      branches: Boolean(filters.branchId)
+    }, { readArchivedClients: filters.readArchivedClients ?? false, assignedOnly: filters.assignedOnly, userId: auth.userId }
+  );
+  // Un archivo que sale de la aplicación no lleva datos personales
+  // completos sin `sensitive.export`: la misma regla y máscara que el
+  // catálogo de exportaciones (la pantalla no cambia).
+  const sensitiveIncluded = auth.role === 'OWNER'
+    || grantsPermission(auth.permissions, 'sensitive.export');
+  const sensitiveKeys = definition.columns
+    .filter((column) => column.sensitive)
+    .map((column) => column.key);
+  const rows = sensitiveIncluded || !sensitiveKeys.length
+    ? data.rows
+    : data.rows.map((row) => ({
+      ...row,
+      ...Object.fromEntries(sensitiveKeys.map((key) => [key, maskSensitive(row[key])]))
+    }));
+  const report = {
+    logo: query.format === 'pdf' ? await loadCustodiedReportLogo(client, auth.tenantId) : undefined,
+    definition,
+    organization,
+    period: {
+      from: filters.from,
+      to: filters.to,
+      operationalDate: filters.operationalDate
+    },
+    filters: exportFilterLabels(filters, options, definition),
+    summary: data.summary,
+    rows,
+    selectedColumns
+  };
+  return {
+    report,
+    auditData: {
+      reportCode: definition.code,
+      format: query.format.toUpperCase(),
+      period: report.period,
+      filters: appliedFilters(filters),
+      ...(filters.sortBy ? { sortBy: filters.sortBy, sortDirection: filters.sortDirection ?? 'asc' } : {}),
+      rowCount: rows.length,
+      ...(selectedColumns ? { columns: selectedColumns } : {}),
+      sensitiveIncluded
+    }
+  };
+}
+
+export async function prepareDetailedExport(
+  client: PoolClient, auth: ReportActor, branch: BranchContext,
+  definition: ReportDefinition, query: DetailedExportQuery, rowLimit: number
+) {
+  const { report, auditData } = await readDetailedExport(client, auth, branch, definition, query, rowLimit);
+  return { ...await renderDetailedReport(report, query.format), period: report.period, auditData };
+}
+
 export const exportDetailedReport: RequestHandler = async (req, res, next) => {
   try {
     const auth = authOf(req);
     const { reportCode } = reportCodeParamSchema.parse(req.params);
     const query = detailedReportExportQuerySchema.parse(req.query);
     const definition = REPORT_BY_CODE.get(reportCode)!;
-    const exported = await repository.reportsRepository.withTenant(
-      auth.tenantId,
-      async (client) => {
-        const organization = await repository.operationalContext(client, auth.tenantId);
-        assertReportAvailable(
-          auth, definition, organization.cashModuleEnabled === true
-        );
-        if (!canExportReport(auth, definition)) {
-          throw {
-            status: 403,
-            code: 'REPORT_EXPORT_FORBIDDEN',
-            message: 'No tienes permiso para exportar este reporte.'
-          };
-        }
-        const filters = detailedFilters(query, organization.operationalDate, req, definition);
-        // La exportación siempre contiene el resultado completo. Una sola consulta
-        // conserva el orden y evita repetir filtros y ventanas para cada lote.
-        const data = await repository.detailedReportData(
-          client, auth.tenantId, filters, reportCode, 1, null
-        );
-        const options = await repository.detailedReportOptions(
-          client, auth.tenantId, {
-            products: Boolean(filters.productId),
-            users: Boolean(filters.userId),
-            clients: canSeeClients(auth),
-            clientId: filters.clientId,
-            branches: Boolean(filters.branchId)
-          }, clientOptionScope(req)
-        );
-        // Un archivo que sale de la aplicación no lleva datos personales
-        // completos sin `sensitive.export`: la misma regla y máscara que el
-        // catálogo de exportaciones (la pantalla no cambia).
-        const sensitiveIncluded = auth.role === 'OWNER'
-          || hasPermission(auth, 'sensitive.export');
-        const sensitiveKeys = definition.columns
-          .filter((column) => column.sensitive)
-          .map((column) => column.key);
-        const rows = sensitiveIncluded || !sensitiveKeys.length
-          ? data.rows
-          : data.rows.map((row) => ({
-            ...row,
-            ...Object.fromEntries(sensitiveKeys.map((key) => [key, maskSensitive(row[key])]))
-          }));
-        const report = {
-          definition,
-          organization,
-          period: {
-            from: filters.from,
-            to: filters.to,
-            operationalDate: filters.operationalDate
-          },
-          filters: exportFilterLabels(filters, options, definition),
-          summary: data.summary,
-          rows
-        };
-        const buffer = query.format === 'pdf'
-          ? createDetailedReportPdf(report)
-          : await createDetailedReportXlsx(report);
-        await audit(
-          client,
-          auth.tenantId,
-          auth.userId,
-          'REPORT_EXPORTED',
-          'organization',
-          auth.tenantId,
-          {
-            reportCode,
-            format: query.format.toUpperCase(),
-            period: report.period,
-            filters: appliedFilters(filters),
-            ...(filters.sortBy ? { sortBy: filters.sortBy, sortDirection: filters.sortDirection ?? 'asc' } : {}),
-            rowCount: rows.length,
-            sensitiveIncluded
-          }
-        );
-        return { buffer, period: report.period };
-      }
+    const branch = branchContextOf(req);
+    const exportReport = (client: PoolClient) => prepareDetailedExport(
+      client, auth, branch, definition, query, MAX_SYNCHRONOUS_REPORT_ROWS
     );
-    const mime = query.format === 'pdf'
-      ? 'application/pdf'
-      : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-    res.setHeader('Content-Type', mime);
+    const snapshot = SNAPSHOT_REPORTS.has(reportCode);
+    const exported = snapshot
+      ? await repository.reportsRepository.withTenant(auth.tenantId, exportReport, { readOnlySnapshot: true })
+      : await repository.reportsRepository.withTenant(auth.tenantId, async client => {
+        const result = await exportReport(client);
+        await audit(client, auth.tenantId, auth.userId, 'REPORT_EXPORTED', 'organization', auth.tenantId, result.auditData);
+        return result;
+      });
+    if (snapshot) {
+      await repository.reportsRepository.withTenant(auth.tenantId, client =>
+        audit(client, auth.tenantId, auth.userId, 'REPORT_EXPORTED', 'organization', auth.tenantId, exported.auditData));
+    }
+    res.setHeader('Content-Type', exported.mime);
+    res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader(
       'Content-Disposition',
       `attachment; filename="${config.APP_SLUG}-${reportCode.toLowerCase()}-${exported.period.from}-${exported.period.to}.${query.format}"`

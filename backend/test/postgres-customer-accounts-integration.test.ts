@@ -830,7 +830,10 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
     for (const key of ['movementId', 'depositId', 'withdrawalId', 'transferId', 'loanPaymentId', 'statementId']) assert.ok(real[key], `el recorrido dejó ${key}`);
     // accounts.manage: la preparación del cierre (187) es una lectura que exige gestionar la cuenta.
     const reads = ['accounts.view', 'clients.view', 'accounts.manage', 'accounts.deposits.create', 'accounts.withdrawals.request', 'accounts.transfers.create'];
-    const actors: Record<string, string[]> = { limited: [...reads, 'portfolio.assigned'], full: reads };
+    const reportReads = [...reads, 'reports.view', 'reports.export'];
+    const actors: Record<string, string[]> = {
+      limited: [...reportReads, 'portfolio.assigned'], full: reportReads, noReport: reads
+    };
     const officer = f.officerId;
     const app = express();
     app.use((request, _response, next) => {
@@ -855,10 +858,14 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
     const url = (path: string) => {
       const filled = path.replace(/:([A-Za-z]+)/g, (_m, name: string) => real[name] ?? randomUUID());
       if (path.endsWith('/statement')) return `${filled}?from=2026-01-01&to=2026-12-31`;
+      if (path === '/accounts/statements/:statementId/export') return `${filled}?format=csv`;
       if (path.endsWith('/destination')) return `${filled}?accountNumber=${accountB.number}`;
       return filled;
     };
     try {
+      const exportPath = url('/accounts/statements/:statementId/export');
+      assert.equal((await get('noReport', exportPath)).status, 403);
+      assert.equal((await get('full', exportPath)).status, 200);
       for (const route of routes) {
         assert.ok(route.stack.some((handler) => handler.name === 'inAccountScope'), `sin alcance de cartera: ${route.path}`);
         const denied = await get('limited', url(route.path));
@@ -970,6 +977,12 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
       assert.equal((await post('limited', '/accounts', opening)).status, 404);
       assert.equal((await get('limited', `/accounts/opening-context?clientId=${accountA.clientId}`)).status, 404);
       assert.equal(await state(), before);
+      // Preparar elegibilidad en esta prueba: el fallo de otra prueba no debe invalidar su escenario.
+      await sql(f, `INSERT INTO business_officer_assignments
+        (tenant_id, officer_user_id, status, reason, effective_from, assigned_by)
+        SELECT $1,$2,'ACTIVE','Prueba independiente de cartera',CURRENT_DATE,$3
+        WHERE NOT EXISTS (SELECT 1 FROM business_officer_assignments
+          WHERE tenant_id=$1 AND officer_user_id=$2 AND status='ACTIVE')`, [f.tenantId, officer, f.ownerId]);
       // El dinero de una transferencia sale del origen; el de su reverso, del destino.
       await setAssigned(accountB.clientId, officer);
       const transferPath = `/accounts/transfers/${real.transferId}/approve`, reversalPath = `/accounts/transfer-reversals/${real.reversalId}/approve`;

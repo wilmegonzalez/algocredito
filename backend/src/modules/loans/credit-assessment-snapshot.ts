@@ -14,6 +14,7 @@ const validDate = dateText.refine(value => {
 });
 
 export const creditAssessmentInput = z.object({
+  profileIncomeRef: z.object({ clientId: uuid, version: z.number().int().positive().max(2147483647).nullable() }).strict().optional(),
   expectedVersion: z.number().int().min(0).max(2147483646),
   idempotencyKey: uuid,
   reason: note(1000).refine(value => value.length >= 3, 'Indica el motivo de la evaluación.'),

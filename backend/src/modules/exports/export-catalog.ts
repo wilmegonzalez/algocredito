@@ -247,7 +247,7 @@ export function csvCell(value: unknown): string {
     let text = typeof value === 'object' && value !== null
       ? JSON.stringify(value)
       : String(value ?? '');
-    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+    if (/^[\t\r\n]|^[\s\p{Cf}]*[=+\-@＝＋－＠]/u.test(text)) text = `'${text}`;
     return `"${text.replaceAll('"', '""')}"`;
 }
 

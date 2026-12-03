@@ -1,0 +1,19 @@
+.risk-dossier { display: grid; gap: .85rem; padding: clamp(.8rem, 2vw, 1.4rem); margin-block: 1rem; overflow-wrap: anywhere; }
+.risk-dossier h2, .risk-dossier h3, .risk-dossier p { margin: 0; }
+.risk-heading, .risk-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; }
+.risk-actions { justify-content: flex-end; }
+.risk-form { display: grid; gap: .8rem; }
+.risk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .7rem; }
+.risk-grid dd { margin-inline-start: 0; }
+.risk-form label { display: grid; gap: .35rem; }
+.risk-form .evidence-option { display: flex; align-items: center; gap: .45rem; }
+.risk-history { border-block-start: 1px solid var(--border); padding-block-start: .65rem; }
+.risk-history summary { cursor: pointer; font-weight: 600; }
+.risk-history p, .risk-history .risk-actions { margin-block: .45rem; }
+.risk-dossier { min-width: 0; }
+.risk-dossier .notice { margin: 0; }
+.risk-form { padding: .85rem; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-neutral-subtle); }
+.risk-form :is(label, fieldset, select, textarea) { min-width: 0; max-width: 100%; }
+.risk-list { list-style: none; display: grid; gap: .35rem; padding: 0; }
+.risk-list li { border-inline-start: 2px solid var(--border-accent-border); background: var(--bg-neutral-subtle); padding: .45rem .6rem; }
+.risk-dossier .button { justify-self: start; max-width: 100%; white-space: normal; }

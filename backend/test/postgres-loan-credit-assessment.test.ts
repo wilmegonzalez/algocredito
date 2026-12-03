@@ -14,6 +14,8 @@ test('Evaluación crediticia: los contratos de simulación y préstamos conserva
 }, async t => {
   const { pool, withTenant } = await import('../src/core/database/database.js');
   const { runWithBranchContext } = await import('../src/core/database/branch-request-context.js');
+  const { customersRouter } = await import('../src/modules/customers/customers.routes.js');
+  const { clientIncomeAvailable } = await import('../src/modules/customers/client-income.service.js');
   const { loansRouter } = await import('../src/modules/loans/loans.routes.js');
   const { errorHandler } = await import('../src/core/http/error.middleware.js');
   const tenants: CashFixture[] = [];
@@ -57,12 +59,15 @@ test('Evaluación crediticia: los contratos de simulación y préstamos conserva
     } finally { setup.release(); }
 
     const [local, foreign] = fixtures;
+    const usesProfileIncome = await withTenant(local.fixture.tenantId, clientIncomeAvailable);
+    const incomeRead = usesProfileIncome ? ['clients.income.view'] : [];
     const reader = ['loans.view', 'loan-products.view'];
     const actors = new Map([
       ['reader', { userId: local.fixture.officerId, permissions: reader }],
-      ['writer', { userId: local.fixture.officerId, permissions: [...reader, 'loans.edit'] }],
-      ['with-documents', { userId: local.fixture.officerId, permissions: [...reader, 'loans.edit', 'loans.contracts.view'] }],
-      ['assigned-writer', { userId: local.fixture.cashierId, permissions: [...reader, 'loans.edit', 'portfolio.assigned'] }],
+      ['writer', { userId: local.fixture.officerId, permissions: [...reader, ...incomeRead, 'loans.edit'] }],
+      ['profile-editor', { userId: local.fixture.ownerId, permissions: ['clients.view', 'clients.income.edit'] }],
+      ['with-documents', { userId: local.fixture.officerId, permissions: [...reader, ...incomeRead, 'loans.edit', 'loans.contracts.view'] }],
+      ['assigned-writer', { userId: local.fixture.cashierId, permissions: [...reader, ...incomeRead, 'loans.edit', 'portfolio.assigned'] }],
       ['override', { userId: local.fixture.officerId, permissions: [...reader, 'loans.interest-rate.override'] }],
       ['create', { userId: local.fixture.officerId, permissions: ['loans.create', 'loan-products.view'] }],
       ['restricted', { userId: local.fixture.officerId, permissions: [...reader, 'portfolio.assigned'] }],
@@ -85,7 +90,7 @@ test('Evaluación crediticia: los contratos de simulación y préstamos conserva
       });
       runWithBranchContext(branchContext, next);
     });
-    app.use(loansRouter, errorHandler);
+    app.use(customersRouter, loansRouter, errorHandler);
     const server = app.listen(0, '127.0.0.1');
     try {
       await once(server, 'listening');
@@ -145,35 +150,59 @@ test('Evaluación crediticia: los contratos de simulación y préstamos conserva
       const history = `/loans/${local.loanId}/credit-assessments`;
       const historyInput = (overrides: object = {}) => ({
         expectedVersion: 0, idempotencyKey: randomUUID(), reason: 'Primera evaluación sintética', reviewDate: null,
-        sources: '', observations: 'Verificación sintética', entries: [], scenarios: [], selectedScenario: null, documentIds: [], ...overrides
+        sources: '', observations: 'Verificación sintética', entries: [], scenarios: [], selectedScenario: null, documentIds: [],
+        ...(usesProfileIncome ? { profileIncomeRef: { clientId: local.clientId, version: 1 } } : {}), ...overrides
       });
 
       await t.test('instantánea firmada, versionado, reintento y concurrencia sin reescribir la primera versión', async () => {
         const simulated = await (await simulate('writer')).json();
+        if (usesProfileIncome) {
+          const recorded = await call('profile-editor', `/clients/${local.clientId}/income`, {
+            expectedVersion: 0, effectiveOn: simulated.operationalDate, reason: 'Alta sintética de ingreso',
+            salary: { amount: '20000.00', currency: 'DOP', frequency: 'MONTHLY' }
+          });
+          assert.equal(recorded.status, 201, await recorded.clone().text());
+          assert.equal((await recorded.json()).version, 1);
+        }
+        const manualEntries = [
+          { kind: 'income', currency: 'DOP', amount: 20000 },
+          { kind: 'expenses', currency: 'DOP', amount: 8000 },
+          { kind: 'obligations', currency: 'DOP', amount: 2000 },
+          { kind: 'income', currency: 'USD', amount: 400 },
+          { kind: 'expenses', currency: 'USD', amount: 300 },
+          { kind: 'obligations', currency: 'USD', amount: 0 }
+        ];
         const request = historyInput({
           reviewDate: simulated.operationalDate, sources: 'Datos sintéticos',
-          entries: [
-            { kind: 'income', currency: 'DOP', amount: 20000 },
-            { kind: 'expenses', currency: 'DOP', amount: 8000 },
-            { kind: 'obligations', currency: 'DOP', amount: 2000 },
-            { kind: 'income', currency: 'USD', amount: 400 },
-            { kind: 'expenses', currency: 'USD', amount: 300 },
-            { kind: 'obligations', currency: 'USD', amount: 0 }
-          ],
+          entries: usesProfileIncome ? manualEntries.filter(item => item.currency === 'DOP' && item.kind !== 'income') : manualEntries,
           scenarios: [{ capture: simulated.assessmentCapture }], selectedScenario: 0
         });
+        if (usesProfileIncome) {
+          const manual = await call('writer', history, { ...request, entries: manualEntries });
+          assert.equal(manual.status, 400);
+          assert.equal((await manual.json()).code, 'CLIENT_INCOME_FROM_PROFILE');
+        }
         assert.equal((await call('reader', history, request)).status, 403);
         assert.equal((await call('assigned-writer', history, request)).status, 400, 'un actor diferente no puede reutilizar la captura');
         const [value, signature] = simulated.assessmentCapture.split('.');
         const forged = (value.startsWith('A') ? 'B' : 'A') + value.slice(1);
         assert.equal((await call('writer', history, { ...request, scenarios: [{ capture: forged + '.' + signature }] })).status, 400);
         const response = await call('writer', history, request);
-        assert.equal(response.status, 201);
+        assert.equal(response.status, 201, await response.clone().text());
         const v1 = await response.json();
         assert.equal(v1.version, 1);
         assert.equal(v1.status, 'REFERENCE_ONLY');
         assert.equal(v1.snapshot.indicators.comparison.currency, 'DOP');
-        assert.equal(v1.snapshot.indicators.budgets[1].available, 100);
+        assert.deepEqual(v1.snapshot.indicators.budgets[0],
+          { currency: 'DOP', income: 20000, expenses: 8000, obligations: 2000, available: 10000 });
+        if (usesProfileIncome) {
+          assert.equal(v1.snapshot.profileIncome.version, 1);
+          assert.deepEqual(v1.snapshot.entries.filter((item: { kind: string }) => item.kind === 'income'),
+            [{ kind: 'income', currency: 'DOP', amount: 20000 }]);
+          assert.equal(v1.snapshot.indicators.budgets.length, 1);
+        } else {
+          assert.equal(v1.snapshot.indicators.budgets[1].available, 100);
+        }
         assert.deepEqual(v1.snapshot.scenarios[0].dueAmounts, simulated.schedule.map((row: { dueDate: string; totalAmount: number }) => [row.dueDate, row.totalAmount]));
         assert.match(v1.sha256, /^[a-f0-9]{64}$/);
         assert.deepEqual(await (await call('writer', history, request)).json(), v1);

@@ -11,6 +11,7 @@ export interface PaymentCollectorOption {
 
 export interface PaymentForm {
   loanId: string;
+  collectionActionId?: string;
   amount: number | null;
   method: string;
   cashSessionId: string;

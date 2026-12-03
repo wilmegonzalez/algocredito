@@ -36,3 +36,11 @@ test('published migration 152 retains its protective trigger without destructive
   const file = new URL('../../database/algocredito_upgrade_152_operational_closing_rounds.sql', import.meta.url).pathname;
   assert.equal(execFileSync('bash', ['-c', 'source "$1"; app_migration_destructive_findings "$2"', 'policy-test', policy, file], { encoding: 'utf8' }), '');
 });
+
+test('rejecting TRUNCATE via TG_OP does not hide destructive SQL nearby', () => {
+  const guard = "  IF TG_OP IN ('DELETE','TRUNCATE') THEN RAISE EXCEPTION 'IMMUTABLE'; END IF;";
+  assert.equal(findings(guard), '');
+  assert.notEqual(findings(guard + ' TRUNCATE history;'), '');
+  assert.notEqual(findings(guard + "\nEXECUTE 'TRUNCATE history';"), '');
+  assert.notEqual(findings(guard.replace("RAISE EXCEPTION 'IMMUTABLE'", 'TRUNCATE history')), '');
+});

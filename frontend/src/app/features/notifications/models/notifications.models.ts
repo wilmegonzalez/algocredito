@@ -20,6 +20,8 @@ export interface AppNotification {
 }
 
 export interface NotificationsResponse {
+  hasComplianceTasks?: boolean;
+  hasCollateralTasks?: boolean;
   items: AppNotification[];
   unreadCount: number;
   actionCount?: number;

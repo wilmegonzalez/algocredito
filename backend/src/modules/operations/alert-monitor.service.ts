@@ -91,7 +91,7 @@ async function tenantChecks(tenantId: string): Promise<AlertDraft[]> {
 
     const jobs = await client.query<{ count: number }>(
       `SELECT COUNT(*)::int AS count FROM background_jobs
-       WHERE tenant_id = $1 AND status = 'FAILED'
+       WHERE tenant_id = $1 AND status = 'FAILED' AND job_type <> 'REPORT_EXPORT'
          AND finished_at >= CURRENT_TIMESTAMP - interval '24 hours'`,
       [tenantId]
     );

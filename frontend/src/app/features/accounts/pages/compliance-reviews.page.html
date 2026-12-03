@@ -1,19 +1,19 @@
 <app-page-header
-  eyebrow="Clientes y cuentas"
+  eyebrow="Cumplimiento"
   title="Revisión de cumplimiento"
   description="Evaluaciones de clientes que esperan una revisión independiente. Quien prepara una evaluación no puede aprobarla."
-  backLink="/clientes"
-  backLabel="Clientes" />
+  [backLink]="canViewComplianceHome ? '/cumplimiento' : null"
+  backLabel="Perfil y políticas" />
 
 @if (data?.selfReviewPolicy?.administration?.status === 'BLOCKED') {
   <p class="notice info" data-testid="kyc-self-review-policy">
-    <strong>Sin excepciones de autorrevisión autorizadas.</strong>
-    La habilitación requiere una política formal por procedimiento y una autoridad independiente designada.
+    <span class="notice-copy"><strong>Sin excepciones de autorrevisión autorizadas.</strong>
+      La habilitación requiere una política formal por procedimiento y una autoridad independiente designada.</span>
   </p>
 }
 
 @if (openingReturn) {
-  <p class="notice info return-notice">Estás completando un requisito de una apertura. Al terminar, vuelve para comprobar los requisitos del titular.
+  <p class="notice info return-notice"><span class="notice-copy">Estás completando un requisito de una apertura. Al terminar, vuelve para comprobar los requisitos del titular.</span>
     <a class="button secondary small" routerLink="/cuentas" [state]="openingNavigation.encode(openingReturn)">Volver a la apertura y comprobar</a></p>
 }
 @if (selectionError) { <p class="notice warning" role="alert">{{ selectionError }}</p> }
@@ -97,7 +97,7 @@
 
   <ng-template #action let-item>
     <a class="button small" [class.primary]="canReview(item)" [class.secondary]="!canReview(item)"
-      [routerLink]="['/clientes/cumplimiento', item.clientId]" [state]="openingNavigation.encode(openingReturn)"
+      [routerLink]="['/cumplimiento/expedientes', item.clientId]" [state]="openingNavigation.encode(openingReturn)"
       [attr.aria-label]="actionLabel(item) + ' expediente de ' + item.clientName">{{ actionLabel(item) }}</a>
   </ng-template>
 

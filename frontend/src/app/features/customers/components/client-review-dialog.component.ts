@@ -7,11 +7,12 @@ import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.
 import { IconComponent } from '../../../shared/ui/icon.component';
 import type { ClientReviewAction } from '../domain/clients-page.types';
 import type { Client } from '../models/customers.models';
+import { ClientNamePipe } from '../../../shared/format/client-name';
 
 @Component({
   selector: 'app-client-review-dialog',
   standalone: true,
-  imports: [ApiErrorComponent, CommonModule, FormsModule, IconComponent, AccessibleDialogDirective],
+  imports: [ClientNamePipe, ApiErrorComponent, CommonModule, FormsModule, IconComponent, AccessibleDialogDirective],
   templateUrl: './client-review-dialog.component.html',
   styleUrl: './client-review-dialog.component.scss'
 })

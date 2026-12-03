@@ -1,5 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { OperationalContextService } from '../../../core/operational-context.service';
@@ -9,6 +11,7 @@ import { MoneyPipe } from '../../../shared/format/format.pipes';
 import { BrowserFileService } from '../../../shared/services/browser-file.service';
 import { ModuleWriteAccessDirective } from '../../../shared/ui/module-write-access.directive';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
+import { NativeAccountingReportComponent } from './native-accounting-report.component';
 import { AccountingOverviewFacade } from '../application/accounting-overview.facade';
 import { AccountingApiService } from '../data-access/accounting-api.service';
 import { FiscalApiService } from '../data-access/fiscal-api.service';
@@ -24,7 +27,7 @@ import type {
   Ir2Report, ItbisReconciliation, PurchasesReconciliation, SalesReconciliation
 } from '../models/fiscal.models';
 
-type Section = 'PERFIL' | 'COMPROBANTES' | 'FORMATOS' | 'IR2' | 'CONCILIACION';
+type Section = 'PERFIL' | 'REGISTRO' | 'COMPROBANTES' | 'FORMATOS' | 'IR2' | 'CONCILIACION';
 
 /**
  * Capa fiscal dominicana (142). Perfil tributario, códigos y tratamientos,
@@ -36,11 +39,13 @@ type Section = 'PERFIL' | 'COMPROBANTES' | 'FORMATOS' | 'IR2' | 'CONCILIACION';
 @Component({
   selector: 'app-fiscal-layer',
   standalone: true,
-  imports: [CommonModule, FormsModule, MoneyPipe, ModuleWriteAccessDirective],
+  imports: [CommonModule, FormsModule, MoneyPipe, ModuleWriteAccessDirective, NativeAccountingReportComponent],
   templateUrl: './fiscal-layer.component.html',
   styleUrls: ['../pages/accounting.page.scss', './accounting-books.component.scss', './fiscal-layer.component.scss']
 })
 export class FiscalLayerComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly life = inject(DestroyRef);
   private readonly api = inject(FiscalApiService);
   private readonly accounting = inject(AccountingApiService);
   private readonly session = inject(SessionService);
@@ -146,6 +151,8 @@ export class FiscalLayerComponent implements OnInit {
     this.receivedForm.paymentDate = today;
     this.receivedForm.branchId = this.overviewFacade.branches[0]?.id ?? '';
     this.loadOverview();
+    if (this.route?.snapshot.queryParamMap.get('fiscal') === 'registro') this.setSection('REGISTRO');
+    if (this.route?.snapshot.queryParamMap.get('fiscal') === 'formatos') this.setSection('FORMATOS');
   }
 
   setSection(section: Section): void {
@@ -284,6 +291,15 @@ export class FiscalLayerComponent implements OnInit {
     if (!/^\d{6}$/.test(this.period)) return;
     this.api.report(this.report, this.period).subscribe({
       next: (preview) => this.preview.set(preview), error: this.fail('No fue posible generar el formato.')
+    });
+  }
+
+  downloadSummary(format: 'pdf' | 'xlsx' | 'csv'): void {
+    const preview = this.preview();
+    if (!this.canDownload || !preview || preview.period !== this.period || preview.report !== this.report) return;
+    this.api.internalSummary(preview.report, preview.period, format).pipe(takeUntilDestroyed(this.life)).subscribe({
+      next: blob => this.files.download(blob, `resumen-fiscal-interno-${preview.report}-${preview.period}.${format}`),
+      error: this.fail('No fue posible descargar el resumen interno.')
     });
   }
 

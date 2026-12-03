@@ -1,0 +1,277 @@
+<section class="structure">
+  @if (loading && !view) { <p class="notice info" role="status">Cargando la estructura…</p> }
+  @if (error) {
+    <div class="notice warning" role="alert">{{ error }}
+      <button type="button" class="button secondary small" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  @if (view) {
+    <section class="surface">
+      <div class="section-heading">
+        <div>
+          <h2>Propiedad</h2>
+          <p>Accionistas y socios directos, y los de cada entidad de la cadena. Participación directa declarada: {{ declaredPercent }} %.</p>
+        </div>
+        @if (canManage && !adding) {
+          <button type="button" class="button primary small" (click)="startAdding()">Agregar relación</button>
+        }
+      </div>
+
+      @if (tree.length) {
+        <ul class="tree" role="tree" aria-label="Árbol de propiedad">
+          <ng-container *ngTemplateOutlet="branch; context: { $implicit: tree, level: 1 }" />
+        </ul>
+      } @else {
+        <p class="muted">Todavía no hay accionistas ni socios declarados.</p>
+      }
+    </section>
+
+    <ng-template #branch let-nodes let-level="level">
+      @for (node of nodes; track node.relationship.id) {
+        <li role="treeitem" [attr.aria-level]="level" [attr.aria-expanded]="node.children.length ? true : null">
+          <div class="node">
+            <span class="share" aria-label="Participación">{{ node.relationship.ownershipPercent | number: '1.0-6' }} %</span>
+            <div class="who">
+              <strong>{{ node.relationship.counterpart.name }}</strong>
+              <small class="muted">{{ typeLabel(node.relationship.type) }} · {{ describe(node.relationship) }}</small>
+            </div>
+            @if (canManage) {
+              <div class="actions">
+                @if (node.relationship.counterpart.kind === 'RELATED_ENTITY') {
+                  <button type="button" class="button ghost small" (click)="startAdding(node.relationship.counterpart.id)">Agregar socio</button>
+                }
+                <button type="button" class="button ghost small danger" (click)="startEnding(node.relationship)">Terminar</button>
+              </div>
+            }
+          </div>
+          @if (node.relationship.counterpart.kind === 'RELATED_ENTITY' && !node.children.length) {
+            <p class="node-warning">Sin socios declarados: la cadena queda incompleta.</p>
+          }
+          @if (node.children.length) {
+            <ul role="group">
+              <ng-container *ngTemplateOutlet="branch; context: { $implicit: node.children, level: level + 1 }" />
+            </ul>
+          }
+        </li>
+      }
+    </ng-template>
+
+    <section class="surface">
+      <div class="section-heading">
+        <div>
+          <h2>Representación, gerencia y control</h2>
+          <p>Personas naturales. Los poderes de cada representante se gestionan en la pestaña Representación.</p>
+        </div>
+      </div>
+      @if (roles.length) {
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Persona</th><th>Relación</th><th>Detalle</th><th>Vigencia</th><th></th></tr></thead>
+            <tbody>
+              @for (role of roles; track role.id) {
+                <tr>
+                  <td data-label="Persona"><strong>{{ role.counterpart.name }}</strong><small class="muted">{{ describe(role) }}</small></td>
+                  <td data-label="Relación">{{ typeLabels[role.type] }}</td>
+                  <td data-label="Detalle">
+                    {{ role.positionTitle || '—' }}
+                    @if (role.managementRank) { <small class="muted">Rango {{ role.managementRank }}</small> }
+                    @if (role.controlBasis) { <small class="muted">{{ role.controlBasis }}</small> }
+                  </td>
+                  <td data-label="Vigencia">{{ validity(role) }}</td>
+                  <td class="actions">
+                    @if (canManage) {
+                      <button type="button" class="button ghost small danger" (click)="startEnding(role)">Terminar</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="muted">Sin representantes, directivos ni gerentes declarados.</p>
+      }
+    </section>
+
+    @if (endingId) {
+      <section class="surface ending" role="dialog" aria-labelledby="end-title">
+        <h3 id="end-title">Terminar la relación</h3>
+        <p class="muted">La relación se conserva en el historial. Si es una entidad, también terminan los socios declarados en su cadena;
+          si es un representante, se revocan sus poderes.</p>
+        <label>Motivo *
+          <textarea [(ngModel)]="endReason" maxlength="1000" name="endReason"></textarea>
+        </label>
+        @if (endError) { <app-api-error [error]="endError" /> }
+        <div class="actions">
+          <button type="button" class="button secondary small" (click)="endingId = null">Cancelar</button>
+          <button type="button" class="button danger small" (click)="confirmEnd()">Terminar relación</button>
+        </div>
+      </section>
+    }
+
+    @if (adding) {
+      <form #relationshipForm="ngForm" class="surface form-grid add-form" (ngSubmit)="submit(relationshipForm)" aria-labelledby="add-title">
+        <h3 id="add-title" class="full">Agregar relación</h3>
+        <label>Tipo de relación *
+          <select name="type" [(ngModel)]="draft.type" (ngModelChange)="typeChanged()" required>
+            @for (type of types; track type) { <option [value]="type">{{ typeLabels[type] }}</option> }
+          </select>
+          <small class="muted">{{ typeHints[draft.type] }}</small>
+        </label>
+        @if (isOwnership) {
+          <label>Titular de la participación
+            <select name="holder" [(ngModel)]="draft.holderEntityId">
+              <option value="">La empresa directamente</option>
+              @for (entity of entities; track entity.id) { <option [value]="entity.counterpart.id">{{ entity.counterpart.name }}</option> }
+            </select>
+          </label>
+          <label>Participación (%) *
+            <input name="ownershipPercent" [(ngModel)]="draft.ownershipPercent" required inputmode="decimal"
+              pattern="^(100([.,]0{1,6})?|\d{1,2}([.,]\d{1,6})?)$" placeholder="20">
+            <small class="muted">Hasta seis decimales, sin redondear.</small>
+          </label>
+        }
+
+        <fieldset class="full counterpart">
+          <legend>¿Quién es?</legend>
+          <div class="segmented" role="radiogroup" aria-label="Tipo de contraparte">
+            <label><input type="radio" name="mode" value="PERSON" [(ngModel)]="draft.mode" (ngModelChange)="modeChanged()"> Persona natural</label>
+            @if (isOwnership) {
+              <label><input type="radio" name="mode" value="ENTITY" [(ngModel)]="draft.mode" (ngModelChange)="modeChanged()"> Empresa o entidad</label>
+            }
+          </div>
+          <div class="lookup">
+            @if (draft.mode === 'PERSON') {
+              <label>Documento
+                <select name="documentType" [(ngModel)]="draft.documentType" (ngModelChange)="lookup = null; choice = null">
+                  <option value="CEDULA">Cédula</option>
+                  <option value="PASSPORT">Pasaporte</option>
+                  <option value="FOREIGN_ID">Documento extranjero</option>
+                </select>
+              </label>
+            }
+            <label>País
+              <input name="country" [(ngModel)]="draft.country" maxlength="2" pattern="[A-Za-z]{2}" required (ngModelChange)="lookup = null; choice = null">
+            </label>
+            <label class="grow">{{ draft.mode === 'ENTITY' ? 'Identificación tributaria (RNC u otra)' : 'Número' }}
+              <input name="number" [(ngModel)]="draft.number" maxlength="40" required (keydown.enter)="$event.preventDefault(); search()"
+                (ngModelChange)="lookup = null; choice = null">
+            </label>
+            <button type="button" class="button secondary small" [disabled]="lookingUp || draft.number.trim().length < 4" (click)="search()">
+              {{ lookingUp ? 'Buscando…' : 'Buscar' }}
+            </button>
+          </div>
+
+          @if (lookup) {
+            @if (lookup.client) {
+              <div class="match" role="status">
+                <strong>Ya es cliente: {{ lookup.client.name }}</strong>
+                @if (clientMatchUsable) {
+                  <span>Se relacionará la ficha existente, sin duplicarla.</span>
+                } @else {
+                  <span>Es un cliente empresa: solo puede ser accionista o socio.</span>
+                }
+              </div>
+            } @else if (lookup.clientElsewhere) {
+              <div class="match" role="status">
+                <strong>Ya es cliente en otra sucursal</strong>
+                <span>Se relacionará ese expediente sin duplicarlo. No verás sus datos desde tu acceso.</span>
+              </div>
+            } @else if (lookup.related) {
+              <div class="match" role="status">
+                <strong>Ya está registrado: {{ lookup.related.name }}</strong>
+                <span>Se reutilizará el registro existente.</span>
+              </div>
+            } @else if (draft.mode === 'PERSON') {
+              <p class="muted full">No hay nadie con ese documento. Registra solo los datos que pide la norma.</p>
+              <div class="form-grid nested">
+                <label class="full">Nombre completo *
+                  <input name="fullName" [(ngModel)]="draft.person.fullName" required minlength="3" maxlength="200">
+                </label>
+                <label>Nacionalidad
+                  <input name="nationality" [(ngModel)]="draft.person.nationality" maxlength="2" pattern="[A-Za-z]{2}">
+                </label>
+                <label>Id. tributaria de su residencia fiscal
+                  <input name="taxId" [(ngModel)]="draft.person.taxId" maxlength="40">
+                </label>
+                <label>País de residencia fiscal
+                  <input name="taxResidenceCountry" [(ngModel)]="draft.person.taxResidenceCountry" maxlength="2" pattern="[A-Za-z]{2}">
+                </label>
+                <label class="full">Domicilio
+                  <input name="personAddress" [(ngModel)]="draft.person.address" maxlength="500">
+                </label>
+              </div>
+            } @else {
+              <p class="muted full">No hay ninguna entidad con esa identificación.</p>
+              <div class="form-grid nested">
+                <label class="full">Razón social *
+                  <input name="legalName" [(ngModel)]="draft.entity.legalName" required minlength="2" maxlength="200">
+                </label>
+                <label class="full">Domicilio
+                  <input name="entityAddress" [(ngModel)]="draft.entity.address" maxlength="500">
+                </label>
+              </div>
+            }
+          }
+        </fieldset>
+
+        @if (draft.type === 'CONTROLLER_OTHER_MEANS') {
+          <label class="full">¿En qué consiste el control? *
+            <textarea name="controlBasis" [(ngModel)]="draft.controlBasis" required minlength="10" maxlength="1000"
+              placeholder="Pacto de accionistas, derecho de veto, influencia decisiva…"></textarea>
+          </label>
+        }
+        @if (!isOwnership) {
+          <label>Cargo
+            <input name="positionTitle" [(ngModel)]="draft.positionTitle" maxlength="160">
+          </label>
+        }
+        @if (draft.type === 'SENIOR_MANAGER' || draft.type === 'DIRECTOR') {
+          <label>Rango gerencial
+            <input name="managementRank" type="number" min="1" max="99" [(ngModel)]="draft.managementRank">
+            <small class="muted">1 es el de mayor nivel.</small>
+          </label>
+        }
+        <label>Vigente desde
+          <input name="validFrom" type="date" [(ngModel)]="draft.validFrom">
+        </label>
+        <label>Vigente hasta
+          <input name="validUntil" type="date" [(ngModel)]="draft.validUntil">
+        </label>
+        <label class="full">Documento de respaldo
+          <select name="evidenceDocumentId" [(ngModel)]="draft.evidenceDocumentId">
+            <option value="">Sin documento</option>
+            @for (document of documents; track document.id) { <option [value]="document.id">{{ document.title }}</option> }
+          </select>
+        </label>
+        <label class="full">Notas
+          <textarea name="notes" [(ngModel)]="draft.notes" maxlength="1000"></textarea>
+        </label>
+        @if (saveError) { <app-api-error class="full" [error]="saveError" /> }
+        <div class="full actions">
+          <button type="button" class="button secondary small" (click)="adding = false">Cancelar</button>
+          <button class="button primary small"
+            [disabled]="saving || relationshipForm.invalid || !choice || (choice === 'CLIENT' && !clientMatchUsable)">
+            {{ saving ? 'Guardando…' : 'Registrar relación' }}
+          </button>
+        </div>
+      </form>
+    }
+
+    @if (ended.length) {
+      <details class="surface history">
+        <summary>Relaciones terminadas ({{ ended.length }})</summary>
+        <ul>
+          @for (item of ended; track item.id) {
+            <li>
+              <strong>{{ item.counterpart.name }}</strong> · {{ typeLabels[item.type] }}
+              @if (item.ownershipPercent) { · {{ item.ownershipPercent | number: '1.0-6' }} % }
+              <small class="muted">Terminada por {{ item.endedByName }} el {{ item.endedAt | date: 'dd/MM/yyyy' }}: {{ item.endReason }}</small>
+            </li>
+          }
+        </ul>
+      </details>
+    }
+  }
+</section>

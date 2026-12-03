@@ -16,6 +16,7 @@ import {
   paymentTypeLabel,
   statusLabel
 } from '../utils/ui-language';
+import { ClientNamePipe } from './client-name';
 
 /**
  * Presentación de datos en plantillas.
@@ -144,5 +145,5 @@ export class CurrencyNamePipe implements PipeTransform {
 /** Todos los pipes de presentación, para importarlos de una vez. */
 export const FORMAT_PIPES = [
   MoneyPipe, MoneyAmountPipe, QuantityPipe, PercentPipe, LabelPipe, AppDatePipe,
-  CurrencyNamePipe
+  CurrencyNamePipe, ClientNamePipe
 ] as const;

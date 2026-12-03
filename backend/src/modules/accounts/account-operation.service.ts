@@ -17,6 +17,7 @@ import { receiveAccountDeposit } from '../cash/cash-account-deposit.service.js';
 import { deliverAccountWithdrawal } from '../cash/cash-account-withdrawal.service.js';
 import { allocateCommercialNumber } from '../numbering/numbering.engine.js';
 import { operationDecisionSchema, operationExecuteSchema, operationRequestSchema, operationListSchema } from './account-operation.rules.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 interface Operation {
     id: string;
     tenant_id: string;
@@ -232,7 +233,7 @@ export async function executeOperation(req: Request) {
  (SELECT name FROM branches WHERE tenant_id=$1 AND id=$2) AS branch,
  (SELECT name FROM users WHERE id=$3) AS cashier,
  (SELECT code FROM cash_registers WHERE tenant_id=$1 AND id=$4) AS register,
- (SELECT first_name||' '||last_name FROM clients WHERE tenant_id=$1 AND id=$5) AS holder,
+ (SELECT ${clientNameSql('holder_client')} FROM clients holder_client WHERE holder_client.tenant_id=$1 AND holder_client.id=$5) AS holder,
  to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS recorded_at
  FROM financial_organizations_177 org WHERE org.id=$1`, [a.tenantId, cash.branchId, a.userId, cash.cashRegisterId, o.client_id])).rows[0];
             await c.query(`INSERT INTO customer_account_operation_vouchers(tenant_id,operation_id,voucher_number,snapshot,snapshot_sha256,issued_by)

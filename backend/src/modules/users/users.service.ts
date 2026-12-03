@@ -5,6 +5,7 @@ import {
   hasPermission
 } from '../../core/security/auth.middleware.js';
 import {
+  canAdministerRolePermissions,
   legacyRoleFromCode
 } from '../../core/security/permissions.js';
 import {
@@ -151,7 +152,7 @@ export const postTeam: RequestHandler = async (req, res, next) => {
         return;
       }
       const role = selectedRole.rows[0];
-      if (role.permissions.some((permission: string) => !hasPermission(auth, permission))) {
+      if (!canAdministerRolePermissions(auth, role.permissions)) {
         await client.query('ROLLBACK');
         res.status(403).json({
           message: 'No puedes asignar un rol con permisos superiores a los tuyos.'
@@ -177,9 +178,7 @@ export const postTeam: RequestHandler = async (req, res, next) => {
         return;
       }
       if (additionalRoles.some((extraRole: any) =>
-        extraRole.permissions.some(
-          (permission: string) => !hasPermission(auth, permission)
-        )
+        !canAdministerRolePermissions(auth, extraRole.permissions)
       )) {
         await client.query('ROLLBACK');
         res.status(403).json({
@@ -387,14 +386,16 @@ function memberUpdate(roleMutation?: 'ADD' | 'REMOVE'): RequestHandler { return 
         // protegidos o superiores aunque el reintento no tenga efecto.
         const selected = await usersRepository.rolesById(client, auth.tenantId, [mutationRoleId!]);
         if (selected.length !== 1 || selected[0].isOwner) return {error: 'INVALID_ROLE'} as const;
-        if (selected[0].permissions.some((p: string) => !hasPermission(auth, p))) return {error: 'ROLE_ESCALATION'} as const;
+        if (!canAdministerRolePermissions(auth, selected[0].permissions)) return {error: 'ROLE_ESCALATION'} as const;
       }
       const targetPermissions = await usersRepository.effectivePermissions(
         client, auth.tenantId, membershipId
       );
-      if (targetPermissions.some(
-        (permission: string) => !hasPermission(auth, permission)
-      )) {
+      const changesRoles = data.roleId !== undefined || data.additionalRoleIds !== undefined;
+      const canManageTarget = changesRoles
+        ? canAdministerRolePermissions(auth, targetPermissions)
+        : targetPermissions.every((permission: string) => hasPermission(auth, permission));
+      if (!canManageTarget) {
         return { error: 'TARGET_HIGHER' } as const;
       }
 
@@ -408,9 +409,7 @@ function memberUpdate(roleMutation?: 'ADD' | 'REMOVE'): RequestHandler { return 
       if (selectedRole && (!selectedRole.rowCount || selectedRole.rows[0].is_owner || isSystemRole(selectedRole.rows[0].code))) {
         return { error: 'INVALID_ROLE' } as const;
       }
-      if (selectedRole?.rows[0].permissions.some(
-        (permission: string) => !hasPermission(auth, permission)
-      )) {
+      if (selectedRole && !canAdministerRolePermissions(auth, selectedRole.rows[0].permissions)) {
         return { error: 'ROLE_ESCALATION' } as const;
       }
       if (data.accessScheduleId) {
@@ -443,9 +442,7 @@ function memberUpdate(roleMutation?: 'ADD' | 'REMOVE'): RequestHandler { return 
         if (extraRoles.some((role: any) => role.isOwner)) {
           return { error: 'INVALID_ROLE' } as const;
         }
-        if (extraRoles.some((role: any) => role.permissions.some(
-          (permission: string) => !hasPermission(auth, permission)
-        ))) {
+        if (extraRoles.some((role: any) => !canAdministerRolePermissions(auth, role.permissions))) {
           return { error: 'ROLE_ESCALATION' } as const;
         }
       }

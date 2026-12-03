@@ -1,0 +1,187 @@
+<app-page-header title="Valoración de garantías" eyebrow="Créditos" description="Consulta la cobertura y revisa el valor de los bienes que respaldan los préstamos.">
+  @if (canReport && view()) { <a class="button secondary" routerLink="/reportes/collateral-coverage">Reporte de cobertura</a> }
+</app-page-header>
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (notice()) { <p class="notice info" role="status">{{ notice() }}</p> }
+@if (loading()) { <p role="status">Consultando garantías…</p> }
+@if (decision(); as reviewForm) {
+  <section class="surface panel">
+    <h2>{{reviewForm.action==='APPROVE'?'Aprobar':'Rechazar'}} versión {{reviewForm.record.version}}</h2>
+    <label>Motivo de la decisión <textarea [(ngModel)]="reviewForm.reason" maxlength="1000" rows="2"></textarea></label>
+    <div class="actions">
+      <button type="button" class="button primary" [disabled]="busy() || reviewForm.reason.trim().length<10" (click)="review()">Confirmar decisión</button>
+      <button type="button" class="button secondary" (click)="decision.set(null)">Cancelar</button>
+    </div>
+  </section>
+}
+@if (view(); as data) {
+  @if (collateralId) {
+    <a routerLink="/valoracion-garantias" [queryParams]="contextParams">Volver a los bienes</a>
+    @if (data.items[0]; as asset) {
+      <section class="surface panel">
+        <h2>{{ asset.label }}</h2><p>{{ asset.description }}</p><p><strong>{{ assetStatus(asset) }}</strong>
+          @if(asset.currency){ · Valor elegible {{asset.eligible | number:'1.2-2'}} {{asset.currency}} }
+          @if(asset.validUntil){ · Vence {{asset.validUntil | date:'dd/MM/yyyy':'UTC'}} }</p>
+        @if(data.canPrepare && page===1 && data.valuations?.[0]?.status!=='PROPOSED' && !draft()){
+          @if(data.approvedMethod){
+            <button type="button" class="button primary" (click)="startValuation(data)">Nueva valoración</button>
+          }@else{ <p>Primero aprueba una metodología de valoración.</p> }
+        }
+      </section>
+    }
+    @if (draft(); as form) {
+      <section class="surface panel">
+        <h2>Proponer valoración</h2>
+        <p>Metodología {{data.approvedMethod?.name}} · versión {{data.approvedMethod?.version}}</p>
+        <div class="fields">
+          <label>Clase de valoración <select aria-label="Clase de valoración" [(ngModel)]="form.kind">
+            @for (kind of kinds; track kind){ <option [value]="kind">{{labels[kind]}}</option> }
+          </select></label>
+          <label>Moneda <input [(ngModel)]="form.currency" maxlength="3" /></label>
+          <label>Valor comercial <input inputmode="decimal" [(ngModel)]="form.commercial" /></label>
+          <label>Valor de realización tasado <input inputmode="decimal" [(ngModel)]="form.realization" /></label>
+          <label>Propiedad respaldada (%) <input inputmode="decimal" [(ngModel)]="form.ownership" /></label>
+          <label>Responsable de tasación <input [(ngModel)]="form.appraiser" maxlength="160" /></label>
+          <label>Fecha de tasación <input type="date" [(ngModel)]="form.appraisedOn" /></label>
+          <label>Avisar desde <input type="date" [(ngModel)]="form.remindOn" /></label>
+          <label>Vence el <input type="date" [(ngModel)]="form.validUntil" /></label>
+          <label>Evidencia de tasación y cargas <select aria-label="Evidencia de tasación y cargas" [(ngModel)]="form.evidenceId">
+            <option value="">Selecciona un documento del bien</option>
+            @for(doc of data.documents; track doc.id){ @if(doc.isActive){ <option [value]="doc.id">{{doc.title}}</option> } }
+          </select></label>
+        </div>
+        <label>Justificación <textarea [(ngModel)]="form.basis" maxlength="1000" rows="2"></textarea></label>
+        <label>Restricción que impide usar el respaldo (opcional) <textarea [(ngModel)]="form.restriction" maxlength="500" rows="2"></textarea></label>
+
+        <header class="actions"><h3>Gravámenes</h3>
+          <button type="button" class="button secondary" [disabled]="form.liens.length>=50"
+            (click)="form.liens.push({reference:'',priority:null,amount:'',currency:form.currency.toUpperCase()})">Agregar gravamen</button></header>
+        @for(lien of form.liens; track lien; let i=$index){
+          <fieldset class="fields"><legend>Gravamen {{i+1}}</legend>
+            <label>Referencia <input [(ngModel)]="lien.reference" maxlength="160" /></label>
+            <label>Prelación <input type="number" min="1" [(ngModel)]="lien.priority" /></label>
+            <label>Importe <input inputmode="decimal" [(ngModel)]="lien.amount" /></label>
+            <label>Moneda del gravamen <input [(ngModel)]="lien.currency" maxlength="3" /></label>
+            <button type="button" class="button secondary" (click)="form.liens.splice(i,1)">Quitar gravamen</button>
+          </fieldset>
+        }
+        <header class="actions"><h3>Distribución entre préstamos</h3>
+          <button type="button" class="button secondary" [disabled]="!data.links?.length || form.allocations.length>=100"
+            (click)="form.allocations.push({linkId:'',percent:''})">Agregar distribución</button></header>
+        <p>La suma de los porcentajes puede ser de hasta 100 %. El porcentaje sobrante queda sin asignar.</p>
+        @for(item of form.allocations; track item; let i=$index){
+          <fieldset class="fields"><legend>Distribución {{i+1}}</legend>
+            <label>Préstamo <select aria-label="Préstamo" [(ngModel)]="item.linkId"><option value="">Selecciona el préstamo</option>
+              @for(link of data.links; track link.id){ <option [value]="link.id" [disabled]="form.currency.toUpperCase()!==link.currency">{{link.loanNumber}} · {{link.currency}}</option> }
+            </select></label>
+            <label>Porcentaje asignado <input inputmode="decimal" [(ngModel)]="item.percent" /></label>
+            <button type="button" class="button secondary" (click)="form.allocations.splice(i,1)">Quitar distribución</button>
+          </fieldset>
+        }
+        <div class="actions">
+          <button type="button" class="button primary" [disabled]="busy() || !form.evidenceId" (click)="saveValuation()">Enviar valoración a revisión</button>
+          <button type="button" class="button secondary" (click)="draft.set(null)">Cancelar</button>
+        </div>
+      </section>
+    }
+    <section class="surface panel"><h2>Historial de valoraciones</h2>
+      @for(item of data.valuations; track item.id){
+        <article class="entry">
+          <h3>Versión {{item.version}} · {{labels[item.kind]}} · {{status(item)}}</h3>
+          <p>Comercial {{item.commercial | number:'1.2-2'}} · Realización {{item.realization | number:'1.2-2'}} {{item.currency}} · Propiedad {{item.ownership}} %</p>
+          <p>Responsable {{item.appraiser}} · Tasación {{item.appraisedOn | date:'dd/MM/yyyy':'UTC'}} · Vence {{item.validUntil | date:'dd/MM/yyyy':'UTC'}}</p>
+          <p>{{item.methodLabel}} · Preparó {{item.preparedBy}} · {{item.preparedAt | date:'dd/MM/yyyy'}}</p>
+          <p>{{item.basis}}</p>
+          @if(item.restriction){ <p>Restricción: {{item.restriction}}</p> }
+          @for(lien of item.liens; track $index){ <p>Gravamen {{lien.reference}} · Prelación {{lien.priority}} · {{lien.amount}} {{lien.currency}}</p> }
+          @for(part of item.allocations; track part.linkId){ <p>{{loanNumber(data,part.linkId)}} · {{part.percent}} % del valor elegible</p> }
+          @if(item.decidedAt){ <p>Decisión de {{item.decidedBy}} · {{item.decidedAt | date:'dd/MM/yyyy'}} · {{item.decisionReason}}</p> }
+          <button type="button" class="button secondary small" (click)="download(item.evidenceId)">Descargar {{documentTitle(data,item.evidenceId)}}</button>
+          @if(data.canReview && item.status==='PROPOSED'){
+            @if(item.otherReviewer){
+              <div class="actions">
+                <button type="button" class="button primary" (click)="decision.set({record:item,type:'value',action:'APPROVE',reason:''})">Aprobar valoración</button>
+                <button type="button" class="button secondary" (click)="decision.set({record:item,type:'value',action:'REJECT',reason:''})">Rechazar valoración</button>
+              </div>
+            }@else{ <p>Otra persona autorizada debe revisar esta valoración.</p> }
+          }
+        </article>
+      }@empty{ <p>El bien aún no tiene valoraciones.</p> }
+    </section>
+  }@else{
+    @if(coverage(); as report){
+      <section class="surface panel"><h2>Cobertura vigente</h2>
+        @for(total of report.totals; track total.currency){
+          <p><strong>{{total.currency}}</strong> · Cubierto {{total.covered | number:'1.2-2'}} de {{total.principal | number:'1.2-2'}} · {{total.share | number:'1.2-2'}} %</p>
+        }
+        @for(row of report.rows; track row.loanId){
+          <p><a [routerLink]="['/prestamos',row.loanId,'operaciones']">{{row.loanNumber}}</a> ·
+            {{row.covered | number:'1.2-2'}} de {{row.principal | number:'1.2-2'}} {{row.currency}}
+            @if(+row.uncovered>0){ · Cobertura insuficiente }</p>
+        }@empty{ <p>Sin créditos vigentes con garantía real en esta consulta.</p> }
+        @if(report.total>25){
+          <nav class="actions" aria-label="Páginas de cobertura">
+            <button type="button" class="button secondary" [disabled]="coveragePage===1" (click)="coveragePage=coveragePage-1; load()">Anterior</button>
+            <span>Página {{coveragePage}}</span>
+            <button type="button" class="button secondary" [disabled]="coveragePage*25>=report.total" (click)="coveragePage=coveragePage+1; load()">Siguiente</button>
+          </nav>
+        }
+      </section>
+    }
+    <section class="surface panel">
+      <h2>{{renewalOnly?'Bienes por revalorar':'Bienes en garantía'}}</h2>
+      @for(item of data.items; track item.id){
+        <p><a routerLink="/valoracion-garantias" [queryParams]="{...contextParams,bien:item.id}">{{item.label}} · {{item.description}}</a> · {{assetStatus(item)}}</p>
+      }@empty{ <p>Sin bienes en esta consulta.</p> }
+    </section>
+  }
+
+  @if(page>1 || data.hasMore){
+    <nav class="actions" aria-label="Páginas de garantías">
+      <button type="button" class="button secondary" [disabled]="page===1" (click)="page=page-1; load()">Anterior</button>
+      <span>Página {{page}}</span><button type="button" class="button secondary" [disabled]="!data.hasMore" (click)="page=page+1; load()">Siguiente</button>
+    </nav>
+  }
+
+  <section class="surface panel">
+    <header class="actions"><h2>Metodologías de valoración</h2>
+      @if(data.canPrepare && methodPage===1 && data.methods[0]?.status!=='PROPOSED' && !method()){
+        <button type="button" class="button secondary" (click)="startMethod()">Nueva metodología</button>
+      }
+    </header>
+    @if(method(); as form){
+      <div class="fields">
+        <label>Nombre <input [(ngModel)]="form.name" maxlength="160" /></label>
+        <label>Porcentaje admisible sobre valor comercial <input [(ngModel)]="form.commercialPercent" inputmode="decimal" /></label>
+        <label>Porcentaje admisible sobre valor de realización <input [(ngModel)]="form.realizationPercent" inputmode="decimal" /></label>
+      </div>
+      <label>Fundamento de la metodología <textarea [(ngModel)]="form.basis" maxlength="1000" rows="2"></textarea></label>
+      <div class="actions">
+        <button type="button" class="button primary" [disabled]="busy() || !form.name.trim() || form.basis.trim().length<10" (click)="saveMethod()">Enviar metodología a revisión</button>
+        <button type="button" class="button secondary" (click)="method.set(null)">Cancelar</button>
+      </div>
+    }
+    @for(item of data.methods; track item.id){
+      <article class="entry">
+        <h3>{{item.name}} · versión {{item.version}} · {{status(item)}}</h3>
+        <p>Comercial {{item.commercialPercent}} % · Realización {{item.realizationPercent}} % · Preparó {{item.preparedBy}}</p>
+        <p>{{item.basis}}</p>
+        @if(item.decidedAt){ <p>Decisión de {{item.decidedBy}} · {{item.decidedAt | date:'dd/MM/yyyy'}} · {{item.decisionReason}}</p> }
+        @if(data.canReview && item.status==='PROPOSED'){
+          @if(item.otherReviewer){
+            <div class="actions">
+              <button type="button" class="button primary" (click)="decision.set({record:item,type:'method',action:'APPROVE',reason:''})">Aprobar metodología</button>
+              <button type="button" class="button secondary" (click)="decision.set({record:item,type:'method',action:'REJECT',reason:''})">Rechazar metodología</button>
+            </div>
+          }@else{ <p>Otra persona autorizada debe revisar esta metodología.</p> }
+        }
+      </article>
+    }@empty{ <p>Sin metodologías en esta página.</p> }
+    @if(methodPage>1 || data.hasMoreMethods){
+      <nav class="actions" aria-label="Páginas de metodologías">
+        <button type="button" class="button secondary" [disabled]="methodPage===1" (click)="methodPage=methodPage-1; load()">Anterior</button>
+        <span>Página {{methodPage}}</span><button type="button" class="button secondary" [disabled]="!data.hasMoreMethods" (click)="methodPage=methodPage+1; load()">Siguiente</button>
+      </nav>
+    }
+  </section>
+}

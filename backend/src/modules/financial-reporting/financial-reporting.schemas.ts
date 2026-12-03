@@ -29,7 +29,7 @@ export const statementQuerySchema = z.object({
   scale: z.preprocess(emptyToUndefined, z.enum(['CENTS', 'UNITS', 'THOUSANDS']).default('CENTS')),
   page: z.preprocess(emptyToUndefined, z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(100_000).default(1)),
   limit: z.preprocess(emptyToUndefined, z.coerce.number().refine(Number.isInteger, 'Expected integer, received float').min(1).max(1000).default(200)),
-  format: z.preprocess(emptyToUndefined, z.enum(['pdf', 'xlsx']).optional())
+  format: z.preprocess(emptyToUndefined, z.enum(['pdf', 'xlsx', 'csv']).optional())
 }).strict().superRefine((value, context) => {
   if (!value.periodId && !value.to) {
     context.addIssue({ code: 'custom', path: ['to'], message: 'Indica la fecha de corte o el período.' });

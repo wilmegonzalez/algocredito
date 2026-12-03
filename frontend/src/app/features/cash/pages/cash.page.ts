@@ -1,3 +1,4 @@
+import { CashInterestQueueComponent } from '../components/cash-interest-queue.component';
 import type { CashDifference } from '../models/cash.models';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { AccessibleTablesDirective } from '../../../shared/ui/accessible-tables.directive';
@@ -77,6 +78,7 @@ import type {
   standalone: true,
   imports: [
     PageHeaderComponent,
+    CashInterestQueueComponent,
     AccessibleTablesDirective,
     IconComponent,
     CashOverviewComponent,

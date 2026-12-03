@@ -12,6 +12,7 @@ import {
   validateSecureUpload
 } from '../../shared/secure-file-storage.js';
 import { audit } from '../../shared/utils.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 import { canReadArchivedClients } from '../customers/client-lifecycle.rules.js';
 import { refreshLoanReadiness } from '../loans/loan-readiness.service.js';
 import { guaranteesRepository as repository } from './guarantees.repository.js';
@@ -31,6 +32,7 @@ import {
   guarantorContactSchema,
   guarantorLinkSchema,
   guarantorSchema,
+  companyGuarantorSchema,
   validationSchema
 } from './guarantees.schemas.js';
 
@@ -388,6 +390,45 @@ export const postGuarantor: RequestHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * K4-B (FC-5): registra a una empresa cliente como garante. Sus datos salen de su propio expediente; la
+ * base exige la política K4 habilitada y, para validarla, KYB aprobado y un poder GUARANTEE_GRANT vigente.
+ */
+export const postCompanyGuarantor: RequestHandler = async (req, res, next) => {
+  try {
+    const auth = authOf(req);
+    const clientId = uuid.parse(req.params.clientId);
+    const data = companyGuarantorSchema.parse(req.body);
+    const result = await repository.withTenant(auth.tenantId, async (client) => {
+      if (!await clientForActor(client, req, clientId)) return null;
+      const company = (await client.query(
+        `SELECT id, ${clientNameSql('c')} AS name, document_number AS rnc, phone, email, address
+           FROM clients c WHERE tenant_id = $1 AND id = $2 AND party_type = 'COMPANY'
+            AND status = 'ACTIVE' AND NOT is_archived AND NOT is_anonymized`,
+        [auth.tenantId, data.companyClientId])).rows[0];
+      if (!company) return null;
+      const inserted = await client.query(
+        `INSERT INTO guarantors (
+           tenant_id, client_id, first_name, last_name, document_type, document_number, phone, email, address,
+           created_by, party_type, company_client_id, legal_name
+         ) VALUES ($1,$2,left($3,80),'','RNC',$4,coalesce($5,''),$6,$7,$8,'COMPANY',$9,$3)
+         RETURNING id, legal_name AS "legalName", validation_status AS "validationStatus"`,
+        [auth.tenantId, clientId, company.name, company.rnc, company.phone, company.email, company.address, auth.userId, company.id]
+      );
+      await audit(client, auth.tenantId, auth.userId, 'GUARANTOR_CREATED', 'guarantor', inserted.rows[0].id,
+        { clientId, documentType: 'RNC', partyType: 'COMPANY', companyClientId: company.id });
+      return inserted.rows[0];
+    });
+    if (!result) {
+      res.status(404).json({ message: 'Cliente o empresa garante no encontrado.' });
+      return;
+    }
+    res.status(201).json(result);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const postLoanGuarantor: RequestHandler = async (req, res, next) => {
   try {
     const auth = authOf(req);
@@ -472,14 +513,14 @@ export const postCollateral: RequestHandler = async (req, res, next) => {
       const inserted = await client.query(
         `INSERT INTO collateral_assets (
            tenant_id, client_id, guarantor_id, asset_type, description,
-           estimated_value, owner_name, ownership_reference, created_by
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+           estimated_value, owner_name, ownership_reference, created_by, owner_client_id
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
          RETURNING id, asset_type AS "assetType",
                    validation_status AS "validationStatus"`,
         [
           auth.tenantId, clientId, data.guarantorId, data.assetType,
           data.description, data.estimatedValue, data.ownerName,
-          data.ownershipReference, auth.userId
+          data.ownershipReference, auth.userId, data.ownerClientId ?? null
         ]
       );
       await audit(

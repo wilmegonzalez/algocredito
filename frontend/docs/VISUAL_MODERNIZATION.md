@@ -1,5 +1,15 @@
 # Controles y distribución responsive —2026-11-05
 
+## Menú del sistema sin estilos en selectores — 2026-11-28
+
+Reportado por el propietario en el selector de sucursal de la barra superior: a veces se abría el menú del sistema.
+Causa: el menú propio vive en un fragmento diferido; un gesto antes de que terminara de cargar, o una carga fallida (por
+ejemplo, un fragmento de la versión anterior tras publicar otra), dejaba pasar el menú nativo y nunca se reintentaba.
+Ahora el gesto espera la carga y abre el menú propio; si la carga falla, abre el del sistema y el siguiente gesto la
+reintenta. Afecta a todos los selectores y calendarios, sin cambiar valores ni eventos. Pruebas: popups 23/23 (dos
+nuevas sustituyen la que fijaba el comportamiento anterior), frontend 2038→2039 y `verify` PASS, recorrido real de
+controles Chromium 4/4 y WebKit 4/4.
+
 ## Caja y Arqueos — 2026-11-22
 
 - **Arqueos y diferencias.** El conteo por denominación identifica cada cantidad

@@ -10,11 +10,12 @@
     <div class="segmented" role="tablist" aria-label="Sección fiscal">
       <button type="button" role="tab" [class.active]="section()==='PERFIL'" [attr.aria-selected]="section()==='PERFIL'" (click)="setSection('PERFIL')">Perfil y códigos</button>
       <button type="button" role="tab" [class.active]="section()==='COMPROBANTES'" [attr.aria-selected]="section()==='COMPROBANTES'" (click)="setSection('COMPROBANTES')">Comprobantes</button>
+      <button type="button" role="tab" [class.active]="section()==='REGISTRO'" [attr.aria-selected]="section()==='REGISTRO'" (click)="setSection('REGISTRO')">Registro interno</button>
       <button type="button" role="tab" [class.active]="section()==='FORMATOS'" [attr.aria-selected]="section()==='FORMATOS'" (click)="setSection('FORMATOS')">Formatos DGII</button>
       <button type="button" role="tab" [class.active]="section()==='IR2'" [attr.aria-selected]="section()==='IR2'" (click)="setSection('IR2')">IR-2</button>
       <button type="button" role="tab" [class.active]="section()==='CONCILIACION'" [attr.aria-selected]="section()==='CONCILIACION'" (click)="setSection('CONCILIACION')">Conciliaciones</button>
     </div>
-    @if (section() !== 'PERFIL') {
+    @if (section() !== 'PERFIL' && section() !== 'REGISTRO') {
       <label><span>PERÍODO (AAAAMM)</span><input name="period" [(ngModel)]="period" maxlength="6" (change)="setSection(section())"></label>
       <label><span>EJERCICIO</span><input type="number" name="year" [(ngModel)]="year" (change)="setSection(section())"></label>
     }
@@ -283,6 +284,18 @@
       }
     </div>
     @if (preview(); as result) {
+      @if (canDownload && result.period === period && result.report === report) {
+        <div class="row-actions" aria-label="Exportar resumen fiscal interno">
+          <button class="button secondary small" type="button" (click)="downloadSummary('pdf')">Resumen PDF</button>
+          <button class="button secondary small" type="button" (click)="downloadSummary('xlsx')">Resumen Excel</button>
+          <button class="button secondary small" type="button" (click)="downloadSummary('csv')">Resumen CSV</button>
+        </div>
+      }
+      <dl>
+        @for (metric of result.totals | keyvalue; track metric.key) {
+          <div><dt>{{ metric.key }}</dt><dd>{{ metric.value }}</dd></div>
+        }
+      </dl>
       <p class="books-total" [class.mismatch]="result.validation.errorCount">{{ validationSummary(result.validation).text }} · {{ result.rows.length }} registros</p>
       @if (result.validation.issues.length) {
         <ul class="acct-blockers">
@@ -459,3 +472,5 @@
     </div>
   }
 </section>
+
+@if (section() === 'REGISTRO') { <app-native-accounting-report kind="fiscal" /> }

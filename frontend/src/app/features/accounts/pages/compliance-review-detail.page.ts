@@ -5,6 +5,7 @@ import { SessionService } from '../../../core/session.service';
 import { OpeningNavigationService } from '../../../shared/services/opening-navigation.service';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { RiskDossierComponent } from '../../compliance/components/risk-dossier.component';
 import { ClientAccountsPanelComponent } from '../components/client-accounts-panel.component';
 
 /**
@@ -13,25 +14,29 @@ import { ClientAccountsPanelComponent } from '../components/client-accounts-pane
  */
 @Component({
   standalone: true,
-  imports: [RouterLink, IconComponent, PageHeaderComponent, ClientAccountsPanelComponent],
+  imports: [RouterLink, IconComponent, PageHeaderComponent, ClientAccountsPanelComponent, RiskDossierComponent],
   template: `
-    <a class="back-link" routerLink="/clientes/cumplimiento" [state]="openingNavigation.encode(openingReturn)">
-      <lucide-icon [img]="icons.ArrowLeft" [size]="15" /> Bandeja de revisión
+    <a class="back-link" routerLink="/cumplimiento/expedientes" [state]="openingNavigation.encode(openingReturn)">
+      <lucide-icon [img]="icons.ArrowLeft" [size]="15" /> Volver a expedientes KYC
     </a>
     @if (valid) {
-      <app-page-header eyebrow="Expediente de cumplimiento" [title]="clientName || 'Expediente de cumplimiento'"
+      <app-page-header eyebrow="Cumplimiento" [title]="clientName || 'Expediente de cumplimiento'"
         description="Evaluación de riesgo, documentos y decisión de revisión del cliente.">
         @if (canViewClient) {
           <a class="button secondary" [routerLink]="['/clientes', clientId]" [state]="openingNavigation.encode(openingReturn, clientId)">Ver ficha del cliente</a>
         }
+        @if (canViewScreening) {
+          <a class="button secondary" routerLink="/cumplimiento/screening" [queryParams]="{clientId}">Ver screening y PEP</a>
+        }
       </app-page-header>
       @if (openingReturn) {
-        <p class="notice info return-notice">Estás completando un requisito de una apertura. Al terminar, vuelve para comprobar los requisitos del titular.
+        <p class="notice info return-notice"><span class="notice-copy">Estás completando un requisito de una apertura. Al terminar, vuelve para comprobar los requisitos del titular.</span>
           <a class="button secondary small" routerLink="/cuentas" [state]="openingNavigation.encode(openingReturn)">Volver a la apertura y comprobar</a></p>
       }
       <app-client-accounts-panel [clientId]="clientId" [openingReturn]="openingReturn" section="compliance" [inQueue]="true" (clientLoaded)="onClientLoaded($event)" />
+      @if (clientName) { <app-risk-dossier [clientId]="clientId" /> }
     } @else {
-      <app-page-header eyebrow="Expediente de cumplimiento" title="Expediente no disponible" />
+      <app-page-header eyebrow="Cumplimiento" title="Expediente no disponible" />
       <p class="notice warning" role="alert">La referencia del cliente no es válida. Vuelve a la bandeja y selecciona el expediente.</p>
     }
   `,
@@ -46,6 +51,7 @@ export class ComplianceReviewDetailPage {
   readonly clientId = inject(ActivatedRoute).snapshot.paramMap.get('clienteId') ?? '';
   readonly valid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(this.clientId);
   clientName = '';
+  get canViewScreening(): boolean { return this.session.hasPermission('compliance.screening.view'); }
   onClientLoaded(name: string) { this.clientName = name; this.cdr.markForCheck(); }
   get canViewClient(): boolean { return this.session.hasPermission('clients.view'); }
 }

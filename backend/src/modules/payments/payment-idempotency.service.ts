@@ -8,6 +8,7 @@ export interface PaymentFingerprintInput {
   actorUserId: string;
   collectionBranchId?: string | null;
   loanId: string;
+  collectionActionId?: string;
   amount: number;
   method: string;
   paymentType: string;
@@ -39,6 +40,7 @@ export function paymentRequestFingerprint(input: PaymentFingerprintInput): strin
     actorUserId: input.actorUserId,
     collectionBranchId: input.collectionBranchId ?? null,
     loanId: input.loanId,
+    ...(input.collectionActionId ? { collectionActionId: input.collectionActionId.toLowerCase() } : {}),
     amount: minorToMoneyText(moneyToMinor(input.amount)),
     method: input.method,
     paymentType: input.paymentType,

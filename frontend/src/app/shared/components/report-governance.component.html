@@ -1,0 +1,134 @@
+@if (canAccess) {
+  <details class="surface" (toggle)="toggle($event)">
+    <summary>{{ kind()==='MAP' ? 'Versiones del mapeo contable' : 'Administrar metas institucionales' }}</summary>
+    @if (open()) {
+      @if (error()) { <p role="alert">{{ error() }}</p> }
+      @if (message()) { <p role="status">{{ message() }}</p> }
+      @if (!available()) { <p>La administración requiere el esquema 230.</p> }
+      @if (available()) {
+        @if (canPropose) {
+          <form (ngSubmit)="submit()">
+            <div class="fields">
+              @if (kind()==='GOAL') {
+                <label>Sucursal<select name="branch" required [(ngModel)]="branchId" (ngModelChange)="goal.responsible=''">
+                  <option value="">Seleccionar</option>
+                  @for (branch of branches; track branch.id) { <option [value]="branch.id">{{ branch.name }}</option> }
+                </select></label>
+                <label>Indicador<select name="metric" [(ngModel)]="goal.metric" (ngModelChange)="selectMetric()">
+                  @for (choice of choices; track choice[0]) { <option [value]="choice[0]">{{ choice[1].label }}</option> }
+                </select></label>
+                <label>Fórmula<select name="formula" [(ngModel)]="goal.formula">
+                  @for (formula of formulas; track formula[0]) { <option [value]="formula[0]">{{ formula[1] }}</option> }
+                </select></label>
+                <label>Responsable<select name="responsible" required [(ngModel)]="goal.responsible">
+                  <option value="">Seleccionar</option>
+                  @for (person of eligibleUsers; track person.id) { <option [value]="person.id">{{ person.name }}</option> }
+                </select></label>
+                <label>Inicio<input type="date" name="from" required [(ngModel)]="goal.from"></label>
+                <label>Fin<input type="date" name="to" required [(ngModel)]="goal.to"></label>
+                @if (goal.metric!=='CLIENTS') {
+                  <label>Moneda<input name="currency" maxlength="3" required [(ngModel)]="goal.currency"></label>
+                }
+                <label>Objetivo<input name="target" inputmode="decimal" required [(ngModel)]="goal.target"></label>
+                <label>Ponderación (%)<input name="weight" inputmode="decimal" required [(ngModel)]="goal.weight"></label>
+                <label>Sentido<select name="direction" [(ngModel)]="goal.direction">
+                  <option value="UP">Mejor al aumentar</option><option value="DOWN">Mejor al disminuir</option>
+                </select></label>
+              }
+              <label>Vigente desde<input type="date" name="effective" required [(ngModel)]="date" (ngModelChange)="effectiveChanged()"></label>
+              <label>Motivo<textarea name="reason" required minlength="10" maxlength="1000" [(ngModel)]="reason"></textarea></label>
+            </div>
+            @if (kind()==='MAP') {
+              <button type="button" class="button secondary" [disabled]="!date || busy()" (click)="loadPreview()">Cargar mapeo para la nueva versión</button>
+            }
+            <div class="actions">
+              <button type="submit" class="button primary" [disabled]="busy() || !date || reason.trim().length<10
+                || (kind()==='MAP' ? !preview() || !!previewId : !branchId || !goal.from || !goal.to || !goal.responsible || !goal.target)">
+                Enviar a revisión
+              </button>
+            </div>
+          </form>
+        }
+        @if (kind()==='MAP') {
+          <div class="fields">
+            <label>Inicio del estado de resultados<input type="date" [(ngModel)]="previewFrom"></label>
+            <label>Corte del mayor para la vista previa<input type="date" [(ngModel)]="previewOn"></label>
+            <label>Moneda de la vista previa<input maxlength="3" [(ngModel)]="currency" placeholder="Moneda base"></label>
+            <label>Buscar cuenta<input [(ngModel)]="search" placeholder="Código o nombre"></label>
+          </div>
+          @if (canPropose) {
+            <details>
+              <summary>Crear línea de presentación</summary>
+              <form (ngSubmit)="createLine()">
+                <div class="fields">
+                  <label>Naturaleza<select [(ngModel)]="newLine.section" name="section">
+                    @for (section of sections; track section[0]) { <option [value]="section[0]">{{ section[1] }}</option> }
+                  </select></label>
+                  <label>Código<input [(ngModel)]="newLine.lineKey" name="lineKey" required maxlength="40"></label>
+                  <label>Etiqueta<input [(ngModel)]="newLine.label" name="label" required maxlength="160"></label>
+                  <label>Orden<input [(ngModel)]="newLine.sortOrder" name="sort" type="number" min="0" max="100000"></label>
+                </div>
+                <button class="button secondary" type="submit" [disabled]="busy() || !newLine.lineKey || !newLine.label">Crear línea</button>
+              </form>
+            </details>
+          }
+          @if (preview(); as current) {
+            <div class="actions">
+              <button type="button" class="button secondary" [disabled]="busy()" (click)="refreshPreview()">Actualizar vista previa</button>
+            </div>
+            <div class="scroll">
+              <table class="data-table">
+                <thead><tr><th>Cuenta</th><th>Mapeo anterior</th><th>Mapeo propuesto</th><th>Débito menos crédito · {{ current.currency }}</th></tr></thead>
+                <tbody>
+                  @for (account of mapRows; track account.id) {
+                    <tr><td>{{ account.code }} · {{ account.name }}</td><td>{{ lineName(account.before) }}</td><td>
+                      @if (!previewId && canPropose) {
+                        <select [(ngModel)]="mappings[account.id]" [attr.aria-label]="'Línea de '+account.code">
+                          <option value="">Sin mapeo</option>
+                          @for (line of linesFor(account); track line.id) { <option [value]="line.id">{{ line.label }}</option> }
+                        </select>
+                      } @else { {{ lineName(account.after) }} }
+                    </td><td>{{ signedMoney(account.debitMinusCredit) }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <h4>Impacto por línea</h4>
+            @for (item of impact; track item.id) {
+              <p>{{ lineName(item.id) }} · {{ signedMoney(item.before) }} → {{ signedMoney(item.after) }} {{ current.currency }}</p>
+            } @empty { <p>Sin cambios de importe al corte seleccionado.</p> }
+          }
+        }
+        @for (version of history(); track version.id) {
+          <article>
+            <strong>{{ statuses[version.status] }} · {{ version.effectiveOn }}</strong>
+            @if (kind()==='GOAL') {
+              <p>{{ version.branchName }} · {{ metricName(version.payload.metric) }} · {{ version.payload.formula }}
+                · {{ version.payload.from }} a {{ version.payload.to }} · objetivo {{ version.payload.target }} {{ version.payload.currency }}
+                · peso {{ version.payload.weight }} % · {{ version.payload.direction==='UP'?'Aumentar':'Disminuir' }}
+                · {{ version.responsibleName }}</p>
+            }
+            <p>{{ version.preparedName }} · {{ version.reason }} · {{ version.preparedAt | date:'short' }}</p>
+            @if (version.decisionReason) { <p>{{ version.decidedName }} · {{ version.decisionReason }} · {{ version.decidedAt | date:'short' }}</p> }
+            @if (kind()==='MAP') {
+              <button type="button" class="button secondary small" [disabled]="busy()" (click)="loadPreview(version)">Ver impacto de esta versión</button>
+            }
+            @if (canDecide(version)) {
+              <label>Motivo de la decisión<input [(ngModel)]="reasons[version.id]" maxlength="1000"></label>
+              <div class="actions">
+                <button type="button" class="button primary small" [disabled]="busy()" (click)="decide(version,'APPROVED')">Aprobar</button>
+                <button type="button" class="button secondary small" [disabled]="busy()" (click)="decide(version,'REJECTED')">Rechazar</button>
+              </div>
+            }
+          </article>
+        } @empty { <p>Sin propuestas registradas.</p> }
+        @if (offset || hasMore) {
+          <div class="actions">
+            <button type="button" class="button secondary small" [disabled]="!offset" (click)="load(offset-20)">Anterior</button>
+            <button type="button" class="button secondary small" [disabled]="!hasMore" (click)="load(offset+20)">Siguiente</button>
+          </div>
+        }
+      }
+    }
+  </details>
+}

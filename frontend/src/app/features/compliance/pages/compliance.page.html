@@ -1,0 +1,537 @@
+<app-page-header
+  eyebrow="Cumplimiento"
+  title="Perfil y políticas"
+  description="Perfil regulatorio, oficial de cumplimiento, políticas y conservación de registros (Ley 155-17 y Reglamento 408-17)." />
+
+<app-compliance-tabs panelId="compliance-panel" label="Secciones de cumplimiento" [tabs]="sections"
+  [selected]="section" (tabChange)="select($event)" />
+
+@if (error) { <div class="form-error" role="alert">{{ error }}</div> }
+
+<section class="compliance-panel" role="tabpanel" tabindex="0" [attr.aria-busy]="loading" id="compliance-panel" [attr.aria-labelledby]="'compliance-panel-' + section">
+
+  @if (section === 'resumen') {
+    <nav class="form-actions compliance-shortcuts" aria-label="Áreas de trabajo">
+      @if (can('clients.compliance.view')) {
+        <a class="button secondary small" routerLink="/cumplimiento/expedientes">Expedientes KYC</a>
+        <a class="button secondary small" routerLink="/cumplimiento/kyb">Expedientes KYB</a>
+        <app-economic-group-link />
+        @if (can('compliance.screening.view')) {
+          <a class="button secondary small" routerLink="/cumplimiento/screening">Screening</a>
+        }
+      }
+      <a class="button secondary small" routerLink="/cumplimiento/monitoreo">Monitoreo AML</a>
+    </nav>
+  }
+
+  <!-- Resumen -->
+  @if (section === 'resumen' && overview; as o) {
+    <div class="summary-grid">
+      <article class="surface summary-card">
+        <h3><lucide-icon [img]="icons.ScrollText" [size]="16" /> Programa anual</h3>
+        <p class="muted">Calendario, capacitación, pruebas de controles e informes de gestión.</p>
+        <a class="button ghost small" routerLink="/cumplimiento/programa-anual">Abrir programa anual</a>
+      </article>
+
+      <article class="surface summary-card">
+        <h3><lucide-icon [img]="icons.ShieldCheck" [size]="16" /> Perfil regulatorio</h3>
+        @if (o.profile) {
+          <p class="lead">{{ o.profile.institutionTypeLabel ?? o.profile.institutionType }}</p>
+          <app-status-badge [label]="obligatedLabels[o.profile.obligatedStatus]"
+            [tone]="o.profile.obligatedStatus === 'UNDETERMINED' ? 'WARNING' : 'INFO'" />
+          <p class="muted">{{ o.profile.supervisorName ?? 'Supervisor no indicado' }} · versión {{ o.profile.version }}</p>
+        } @else {
+          <p class="muted">Sin perfil aprobado. Ninguna obligación se activa todavía.</p>
+        }
+        @if (o.pendingProfile) { <p class="notice">Hay una propuesta pendiente de decisión.</p> }
+        <button class="button ghost small" type="button" (click)="select('perfil')">Ver perfil</button>
+      </article>
+
+      <article class="surface summary-card">
+        <h3><lucide-icon [img]="icons.UserCheck" [size]="16" /> Oficial de cumplimiento</h3>
+        @if (o.governance.principal; as p) {
+          <p class="lead">{{ p.userName }}</p>
+          <p class="muted">Titular desde {{ p.validFrom | appDate:'medium':true }}</p>
+        } @else {
+          <p class="muted">Sin oficial titular designado.</p>
+        }
+        @if (o.governance.alternate; as alt) { <p class="muted">Suplente: {{ alt.userName }}</p> }
+        @if (o.governance.pending.length) { <p class="notice">{{ o.governance.pending.length }} designación pendiente de confirmar.</p> }
+        @if (!(o.governance.confirmationPossible ?? o.governance.independentConfirmationPossible)) {
+          <p class="notice">Falta un confirmante elegible para completar el flujo de designación.</p>
+        }
+        <button class="button ghost small" type="button" (click)="select('gobierno')">Ver gobierno</button>
+      </article>
+
+      <article class="surface summary-card">
+        <h3><lucide-icon [img]="icons.ScrollText" [size]="16" /> Políticas</h3>
+        <p class="lead">{{ o.policies.approved }} vigentes</p>
+        <p class="muted">{{ o.policies.drafts }} en borrador · {{ o.policies.reviewDue }} con revisión vencida</p>
+        <button class="button ghost small" type="button" (click)="select('politicas')">Ver políticas</button>
+      </article>
+
+      <article class="surface summary-card">
+        <h3><lucide-icon [img]="icons.Archive" [size]="16" /> Conservación</h3>
+        <p class="lead">{{ o.retention.events }} eventos</p>
+        <app-status-badge [label]="o.retention.chainIntact ? 'Cadena íntegra' : 'Cadena alterada'"
+          [tone]="o.retention.chainIntact ? 'POSITIVE' : 'NEGATIVE'" />
+        <button class="button ghost small" type="button" (click)="select('conservacion')">Ver bitácora</button>
+      </article>
+
+      <article class="surface summary-card">
+        <h3><lucide-icon [img]="icons.UserCheck" [size]="16" /> Debida diligencia de clientes</h3>
+        @if (o.kyc.available) {
+          <p class="lead">{{ o.kyc.pendingReviews }} perfiles por revisar</p>
+          <a class="button ghost small" routerLink="/cumplimiento/expedientes">Abrir la revisión de cumplimiento</a>
+        } @else {
+          <p class="muted">La revisión de perfiles de clientes requiere su propio permiso.</p>
+        }
+      </article>
+
+      <article class="surface summary-card">
+        <h3><lucide-icon [img]="icons.Lock" [size]="16" /> Área confidencial</h3>
+        <app-status-badge [label]="o.confidential.hasAccess ? 'Tienes acceso como oficial' : 'Sin acceso'"
+          [tone]="o.confidential.hasAccess ? 'POSITIVE' : 'NEUTRAL'" />
+        <p class="muted">Solo el oficial designado y confirmado. Ningún rol ni permiso general la abre.</p>
+      </article>
+    </div>
+
+    <section class="surface obligations" aria-labelledby="obligations-title">
+      <header class="section-head">
+        <h3 id="obligations-title">Obligaciones del catálogo</h3>
+        <p class="muted">Se activan según el perfil aprobado. Lo pendiente de confirmar queda identificado y no se activa solo.</p>
+      </header>
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption class="visually-hidden">Obligaciones del catálogo</caption>
+          <thead><tr><th scope="col">Obligación</th><th scope="col">Fuente</th><th scope="col">Tipo</th><th scope="col">Aplicación</th><th scope="col">Disponibilidad</th></tr></thead>
+          <tbody>
+            @for (item of o.obligations; track item.code) {
+              <tr>
+                <td>{{ item.title }}</td>
+                <td>{{ item.legalReference }}</td>
+                <td>{{ kindLabels[item.kind] }}</td>
+                <td><app-status-badge [label]="applicability(item).label" [tone]="applicability(item).tone" /></td>
+                <td>{{ availabilityLabel(item) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  <!-- Perfil regulatorio -->
+  @if (section === 'perfil') {
+    <p class="policy-note" role="note">
+      <lucide-icon [img]="icons.Info" [size]="15" />
+      <span>AlgoCrédito no presume si una institución es sujeto obligado. Una prestamista con fondos propios no figura en los
+        arts. 32 y 33 de la Ley 155-17: elige «Por determinar» mientras no lo confirme tu asesoría. Una condición determinada
+        necesita evidencia y la aprueba otra persona.</span>
+    </p>
+    @if (can('compliance.profile.manage') && !pendingProfile && !profileFormOpen) {
+      <button class="button primary" type="button" (click)="openProfileForm()">
+        {{ profiles.length ? 'Proponer una versión nueva' : 'Proponer el perfil regulatorio' }}
+      </button>
+    }
+    @if (profileFormOpen) {
+      <form class="surface compliance-form" (ngSubmit)="submitProfile()" novalidate aria-labelledby="profile-form-title">
+        <h3 id="profile-form-title">Perfil regulatorio propuesto</h3>
+        <div class="form-grid">
+          <label>País (código ISO)
+            <input name="jurisdiction" [(ngModel)]="profileForm.jurisdiction" maxlength="2" required (change)="loadCatalog(profileForm.jurisdiction)">
+          </label>
+          <label>Tipo de institución
+            @if (catalogued) {
+              <select name="institutionType" [(ngModel)]="profileForm.institutionType" (change)="onInstitutionType()" required>
+                <option value="">Elige…</option>
+                @for (type of catalog!.institutionTypes; track type.code) { <option [value]="type.code">{{ type.label }}</option> }
+              </select>
+            } @else {
+              <input name="institutionType" [(ngModel)]="profileForm.institutionType" placeholder="CODIGO_DEL_TIPO" required>
+            }
+          </label>
+          <label>Autoridad supervisora
+            @if (catalogued) {
+              <select name="supervisorCode" [(ngModel)]="profileForm.supervisorCode">
+                <option value="">Sin determinar</option>
+                @for (s of catalog!.supervisors; track s.code) { <option [value]="s.code">{{ s.name }}</option> }
+              </select>
+            } @else {
+              <input name="supervisorName" [(ngModel)]="profileForm.supervisorName" maxlength="160" placeholder="Nombre de la autoridad">
+            }
+          </label>
+          <label>Condición regulatoria
+            <select name="obligatedStatus" [(ngModel)]="profileForm.obligatedStatus" required>
+              <option value="">Elige…</option>
+              <option value="UNDETERMINED">Por determinar</option>
+              <option value="OBLIGATED">Sujeto obligado</option>
+              <option value="NOT_OBLIGATED">No es sujeto obligado</option>
+            </select>
+          </label>
+          <label>Vigente desde<input name="effectiveFrom" type="date" [(ngModel)]="profileForm.effectiveFrom" required></label>
+          <label>Vigente hasta (opcional)<input name="effectiveUntil" type="date" [(ngModel)]="profileForm.effectiveUntil"></label>
+          <label class="wide">Fundamento
+            <textarea name="legalBasis" rows="4" [(ngModel)]="profileForm.legalBasis" maxlength="4000" required
+              placeholder="Norma, artículo o consulta que respalda la condición declarada."></textarea>
+          </label>
+        </div>
+        @if (selectedType; as type) {
+          <p class="muted catalog-hint">{{ type.legalReference }} — {{ type.note }}</p>
+        }
+        @if (!catalogued) { <p class="muted catalog-hint">Este país no está en el catálogo: ninguna obligación se activará automáticamente.</p> }
+        @if (formError) { <p class="form-error" role="alert">{{ formError }}</p> }
+        <div class="form-actions">
+          <button class="button ghost" type="button" (click)="profileFormOpen = false">Cancelar</button>
+          <button class="button primary" type="submit" [disabled]="busy">{{ busy ? 'Guardando…' : 'Proponer' }}</button>
+        </div>
+      </form>
+    }
+
+    @for (profile of profiles; track profile.id) {
+      <article class="surface record" [attr.data-status]="profile.status">
+        <header class="record-head">
+          <div>
+            <h3>{{ profile.institutionTypeLabel ?? profile.institutionType }} · versión {{ profile.version }}</h3>
+            <p class="muted">{{ profile.jurisdiction }} · {{ profile.supervisorName ?? 'Supervisor no indicado' }}</p>
+          </div>
+          <app-status-badge [label]="recordState(profile.status).label" [tone]="recordState(profile.status).tone" />
+        </header>
+        <dl class="facts">
+          <div><dt>Condición</dt><dd>{{ obligatedLabels[profile.obligatedStatus] }}</dd></div>
+          <div><dt>Vigencia</dt><dd>{{ profile.effectiveFrom | appDate:'medium':true }}{{ profile.effectiveUntil ? ' – ' : '' }}{{ profile.effectiveUntil ? (profile.effectiveUntil | appDate:'medium':true) : '' }}</dd></div>
+          <div><dt>Propuso</dt><dd>{{ profile.proposedByName }} · {{ profile.proposedAt | appDate:'dateTime' }}</dd></div>
+          @if (profile.decidedByName) { <div><dt>Decidió</dt><dd>{{ profile.decidedByName }} · {{ profile.decidedAt | appDate:'dateTime' }}</dd></div> }
+        </dl>
+        <p class="basis">{{ profile.legalBasis }}</p>
+        @if (profile.decisionReason) { <p class="muted">Motivo: {{ profile.decisionReason }}</p> }
+        @for (notice of profile.notices; track notice) { <p class="notice">{{ notice }}</p> }
+        <app-compliance-evidence target="PROFILE" [targetId]="profile.id" [label]="'el perfil versión ' + profile.version"
+          [readOnly]="profile.status !== 'PROPOSED'" />
+        @if (profile.status === 'PROPOSED') {
+          <div class="record-actions">
+            @if (profile.canApprove) {
+              <button class="button primary small" type="button" (click)="decideProfile(profile, 'approve')" [disabled]="busy">Aprobar</button>
+              <button class="button danger ghost small" type="button" (click)="decideProfile(profile, 'reject')" [disabled]="busy">Rechazar</button>
+            } @else if (!profile.canWithdraw) {
+              <span class="muted">La decide otra persona con permiso de aprobación.</span>
+            }
+            @if (profile.canWithdraw) {
+              <span class="muted">Propusiste este perfil: lo aprueba otra persona.</span>
+              <button class="button ghost small" type="button" (click)="decideProfile(profile, 'withdraw')" [disabled]="busy">Retirar</button>
+            }
+          </div>
+        }
+      </article>
+    } @empty {
+      @if (!loading && !profileFormOpen) {
+        <app-empty-state title="Sin perfil regulatorio" message="Propón el perfil para identificar qué obligaciones aplican a la institución." />
+      }
+    }
+  }
+
+  <!-- Oficial de cumplimiento -->
+  @if (section === 'gobierno') {
+    <section class="surface designation-guide" aria-labelledby="designation-guide-title">
+      <header class="designation-guide-head">
+        <div class="section-head">
+          <h3 id="designation-guide-title">Designaciones del oficial</h3>
+          <p class="muted">Gestiona la designación del titular y del suplente.</p>
+        </div>
+        @if (can('compliance.officer.manage') && !designationFormOpen) {
+          <button class="button primary" type="button" (click)="openDesignationForm()">Proponer designación</button>
+        }
+      </header>
+      <details class="designation-details">
+        <summary>Cómo funciona la confirmación</summary>
+        <p>Puedes confirmar las propuestas que registraste para otra persona. Para confirmar una propuesta ajena se requiere el permiso de confirmación. La persona designada siempre necesita que alguien más confirme.</p>
+        @if (can('roles.view') && can('roles.manage')) {
+          <a class="button secondary small" routerLink="/roles">Administrar roles y permisos</a>
+        }
+      </details>
+    </section>
+    @if (designationFormOpen) {
+      <form class="surface compliance-form" (ngSubmit)="submitDesignation()" novalidate aria-labelledby="designation-form-title">
+        <h3 id="designation-form-title">Registrar propuesta</h3>
+        <div class="form-grid">
+          <label>Persona designada
+            <select name="userId" [(ngModel)]="designationForm.userId" required>
+              <option value="">Elige…</option>
+              @for (member of members; track member.userId) { <option [value]="member.userId">{{ member.name }}</option> }
+            </select>
+          </label>
+          <label>Cargo
+            <select aria-label="Cargo" name="designationRole" [(ngModel)]="designationForm.designationRole">
+              <option value="PRINCIPAL">Oficial titular</option>
+              <option value="ALTERNATE">Oficial suplente</option>
+            </select>
+          </label>
+          <label>Vigente desde<input name="validFrom" type="date" [(ngModel)]="designationForm.validFrom" required></label>
+          <label>Vigente hasta (opcional)<input name="validUntil" type="date" [(ngModel)]="designationForm.validUntil"></label>
+          <label class="wide">Respaldo
+            <textarea name="basis" rows="3" [(ngModel)]="designationForm.basis" maxlength="2000" required
+              placeholder="Acta, resolución o decisión que respalda la designación."></textarea>
+          </label>
+        </div>
+        @if (designationForm.userId) {
+          <p class="notice" role="status">{{ designationPreparationMessage }}</p>
+        }
+        @if (formError) { <p class="form-error" role="alert">{{ formError }}</p> }
+        <div class="form-actions">
+          <button class="button ghost" type="button" (click)="designationFormOpen = false">Cancelar</button>
+          <button class="button primary" type="submit" [disabled]="busy">{{ busy ? 'Guardando…' : 'Registrar propuesta' }}</button>
+        </div>
+      </form>
+    }
+
+    @for (d of designations; track d.id) {
+      <article class="surface record" [attr.data-status]="d.status">
+        <header class="record-head">
+          <div>
+            <h3>{{ d.userName }}</h3>
+            <p class="muted">{{ roleLabels[d.designationRole] }} · desde {{ d.validFrom | appDate:'medium':true }}{{ d.validUntil ? ' hasta ' : '' }}{{ d.validUntil ? (d.validUntil | appDate:'medium':true) : '' }}</p>
+          </div>
+          <app-status-badge [label]="recordState(d.status).label" [tone]="recordState(d.status).tone" />
+        </header>
+        @if (d.status === 'PROPOSED') {
+          @let hasConfirmer = designationConfirmers(d.proposedBy, d.userId) > 0;
+          <div class="designation-review">
+            <div>
+              <h4>{{ d.canConfirm ? 'Lista para tu revisión' : hasConfirmer ? 'En espera de confirmación' : 'Falta un confirmante autorizado' }}</h4>
+              <p class="muted">{{ d.canConfirm ? 'Revisa el respaldo antes de confirmar la designación.' : confirmBlockedReason(d) }}</p>
+            </div>
+            <div class="record-actions">
+              @if (d.canConfirm) {
+                <button class="button primary small" type="button" (click)="transition(d, 'confirm')" [disabled]="busy">Confirmar</button>
+              }
+              @if (!hasConfirmer && !d.canConfirm && can('roles.view') && can('roles.manage')) {
+                <a class="button secondary small" routerLink="/roles" aria-label="Configurar acceso del confirmante en Roles">Configurar acceso del confirmante</a>
+              }
+              @if (d.canReject) { <button class="button danger ghost small" type="button" (click)="transition(d, 'reject')" [disabled]="busy">{{ d.userId === userId ? 'Declinar' : 'Rechazar' }}</button> }
+              @if (d.canWithdraw) { <button class="button ghost small" type="button" (click)="transition(d, 'withdraw')" [disabled]="busy">Retirar</button> }
+            </div>
+          </div>
+        }
+        <dl class="facts">
+          <div><dt>Propuso</dt><dd>{{ d.proposedByName }} · {{ d.proposedAt | appDate:'dateTime' }}</dd></div>
+          @if (d.confirmedByName) { <div><dt>Confirmó</dt><dd>{{ d.confirmedByName }} · {{ d.confirmedAt | appDate:'dateTime' }}</dd></div> }
+          @if (d.endedByName) { <div><dt>Cerró</dt><dd>{{ d.endedByName }} · {{ d.endedAt | appDate:'dateTime' }}</dd></div> }
+        </dl>
+        <div class="designation-basis"><h4>Respaldo de la propuesta</h4><p class="basis">{{ d.basis }}</p></div>
+        @if (d.endReason) { <p class="muted">Motivo: {{ d.endReason }}</p> }
+        @if (d.confirmerRecentlyAdded) {
+          <p class="notice">La persona que confirmó tenía menos de 30 días en la empresa al hacerlo. Conviene verificar su independencia.</p>
+        }
+        <details class="designation-details designation-evidence">
+          <summary>Evidencias adjuntas</summary>
+          <app-compliance-evidence target="DESIGNATION" [targetId]="d.id" [label]="'la designación de ' + d.userName"
+            [readOnly]="d.status !== 'PROPOSED' && d.status !== 'ACTIVE'" [compact]="true" />
+        </details>
+        @if (d.canRevoke) {
+          <div class="record-actions">
+            <button class="button danger ghost small" type="button" (click)="transition(d, 'revoke')" [disabled]="busy">{{ d.userId === userId ? 'Renunciar' : 'Revocar' }}</button>
+          </div>
+        }
+      </article>
+    } @empty {
+      @if (!loading && !designationFormOpen) {
+        <app-empty-state title="Sin designaciones" message="Propón al oficial de cumplimiento titular y, si corresponde, a su suplente." />
+      }
+    }
+  }
+
+  @if (section === 'resumen' && can('clients.compliance.view')) {
+    <app-risk-follow-up />
+  }
+
+  <!-- Políticas -->
+  @if (section === 'politicas') {
+    @if (canPreparePolicies && !policyFormOpen) {
+      <div class="form-actions">
+        <button class="button primary" type="button" (click)="openPolicyForm(null)">Nueva política</button>
+        @if (!savingsPolicy?.draft) {
+          <button class="button secondary" type="button" (click)="openSavingsPolicy()">Configurar política de ahorro empresarial</button>
+        }
+        @if (!kybRiskPolicy?.draft) {
+          <button class="button secondary" type="button" (click)="openRiskMatrix(true)">Configurar matriz KYB</button>
+        }
+        @if (!riskPolicy?.draft) {
+          <button class="button secondary" type="button" (click)="openRiskMatrix()">Configurar matriz de riesgos</button>
+        }
+      </div>
+    }
+    @if (policyFormOpen) {
+      <form class="surface compliance-form" (ngSubmit)="submitPolicy()" novalidate aria-labelledby="policy-form-title">
+        <h3 id="policy-form-title">{{ editingMatrix ? (companyMatrix ? 'Matriz de riesgos KYB' : 'Matriz de riesgos') : policyDraftFor ? 'Nueva versión de ' + policyDraftFor.code : 'Nueva política' }}</h3>
+        <div class="form-grid">
+          @if (!policyDraftFor && !editingMatrix && !editingSavings) {
+            <label>Código<input name="code" [ngModel]="policyForm.code" (ngModelChange)="updatePolicyCode($event)" maxlength="40" placeholder="PLAFT-01" required></label>
+            <label>Categoría
+              <select name="category" [(ngModel)]="policyForm.category">
+                @for (key of categories; track key) { <option [value]="key">{{ categoryLabels[key] }}</option> }
+              </select>
+            </label>
+          }
+          <label class="wide">Título<input name="title" [(ngModel)]="policyForm.title" maxlength="180" required></label>
+          <label class="wide">Resumen<input name="summary" [(ngModel)]="policyForm.summary" maxlength="1000" required></label>
+          <label>Vigente desde<input name="effectiveFrom" type="date" [(ngModel)]="policyForm.effectiveFrom" required></label>
+          <label>Revisar antes de (opcional)<input name="reviewDueOn" type="date" [(ngModel)]="policyForm.reviewDueOn"></label>
+          @if (editingSavings) {
+            <fieldset class="wide">
+              <legend>Preparación de ahorro empresarial</legend>
+              <label><span><input type="checkbox" name="savingsPreparation" [(ngModel)]="savingsSettings.preparationEnabled" /> Autorizar preparación de expedientes</span></label>
+              <label><span><input type="checkbox" name="savingsPartial" [(ngModel)]="savingsSettings.allowPartialScreeningCoverage" /> Admitir cobertura parcial de screening</span></label>
+              <p>Documentos definidos por la institución</p>
+              @for (category of savingsDocumentLabels | keyvalue; track category.key) {
+                <label><span><input type="checkbox" [checked]="savingsSettings.requiredDocumentCategories.includes(category.key)"
+                  (change)="toggleSavingsDocument(category.key,$any($event.target).checked)" /> {{ category.value }}</span></label>
+              }
+            </fieldset>
+          } @else if (editingMatrix || companyMatrix) {
+            <app-risk-matrix-editor class="wide" [company]="companyMatrix" [content]="policyForm.content" (definitionChange)="policyForm.content = $event" />
+          } @else {
+            <label class="wide">Contenido
+              <textarea name="content" rows="10" [(ngModel)]="policyForm.content" maxlength="100000" required></textarea>
+            </label>
+          }
+        </div>
+        @if (formError) { <p class="form-error" role="alert">{{ formError }}</p> }
+        <div class="form-actions">
+          <button class="button ghost" type="button" (click)="policyFormOpen = false">Cancelar</button>
+          <button class="button primary" type="submit" [disabled]="busy">{{ busy ? 'Guardando…' : 'Guardar borrador' }}</button>
+        </div>
+      </form>
+    }
+    @for (policy of policies; track policy.id) {
+      <article class="surface record">
+        <header class="record-head">
+          <div>
+            <h3>{{ policy.code }} · {{ (policy.current ?? policy.versions[0])?.title }}</h3>
+            <p class="muted">{{ categoryLabels[policy.category] }}</p>
+          </div>
+          @if (policy.current; as current) {
+            <app-status-badge [label]="'Vigente · versión ' + current.version" tone="POSITIVE" />
+          } @else {
+            <app-status-badge label="Sin versión vigente" tone="NEUTRAL" />
+          }
+        </header>
+        @for (v of policy.versions; track v.id) {
+          <div class="version" [attr.data-status]="v.status">
+            <div class="version-head">
+              <strong>Versión {{ v.version }}</strong>
+              <app-status-badge [label]="recordState(v.status).label" [tone]="recordState(v.status).tone" />
+              <span class="muted">Preparó {{ v.preparedByName }}{{ v.decidedByName ? ' · decidió ' + v.decidedByName : '' }}</span>
+            </div>
+            <p>{{ v.summary }}</p>
+            <details [open]="expandedPolicy === v.id" (toggle)="expandedPolicy = $any($event.target).open ? v.id : expandedPolicy">
+              <summary>Ver contenido</summary>
+              @if ((policy.code === matrixCode ? matrixContent(v.content) : policy.code === kybMatrixCode ? kybMatrixContent(v.content) : null); as matrix) {
+                <dl class="form-grid">
+                  @for (factor of riskFactorsOf(matrix); track factor.key) {
+                    <div>
+                      <dt>{{ factor.label }}</dt>
+                      @for (option of matrixOptions(matrix, factor.key); track option.key) {
+                        <dd>{{ option.label }} · {{ option.points }} puntos</dd>
+                      }
+                    </div>
+                  }
+                </dl>
+                <ul class="record-list" role="list">
+                  @for (band of matrix.bands; track band.maxScore) {
+                    <li>Hasta {{ band.maxScore }} puntos · Riesgo {{ riskRatings[band.rating] }} ·
+                      {{ riskProcedures[band.procedure] }} · {{ band.reviewDays }} días · {{ band.requirements }}</li>
+                  }
+                </ul>
+              } @else {
+                <pre class="policy-content">{{ v.content }}</pre>
+              }
+              <p class="muted mono">SHA-256 {{ v.contentSha256 }}</p>
+            </details>
+            <div class="record-actions">
+              @if (v.canApprove) { <button class="button primary small" type="button" (click)="transitionPolicy(v, 'approve')" [disabled]="busy">Aprobar</button> }
+              @if (v.canReject) { <button class="button danger ghost small" type="button" (click)="transitionPolicy(v, 'reject')" [disabled]="busy">Rechazar</button> }
+              @if (v.canWithdraw) { <button class="button ghost small" type="button" (click)="transitionPolicy(v, 'withdraw')" [disabled]="busy">Retirar</button> }
+              @if (v.canRevoke) { <button class="button danger ghost small" type="button" (click)="transitionPolicy(v, 'revoke')" [disabled]="busy">Revocar</button> }
+              @if (v.status === 'DRAFT' && !v.canApprove && !v.canWithdraw) { <span class="muted">La aprueba otra persona con permiso de aprobación.</span> }
+              @if (v.status === 'DRAFT' && v.canWithdraw) { <span class="muted">Preparaste este borrador: lo aprueba otra persona.</span> }
+            </div>
+          </div>
+        }
+        @if (canPreparePolicies && !policy.draft) {
+          <button class="button secondary small" type="button" (click)="openPolicyForm(policy)">Preparar versión nueva</button>
+        }
+      </article>
+    } @empty {
+      @if (!loading && !policyFormOpen) {
+        <app-empty-state title="Sin políticas" message="Registra las políticas del programa de cumplimiento para versionarlas y aprobarlas." />
+      }
+    }
+  }
+
+  <!-- Conservación -->
+  @if (section === 'conservacion' && retention; as r) {
+    <div class="summary-grid">
+      <article class="surface summary-card">
+        <h3>Integridad de la bitácora</h3>
+        <app-status-badge [label]="r.status.chainIntact ? 'Cadena íntegra' : 'Alteración en el evento ' + r.status.brokenAt"
+          [tone]="r.status.chainIntact ? 'POSITIVE' : 'NEGATIVE'" />
+        @if (r.status.hiddenOrMissing > 0) { <p class="notice">Faltan {{ r.status.hiddenOrMissing }} eventos en la secuencia.</p> }
+        <p class="muted">{{ r.status.events }} eventos{{ r.status.oldestEventAt ? ' desde ' : '' }}{{ r.status.oldestEventAt ? (r.status.oldestEventAt | appDate:'medium') : '' }}</p>
+      </article>
+      <article class="surface summary-card">
+        <h3>Registros conservados</h3>
+        <p class="muted">{{ r.status.records.profiles }} versiones de perfil · {{ r.status.records.designations }} designaciones ·
+          {{ r.status.records.policies }} versiones de políticas · {{ r.status.records.evidence }} evidencias</p>
+        <p class="muted">Ningún registro de cumplimiento se borra: ni la aplicación ni el dueño de la base pueden eliminarlos.</p>
+      </article>
+    </div>
+    <section class="surface" aria-labelledby="retention-rules-title">
+      <h3 id="retention-rules-title">Reglas de conservación</h3>
+      <ul class="rules">
+        @for (rule of r.rules; track rule.recordClass) {
+          <li><strong>{{ rule.label }}</strong>: mínimo {{ rule.minimumYears }} años ({{ rule.legalReference }}).</li>
+        }
+      </ul>
+      <p class="muted">Independiente de la bitácora general, que conserva 24 meses.</p>
+    </section>
+    <section class="surface" aria-labelledby="events-title">
+      <h3 id="events-title">Bitácora de cumplimiento</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption class="visually-hidden">Bitácora de cumplimiento</caption>
+          <thead><tr><th scope="col">Fecha</th><th scope="col">Evento</th><th scope="col">Persona</th><th scope="col">Detalle</th></tr></thead>
+          <tbody>
+            @for (event of events; track event.confidential + '-' + event.seq) {
+              <tr>
+                <td>{{ event.occurredAt | appDate:'dateTime' }}</td>
+                <td>{{ eventLabel(event.action) }}</td>
+                <td>{{ event.actorName ?? 'Sistema' }}</td>
+                <td>{{ detailText(event) }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4" class="muted">Sin eventos todavía.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (eventsTotal > 25) {
+        <app-pagination-bar [page]="eventsPage" [totalPages]="eventsPages" [total]="eventsTotal" noun="eventos"
+          (pageChange)="loadEvents($event)" />
+      }
+    </section>
+  }
+
+  <!-- Área confidencial -->
+  @if (section === 'confidencial' && confidential) {
+    @if (confidential.hasAccess) {
+      <app-empty-state title="Área confidencial" tone="POSITIVE" [icon]="icons.Lock"
+        message="Tienes acceso como oficial de cumplimiento designado."
+        note="Las investigaciones y los reportes confidenciales se consultan desde sus secciones, según tus permisos." />
+    } @else {
+      <app-empty-state title="Acceso reservado" tone="ATTENTION" [icon]="icons.Lock" [message]="confidential.message"
+        note="Esta restricción protege la confidencialidad que exige la Ley 155-17 (arts. 63 y 69.h). El intento queda registrado." />
+    }
+  }
+
+  @if (loading) { <p class="compliance-loading" role="status">Consultando cumplimiento…</p> }
+</section>

@@ -229,3 +229,6 @@
   .topbar app-global-search { flex: 1 1 0; min-width: 0; }
   .top-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 }
+
+.module-reports-link { display: flex; justify-content: flex-end; margin-bottom: .65rem; }
+.module-reports-link a { min-height: 2.75rem; }

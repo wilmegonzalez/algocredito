@@ -13,6 +13,8 @@ export type ClientActionState = {
   clientId: string;
   status: string;
   approvalStatus: string;
+  /** K1: persona o empresa; sin el campo, persona. */
+  partyType?: string;
 };
 
 export type LoanActionState = {
@@ -33,11 +35,15 @@ export function allowedActions(
 }
 
 export function clientQuickActions(state: ClientActionState): QuickAction[] {
-  const operable = state.status === 'ACTIVE'
+  // K1: una empresa aún no opera préstamos, cobros ni promesas; se explica en vez de ocultarlo.
+  const company = state.partyType === 'COMPANY';
+  const operable = !company && state.status === 'ACTIVE'
     && state.approvalStatus === 'APPROVED';
-  const blocked = state.approvalStatus !== 'APPROVED'
-    ? 'El cliente todavía no está aprobado.'
-    : 'El cliente no está activo.';
+  const blocked = company
+    ? 'Las operaciones financieras para empresas todavía no están disponibles.'
+    : state.approvalStatus !== 'APPROVED'
+      ? 'El cliente todavía no está aprobado.'
+      : 'El cliente no está activo.';
   const returnTo = `/clientes/${state.clientId}`;
 
   return [

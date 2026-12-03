@@ -25,6 +25,7 @@ import {
   usableEmail,
   type TemplateValues
 } from './communications.templates.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 /**
  * Comunicaciones a clientes, después del COMMIT.
@@ -290,7 +291,7 @@ async function prepare(client: PoolClient, tenantId: string, item: Claimed): Pro
   const definition = communicationEvent(item.eventCode);
   if (!definition) return { final: { status: 'SKIPPED', note: NOTES.noContext } };
   const person = item.clientId ? (await client.query<{ name: string; email: string | null; optOut: boolean | null }>(
-    `SELECT trim(customer.first_name || ' ' || coalesce(customer.last_name,'')) AS name, customer.email, preference.email_opt_out AS "optOut"
+    `SELECT ${clientNameSql('customer')} AS name, customer.email, preference.email_opt_out AS "optOut"
        FROM clients customer
        LEFT JOIN client_communication_preferences preference
          ON preference.tenant_id = customer.tenant_id AND preference.client_id = customer.id

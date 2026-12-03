@@ -12,11 +12,12 @@ import { AccessibleDialogDirective } from '../../../shared/ui/accessible-dialog.
 import { IconComponent } from '../../../shared/ui/icon.component';
 import type { ClientDestructiveAction } from '../domain/clients-page.types';
 import type { Client, ClientLifecycleEligibility } from '../models/customers.models';
+import { ClientNamePipe } from '../../../shared/format/client-name';
 
 @Component({
   selector: 'app-client-lifecycle-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent, AccessibleDialogDirective],
+  imports: [ClientNamePipe, CommonModule, FormsModule, IconComponent, AccessibleDialogDirective],
   templateUrl: './client-lifecycle-dialog.component.html',
   styleUrl: './client-lifecycle-dialog.component.scss'
 })

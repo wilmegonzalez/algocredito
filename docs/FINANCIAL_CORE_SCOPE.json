@@ -17,8 +17,8 @@
   ],
   "counts": {
     "FINANCIAL_CORE_DOCS": 53,
-    "FINANCIAL_CORE_PROTECTED": 594,
-    "FINANCIAL_CORE_TEST_PROTECTED": 184,
+    "FINANCIAL_CORE_PROTECTED": 597,
+    "FINANCIAL_CORE_TEST_PROTECTED": 185,
     "GLOBAL_SCHEMA_METADATA": 1,
     "HISTORICAL_SCHEMA_ARCHIVE": 3,
     "SHARED_DEPENDENCY_REVIEW": 67
@@ -1022,6 +1022,22 @@
       "reasons": [
         "Importación local directa de backend/src/modules/cash/cash-cashiers.service.ts: preservar contrato transaccional, autorización, política o integración.",
         "Path-level dependency marker only: protect financial semantics affected by a change, not unrelated non-financial responsibilities in the same file."
+      ]
+    },
+    {
+      "path": "backend/src/modules/business-lending/business-lending.service.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "loans",
+      "reasons": [
+        "K4-B (209): puertas de originación, desembolso, firmas y aval de empresas."
+      ]
+    },
+    {
+      "path": "backend/src/modules/business-lending/business-signatures.service.ts",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "loans",
+      "reasons": [
+        "K4-B (209): puertas de originación, desembolso, firmas y aval de empresas."
       ]
     },
     {
@@ -2934,6 +2950,14 @@
       ]
     },
     {
+      "path": "backend/test/postgres-business-lending-gates.test.ts",
+      "classification": "FINANCIAL_CORE_TEST_PROTECTED",
+      "domain": "loans",
+      "reasons": [
+        "K4-B (209): puertas de originación, desembolso, firmas y aval de empresas."
+      ]
+    },
+    {
       "path": "backend/test/postgres-cash-audits.test.ts",
       "classification": "FINANCIAL_CORE_TEST_PROTECTED",
       "domain": "financial-regression",
@@ -4613,6 +4637,14 @@
       "domain": "single-financial-operator",
       "reasons": [
         "Autorización específica28/10: identidad jurídica estable, atribución y documentos; sin cambios económicos ni traslado de historia."
+      ]
+    },
+    {
+      "path": "database/algocredito_upgrade_209_business_lending_gates.sql",
+      "classification": "FINANCIAL_CORE_PROTECTED",
+      "domain": "loans",
+      "reasons": [
+        "K4-B (209): puertas de originación, desembolso, firmas y aval de empresas."
       ]
     },
     {
@@ -7835,6 +7867,51 @@
         "skip": 10
       },
       "status": "IMPLEMENTED_AND_LOCALLY_RECERTIFIED_NOT_PRODUCTION"
+    },
+    {
+      "recordedOn": "2026-11-26",
+      "id": "BUSINESS-LENDING-GATES-209",
+      "scope": "FC-1 to FC-5: company loans replace the 201 loans guard with policy-enabled eligibility (off by default); same-transaction gate attestation for origination and disbursement; joint/individual representative signatures before SIGNED; company readiness by document category; corporate guarantor and company collateral owner validated only with approved KYB and an effective GUARANTEE_GRANT power. No amounts, allocations, entries, cash, reversals, closings or numbering change; person loans unchanged; accounts and affiliations of companies remain blocked.",
+      "authorization": "Owner answer in chat, 2026-11-26 (Autorizo FC-1 a FC-5; apagado por omisión).",
+      "contract": "docs/customers/K4B_BUSINESS_LENDING_GATES.md",
+      "postgresFull": {
+        "pass": 1825,
+        "fail": 0,
+        "skip": 10
+      },
+      "status": "IMPLEMENTED_AND_LOCALLY_RECERTIFIED_NOT_PRODUCTION"
+    },
+    {
+      "recordedOn": "2026-11-27",
+      "id": "BUSINESS-SAVINGS-OPERATIONS-211",
+      "scope": "FC-K5-1 to FC-K5-3: company savings accounts only with an enabled K5 policy (off by default), eligible product, approved opening contract linked in the same transaction and KYB, approved by another person; withdrawals, internal transfers and closings require a signer instruction revalidated under lock and each company debit consumes exactly one same-transaction authorization; company autodebit mandates require their approved instrument, are suspended on revocation and no retry bypasses authorization; company closing requires ACCOUNT_CLOSE and independent approval of the fund return (164/194 request guards replaced only for that case). No interest, fee, balance, cash, accounting, reversal or numbering semantics change; person accounts unchanged; company affiliations and external transfers remain blocked.",
+      "authorization": "Owner request in chat, 2026-11-26 (K5-B prompt: Financial Core authorization limited to the three interventions).",
+      "contract": "docs/customers/K5B_BUSINESS_SAVINGS_OPERATIONS.md",
+      "postgresFull": {
+        "pass": 1847,
+        "fail": 0,
+        "skip": 10
+      },
+      "status": "IMPLEMENTED_AND_LOCALLY_RECERTIFIED_NOT_PRODUCTION"
+    },
+    {
+      "recordedOn": "2026-11-29",
+      "id": "BUSINESS-AUTHORIZATION-K6.1-212",
+      "scope": "Only the three authorized K6 findings. Private PostgreSQL guards replace the former configuration-based elevation, preserving FORCE RLS and distinct runtime and Admin roles. A company debit consumes an immutable authorization bound to the exact canonical operation and request fingerprint. Mobile uses the persisted DPoP-bound session and cannot change company financial operations or dedicated preparations. Existing financial engines, reversals, accounting, balances and Billing Core semantics are preserved. Company capabilities are off by default.",
+      "authorization": "Owner request in chat, K6.1: Financial Core intervention expressly limited to the three K6 authorization findings.",
+      "contract": "docs/customers/K61_BUSINESS_AUTHORIZATION.md",
+      "postgresFull": {
+        "pass": 1850,
+        "fail": 0,
+        "skip": 10
+      },
+      "additionalPostgres": {
+        "financialP0AndE2E": 93,
+        "companyOperationsAndPrivilegeBoundary": 25,
+        "accountsExtended": 36,
+        "sodVolume": 11
+      },
+      "status": "IMPLEMENTED_AND_LOCALLY_RECERTIFIED_NOT_PRODUCTION"
     }
   ],
   "operatorIdentityAuthorization": {
@@ -7849,5 +7926,14 @@
     },
     "historicalCertificationPreserved": true,
     "status": "IMPLEMENTED_AND_LOCALLY_TESTED_NOT_PRODUCTION"
+  },
+  "r4Consolidation": {
+    "recordedOn": "2026-12-01",
+    "candidateSchema": 223,
+    "integratedCandidateSchema": 230,
+    "integrationEvidence": "docs/REPORTS_R4_INTEGRATION_230.md",
+    "status": "RECERTIFICATION_PENDING",
+    "evidence": "docs/REPORTS_R4_INSTITUTIONAL_CATALOG.md",
+    "blockedControls": ["POSTGRESQL_AND_BASELINES", "FINANCIAL_P0_AND_E2E", "CHROMIUM_AND_WEBKIT", "ADMIN_RUNTIME_SEPARATION", "REPORT_RECONCILIATION"]
   }
 }

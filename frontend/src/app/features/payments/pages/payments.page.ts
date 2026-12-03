@@ -233,6 +233,7 @@ export class PaymentsPage implements OnInit {
   accountFunding: AccountFundingForm = createEmptyAccountFunding(crypto.randomUUID());
   private lastAccountFingerprint = '';
   private requestedLoanId = this.route.snapshot.queryParamMap.get('loanId') ?? '';
+  private readonly requestedCollectionActionId = this.route.snapshot.queryParamMap.get('collectionActionId');
   private requestedNewPayment = this.route.snapshot.queryParamMap.get('accion') === 'nuevo';
 
   get quickModeAvailable(): boolean {
@@ -394,6 +395,7 @@ export class PaymentsPage implements OnInit {
             this.error = '';
             this.showForm = true;
             this.selectLoan(selected.id);
+            if (this.requestedCollectionActionId) this.model.collectionActionId = this.requestedCollectionActionId;
           } else {
             this.toast.info('El préstamo ya no está activo o no tiene saldo pendiente.');
           }
@@ -543,6 +545,10 @@ export class PaymentsPage implements OnInit {
       return;
     }
     if (this.fundingSource === 'ACCOUNT') {
+      if (this.model.collectionActionId) {
+        this.error = 'Para continuar con Ahorros, quita el vínculo con la gestión de cobranza.';
+        return;
+      }
       await this.saveFromAccount();
       return;
     }
@@ -688,6 +694,7 @@ export class PaymentsPage implements OnInit {
     return paymentMethodLabel(value);
   }
   selectLoan(loanId: string): void {
+    delete this.model.collectionActionId;
     this.selectedLoanDetail = null;
     this.paymentDueContext = null;
     this.resetAccountFunding();

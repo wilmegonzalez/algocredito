@@ -123,6 +123,20 @@ test('la guarda de política conserva nombre, tabla variable y bloque de ejecuci
 /** Idempotency also holds when the entire migration is one guarded transaction. */
 function atomicLedgerGuard(source:string,version:number):boolean {
  const sql=source.replace(/\/\*[\s\S]*?\*\//g,'').replace(/--[^\n]*/g,'').replace(/^\\set[^\n]*/gm,'').trim();
+
+ // psql also supports a ledger-guarded transaction. Match both meta-command
+ // boundaries and the final ledger insert, while rejecting any unguarded tail.
+ const conditional=/^BEGIN;\s*SELECT NOT EXISTS\s*\(SELECT 1 FROM public\.schema_migrations WHERE version\s*=\s*(\d+)\) AS (\w+)[ \t]+\\gset\s*\\if :\2[ \t]*\n([\s\S]*?)\n\\endif\s*COMMIT;$/i.exec(sql);
+ if(conditional) {
+   const body=conditional[3]!;
+   const ledger=/INSERT INTO public\.schema_migrations\s*\(version,\s*name\)\s*VALUES\s*\((\d+),\s*'[^']+'\);\s*$/i.exec(body);
+   // PostgreSQL END is also a COMMIT alias, but CASE inside a dollar-quoted
+   // PL/pgSQL body ends with the same token. Reject it only in top-level SQL.
+   const topLevel = body.replace(/\$(\w*)\$[\s\S]*?\$\1\$/g, '');
+   return Number(conditional[1])===version && Number(ledger?.[1])===version
+     && !/^\s*\\/m.test(body) && !/^\s*(?:COMMIT|ROLLBACK)\s*;/mi.test(body)
+     && !/^\s*END\s*;/mi.test(topLevel);
+ }
  const outer=/^BEGIN;\s*DO\s+\$(\w*)\$([\s\S]*)\$\1\$;\s*COMMIT;$/i.exec(sql);
  if(!outer)return false;
  const body=outer[2]!.trim();
@@ -147,17 +161,92 @@ test('atomic repeatability requires full transaction, exact version, first guard
  assert.equal(atomicLedgerGuard("BEGIN;DO $upgrade$ BEGIN IF EXISTS (SELECT 1 FROM schema_migrations WHERE version = 998) THEN RETURN; END IF;CREATE TABLE example(id int);INSERT INTO schema_migrations(version, name) VALUES (999, 'example');END $upgrade$;COMMIT;",999),false);
  for(const wrong of [valid.replace('version=999','version=998'),valid.replace('BEGIN;DO','DO'),valid+' DELETE FROM users;',valid.replace('BEGIN IF EXISTS','BEGIN CREATE TABLE other(id int);IF EXISTS'),valid.replace('THEN RETURN','THEN NULL'),valid.replace("VALUES(999,'example')","VALUES(998,'example')")])assert.equal(atomicLedgerGuard(wrong,999),false);
 });
+
+test('la guarda psql exige misma versión, bloque completo e inserción atómica',()=>{
+ const valid=String.raw`BEGIN;
+SELECT NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE version=999) AS apply_999 \gset
+\if :apply_999
+CREATE TABLE example(id int);
+INSERT INTO public.schema_migrations(version,name) VALUES(999,'example');
+\endif
+COMMIT;`;
+ assert.equal(atomicLedgerGuard(valid,999),true);
+ const functionWithCase = 'CREATE FUNCTION example_state() RETURNS text LANGUAGE plpgsql AS $fn$ BEGIN\n'
+   + "RETURN CASE WHEN true THEN 'OPEN'\nEND;\nEND $fn$;";
+ assert.equal(atomicLedgerGuard(valid.replace('CREATE TABLE example(id int);',functionWithCase),999),true);
+ assert.equal(atomicLedgerGuard(valid.replace('CREATE TABLE','END;\nCREATE TABLE'),999),false);
+ for(const wrong of [valid.replace('version=999','version=998'),valid.replace(':apply_999',':other'),
+   valid.replace('VALUES(999','VALUES(998'),valid.replace('CREATE TABLE','COMMIT;\nCREATE TABLE'),
+   valid.replace('COMMIT;','DELETE FROM users;\nCOMMIT;'),valid.replace('CREATE TABLE',String.raw`\else`+'\nCREATE TABLE')])
+   assert.equal(atomicLedgerGuard(wrong,999),false);
+});
 test('la cola de un bloque protegido conserva la validación de DDL no guardado',()=>{
  const block="BEGIN;DO $upgrade$ DECLARE t text; original text; BEGIN IF EXISTS(SELECT 1 FROM schema_migrations WHERE version=999) THEN RETURN; END IF;CREATE TABLE guarded(id int);INSERT INTO schema_migrations(version,name) VALUES(999,'test');END $upgrade$;CREATE TABLE unguarded(id int);COMMIT;";
  assert.equal(unguardedSource(block,999),'CREATE TABLE unguarded(id int);');assert.equal(unguardedSource(block,998),block);assert.equal(unguardedSource(block.replace('THEN RETURN','THEN NULL'),999),block.replace('THEN RETURN','THEN NULL'));
 });
+/**
+ * Ignore only an adjacent dynamic DROP/CREATE pair using the same policy,
+ * qualified table format and bare table variable. Any other CREATE remains
+ * subject to the regular scan, including one with the same name.
+ */
+function withoutGuardedDynamicPolicies(source: string): string {
+  const clean = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '');
+  const pair = /^[ \t]*EXECUTE\s+format\(\s*'DROP\s+POLICY\s+IF\s+EXISTS\s+(?<policy>[A-Za-z_]\w*)\s+ON\s+(?<table>public\.%I)'\s*,\s*(?<variable>[A-Za-z_]\w*)\s*\)\s*;\s*EXECUTE\s+format\(\s*\$(?<tag>\w+)\$CREATE\s+POLICY\s+\k<policy>\s+ON\s+\k<table>\s+(?<body>.*?)\$\k<tag>\$\s*,\s*\k<variable>\s*\)\s*;/gims;
+  return clean.replace(pair, (match: string, ...args: unknown[]) => {
+    const { body } = args.at(-1) as { body: string };
+    // One CREATE in the format string. A multi-statement format is unproven.
+    return body.includes(';') || /\b(?:CREATE|DROP|ALTER)\s+POLICY\b/i.test(body) ? match : '';
+  });
+}
+
+test('dynamic policy replacement consumes only the adjacent matched DDL', () => {
+  const drop = "EXECUTE format('DROP POLICY IF EXISTS example ON public.%I',relation);";
+  const create = 'EXECUTE format($ddl$CREATE POLICY example ON public.%I USING (true)$ddl$,relation);';
+  const pair = drop + '\n' + create;
+  assert.equal(withoutGuardedDynamicPolicies(pair), '');
+  for (const unguarded of [
+    pair.replace('$ddl$,relation', '$ddl$,other'),
+    pair.replace('CREATE POLICY example', 'CREATE POLICY other'),
+    pair.replace('CREATE POLICY example ON public.', 'CREATE POLICY example ON other.'),
+    drop + '\nIF flag THEN\n' + create,
+    create + '\n' + drop,
+    '/*' + drop + '*/\n' + create,
+    pair.replace('USING (true)', 'USING (true); CREATE POLICY unsafe ON public.%I USING (true)')
+  ]) assert.match(withoutGuardedDynamicPolicies(unguarded), /CREATE POLICY/);
+  const unrelated = '\nCREATE POLICY example ON public.other USING (true);';
+  assert.equal(withoutGuardedDynamicPolicies(pair + unrelated), unrelated);
+});
+
+/** Recognize only the guarded CREATE inside its matching same-table catalog check. */
+function withoutCatalogGuardedStaticPolicies(sql: string): string {
+  const guard = /^[ \t]*IF\s+NOT\s+EXISTS\s*\(\s*SELECT\s+1\s+FROM\s+pg_catalog\.pg_policies\s+WHERE\s+schemaname\s*=\s*'public'\s+AND\s+tablename\s*=\s*'(?<table>[a-z_]\w*)'\s+AND\s+policyname\s*=\s*'(?<policy>[a-z_]\w*)'\s*\)\s+THEN\s+CREATE\s+POLICY\s+\k<policy>\s+ON\s+public\.\k<table>\s+(?<body>[^;]+);\s*END\s+IF\s*;/gim;
+  return sql.replace(guard, (match, _table, _policy, body: string) =>
+    /\b(?:CREATE|DROP|ALTER)\s+POLICY\b/i.test(body) ? match : '');
+}
+
+test('static policy guards prove the table, policy and single conditional CREATE', () => {
+  const guarded = "IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policies WHERE schemaname='public' AND tablename='reports' AND policyname='scope') THEN\n"
+    + 'CREATE POLICY scope ON public.reports AS RESTRICTIVE USING (true); END IF;';
+  assert.equal(withoutCatalogGuardedStaticPolicies(guarded), '');
+  for (const invalid of [
+    guarded.replace('ON public.reports', 'ON public.other'),
+    guarded.replace("policyname='scope'", "policyname='other'"),
+    guarded.replace("schemaname='public'", "schemaname='other'"),
+    guarded.replace('THEN\n', 'THEN SELECT 1;\n'),
+    guarded.replace('END IF;', 'ELSE SELECT 1; END IF;'),
+    guarded.replace('WHERE', 'WHERE true OR'),
+  ]) assert.match(withoutCatalogGuardedStaticPolicies(invalid), /CREATE POLICY/);
+  const unrelated = '\nCREATE POLICY scope ON public.other USING (false);';
+  assert.equal(withoutCatalogGuardedStaticPolicies(guarded + unrelated), unrelated);
+});
+
 test('ninguna migración crea objetos sin poder repetirse', () => {
   /*
    * `CREATE TABLE`, `CREATE INDEX` y `CREATE POLICY` fallan si el objeto ya
    * existe. Hay dos formas válidas de evitarlo: `IF NOT EXISTS`, o un `DROP
    * ... IF EXISTS` del **mismo nombre** justo antes. La segunda es la única
-   * disponible para las políticas, que no admiten `IF NOT EXISTS`, y varias
-   * migraciones antiguas ya la usan para índices.
+   * forma directa para las políticas, que también pueden usar una guarda de
+   * catálogo del mismo objeto en un bloque condicional.
    */
   const offenders: string[] = [];
   for (const file of upgradeFiles()) {
@@ -182,7 +271,8 @@ test('ninguna migración crea objetos sin poder repetirse', () => {
       if (dropped(kind, match[2]!)) continue;
       offenders.push(`${file}: CREATE ${kind} ${match[2]} sin IF NOT EXISTS`);
     }
-    const policies = [...sql.matchAll(/\bCREATE\s+POLICY\s+([A-Za-z_][\w]*)/gi)];
+    const policySql = statements(withoutCatalogGuardedStaticPolicies(withoutGuardedDynamicPolicies(unguardedSource(source, version))));
+    const policies = [...policySql.matchAll(/\bCREATE\s+POLICY\s+([A-Za-z_][\w]*)/gi)];
     for (const policy of policies) {
       const guarded = new RegExp(
         `DROP\\s+POLICY\\s+IF\\s+EXISTS\\s+${policy[1]}\\b`, 'i'

@@ -133,6 +133,17 @@
               <label>Moneda<input name="currency" value="Peso dominicano (RD$)" disabled readonly><small class="field-hint">Aplicación opera en pesos dominicanos.</small></label>
               <label class="full">Dirección<textarea name="address" [(ngModel)]="model.address" maxlength="500" [disabled]="!canManage" placeholder="Calle, número, referencia"></textarea></label>
               <label class="full">Logotipo (URL)<input name="logoUrl" [(ngModel)]="model.logoUrl" maxlength="500" [disabled]="!canManage" placeholder="https://..."><small class="field-hint">Aparece en contratos y recibos.</small></label>
+              @if (canManage) {
+                <label class="full">Logotipo de reportes PDF
+                  <input #reportLogo type="file" accept="image/jpeg" (change)="uploadReportLogo(reportLogo)"
+                    [disabled]="uploadingReportLogo" aria-describedby="report-logo-help">
+                  <small id="report-logo-help" class="field-hint">
+                    JPEG de hasta 512 KB y 1024 × 1024 px. Al seleccionar el archivo, se guarda para los próximos PDF.
+                  </small>
+                  @if (uploadingReportLogo) { <small role="status">Guardando logotipo…</small> }
+                  @if (reportLogoError) { <small class="field-error" role="alert">{{ reportLogoError }}</small> }
+                </label>
+              }
             </div>
           </section>
 

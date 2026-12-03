@@ -35,6 +35,7 @@
 
       <!-- 2. Cómo va: saldo, próxima cuota, vencido, mora y avance (o lo pactado, si aún no se desembolsa). -->
       <app-loan-overview-panel [loan]="loan" />
+      <app-economic-group-link [clientId]="loan.clientId" />
 
       <!-- 3. Lo que se hace a menudo, siempre a mano. Cobrar ya es el botón principal de la cabecera. -->
       <app-quick-actions [actions]="quickActions"
@@ -101,6 +102,9 @@
               (supportingUploadRequested)="uploadSupportingDocument()"
               (documentFileRequested)="openLoanDocument($event.document, $event.download)"
               (documentPrintRequested)="printLoanDocument($event)" />
+            @if (loan.clientPartyType === 'COMPANY') {
+              <app-loan-business-signatures [contract]="currentBusinessContract" [canManage]="canManageContracts" (signed)="reloadAfterBusinessSignature()" />
+            }
           }
           @case ('actividad') {
             <!--

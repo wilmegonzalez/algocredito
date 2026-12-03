@@ -27,7 +27,7 @@
         </dl>
         <div class="form-grid">
           <label>Titular
-            <input [value]="(context.holder?.firstName || '') + ' ' + (context.holder?.lastName || '') + ' · Titular'" disabled />
+            <input [value]="(context.holder | clientName) + ' · Titular'" disabled />
           </label>
           <label>Importe ({{ context.currency }}) *
             <input name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" [(ngModel)]="form.amount" data-testid="withdrawal-amount" />
@@ -35,6 +35,9 @@
           <label>Nota (opcional)
             <input name="description" maxlength="300" [(ngModel)]="form.description" />
           </label>
+          @if (account.holderPartyType === 'COMPANY') {
+            <app-business-instruction [accountId]="account.id" act="ACCOUNT_WITHDRAW" (stateChange)="business = $event" />
+          }
           @if (!needsApproval) {
             <label>Caja
               <select name="session" [(ngModel)]="form.sessionId" data-testid="withdrawal-session">
@@ -78,7 +81,7 @@
       } @else {
         <dl class="summary" data-testid="withdrawal-summary">
           <div><dt>Cuenta</dt><dd>{{ context.accountNumber }}</dd></div>
-          <div><dt>Titular</dt><dd>{{ context.holder?.firstName }} {{ context.holder?.lastName }}</dd></div>
+          <div><dt>Titular</dt><dd>{{ context.holder | clientName }}</dd></div>
           <div><dt>Importe</dt><dd><strong>{{ money(form.amount) }} {{ context.currency }}</strong></dd></div>
           <div><dt>Trámite</dt><dd>{{ needsApproval ? 'Solicitud sujeta a aprobación (reserva de fondos)' : 'Entrega inmediata desde tu caja' }}</dd></div>
           @if (!needsApproval) { <div><dt>Entregado</dt><dd>{{ money(deliveredText) }}</dd></div> }

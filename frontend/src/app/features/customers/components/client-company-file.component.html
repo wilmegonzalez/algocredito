@@ -1,0 +1,168 @@
+<section class="company-file">
+  <p class="notice info">
+    Préstamos, cuentas y demás operaciones financieras para empresas todavía no están disponibles. Aquí se
+    registra el expediente societario: lo que la empresa declara y sus documentos constitutivos.
+  </p>
+  @if (loading && !profile) { <p class="notice info" role="status">Cargando el expediente…</p> }
+  @if (error) {
+    <div class="notice warning" role="alert">{{ error }}
+      <button type="button" class="button secondary small" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  @if (profile) {
+    <section class="surface">
+      <div class="section-heading">
+        <div>
+          <h2>Perfil societario</h2>
+          <p>Cada versión la prepara una persona y la aprueba otra.</p>
+        </div>
+        @if (profile.canPrepare && !preparing && !readOnly) {
+          <button type="button" class="button secondary small" (click)="startPreparation()">
+            {{ profile.current ? 'Preparar una versión nueva' : 'Registrar el perfil' }}
+          </button>
+        }
+      </div>
+
+      @if (profile.current; as current) {
+        <dl class="details-grid">
+          <div><dt>Forma jurídica</dt><dd>{{ current.legalForm }}</dd></div>
+          <div><dt>Constitución</dt><dd>{{ current.incorporationDate || 'No registrada' }} · {{ current.incorporationCountry }}</dd></div>
+          <div><dt>Registro mercantil</dt><dd>{{ current.commercialRegistryNumber || 'No registrado' }}@if (current.commercialRegistryValidUntil) { · vigente hasta {{ current.commercialRegistryValidUntil }} }</dd></div>
+          <div><dt>Actividad económica</dt><dd>{{ current.economicActivity }}</dd></div>
+          <div class="full"><dt>Domicilio fiscal</dt><dd>{{ current.fiscalAddress }}</dd></div>
+          <div class="full"><dt>Oficina principal</dt><dd>{{ current.mainOfficeAddress || 'Igual al domicilio fiscal' }}</dd></div>
+          <div class="full"><dt>Propósito de la relación</dt><dd>{{ current.relationshipPurpose }}</dd></div>
+          <div><dt>Beneficiarios informados a la DGII</dt><dd>{{ current.beneficialOwnersReportedOn || 'No informado' }}</dd></div>
+          <div><dt>Versión vigente</dt><dd>{{ current.version }} · aprobada por {{ current.reviewedByName }}</dd></div>
+        </dl>
+      } @else if (!profile.pending) {
+        <p class="muted">Todavía no hay un perfil societario aprobado.</p>
+      }
+
+      @if (profile.pending; as pending) {
+        <div class="pending-version">
+          <h3>Versión {{ pending.version }} pendiente de revisión</h3>
+          <p class="muted">Preparada por {{ pending.preparedByName }}. Forma jurídica: {{ pending.legalForm }} · Actividad: {{ pending.economicActivity }}</p>
+          @if (profile.canReview && !readOnly) {
+            <label>Motivo (obligatorio para rechazar)
+              <textarea [(ngModel)]="rejectNotes" maxlength="1000"></textarea>
+            </label>
+            <div class="actions">
+              <button type="button" class="button primary small" [disabled]="reviewing" (click)="review('APPROVE')">Aprobar versión</button>
+              <button type="button" class="button danger ghost small" [disabled]="reviewing" (click)="review('REJECT')">Rechazar</button>
+            </div>
+            @if (reviewError) { <app-api-error [error]="reviewError" /> }
+          } @else {
+            <p class="muted">La revisa una persona distinta de quien la preparó.</p>
+          }
+        </div>
+      }
+
+      @if (preparing) {
+        <form #profileForm="ngForm" class="form-grid" (ngSubmit)="submitProfile(profileForm)">
+          <label>Forma jurídica (como la declara la empresa) *
+            <input name="legalForm" [(ngModel)]="draft.legalForm" required minlength="2" maxlength="120">
+          </label>
+          <label>Fecha de constitución
+            <input name="incorporationDate" type="date" [(ngModel)]="draft.incorporationDate">
+          </label>
+          <label>País de constitución *
+            <input name="incorporationCountry" [(ngModel)]="draft.incorporationCountry" required minlength="2" maxlength="2" pattern="[A-Za-z]{2}">
+          </label>
+          <label>Registro mercantil
+            <input name="commercialRegistryNumber" [(ngModel)]="draft.commercialRegistryNumber" maxlength="60">
+          </label>
+          <label>Registro mercantil vigente hasta
+            <input name="commercialRegistryValidUntil" type="date" [(ngModel)]="draft.commercialRegistryValidUntil">
+          </label>
+          <label>Actividad económica *
+            <input name="economicActivity" [(ngModel)]="draft.economicActivity" required minlength="3" maxlength="300">
+          </label>
+          <label class="full">Domicilio fiscal *
+            <input name="fiscalAddress" [(ngModel)]="draft.fiscalAddress" required minlength="5" maxlength="500">
+          </label>
+          <label class="full">Oficina principal
+            <input name="mainOfficeAddress" [(ngModel)]="draft.mainOfficeAddress" maxlength="500" placeholder="Si es distinta del domicilio fiscal">
+          </label>
+          <label class="full">Propósito de la relación *
+            <textarea name="relationshipPurpose" [(ngModel)]="draft.relationshipPurpose" required minlength="5" maxlength="1000"></textarea>
+          </label>
+          <label>Última actualización de beneficiarios a la DGII
+            <input name="beneficialOwnersReportedOn" type="date" [(ngModel)]="draft.beneficialOwnersReportedOn">
+          </label>
+          @if (saveError) { <app-api-error class="full" [error]="saveError" /> }
+          <div class="full actions">
+            <button type="button" class="button secondary small" (click)="preparing = false">Cancelar</button>
+            <button class="button primary small" [disabled]="saving || profileForm.invalid">{{ saving ? 'Enviando…' : 'Enviar a revisión' }}</button>
+          </div>
+        </form>
+      }
+
+      @if (profile.versions.length > 1 || (profile.versions.length && !profile.current)) {
+        <details class="history">
+          <summary>Historial de versiones ({{ profile.versions.length }})</summary>
+          <ul>
+            @for (version of profile.versions; track version.id) {
+              <li>
+                <strong>Versión {{ version.version }}</strong> · {{ statusLabel(version.status) }} ·
+                preparada por {{ version.preparedByName }}@if (version.reviewedByName) {, decidida por {{ version.reviewedByName }}}
+                @if (version.reviewNotes) { <small>· {{ version.reviewNotes }}</small> }
+              </li>
+            }
+          </ul>
+        </details>
+      }
+    </section>
+  }
+
+  <section class="surface">
+    <div class="section-heading">
+      <div>
+        <h2>Documentos constitutivos</h2>
+        <p>Se conservan con su huella; la institución decide cuáles exige.</p>
+      </div>
+    </div>
+    @if (documents.length) {
+      <table class="data-table">
+        <thead><tr><th>Documento</th><th>Tipo</th><th>Agregado</th><th></th></tr></thead>
+        <tbody>
+          @for (document of documents; track document.id) {
+            <tr>
+              <td data-label="Documento"><strong>{{ document.title }}</strong><small class="muted">{{ document.fileName }}</small></td>
+              <td data-label="Tipo">{{ categoryLabels[document.category] }}</td>
+              <td data-label="Agregado">{{ document.createdAt | date: 'dd/MM/yyyy' }} · {{ document.uploadedByName }}</td>
+              <td class="actions">
+                <button type="button" class="button secondary small" (click)="open(document)">Ver</button>
+                <button type="button" class="button secondary small" (click)="open(document, true)">Descargar</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else if (!loading) {
+      <p class="muted">Sin documentos constitutivos registrados.</p>
+    }
+    @if (canUpload) {
+      <div class="form-grid upload">
+        <label>Tipo de documento
+          <select [(ngModel)]="documentCategory" name="documentCategory">
+            @for (category of categories; track category) {
+              <option [value]="category">{{ categoryLabels[category] }}</option>
+            }
+          </select>
+        </label>
+        <label>Título
+          <input [(ngModel)]="documentTitle" name="documentTitle" maxlength="180" placeholder="Acta constitutiva 2015">
+        </label>
+        <label class="full">Archivo (PDF, PNG o JPEG)
+          <input type="file" accept="application/pdf,image/png,image/jpeg" (change)="selectFile($event)">
+        </label>
+        @if (uploadError) { <app-api-error class="full" [error]="uploadError" /> }
+        <div class="full actions">
+          <button type="button" class="button primary small" [disabled]="uploading" (click)="upload()">{{ uploading ? 'Guardando…' : 'Agregar documento' }}</button>
+        </div>
+      </div>
+    }
+  </section>
+</section>

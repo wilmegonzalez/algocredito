@@ -18,6 +18,7 @@ import {
   reversalCancelSchema, reversalDecisionSchema, reversalRequestSchema, settleSchema, termsCancelSchema, termsDecisionSchema,
   termsRequestSchema
 } from './account-interest.rules.js';
+import { clientDisplayName } from '../../shared/client-display-name.js';
 
 /**
  * Intereses de ahorro (fase 3A, schema 173).
@@ -93,6 +94,10 @@ async function scalar(client: PoolClient, sql: string, values: unknown[]) {
 export const accrualCursor = (client: PoolClient, tenantId: string, accountId: string) =>
   scalar(client, 'SELECT customer_account_interest_accrual_cursor_173($1,$2)::text AS value', [tenantId, accountId]);
 export async function postingCursor(client: PoolClient, tenantId: string, accountId: string) {
+  const externalCash = (await client.query<{ installed: boolean }>(
+    "SELECT to_regprocedure('public.external_interest_cursor_226(uuid,uuid)') IS NOT NULL AS installed"
+  )).rows[0]?.installed;
+  if (externalCash) return scalar(client, 'SELECT public.external_interest_cursor_226($1,$2)::text AS value', [tenantId, accountId]);
   return scalar(client, `SELECT coalesce((SELECT max(period_end) + 1 FROM customer_account_interest_postings
       WHERE tenant_id=$1 AND account_id=$2), (SELECT min(period_start) FROM customer_account_interest_accruals
       WHERE tenant_id=$1 AND account_id=$2))::text AS value`, [tenantId, accountId]);
@@ -201,7 +206,7 @@ async function rateSummary(client: PoolClient, tenantId: string, accountId: stri
 }
 
 function holder(account: InterestAccount) {
-  return [account.holder_first_name, account.holder_last_name].filter(Boolean).join(' ') || null;
+  return clientDisplayName({ firstName: account.holder_first_name, lastName: account.holder_last_name }) || null;
 }
 
 /** Datos del comprobante MOV: empresa, sucursal, operador (o el proceso automático), asiento y registro. */
@@ -493,7 +498,18 @@ export async function accountInterest(req: Request) {
     const credited = (await client.query<{ total: string; last: string | null }>(`SELECT coalesce(sum(amount)
         FILTER (WHERE status='CREDITED'), 0)::numeric(20,2)::text AS total, max(operational_date) FILTER (WHERE status='CREDITED')::text AS last
         FROM customer_account_interest_postings WHERE tenant_id=$1 AND account_id=$2`, [auth.tenantId, accountId])).rows[0]!;
-    const accrued = (await scalar(client, `SELECT coalesce(sum(amount), 0)::numeric(20,2)::text AS value
+    const externalCash = (await client.query<{ installed: boolean }>(
+      "SELECT to_regclass('public.external_interest_cash_postings_226') IS NOT NULL AS installed"
+    )).rows[0]?.installed;
+    const externalBank = externalCash && (await client.query<{installed:boolean}>(
+      "SELECT to_regclass('public.interest_bank_facts_227') IS NOT NULL AS installed"
+    )).rows[0]?.installed;
+    const accrued = (await scalar(client, `SELECT (coalesce(sum(amount),0)
+        ${externalCash ? `- coalesce((SELECT sum(CASE p.kind WHEN 'PAYMENT' THEN p.gross ELSE -p.gross END)
+          FROM external_interest_cash_postings_226 p WHERE (p.tenant_id,p.account_id)=($1,$2)),0)` : ''}
+        ${externalBank ? `- coalesce((SELECT sum(CASE p.kind WHEN 'PAYMENT' THEN p.gross ELSE -p.gross END)
+          FROM interest_bank_facts_227 p WHERE (p.tenant_id,p.account_id)=($1,$2)),0)` : ''}
+        )::numeric(20,2)::text AS value
         FROM customer_account_interest_accruals WHERE tenant_id=$1 AND account_id=$2 AND status IN ('PROCESSING','ACCRUED')`,
     [auth.tenantId, accountId]))!;
     // Estimado: lo calculado desde el último devengo hasta hoy (saldo actual al cierre de hoy). No es saldo ni disponible.

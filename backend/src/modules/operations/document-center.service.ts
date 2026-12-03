@@ -9,6 +9,7 @@ import {
 import { documentCenterQuerySchema } from './operations.schemas.js';
 import { operationsRepository } from './operations.repository.js';
 import { operationalDate as tenantOperationalDate } from '../cash/cash.repository.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 export type DocumentKind =
   | 'CLIENT_DOCUMENT' | 'LOAN_CONTRACT' | 'LOAN_DOCUMENT'
@@ -102,7 +103,7 @@ async function clientDocuments(client: PoolClient, scope: DocumentCenterScope) {
              CASE WHEN document.is_active THEN 'NOT_APPLICABLE' ELSE 'EXPIRED' END AS status,
              document.version, document.created_at AS "createdAt",
              customer.id AS "clientId",
-             btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+             ${clientNameSql('customer')} AS "clientName",
              NULL::uuid AS "loanId", NULL::text AS "loanNumber",
              NULL::uuid AS "employeeId", NULL::text AS "employeeName",
              file.original_name AS "originalName", file.mime_type AS "mimeType",
@@ -115,7 +116,7 @@ async function clientDocuments(client: PoolClient, scope: DocumentCenterScope) {
              NULL::text AS "rejectedByName",
              false AS "canSign",
              concat_ws(' ', file.original_name, document.document_type,
-               customer.first_name, customer.last_name, customer.document_number,
+               ${clientNameSql('customer')}, customer.document_number,
                customer.phone) AS search_text
         FROM client_identity_documents AS document
         JOIN stored_files AS file ON file.tenant_id=document.tenant_id AND file.id=document.file_id
@@ -144,7 +145,7 @@ async function loanContracts(client: PoolClient, scope: DocumentCenterScope) {
                ELSE 'EXPIRED' END AS status,
              contract.contract_version AS version, contract.generated_at AS "createdAt",
              customer.id AS "clientId",
-             btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+             ${clientNameSql('customer')} AS "clientName",
              loan.id AS "loanId", loan.loan_number AS "loanNumber",
              NULL::uuid AS "employeeId", NULL::text AS "employeeName",
              contract.contract_number || '.pdf' AS "originalName",
@@ -161,7 +162,7 @@ async function loanContracts(client: PoolClient, scope: DocumentCenterScope) {
                AND (contract.signature_due_on IS NULL
                     OR contract.signature_due_on >= $10::date)) AS "canSign",
              concat_ws(' ', contract.contract_number, loan.loan_number,
-               customer.first_name, customer.last_name, customer.document_number) AS search_text
+               ${clientNameSql('customer')}, customer.document_number) AS search_text
         FROM loan_contracts AS contract
         JOIN loans AS loan ON loan.tenant_id=contract.tenant_id AND loan.id=contract.loan_id
         JOIN clients AS customer ON customer.tenant_id=loan.tenant_id AND customer.id=loan.client_id
@@ -189,7 +190,7 @@ async function loanDocuments(client: PoolClient, scope: DocumentCenterScope) {
                ELSE 'NOT_APPLICABLE' END AS status,
              document.version, document.created_at AS "createdAt",
              customer.id AS "clientId",
-             btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+             ${clientNameSql('customer')} AS "clientName",
              loan.id AS "loanId", loan.loan_number AS "loanNumber",
              NULL::uuid AS "employeeId", NULL::text AS "employeeName",
              file.original_name AS "originalName", file.mime_type AS "mimeType",
@@ -202,7 +203,7 @@ async function loanDocuments(client: PoolClient, scope: DocumentCenterScope) {
              rejecter.name AS "rejectedByName",
              false AS "canSign",
              concat_ws(' ', document.title, document.document_type, file.original_name,
-               loan.loan_number, customer.first_name, customer.last_name,
+               loan.loan_number, ${clientNameSql('customer')},
                customer.document_number) AS search_text
         FROM loan_supporting_documents AS document
         JOIN stored_files AS file ON file.tenant_id=document.tenant_id AND file.id=document.file_id
@@ -229,7 +230,7 @@ async function guaranteeDocuments(client: PoolClient, scope: DocumentCenterScope
              CASE WHEN document.is_active THEN 'NOT_APPLICABLE' ELSE 'EXPIRED' END AS status,
              document.version, document.created_at AS "createdAt",
              customer.id AS "clientId",
-             btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+             ${clientNameSql('customer')} AS "clientName",
              loan.id AS "loanId", loan.loan_number AS "loanNumber",
              NULL::uuid AS "employeeId", NULL::text AS "employeeName",
              file.original_name AS "originalName", file.mime_type AS "mimeType",
@@ -242,7 +243,7 @@ async function guaranteeDocuments(client: PoolClient, scope: DocumentCenterScope
              NULL::text AS "rejectedByName",
              false AS "canSign",
              concat_ws(' ', document.title, document.document_type, file.original_name,
-               loan.loan_number, customer.first_name, customer.last_name,
+               loan.loan_number, ${clientNameSql('customer')},
                customer.document_number) AS search_text
         FROM guarantee_documents AS document
         JOIN stored_files AS file ON file.tenant_id=document.tenant_id AND file.id=document.file_id
@@ -273,7 +274,7 @@ async function paymentReceipts(client: PoolClient, scope: DocumentCenterScope) {
              'RECEIPT'::text AS "documentType", 'NOT_APPLICABLE'::text AS status,
              1 AS version, receipt.generated_at AS "createdAt",
              customer.id AS "clientId",
-             btrim(customer.first_name || ' ' || customer.last_name) AS "clientName",
+             ${clientNameSql('customer')} AS "clientName",
              loan.id AS "loanId", loan.loan_number AS "loanNumber",
              NULL::uuid AS "employeeId", NULL::text AS "employeeName",
              receipt.receipt_number || '.pdf' AS "originalName",
@@ -286,7 +287,7 @@ async function paymentReceipts(client: PoolClient, scope: DocumentCenterScope) {
              NULL::text AS "rejectedByName",
              false AS "canSign",
              concat_ws(' ', receipt.receipt_number, payment.reference, loan.loan_number,
-               customer.first_name, customer.last_name, customer.document_number,
+               ${clientNameSql('customer')}, customer.document_number,
                customer.phone) AS search_text
         FROM payment_receipts AS receipt
         JOIN payments AS payment ON payment.tenant_id=receipt.tenant_id AND payment.id=receipt.payment_id

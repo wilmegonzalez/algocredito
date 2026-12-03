@@ -70,7 +70,7 @@
       } @else {
         <dl class="summary" data-testid="deposit-summary">
           <div><dt>Cuenta</dt><dd>{{ context.accountNumber }}</dd></div>
-          <div><dt>Depositante</dt><dd>{{ context.depositor?.firstName }} {{ context.depositor?.lastName }} (titular)</dd></div>
+          <div><dt>Depositante</dt><dd>{{ context.depositor | clientName }} (titular)</dd></div>
           <div><dt>Importe</dt><dd><strong>{{ money(form.amount) }} {{ context.currency }}</strong></dd></div>
           <div><dt>Recibido</dt><dd>{{ money(receivedText) }}</dd></div>
           <div><dt>Cambio</dt><dd>{{ money(changeText) }}</dd></div>

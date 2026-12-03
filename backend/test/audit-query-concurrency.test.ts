@@ -42,6 +42,7 @@ test('audit queries never overlap on the same PostgreSQL client', async () => {
     auditRepository.withTenant = async (_tenantId, work) =>
       work(client as never);
     let responseBody: unknown;
+    const headers = new Map<string, string>();
     let nextError: unknown;
     await getAuditLogs(
       {
@@ -52,6 +53,7 @@ test('audit queries never overlap on the same PostgreSQL client', async () => {
         }
       } as unknown as Request,
       {
+        setHeader(name: string, value: string) { headers.set(name, value); },
         json(body: unknown) {
           responseBody = body;
           return this;
@@ -64,6 +66,7 @@ test('audit queries never overlap on the same PostgreSQL client', async () => {
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(nextError, undefined);
     assert.ok(responseBody);
+    assert.equal(headers.get('Cache-Control'), 'private, no-store');
     assert.equal(maximumConcurrentQueries, 1);
     assert.deepEqual(warnings, []);
   } finally {

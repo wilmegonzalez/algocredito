@@ -3,7 +3,9 @@ export {
   clientAssignmentSchema,
   clientPatchSchema,
   clientReviewSchema,
-  clientSchema
+  clientSchema,
+  companyClientPatchSchema,
+  companyClientSchema
 } from '../../shared/http/request-helpers.js';
 
 import { z } from 'zod';

@@ -1,0 +1,144 @@
+@if (canRead) {
+  <section class="surface">
+    <details (toggle)="toggle($event)">
+      <summary>{{ titles[section()] }}</summary>
+      @if (opened()) {
+        @if (error()) { <p role="alert">{{ error() }}</p> }
+        @if (notice()) { <p role="status">{{ notice() }}</p> }
+        @if (section()==='RECOVERY') {
+          <div class="actions">
+            <button type="button" class="button secondary" [disabled]="busy() || !reversal" (click)="changeKind(false)">Imputaciones</button>
+            <button type="button" class="button secondary" [disabled]="busy() || reversal" (click)="changeKind(true)">Reversos</button>
+          </div>
+        }
+        @if (!available() && !busy() && !error()) { <p>La gestión de evidencia requiere el esquema 229.</p> }
+        @if (available()) {
+          @if (canPropose) {
+            <form (ngSubmit)="submit()" novalidate>
+              <div class="fields">
+                @if (kind==='OWNERSHIP') {
+                  <app-report-risk-selector type="accounts" label="Cuenta de captación" placeholder="Número de cuenta"
+                    [chosen]="selectedAccount" (selected)="selectedAccount=$event; setCurrency($event)" />
+                  <app-report-risk-selector type="participants" label="Titular o cotitular" placeholder="Nombre de cliente"
+                    [chosen]="participant" (selected)="participant=$event" />
+                  <label>Participación en puntos básicos
+                    <input type="number" min="1" max="10000" step="1" name="participantBps" [(ngModel)]="participantBps">
+                    <small>10 000 puntos básicos equivalen al 100 %.</small>
+                  </label>
+                  <button type="button" class="button secondary" [disabled]="!participant || !participantBps" (click)="addParticipant()">Añadir participante</button>
+                  <div>Total {{ totalBps / 100 }} %
+                    @for (item of participants; track item.option.id) {
+                      <div>{{ item.option.label }} · {{ item.bps / 100 }} %
+                        <button type="button" class="button secondary small" (click)="removeParticipant(item.option.id)">Quitar</button>
+                      </div>
+                    }
+                  </div>
+                }
+                @if (kind==='COVERAGE') {
+                  <label>Límite por persona y moneda
+                    <input inputmode="decimal" name="limit" [(ngModel)]="amount">
+                  </label>
+                  <label>Cobertura en puntos básicos
+                    <input type="number" min="0" max="10000" step="1" name="bps" [(ngModel)]="bps">
+                    <small>10 000 puntos básicos equivalen al 100 %.</small>
+                  </label>
+                  <app-report-risk-selector type="products" label="Tipo de producto a excluir"
+                    placeholder="Código de producto" [chosen]="product" (selected)="product=$event" />
+                  <button type="button" class="button secondary" [disabled]="!product" (click)="addExclusion()">Añadir exclusión</button>
+                  @for (item of exclusions; track item.id) {
+                    <div>{{ item.label }} <button type="button" class="button secondary small" (click)="removeExclusion(item.id)">Quitar</button></div>
+                  }
+                }
+                @if (kind==='RECOVERY') {
+                  <app-report-risk-selector type="receipts" label="Recibo confirmado" placeholder="Número de recibo o préstamo"
+                    [chosen]="receipt" (selected)="setReceipt($event)" />
+                  @if (receipt; as current) {
+                    @for (id of [current.id]; track id) {
+                      <app-report-risk-selector type="obligations" label="Obligación de origen" placeholder="Número de préstamo o búsqueda vacía"
+                        [receipt]="id" [chosen]="obligation" (selected)="obligation=$event" />
+                      @if (relation==='WORKOUT') {
+                        <app-report-risk-selector type="workouts" label="Refinanciación o reestructuración aplicada" placeholder="Número de préstamo de origen"
+                          [receipt]="id" [chosen]="workout" (selected)="workout=$event" />
+                      }
+                    }
+                  }
+                  <label>Relación documentada
+                    <select name="relation" [(ngModel)]="relation">
+                      <option value="WORKOUT">Refinanciación o reestructuración</option>
+                      <option value="CHARGE_OFF">Castigo aplicado</option>
+                      <option value="SUBSTITUTION">Sustitución respaldada por evidencia</option>
+                    </select>
+                  </label>
+                  <label>Capital a imputar
+                    <input inputmode="decimal" name="amount" [(ngModel)]="amount">
+                  </label>
+                }
+                @if (kind==='REVERSAL') {
+                  <app-report-risk-selector type="allocations" label="Imputación a revertir" placeholder="Número del recibo"
+                    [chosen]="allocation" (selected)="allocation=$event; setCurrency($event)" />
+                }
+                <label>Moneda
+                  <input name="currency" maxlength="3" [(ngModel)]="currency" [readonly]="kind!=='COVERAGE'" placeholder="Código de moneda">
+                </label>
+                <label>{{ kind==='OWNERSHIP' || kind==='COVERAGE' ? 'Vigente desde' : 'Fecha de imputación o reverso' }}
+                  <input name="effectiveOn" type="date" [(ngModel)]="effectiveOn">
+                </label>
+                @if (kind==='OWNERSHIP' || kind==='COVERAGE') {
+                  <label>Fin de vigencia (opcional)
+                    <input name="expiresOn" type="date" [(ngModel)]="expiresOn">
+                  </label>
+                }
+                <label>Evidencia (PDF, PNG o JPEG)
+                  <input type="file" accept="application/pdf,image/png,image/jpeg" (change)="setFile($event)">
+                </label>
+              </div>
+              <label>Motivo y referencia de la evidencia
+                <textarea name="reason" rows="2" maxlength="1000" [(ngModel)]="reason"></textarea>
+              </label>
+              <div class="actions">
+                <button type="submit" class="button primary" [disabled]="!canSubmit || busy()">Enviar a revisión</button>
+              </div>
+            </form>
+          }
+          @for (item of records(); track item.id) {
+            <article>
+              <strong>{{ statuses[item.status] }}</strong>
+              <p>{{ item.effectiveOn }} {{ item.expiresOn ? '– ' + item.expiresOn : '' }} · {{ item.currency }} {{ item.amount || '' }}
+                @if (item.details.bps !== undefined) { · {{ (item.details.bps || 0) / 100 }} % }
+              </p>
+              @for (line of item.details.labels || []; track $index) { <p>{{ line }}</p> }
+              @if (item.details.excludedProducts?.length) {
+                <p>Exclusiones {{ item.details.excludedProducts.join(', ') }}</p>
+              }
+              <p>Preparó {{ item.preparedName }} · {{ item.preparedAt | date:'short' }}</p>
+              @if (item.decidedAt) { <p>Revisó {{ item.decidedName }} · {{ item.decidedAt | date:'short' }}</p> }
+              <p>{{ item.reason }}</p>
+              @if (item.decisionReason) { <p>{{ item.decisionReason }}</p> }
+              <small>SHA-256 {{ item.evidenceSha256 }}</small>
+              <div class="actions">
+                <button type="button" class="button secondary small" (click)="download(item)">Descargar evidencia</button>
+              </div>
+              @if (canDecide(item)) {
+                <label>Motivo de la decisión
+                  <input [(ngModel)]="reasons[item.id]" maxlength="1000">
+                </label>
+                <div class="actions">
+                  <button type="button" class="button primary small" [disabled]="busy() || decisionLength(item.id)<10" (click)="decide(item,'APPROVED')">Aprobar</button>
+                  <button type="button" class="button secondary small" [disabled]="busy() || decisionLength(item.id)<10" (click)="decide(item,'REJECTED')">Rechazar</button>
+                </div>
+              }
+            </article>
+          } @empty {
+            @if (!busy()) { <p>Sin registros en esta vista.</p> }
+          }
+          @if (offset || hasMore) {
+            <div class="actions">
+              <button type="button" class="button secondary small" [disabled]="!offset || busy()" (click)="load(offset-25)">Anterior</button>
+              <button type="button" class="button secondary small" [disabled]="!hasMore || busy()" (click)="load(offset+25)">Siguiente</button>
+            </div>
+          }
+        }
+      }
+    </details>
+  </section>
+}

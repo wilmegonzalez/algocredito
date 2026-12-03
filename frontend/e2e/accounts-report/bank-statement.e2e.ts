@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { openSidebarLink } from '../navigation';
@@ -178,4 +179,105 @@ test('190 extracto persistente: sugerencia, confirmación independiente y crédi
   await expect(page.getByTestId('bank-deposit-voucher')).toContainText('Extracto del banco, línea 12');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await shot(page, 'deposito-bancario-acreditado');
+});
+
+test('R2.4-D importa, concilia, revisa, exporta y revierte una partida', async ({ page, browser }) => {
+  test.skip(process.env['BANK_STATEMENT_221_TEST'] !== '1', 'requiere 221 y semilla desechable');
+  const credentials = ready.accounts[test.info().project.name]!;
+  await page.goto(ready.uiOrigin + '/acceso');
+  await page.getByLabel(/Correo electrónico o usuario/i).fill(credentials.username);
+  await page.locator('input[name="password"]').fill(credentials.password);
+  await page.getByRole('button', { name: /Iniciar sesión/i }).click();
+  await page.waitForURL(url => !url.pathname.startsWith('/acceso'));
+  await page.evaluate(() => {
+    history.pushState(null, '', '/contabilidad?grupo=registros&tab=OPERACIONES');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  const statements = page.getByRole('region', { name: 'Extractos bancarios', exact: true });
+  await statements.getByText('Importar extracto', { exact: true }).click();
+  const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santo_Domingo' }).format();
+  await statements.getByLabel('Desde', { exact: true }).fill(day);
+  await statements.getByLabel('Hasta', { exact: true }).fill(day);
+  await statements.getByLabel('Saldo inicial', { exact: true }).fill('100.00');
+  await statements.getByLabel('Saldo final', { exact: true }).fill('109.00');
+  for (const [label, header] of Object.entries({
+    identificador: 'ID', fecha: 'Día', moneda: 'Moneda', referencia: 'Concepto',
+    débito: 'Salida', crédito: 'Entrada'
+  })) {
+    await statements.getByLabel('Columna de ' + label, { exact: true }).fill(header);
+  }
+  const csv = [
+    'ID,Día,Moneda,Concepto,Salida,Entrada',
+    `X221,${day},DOP,Transferencia sintética,,10.00`,
+    `Y221,${day},DOP,Comisión sintética,1.00,`
+  ].join('\n');
+  await statements.getByLabel('Archivo CSV/TSV').setInputFiles({
+    name: 'sintetico.csv', mimeType: 'text/csv', buffer: Buffer.from(csv)
+  });
+  await statements.getByRole('button', { name: 'Validar e importar' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Extracto importado.' })).toBeVisible();
+  await expect(statements.getByRole('row').filter({ hasText: '109.00' })).toHaveCount(1);
+  await statements.getByRole('button', { name: 'Validar e importar' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Este extracto ya estaba registrado.' })).toBeVisible();
+  await statements.getByRole('button', { name: 'Conciliar extracto' }).click();
+  const workspace = page.getByRole('region', { name: 'Cruces del extracto', exact: true });
+  await workspace.getByLabel('Motivo de la operación').fill('Cruce de comisión sintética');
+  await workspace.getByRole('checkbox', { name: /Y221/ }).check();
+  await workspace.getByRole('checkbox', { name: /-1\.00 · operational_expense/ }).check();
+  await workspace.getByRole('button', { name: 'Proponer cruce manual' }).click();
+  const pending = page.getByRole('listitem').filter({ hasText: /Manual · Y221.*Pendiente de aprobación/ });
+  await expect(pending).toBeVisible();
+  await expect(workspace.getByRole('button', { name: 'Aprobar cruce' })).toHaveCount(0);
+
+  const reviewContext = await browser.newContext();
+  const reviewer = await reviewContext.newPage();
+  try {
+    await reviewer.goto(ready.uiOrigin + '/acceso');
+    await reviewer.getByLabel(/Correo electrónico o usuario/i).fill(credentials.accounts160.approver.username);
+    await reviewer.locator('input[name="password"]').fill(credentials.accounts160.approver.password);
+    await reviewer.getByRole('button', { name: /Iniciar sesión/i }).click();
+    await reviewer.waitForURL(url => !url.pathname.startsWith('/acceso'));
+    await reviewer.evaluate(() => {
+      history.pushState(null, '', '/contabilidad?grupo=registros&tab=OPERACIONES');
+      dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await reviewer.getByRole('button', { name: 'Conciliar extracto' }).click();
+    await reviewer.getByLabel('Motivo de la operación').fill('Aprobación independiente sintética');
+    await reviewer.getByRole('button', { name: 'Aprobar cruce' }).click();
+    await expect(reviewer.getByRole('button', { name: 'Revertir cruce' })).toBeVisible();
+    await statements.getByRole('link', { name: /Ver reporte de conciliación bancaria/ }).click();
+    const approvedRow = page.getByRole('row').filter({ hasText: 'Y221' });
+    await expect(approvedRow).toContainText('Conciliada');
+    await expect(approvedRow).toContainText('DOP');
+    await expect(approvedRow.getByRole('cell', { name: 'Comisión sintética', exact: true })).toBeVisible();
+    for (const format of ['PDF', 'XLSX', 'CSV']) {
+      const [file] = await Promise.all([
+        page.waitForEvent('download'), page.getByRole('button', { name: `Exportar ${format}` }).click()
+      ]);
+      expect(file.suggestedFilename().toLowerCase()).toMatch(new RegExp(`\\.${format.toLowerCase()}$`));
+      const artifact = await file.path();
+      if (format === 'CSV') {
+        const row = readFileSync(artifact, 'utf8').split(/\r?\n/).find(line => line.includes('"Y221"'));
+        expect(row).toContain('"Conciliada"');
+        expect(row).toContain('"DOP"');
+        expect(row).toContain('"-1.00"');
+      } else if (format === 'XLSX') {
+        const sheet = execFileSync('unzip', ['-p', artifact, 'xl/worksheets/sheet1.xml'], { encoding: 'utf8' });
+        const row = sheet.match(/<row\b[^>]*>.*?<\/row>/gs)?.find(line => line.includes('Y221'));
+        expect(row).toContain('Conciliada');
+        expect(row).toContain('DOP');
+        expect(row).toContain('<v>-1</v>');
+      } else {
+        const pdf = readFileSync(artifact, 'latin1');
+        expect(pdf).toMatch(/^%PDF-/);
+        expect(pdf).toContain('(Y221)');
+        expect(pdf).toContain('(Conciliada)');
+      }
+    }
+    await reviewer.getByLabel('Motivo de la operación').fill('Reverso independiente sintético');
+    await reviewer.getByRole('button', { name: 'Revertir cruce' }).click();
+    await expect(reviewer.getByRole('listitem').filter({ hasText: /Manual · Y221.*Revertida/ })).toBeVisible();
+  } finally {
+    await reviewContext.close();
+  }
 });

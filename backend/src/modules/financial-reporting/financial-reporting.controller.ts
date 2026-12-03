@@ -28,9 +28,12 @@ export const deleteCashEquivalent = handler(service.removeCashEquivalent);
 export const getStatementExport: RequestHandler = async (req, res, next) => {
   try {
     const file = await service.exportStatement(req);
-    res.setHeader('Content-Type', file.format === 'pdf'
-      ? 'application/pdf'
-      : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Content-Type', {
+      pdf: 'application/pdf',
+      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      csv: 'text/csv; charset=utf-8'
+    }[file.format]);
     res.setHeader('Content-Disposition', `attachment; filename="${file.fileName}"`);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(file.buffer);

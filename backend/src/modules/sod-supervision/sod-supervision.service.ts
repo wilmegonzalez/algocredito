@@ -4,6 +4,10 @@ import { hasPermission } from '../../core/security/auth.middleware.js';
 import { assignedPortfolioOnly, authOf } from '../../shared/http/request-helpers.js';
 import { SYSTEM_ACTOR_IDS } from '../../shared/system-actors.js';
 import { branchContextOf } from '../branches/branch-access.service.js';
+import { audit } from '../../shared/utils.js';
+import { renderDetailedReport } from '../reports/report-export.service.js';
+import { nativeFormat } from '../reports/r31-native-report.js';
+import type { ReportColumn } from '../reports/report-catalog.js';
 import { toCsv, type ExportColumn } from '../exports/export-catalog.js';
 import {
   filterOptions, findSodOperations, namesFor, sodSupervisionRepository, type SodRow
@@ -56,7 +60,7 @@ async function query(req: Request, data: SodQuery, limit: number, offset: number
     const branchIds = [...new Set(result.rows.map((row) => row.branchId).filter((id): id is string => Boolean(id)))];
     const names = await namesFor(client, auth.tenantId, userIds, branchIds);
     return { controls, omitted, total: result.total, summary: result.summary, rows: result.rows.map((row) => present(row, names)), options };
-  }));
+  }, { readOnlySnapshot: true }));
 }
 
 function present(row: SodRow, names: Awaited<ReturnType<typeof namesFor>>) {
@@ -91,10 +95,9 @@ const COLUMNS: ExportColumn[] = [
 ];
 
 /** Todo el resultado filtrado; si supera el tope se rechaza para que se acote, no se recorta en silencio. */
-export async function exportSodOperations(req: Request) {
-  const data = sodQuerySchema.parse(req.query);
+async function exportProjection(req: Request, data: SodQuery) {
   const result = await query(req, data, SOD_EXPORT_MAX_ROWS + 1, 0);
-  if (result.total > SOD_EXPORT_MAX_ROWS) {
+  if (result.total > SOD_EXPORT_MAX_ROWS || result.total !== result.rows.length) {
     fail(422, 'SOD_EXPORT_TOO_LARGE', `El resultado supera ${SOD_EXPORT_MAX_ROWS} operaciones: acota el período o los filtros.`);
   }
   const rows = result.rows.map((row) => ({
@@ -103,5 +106,47 @@ export async function exportSodOperations(req: Request) {
     steps: row.steps.map((item) => `${STEP_LABEL[item.step] ?? item.step}: ${item.actors.map((actor) => actor.name ?? actor.id).join(', ') || 'sin registro'}`).join(' | '),
     note: row.note, operationId: row.operationId
   }));
-  return toCsv(COLUMNS, rows, true);
+  return { rows, total: result.total };
+}
+
+export async function exportSodOperations(req: Request) {
+  const data = sodQuerySchema.parse(req.query);
+  const { rows } = await exportProjection(req, data);
+  const auth = authOf(req);
+  const csv = toCsv(COLUMNS, rows, true);
+  await recordExport(auth, 'CSV', rows.length);
+  return csv;
+}
+
+function recordExport(auth: ReturnType<typeof authOf>, format: string, rowCount: number) {
+  return sodSupervisionRepository.withTenant(auth.tenantId, db => audit(db, auth.tenantId, auth.userId,
+    'REPORT_EXPORTED', 'organization', auth.tenantId, { reportCode: 'SOD_SUPERVISION', format, rowCount }));
+}
+
+export async function exportSodReport(req: Request) {
+  const auth = authOf(req);
+  if (!hasPermission(auth, 'reports.export')) fail(403, 'REPORT_EXPORT_FORBIDDEN', 'No tienes permiso para exportar reportes.');
+  const { format: rawFormat, ...filters } = req.query;
+  const format = nativeFormat.parse(rawFormat);
+  const data = sodQuerySchema.parse(filters);
+  const { rows, total } = await exportProjection(req, data);
+  const organization = await sodSupervisionRepository.withTenant(auth.tenantId, async db =>
+    (await db.query<{ name: string; timezone: string; currency: string; day: string }>(
+      `SELECT name, timezone, currency, (statement_timestamp() AT TIME ZONE timezone)::date::text AS day
+       FROM financial_organizations_177 WHERE id=$1`, [auth.tenantId])).rows[0]!);
+  const columns: ReportColumn[] = COLUMNS.map(({ key, label }) => ({
+    key, label, type: key === 'amount' ? 'money' : 'text'
+  }));
+  const file = await renderDetailedReport({
+    definition: { title: 'Supervisión de funciones', description: 'Pasos documentados de operaciones sensibles.',
+      columns, supportsDateRange: true },
+    organization,
+    period: { from: data.from, to: data.to, operationalDate: organization.day },
+    filters: { Controles: data.controls?.join(', ') ?? null, Resultado: data.classification ?? null,
+      Sucursal: data.branchId ?? null, Usuario: data.actorId ?? null },
+    summary: [{ label: 'Operaciones', value: total, type: 'integer' }],
+    rows
+  }, format);
+  await recordExport(auth, format.toUpperCase(), rows.length);
+  return { ...file, fileName: `supervision-funciones-${data.from}-${data.to}.${format}` };
 }

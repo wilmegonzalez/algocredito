@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import { repository } from '../../core/database/repository.js';
 import { currentPortfolioCte } from '../portfolio-aging/portfolio-aging.repository.js';
 import type { GoalInput } from './collection-goals.schemas.js';
+import { clientNameSql } from '../../shared/client-display-name.js';
 
 export const collectionGoalsRepository = repository;
 
@@ -556,7 +557,7 @@ export async function resetDraftPortfolioSnapshot(
   return result.rowCount ?? 0;
 }
 
-function goalScopePredicate(paymentAlias: string, goalAlias: string) {
+export function goalScopePredicate(paymentAlias: string, goalAlias: string) {
   return `
       ${goalAlias}.scope_type = 'ORGANIZATION'
       OR (
@@ -712,7 +713,7 @@ const goalPaymentFactsCte = `
           ELSE 'No existe información histórica suficiente para atribuir el cobro.'
         END
       ) AS resolved_attribution_reason,
-      client.first_name || ' ' || client.last_name AS client_name,
+      ${clientNameSql('client')} AS client_name,
       client.document_number,
       client.province,
       client.municipality,

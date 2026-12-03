@@ -1,4 +1,5 @@
 import type { AccountActivityState, AccountRestriction, AccountStatus, ComplianceProfile, DueDiligenceLevel } from './accounts.models';
+import { clientDisplayName } from '../../shared/format/client-name';
 
 /** Textos de presentación de Cuentas de Clientes. Los códigos los decide el backend. */
 export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, string> = {
@@ -102,7 +103,7 @@ export function accountStatusTone(status: AccountStatus): 'POSITIVE' | 'WARNING'
 }
 
 export function holderName(account: { holderFirstName: string | null; holderLastName: string | null }): string {
-  return [account.holderFirstName, account.holderLastName].filter(Boolean).join(' ') || 'Sin titular';
+  return clientDisplayName(account) || 'Sin titular';
 }
 
 /** Clave idempotente estable por intento de apertura. */

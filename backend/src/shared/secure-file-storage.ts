@@ -31,7 +31,7 @@ export class SecureFileError extends Error {
 
 const storageRoot = path.resolve(config.FILE_STORAGE_ROOT);
 const storageKeyPattern =
-  /^[0-9a-f-]{36}\/[0-9a-f]{2}\/[0-9a-f-]{36}\.(?:pdf|jpg|png)$/;
+  /^[0-9a-f-]{36}\/(?:(?:compliance-cases\/[0-9a-f-]{36}|institution-logos|report-risk-evidence)\/)?[0-9a-f]{2}\/[0-9a-f-]{36}\.(?:pdf|jpg|png)$/;
 
 function safeOriginalName(value: string): string {
   const trimmed = value.trim();
@@ -125,13 +125,17 @@ export function validateSecureUpload(
 
 export async function storeSecureFile(
   tenantId: string,
-  file: SupportedFile
+  file: SupportedFile,
+  investigationId?: string,
+  namespace?: 'institution-logos' | 'report-risk-evidence'
 ): Promise<{
   storageKey: string;
   malwareScanStatus: 'CLEAN' | 'SKIPPED_DEVELOPMENT';
 }> {
   const fileId = randomUUID();
-  const storageKey = `${tenantId}/${fileId.slice(0, 2)}/${fileId}.${file.extension}`;
+  const prefix = investigationId ? `${tenantId}/compliance-cases/${investigationId.toLowerCase()}`
+    : namespace ? `${tenantId}/${namespace}` : tenantId;
+  const storageKey = `${prefix}/${fileId.slice(0, 2)}/${fileId}.${file.extension}`;
   if (!storageKeyPattern.test(storageKey)) {
     throw new SecureFileError(500, 'STORAGE_KEY_INVALID', 'No se pudo crear la ruta interna.');
   }

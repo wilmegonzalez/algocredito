@@ -15,6 +15,7 @@ import {
   AUTODEBIT_EXECUTION_STATUS_LABELS, AUTODEBIT_OUTCOME_LABELS, AUTODEBIT_WEEKEND_LABELS, autoDebitExecutionTone, formatMoneyText
 } from '../accounts.labels';
 import type { AutoDebitExecution, AutoDebitMandate, AutoDebitSettings } from '../accounts.models';
+import { clientDisplayName } from '../../../shared/format/client-name';
 
 /**
  * Débitos automáticos en Cuentas (171): configuración de la empresa (ventana,
@@ -114,6 +115,6 @@ export class AutoDebitAdminComponent implements OnInit {
       });
   }
   holder(item: { holderFirstName: string | null; holderLastName: string | null }) {
-    return [item.holderFirstName, item.holderLastName].filter(Boolean).join(' ');
+    return clientDisplayName(item);
   }
 }

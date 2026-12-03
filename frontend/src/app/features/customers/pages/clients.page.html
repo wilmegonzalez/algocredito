@@ -21,6 +21,8 @@
   [total]="total"
   [pageSize]="pageSize"
   [approval]="approval"
+  [partyType]="partyType"
+  (partyTypeChange)="updatePartyType($event)"
   (pageChange)="goToPage($event)"
   (approvalFilterChange)="updateApproval($event)"
   (pageSizeChange)="updatePageSize($event)"

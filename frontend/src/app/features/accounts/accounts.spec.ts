@@ -674,11 +674,12 @@ describe('Cuentas de Clientes', () => {
         sourceOfFunds: 'SALARY', sourceOfFundsDetail: null, expectedMonthlyBand: 'UP_TO_25K', riskRating: 'LOW', dueDiligenceLevel: 'STANDARD',
         nextReviewOn: '2030-01-01', preparedByName: 'Yo', preparedAt: '2026-10-18', decision: null, reviewReason: null, reviewedByName: null, reviewedAt: null },
       ...overrides });
-    function mount() {
+    function mount(inQueue = false) {
       api.clientAccounts.and.returnValue(of({ items: [account({ status: 'ACTIVE', accountNumber: 'AHO-2026-000001' })] }));
       api.affiliations.and.returnValue(of({ items: [] }));
       const f = TestBed.createComponent(ClientAccountsPanelComponent);
       f.componentRef.setInput('clientId', 'c-1'); f.componentRef.setInput('clientApproved', true);
+      f.componentRef.setInput('inQueue', inQueue);
       f.detectChanges();
       return f;
     }
@@ -758,10 +759,19 @@ describe('Cuentas de Clientes', () => {
       expect(api.clientAccounts).not.toHaveBeenCalled();expect(api.openingContext).not.toHaveBeenCalled();
     });
 
+    it('en Cuentas muestra el resumen y enlaza al expediente sin acciones de revisión',()=>{
+      permissions=['clients.compliance.view','clients.compliance.edit','clients.compliance.review'];
+      api.compliance.and.returnValue(of(profile({canReviewLatest:true})));
+      const f=mount();
+      expect(f.nativeElement.querySelector('a[href="/cumplimiento/expedientes/c-1"]')).not.toBeNull();
+      expect(f.nativeElement.querySelector('[data-testid="compliance-approve"]')).toBeNull();
+      expect(f.nativeElement.querySelector('[data-testid="compliance-prepare"]')).toBeNull();
+    });
+
     it('quien preparó el perfil no ve aprobar; ve el aviso de revisión independiente', () => {
       permissions = ['accounts.view', 'clients.compliance.view', 'clients.compliance.edit', 'clients.compliance.review'];
       api.compliance.and.returnValue(of(profile()));
-      const f = mount();
+      const f = mount(true);
       expect(f.nativeElement.querySelector('[data-testid="compliance-approve"]')).toBeNull();
       expect(f.nativeElement.querySelector('[data-testid="compliance-self-review"]')).not.toBeNull();
       expect(f.nativeElement.textContent).toContain('AHO-2026-000001');
@@ -769,12 +779,12 @@ describe('Cuentas de Clientes', () => {
 
     it('no muestra el cumplimiento del cliente anterior si su respuesta llega tarde',()=>{
       permissions=['clients.compliance.view'];const previous=new Subject<ComplianceProfile>();api.compliance.and.returnValues(previous,of(profile({clientId:'c-2',current:null,state:'MISSING'})));
-      const f=mount();f.componentRef.setInput('clientId','c-2');f.detectChanges();previous.next(profile());previous.complete();
+      const f=mount(true);f.componentRef.setInput('clientId','c-2');f.detectChanges();previous.next(profile());previous.complete();
       expect(f.componentInstance.compliance?.clientId).toBe('c-2');expect(f.componentInstance.compliance?.current).toBeNull();
     });
     it('exige evaluación explícita sin riesgo, fondos, volumen ni PEP preseleccionados',async()=>{
       permissions=['clients.compliance.view','clients.compliance.edit'];api.compliance.and.returnValue(of(profile({current:null,history:[],state:'MISSING',defaults:{economicActivity:'Ocupación verificada'}})));
-      const f=mount();f.componentInstance.startProfile();f.componentRef.injector.get(ChangeDetectorRef).markForCheck();f.detectChanges();await f.whenStable();f.detectChanges();
+      const f=mount(true);f.componentInstance.startProfile();f.componentRef.injector.get(ChangeDetectorRef).markForCheck();f.detectChanges();await f.whenStable();f.detectChanges();
       expect(f.componentInstance.profileForm?.riskRating).toBe('');expect(f.componentInstance.profileForm?.pepStatus).toBe('');expect(f.componentInstance.profileForm?.sourceOfFunds).toBe('');expect(f.componentInstance.profileForm?.expectedMonthlyBand).toBe('');
       expect(f.componentInstance.profileForm?.economicActivity).toBe('Ocupación verificada');expect(f.nativeElement.textContent).toContain('República Dominicana');expect(f.nativeElement.querySelector('[data-testid="compliance-save"]').disabled).toBeTrue();
       f.componentInstance.saveProfile();expect(api.prepareCompliance).not.toHaveBeenCalled();
@@ -784,34 +794,34 @@ describe('Cuentas de Clientes', () => {
       permissions=['clients.compliance.view','clients.compliance.review'];api.compliance.and.returnValue(of(profile({
         reviewers:[], reviewBlockReason:'PREPARER',
         selfReviewPolicy:{policyVersion:1,status:'NO_APPROVED_PROCEDURE',available:false}
-      })));const f=mount();
+      })));const f=mount(true);
       expect(f.nativeElement.textContent).toContain('La autorrevisión no está habilitada para este procedimiento.');
-      expect(f.nativeElement.textContent).toContain('No hay otra persona habilitada');expect(f.nativeElement.querySelector('[data-testid="compliance-approve"]')).toBeNull();expect(f.nativeElement.querySelector('a[href="/clientes/cumplimiento"]')).not.toBeNull();
+      expect(f.nativeElement.textContent).toContain('No hay otra persona habilitada');expect(f.nativeElement.querySelector('[data-testid="compliance-approve"]')).toBeNull();
       // Un usuario operativo no recibe instrucciones ni acceso para administrar usuarios.
       expect(f.nativeElement.querySelector('a[href="/usuarios"]')).toBeNull();expect(f.nativeElement.textContent).not.toContain('permiso de revisión');
     });
     it('cumplimiento nunca envía a administrar usuarios, ni siquiera a quien tiene team.manage',()=>{
-      permissions=['clients.compliance.view','clients.compliance.review','team.manage'];api.compliance.and.returnValue(of(profile({reviewers:[],reviewBlockReason:'PREPARER'})));const f=mount();
+      permissions=['clients.compliance.view','clients.compliance.review','team.manage'];api.compliance.and.returnValue(of(profile({reviewers:[],reviewBlockReason:'PREPARER'})));const f=mount(true);
       expect(f.nativeElement.querySelector('a[href="/usuarios"]')).toBeNull();expect(f.nativeElement.textContent).not.toContain('Gestionar usuarios');
       expect(f.nativeElement.querySelector('[data-testid="compliance-next-step"]').textContent).toContain('queda en espera');
     });
     it('organiza el expediente en secciones y emite el nombre del cliente',()=>{
-      permissions=['clients.compliance.view'];api.compliance.and.returnValue(of(profile({clientName:'Ana Díaz'})));const f=mount();
+      permissions=['clients.compliance.view'];api.compliance.and.returnValue(of(profile({clientName:'Ana Díaz'})));const f=mount(true);
       const names:string[]=[];f.componentInstance.clientLoaded.subscribe(n=>names.push(n));f.componentInstance.load();f.detectChanges();
       const text=f.nativeElement.textContent;
       for(const section of ['Evaluación de riesgo y debida diligencia','Información del cliente','Revisión y decisión','Documentos y evidencias'])expect(text).toContain(section);
       expect(names).toEqual(['Ana Díaz']);
     });
     it('muestra una sola acción principal según el estado del expediente',()=>{
-      permissions=['clients.compliance.view','clients.compliance.edit'];api.compliance.and.returnValue(of(profile({current:null,history:[],state:'MISSING'})));let f=mount();
+      permissions=['clients.compliance.view','clients.compliance.edit'];api.compliance.and.returnValue(of(profile({current:null,history:[],state:'MISSING'})));let f=mount(true);
       expect(f.nativeElement.querySelector('[data-testid="compliance-prepare"]').classList).toContain('primary');expect(f.nativeElement.querySelector('[data-testid="compliance-approve"]')).toBeNull();
-      api.compliance.and.returnValue(of(profile({state:'CURRENT'})));f=mount();
+      api.compliance.and.returnValue(of(profile({state:'CURRENT'})));f=mount(true);
       expect(f.nativeElement.querySelector('[data-testid="compliance-prepare"]').classList).not.toContain('primary');expect(f.nativeElement.querySelector('[data-testid="compliance-next-step"]').textContent).toContain('Perfil vigente');
     });
     it('otro revisor ve aprobar y envía la decisión con motivo', async () => {
       permissions = ['clients.compliance.view', 'clients.compliance.review'];
       api.compliance.and.returnValue(of(profile({ canReviewLatest: true })));
-      const f = mount();
+      const f = mount(true);
       expect(f.nativeElement.querySelector('[data-testid="compliance-approve"]')).not.toBeNull();
       confirmation.askReason.and.resolveTo('Revisado');
       api.reviewCompliance.and.returnValue(of(profile({ state: 'CURRENT' })));

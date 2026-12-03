@@ -222,6 +222,12 @@
         </div>
       </div>
 
+      @if (hasComplianceTasks && !loading) {
+        <a class="button secondary small" routerLink="/mis-tareas">Consultar tareas de Cumplimiento</a>
+      }
+      @if (hasCollateralTasks && !loading) {
+        <a class="button secondary small" routerLink="/mis-tareas">Consultar garantías por revalorar</a>
+      }
       @if (loading) {
         <div class="surface-body"><div class="skeleton" style="height:360px"></div></div>
       } @else if (error) {

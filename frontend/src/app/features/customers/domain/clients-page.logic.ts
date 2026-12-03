@@ -12,6 +12,7 @@ import type {
   ClientReviewDecision,
   ClientUpdatePayload
 } from './clients-page.types';
+import { clientDisplayName, clientInitials as initialsOf } from '../../../shared/format/client-name';
 
 const CLIENT_DESTRUCTIVE_CONFIRMATIONS: Record<
   ClientDestructiveAction,
@@ -21,11 +22,14 @@ const CLIENT_DESTRUCTIVE_CONFIRMATIONS: Record<
   PURGE: 'ELIMINAR DEFINITIVAMENTE'
 };
 
-export function createEmptyClientForm(): ClientForm {
+export function createEmptyClientForm(partyType: ClientForm['partyType'] = 'PERSON'): ClientForm {
   return {
+    partyType,
+    legalName: '',
+    tradeName: '',
     firstName: '',
     lastName: '',
-    documentType: 'CEDULA',
+    documentType: partyType === 'COMPANY' ? 'RNC' : 'CEDULA',
     documentNumber: '',
     issuingCountry: '',
     phone: '',
@@ -42,6 +46,9 @@ export function createEmptyClientForm(): ClientForm {
 
 export function createClientForm(client: Client): ClientForm {
   return {
+    partyType: client.partyType ?? 'PERSON',
+    legalName: client.legalName ?? '',
+    tradeName: client.tradeName ?? '',
     firstName: client.firstName,
     lastName: client.lastName,
     documentType: client.documentType ?? 'CEDULA',
@@ -70,13 +77,25 @@ export function normalizeClientDocumentFields(
   };
 }
 
+/** Cuerpo de una empresa: sin nombre de persona, ocupación ni pasaporte. */
+function companyPayload(form: ClientForm): Record<string, unknown> {
+  return {
+    documentNumber: form.documentNumber, legalName: form.legalName, tradeName: form.tradeName,
+    phone: form.phone, email: form.email, address: form.address, province: form.province,
+    municipality: form.municipality, sector: form.sector, notes: form.notes
+  };
+}
+
 export function createClientPayload(form: ClientForm): ClientCreatePayload {
-  const { status: _status, ...clientData } = form;
+  if (form.partyType === 'COMPANY') return { partyType: 'COMPANY', documentType: 'RNC', ...companyPayload(form) };
+  // Persona: el cuerpo de siempre, sin los campos de empresa.
+  const { status: _status, partyType: _party, legalName: _legal, tradeName: _trade, ...clientData } = form;
   return clientData;
 }
 
 export function updateClientPayload(form: ClientForm): ClientUpdatePayload {
-  const { status, ...clientData } = form;
+  if (form.partyType === 'COMPANY') return { ...companyPayload(form), status: form.status };
+  const { status, partyType: _party, legalName: _legal, tradeName: _trade, ...clientData } = form;
   return { ...clientData, status };
 }
 
@@ -187,7 +206,7 @@ export function createClientDestructivePayload(
 }
 
 export function clientFormFullName(form: ClientForm): string {
-  return `${form.firstName} ${form.lastName}`.trim();
+  return clientDisplayName(form);
 }
 
 export function clientApprovalLabel(
@@ -197,8 +216,7 @@ export function clientApprovalLabel(
 }
 
 export function clientInitials(client: Client): string {
-  return `${client.firstName[0] ?? ''}${client.lastName[0] ?? ''}`
-    .toUpperCase();
+  return initialsOf(client);
 }
 
 export function clientActiveCreditLabel(

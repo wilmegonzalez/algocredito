@@ -11,6 +11,22 @@ APP_DESTRUCTIVE_MIGRATION_PATTERNS=(
   'DROP[[:space:]]+SCHEMA'
 )
 
+# A header declares the mode for new verifiers. Older, immutable files can
+# be classified only by exact filename and bytes, never by SQL heuristics.
+app_verification_mode() {
+  local file="$1" catalog="$2" mode
+  mode="$(sed -nE 's/^--[[:space:]]*verify-mode:[[:space:]]*([a-z-]+).*/\1/p' "$file" | head -1)"
+  if [[ -n "$mode" ]]; then printf '%s' "$mode"; return; fi
+  [[ -f "$catalog" ]] || return 0
+  python3 - "$catalog" "$file" <<'VERIFY_MODE'
+import hashlib, json, pathlib, sys
+catalog, file = map(pathlib.Path, sys.argv[1:])
+entry = json.loads(catalog.read_text()).get('verifications', {}).get(file.name, {})
+if hashlib.sha256(file.read_bytes()).hexdigest() == entry.get('sha256'):
+    print(entry.get('mode', ''))
+VERIFY_MODE
+}
+
 app_migration_window() {
   sed -nE 's/^--[[:space:]]*migration-window:[[:space:]]*([a-z-]+).*/\1/p' "$1" \
     | head -1
@@ -33,7 +49,12 @@ def mask_event(match):
     start, end = match.span(1)
     text = match.group(0)
     return text[:start - match.start()] + ' ' * (end - start) + text[end - match.start():]
-sys.stdout.write(header.sub(mask_event, sql))
+# A TG_OP comparison in an immediate exception guard is a string literal,
+# not an executable statement. Mask only that quoted event name.
+trigger_guard = re.compile(
+    r"^[ \t]*IF\s+TG_OP\s+IN\s*\(\s*'DELETE'\s*,\s*'(TRUNCATE)'\s*\)"
+    r"\s+THEN\s+RAISE\s+EXCEPTION\s+'[A-Z][A-Z0-9_]*'\s*;", re.IGNORECASE | re.MULTILINE)
+sys.stdout.write(trigger_guard.sub(mask_event, header.sub(mask_event, sql)))
 PY
 )"
   for pattern in "${APP_DESTRUCTIVE_MIGRATION_PATTERNS[@]}"; do

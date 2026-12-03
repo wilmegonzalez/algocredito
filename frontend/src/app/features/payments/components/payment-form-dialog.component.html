@@ -31,6 +31,10 @@
     </div>
     <form #paymentForm="ngForm" #validation="validationFocus" appValidationFocus (ngSubmit)="submitted.emit(paymentForm)">
       <div class="form-grid panel-body">
+        @if (model.collectionActionId) {
+          <p>Este pago quedará vinculado a la gestión de cobranza seleccionada.
+            <button type="button" (click)="model.collectionActionId = undefined">Quitar vínculo</button></p>
+        }
               <app-form-error-summary [items]="validation.errors" [root]="validation.root" />
         <!--
           Tres bloques con título en lugar de una lista plana de campos.

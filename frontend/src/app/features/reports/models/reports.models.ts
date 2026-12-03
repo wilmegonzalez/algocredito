@@ -1,3 +1,12 @@
+export type DetailedReportFormat = 'pdf' | 'xlsx' | 'csv';
+
+export interface ReportExportJob {
+  id: string;
+  status: 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED';
+  expiresAt: string;
+  message: string | null;
+}
+
 /**
  * Un renglón del resumen operativo, agrupado por moneda.
  *
@@ -123,14 +132,25 @@ export interface ReportDefinition {
   supportsStatus: boolean;
   supportsUser: boolean;
   supportsClient?: boolean;
+  supportsPartyType?: boolean;
   supportsSearch?: boolean;
   /** Rótulo y valores del filtro de estado que la consulta aplica de verdad. */
-  statusFilter?: { label: string; values: string[] };
-  exportFormats: string[];
+  statusFilter?: { label: string; values: string[]; defaultValue?: string };
+  exportFormats: DetailedReportFormat[];
   canExport: boolean;
+  canExportAsync?: boolean;
+}
+
+export interface ModuleReportLink {
+  id: string;
+  title: string;
+  module: string;
+  route: string;
+  query: Record<string, string>;
 }
 
 export interface ReportCatalog {
+  moduleReports?: ModuleReportLink[];
   categories: ReportCategory[];
   reports: ReportDefinition[];
 }
@@ -189,6 +209,7 @@ export interface DetailedReportFilters {
   search: string;
   page: number;
   pageSize: number;
+  partyType?: 'PERSON' | 'COMPANY' | '';
   sortBy?: string;
   sortDirection?: 'asc' | 'desc';
 }
@@ -196,6 +217,34 @@ export interface DetailedReportFilters {
 export function emptyDetailedReportFilters(): DetailedReportFilters {
   return {
     from: '', to: '', productId: '', status: '', userId: '', clientId: '',
-    branchId: '', search: '', page: 1, pageSize: 25
+    branchId: '', search: '', page: 1, pageSize: 25, partyType: ''
   };
+}
+
+export interface ProfitabilityMethodology {
+  id: string;
+  version: number;
+  effectiveOn: string;
+  basis: string;
+  classifications: Record<string, string>;
+  status: 'PROPOSED' | 'APPROVED' | 'REJECTED';
+  preparedBy: string;
+  decisionReason: string | null;
+}
+
+export type CollectionMethodology = Omit<ProfitabilityMethodology, 'id' | 'classifications'>;
+
+export interface CollectionRevision {
+  id: string;
+  version: number;
+  opensOn: string;
+  closesOn: string;
+  methodVersion: number;
+  reason: string;
+  proposedBy: string;
+  status: 'PROPOSED' | 'APPROVED' | 'REJECTED';
+  evidenceComplete: boolean;
+  decisionReason: string | null;
+  amounts: Array<{ currency: string; openingOverdue: string; periodDue: string;
+    originatedDue: string; recovered: string; priorReversals: string }>;
 }

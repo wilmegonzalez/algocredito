@@ -16,10 +16,15 @@ import {
 } from './core/database/database.js';
 import { startNotificationWorkers } from './modules/notifications/notification-worker.service.js';
 import { startCollectionGoalsWorker } from './modules/collection-goals/collection-goals-worker.service.js';
+import { startCollectionCohortWorker } from './modules/reports/report-collection-cohorts.js';
+import { startReportPortfolioCapture } from './modules/reports/report-portfolio-capture.js';
 import { startPortfolioAgingWorker } from './modules/portfolio-aging/portfolio-aging-worker.service.js';
 import { startPortfolioManagementWorker } from './modules/portfolio-management/portfolio-management-worker.service.js';
 import { startPortfolioRatesWorker } from './modules/portfolio-rates/portfolio-rates-worker.service.js';
 import { startJobWorker } from './modules/operations/job-worker.service.js';
+import { startAmlWorker } from './modules/compliance/aml.service.js';
+import { startPeriodicScreening } from './modules/compliance/screening.service.js';
+import { startScreeningSync } from './modules/compliance/screening-sync.js';
 import { startAlertMonitor } from './modules/operations/alert-monitor.service.js';
 
 // La marca del proceso administrativo nunca vale para el API público (relaja exigencias de
@@ -53,12 +58,17 @@ const server = app.listen(config.PORT, config.HOST, () => {
 const stopNotificationWorkers = startNotificationWorkers();
 const stopCollectionGoalsWorker = startCollectionGoalsWorker();
 const stopPortfolioAgingWorker = startPortfolioAgingWorker();
+const stopCollectionCohortWorker = startCollectionCohortWorker();
+const stopReportPortfolioCapture = startReportPortfolioCapture();
 const stopPortfolioManagementWorker = startPortfolioManagementWorker();
 const stopPortfolioRatesWorker = startPortfolioRatesWorker();
 const stopJobWorker = startJobWorker();
 const stopAlertMonitor = startAlertMonitor();
 const stopAccountOperationsWorker = startAccountOperationsWorker();
 const stopOperationalSnapshot = startOperationalSnapshot();
+const screeningSync = startScreeningSync();
+const periodicScreening = startPeriodicScreening();
+const amlWorker = startAmlWorker();
 
 async function runAuditRetention(): Promise<void> {
   const tasks = [
@@ -121,9 +131,14 @@ async function shutdown(signal: string): Promise<void> {
   const workersStopped = Promise.all([
     stopOperationalSnapshot(),
     retentionLoop.stop(),
+    screeningSync.stop(),
+    periodicScreening.stop(),
+    amlWorker.stop(),
     stopNotificationWorkers(),
     stopCollectionGoalsWorker(),
     stopPortfolioAgingWorker(),
+    stopReportPortfolioCapture(),
+    stopCollectionCohortWorker(),
     stopPortfolioManagementWorker(),
     stopPortfolioRatesWorker(),
     stopJobWorker(),

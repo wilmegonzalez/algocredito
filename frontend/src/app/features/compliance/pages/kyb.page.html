@@ -1,0 +1,197 @@
+<app-page-header eyebrow="Cumplimiento" title="Expedientes KYB"
+  description="Debida diligencia, estructura, beneficiarios finales, riesgo y screening de empresas y de las personas que las integran.">
+  <app-economic-group-link [clientId]="clientId" />
+</app-page-header>
+@if (error()) { <p class="notice error" role="alert">{{error()}}</p> }
+@if (notice()) { <p class="notice info" role="status">{{notice()}}</p> }
+
+@if (!clientId) {
+  <section class="surface panel" aria-labelledby="kyb-list-title">
+    <h2 id="kyb-list-title">Empresas</h2>
+    <label>Buscar por razón social o RNC
+      <input type="search" [(ngModel)]="search" (ngModelChange)="onSearch($event)" autocomplete="off" />
+    </label>
+    @if (loading()) { <p class="compliance-loading" role="status">Consultando expedientes…</p> }
+    @else if (!items().length) { <app-empty-state compact title="Sin expedientes de empresas" /> }
+    @else {
+      <ul class="list" role="list" aria-label="Clientes empresa">
+        @for (item of items(); track item.clientId) {
+          <li>
+            <span><button type="button" class="button ghost small" (click)="open(item.clientId)">{{item.name}}</button>
+              <small>RNC {{item.rnc ?? '—'}}</small></span>
+            <span class="flags">
+              @if (!item.kybDecision) { <app-status-badge [label]="item.kybNextReviewOn ? 'Perfil pendiente' : 'Perfil sin preparar'" /> }
+              @if (item.determinationStatus !== 'APPROVED') { <app-status-badge label="Beneficiarios sin aprobar" /> }
+              @if (item.screeningMissing) { <app-status-badge label="Sin screening" /> }
+              @if (item.powerAttention) { <app-status-badge label="Poderes por vencer o vencidos" tone="WARNING" /> }
+              @if (item.pepInStructure) { <app-status-badge label="PEP en la estructura" tone="WARNING" /> }
+              @if (item.riskBand) { <app-status-badge [label]="'Riesgo ' + item.riskBand" /> }
+            </span>
+          </li>
+        }
+      </ul>
+      <div class="actions">
+        <button type="button" class="button secondary small" [disabled]="page===1" (click)="more(-1)">Anterior</button>
+        <button type="button" class="button secondary small" [disabled]="!hasMore()" (click)="more(1)">Siguiente</button>
+      </div>
+    }
+  </section>
+} @else {
+  <div class="actions"><button type="button" class="button ghost small" (click)="open('')">Volver a la bandeja</button></div>
+  @if (loading() && !dossier()) { <p role="status">Abriendo expediente…</p> }
+  @if (dossier(); as d) {
+    <app-compliance-report-download endpoint="/compliance/due-diligence/report-file" [payload]="{clientId: d.clientId}" label="Descargar expediente KYB" />
+    <section class="surface panel" aria-labelledby="kyb-company-title">
+      <h2 id="kyb-company-title">{{d.company.name}}</h2>
+      <dl class="facts">
+        <div><dt>RNC</dt><dd>{{d.company.rnc ?? '—'}}</dd></div>
+        <div><dt>Forma jurídica</dt><dd>{{d.company.legalForm ?? 'Sin expediente societario'}}</dd></div>
+        <div><dt>Actividad económica</dt><dd>{{d.company.economicActivity ?? '—'}}</dd></div>
+        <div><dt>Propósito de la relación</dt><dd>{{d.company.relationshipPurpose ?? '—'}}</dd></div>
+      </dl>
+      <p class="muted">Las operaciones financieras requieren habilitación institucional.</p>
+      @if (orderedFlags().length) {
+        <ul class="flags list" role="list" aria-label="Seguimiento pendiente">
+          @for (flag of orderedFlags(); track flag) { <li><app-status-badge [label]="flagLabels[flag]" [tone]="isAttention(flag) ? 'WARNING' : 'NEUTRAL'" /></li> }
+        </ul>
+      } @else { <p>Sin seguimiento pendiente.</p> }
+      <div class="actions">
+        <a class="button secondary small" [routerLink]="['/clientes', d.clientId]" [queryParams]="{seccion:'structure'}">Estructura societaria</a>
+        <a class="button secondary small" [routerLink]="['/clientes', d.clientId]" [queryParams]="{seccion:'beneficial'}">Beneficiarios finales</a>
+        <a class="button secondary small" [routerLink]="['/clientes', d.clientId]" [queryParams]="{seccion:'representation'}">Poderes</a>
+        <a class="button secondary small" [routerLink]="['/cumplimiento/screening']" [queryParams]="{cliente:d.clientId}">Historial de screening</a>
+      </div>
+    </section>
+
+    <section class="surface panel" aria-labelledby="kyb-profile-title">
+      <h2 id="kyb-profile-title">Perfil de debida diligencia</h2>
+      @if (d.kybProfile; as p) {
+        <dl class="facts">
+          <div><dt>Versión</dt><dd>{{p.version}} · {{p.decision === 'APPROVED' ? 'Aprobada' : p.decision === 'RETURNED' ? 'Devuelta' : 'Pendiente de revisión'}}</dd></div>
+          <div><dt>Riesgo declarado</dt><dd>{{p.riskRating}} · diligencia {{p.dueDiligenceLevel}}</dd></div>
+          <div><dt>Condición PEP de la empresa</dt><dd>{{pepLabels[p.pepStatus] ?? p.pepStatus}}</dd></div>
+          <div><dt>Próxima revisión</dt><dd>{{p.nextReviewOn | date:'mediumDate'}}</dd></div>
+        </dl>
+        @if (!p.decision && canReviewProfile) {
+          <label>Motivo de la revisión <textarea #reviewReason rows="2" maxlength="1000"></textarea></label>
+          <div class="actions">
+            <button type="button" class="button primary small" [disabled]="busy()" (click)="reviewProfile('APPROVED', reviewReason.value)">Aprobar</button>
+            <button type="button" class="button secondary small" [disabled]="busy()" (click)="reviewProfile('RETURNED', reviewReason.value)">Devolver</button>
+          </div>
+          <p><small>Quien preparó el perfil no puede revisarlo.</small></p>
+        }
+      } @else { <p>Todavía no hay perfil de debida diligencia de la empresa.</p> }
+      @if (canEditProfile && !profileOpen) { <button type="button" class="button secondary small" (click)="openProfile()">Preparar nueva versión</button> }
+      @if (profileOpen) {
+        <form class="form" (ngSubmit)="saveProfile()">
+          <label>País de constitución <input name="nationality" [(ngModel)]="profile.nationality" maxlength="2" required /></label>
+          <label>País de domicilio <input name="residence" [(ngModel)]="profile.residenceCountry" maxlength="2" required /></label>
+          <label>Actividad económica <input name="activity" [(ngModel)]="profile.economicActivity" maxlength="160" required /></label>
+          <label>Origen de los fondos
+            <select name="source" [(ngModel)]="profile.sourceOfFunds">
+              <option value="BUSINESS">Actividad del negocio</option><option value="SAVINGS">Reservas propias</option>
+              <option value="REMITTANCES">Remesas</option><option value="OTHER">Otro</option>
+            </select></label>
+          @if (profile.sourceOfFunds === 'OTHER') { <label>Detalle del origen <input name="sourceDetail" [(ngModel)]="profile.sourceOfFundsDetail" maxlength="500" /></label> }
+          <label>Monto mensual esperado
+            <select name="band" [(ngModel)]="profile.expectedMonthlyBand">
+              <option value="UP_TO_25K">Hasta 25 mil</option><option value="UP_TO_100K">Hasta 100 mil</option>
+              <option value="UP_TO_500K">Hasta 500 mil</option><option value="OVER_500K">Más de 500 mil</option>
+            </select></label>
+          <label>Condición PEP de la empresa
+            <select name="pep" [(ngModel)]="profile.pepStatus">
+              <option value="UNKNOWN">Sin confirmar</option><option value="NOT_PEP">Sin indicios</option>
+              <option value="PEP">PEP</option><option value="PEP_RELATED">Vinculada a PEP</option>
+            </select></label>
+          <label>Riesgo
+            <select name="risk" [(ngModel)]="profile.riskRating"><option value="LOW">Bajo</option><option value="MEDIUM">Medio</option><option value="HIGH">Alto</option></select></label>
+          <label>Diligencia
+            <select name="dd" [(ngModel)]="profile.dueDiligenceLevel"><option value="SIMPLIFIED">Simplificada</option><option value="STANDARD">Estándar</option><option value="ENHANCED">Reforzada</option></select></label>
+          <label>Propósito de la relación <textarea name="purpose" [(ngModel)]="profile.relationshipPurpose" maxlength="500" rows="2"></textarea></label>
+          <label>Estructura y perfil económico <textarea name="economic" [(ngModel)]="profile.economicProfile" maxlength="1000" rows="2"></textarea></label>
+          <label>Perfil transaccional esperado <textarea name="expected" [(ngModel)]="profile.expectedActivity" maxlength="1000" rows="2"></textarea></label>
+          <label>Próxima revisión <input name="next" type="date" [(ngModel)]="profile.nextReviewOn" required /></label>
+          <div class="actions">
+            <button type="submit" class="button primary small" [disabled]="busy()">Guardar para revisión</button>
+            <button type="button" class="button ghost small" (click)="profileOpen=false">Cancelar</button>
+          </div>
+        </form>
+      }
+    </section>
+
+    <section class="surface panel" aria-labelledby="kyb-owners-title">
+      <h2 id="kyb-owners-title">Beneficiarios finales y representación</h2>
+      <p>{{d.beneficialOwners.approvedVersion ? 'Determinación aprobada versión ' + d.beneficialOwners.approvedVersion : 'Sin determinación aprobada'}}
+        @if (d.beneficialOwners.stale) { · <strong>la estructura cambió después</strong> }
+        @if (d.beneficialOwners.pending) { · hay una versión pendiente de revisión }</p>
+      @if (d.beneficialOwners.owners.length) {
+        <p>Cálculo vigente: {{ownerNames(d)}}</p>
+      }
+      @for (power of d.powers; track power.id) {
+        @if (power.expired || power.expiring) {
+          <p>{{power.representative}}: poder {{power.expired ? 'vencido' : 'vence'}} el {{power.validUntil | date:'mediumDate'}}</p>
+        }
+      }
+    </section>
+
+    <section class="surface panel" aria-labelledby="kyb-risk-title">
+      <h2 id="kyb-risk-title">Evaluación de riesgo</h2>
+      @if (d.risk; as r) {
+        <p>Versión {{r.version}} · banda {{r.band ?? '—'}} · diligencia {{r.procedure ?? '—'}} ·
+          {{r.decision === 'APPROVED' ? 'aprobada' : r.decision === 'RETURNED' ? 'devuelta' : 'pendiente de revisión'}}</p>
+      } @else { <p>Sin evaluación de riesgo de la empresa.</p> }
+      @if (d.companyPep) { <p><strong>Hay una persona expuesta políticamente en la estructura: la evaluación debe ser reforzada.</strong></p> }
+      <div class="actions"><a class="button secondary small" [routerLink]="['/cumplimiento/expedientes', d.clientId]">Abrir evaluación de riesgo</a></div>
+    </section>
+
+    <section class="surface panel" aria-labelledby="kyb-screening-title">
+      <h2 id="kyb-screening-title">Screening y PEP de la empresa y su estructura</h2>
+      <p><small>La cobertura depende de las fuentes configuradas; una fuente pendiente deja la verificación incompleta.</small></p>
+      <ul class="list" role="list" aria-label="Sujetos verificables">
+        <li>
+          <span>@if (d.canScreen) { <input type="checkbox" [checked]="selected().has('COMPANY:'+d.clientId)" (change)="toggle('COMPANY:'+d.clientId)"
+              [attr.aria-label]="'Seleccionar ' + d.company.name" /> }
+            <strong>{{d.company.name}}</strong> <small>Empresa</small></span>
+          <span>{{d.screening ? ('Verificada ' + (d.screening.checkedAt | date:'short') + (d.screening.pending ? ' · ' + d.screening.pending + ' coincidencia(s) por revisar' : '') + (d.screening.incomplete ? ' · cobertura incompleta' : '')) : 'Sin verificar'}}</span>
+        </li>
+        @for (item of d.counterparts; track item.kind + item.id) {
+          <li>
+            <span>@if (d.canScreen && item.visible) { <input type="checkbox" [checked]="selected().has(item.kind+':'+item.id)" (change)="toggle(item.kind+':'+item.id)"
+                [attr.aria-label]="'Seleccionar ' + item.name" /> }
+              <strong>{{item.name}}</strong> <small>{{kindLabels[item.kind]}} · {{relationshipsOf(item)}}</small></span>
+            <span>
+              {{item.screening ? ('Verificada ' + (item.screening.checkedAt | date:'short') + (item.screening.pending ? ' · ' + item.screening.pending + ' por revisar' : '')) : item.visible ? 'Sin verificar' : 'Fuera de tu alcance'}}
+              @if (item.pep) { · {{pepLabels[item.pep.observation] ?? item.pep.observation}} }
+              @if (d.canObservePep && item.visible && item.kind !== 'RELATED_ENTITY' && item.partyType !== 'COMPANY') {
+                <button type="button" class="button ghost small" (click)="startPep(item)">Registrar PEP</button>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+      @if (d.canScreen) {
+        <div class="actions">
+          <button type="button" class="button secondary small" (click)="selectUnverified()">Seleccionar sin verificar</button>
+          <button type="button" class="button primary small" [disabled]="busy() || !selected().size" (click)="screen()">
+            {{busy() ? 'Verificando…' : 'Verificar ' + selected().size + ' sujeto(s)'}}</button>
+        </div>
+      }
+      @if (pepFor; as target) {
+        <form class="form" (ngSubmit)="savePep()" aria-label="Verificación PEP">
+          <p>PEP de {{target.name}}</p>
+          <label>Resultado
+            <select name="pepObservation" [(ngModel)]="pep.observation">
+              <option value="UNKNOWN">Sin confirmar</option><option value="NOT_PEP">Sin indicios PEP</option>
+              <option value="PEP">PEP</option><option value="PEP_RELATED">Vinculado a PEP</option>
+            </select></label>
+          <label>Fuente consultada <input name="pepSource" [(ngModel)]="pep.source" minlength="3" maxlength="200" required /></label>
+          <label>Motivo <textarea name="pepReason" [(ngModel)]="pep.reason" minlength="10" maxlength="1000" rows="2" required></textarea></label>
+          <div class="actions">
+            <button type="submit" class="button primary small" [disabled]="busy()">Registrar</button>
+            <button type="button" class="button ghost small" (click)="pepFor=null">Cancelar</button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+}

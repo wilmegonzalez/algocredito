@@ -1,0 +1,635 @@
+{
+  "formatVersion": 1,
+  "target": {
+    "baselineVersion": 203,
+    "schemaSha256": "03f15826c80efaf813986a3da61d8610a3f46c26770afc20d6ea61ba87a58fa9",
+    "dataSha256": "f953a0f7caccc4876a35cad2da3e3210e888db5010813aa0169460d95c669c72"
+  },
+  "assessedAt": "2026-11-26",
+  "validationCandidates": [
+    140,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146,
+    147,
+    148,
+    149,
+    150,
+    151,
+    152,
+    153,
+    154,
+    155,
+    156,
+    157,
+    158,
+    159,
+    160,
+    161,
+    162,
+    163,
+    164,
+    165,
+    166,
+    167,
+    168,
+    169,
+    170,
+    171,
+    172,
+    173,
+    175,
+    176,
+    177,
+    178,
+    179,
+    180,
+    181,
+    182,
+    183,
+    184,
+    185,
+    186,
+    187,
+    188,
+    189,
+    190,
+    191,
+    192,
+    193,
+    194,
+    195,
+    196,
+    197,
+    198,
+    199,
+    200,
+    202,
+    203
+  ],
+  "baselines": {
+    "91": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "92": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "93": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "94": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "95": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "96": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "103": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "104": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "105": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "106": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "107": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "108": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "109": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "110": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "111": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "112": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "116": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "117": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "118": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "119": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "120": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "121": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "122": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "123": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "124": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "125": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "126": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "127": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "128": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "129": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "130": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "131": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "132": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "133": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "134": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "135": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "136": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "137": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "140": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "141": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "142": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "143": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "144": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "145": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "146": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "147": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "148": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "149": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "150": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "151": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "152": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "153": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "154": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "155": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "156": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "157": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "158": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "159": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "160": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "161": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "162": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "163": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "164": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "165": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "166": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "167": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "168": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "169": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "170": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "171": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "172": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "173": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "174": {
+      "reconstruction": "NOT VERIFIED",
+      "upgrade": "NOT VERIFIED",
+      "reason": "Target179: awaiting current executed evidence."
+    },
+    "175": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "176": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "177": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "178": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "179": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Executed original archive→180 through official migrator; data, runtime/RLS and repetition verified on disposable PostgreSQL,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "180": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Current canonical baseline; no-op repetition and fresh install verified,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "181": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical history build/restore and official compatibility runner to181, disposable PostgreSQL17,2026-10-31. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "182": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical build/restore and original archive ->183 via official migrator, runtime/RLS/data/repetition verified in disposable PG17,2026-11-01. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "183": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical build/restore and original archive ->183 via official migrator, runtime/RLS/data/repetition verified in disposable PG17,2026-11-01. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "184": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical build/restore184, clean install and original184 idempotent official migrator verified in disposable PG17. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "185": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical185 build/restore, official184→185 and185→185 with historical data, nonowner runtime/RLS, idempotence and all negative guards PASS in disposable PG17,2026-11-02. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "186": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical186 build/restore, official185→186 and186→186 with historical data, nonowner runtime/RLS, idempotence and negative guards PASS in disposable PG17,2026-11-03. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "187": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical187 build/restore, official186→187 and187→187 with historical data, nonowner runtime/RLS, idempotence and negative guards PASS in disposable PG17,2026-11-10. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "188": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical188 build/restore, official187→188 and188→188 with historical data, nonowner runtime/RLS, idempotence and negative guards PASS in disposable PG17,2026-11-10. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "189": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical189 build/restore, official188→189 and189→189 with historical data, nonowner runtime/RLS, idempotence and negative guards PASS in disposable PG17,2026-11-10. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "190": {
+      "reconstruction": "PASS",
+      "upgrade": "PASS",
+      "reason": "Canonical190 history build/restore and official current-baseline route, matrix, runtime/RLS and idempotency PASS. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "191": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical191 history build/restore; original baseline191 and 190->191 official migrator, runtime/RLS and idempotence PASS. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "192": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical192 history build and restore; official191->192 with297 old tables unchanged; runtime/RLS and idempotence PASS. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "193": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical193 history build and restore; official192->193 with298 old tables unchanged; guards replaced, runtime/RLS and idempotence PASS. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "194": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Canonical original194 restored, runtime/RLS and idempotent official migration verified. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "195": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Baseline original verificado. Actualización al esquema 196, con datos previos y reejecución, sin cambios en la política de Caja. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "196": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Reconstrucción canónica, instalación y restauración desechables; reejecución sobre el destino actual verificada. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "197": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Reconstrucción canónica, instalación y restauración desechables; reejecución sobre el destino actual verificada. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "198": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Baseline vigente 198 con artefacto sellado. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "199": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Baseline 199 sellado y restaurado en PostgreSQL desechable. Evidencia previa hasta v200, encadenada con 200 → 203; sin reejecución directa en C6."
+    },
+    "200": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Ruta focal de consolidación y restauración desechable a v203."
+    },
+    "202": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Ruta focal de consolidación y restauración desechable a v203."
+    },
+    "203": {
+      "reconstruction": "REPRODUCIBLE",
+      "upgrade": "PASS",
+      "reason": "Ruta focal de consolidación y restauración desechable a v203."
+    }
+  },
+  "historyRoutes": {
+    "1": "PASS",
+    "2": "PASS",
+    "153": "PASS",
+    "156": "PASS",
+    "157": "PASS",
+    "158": "PASS",
+    "159": "PASS",
+    "160": "PASS",
+    "161": "PASS",
+    "162": "PASS",
+    "163": "PASS",
+    "164": "PASS",
+    "167": "PASS",
+    "168": "PASS",
+    "165": "PASS",
+    "166": "PASS",
+    "169": "PASS",
+    "170": "PASS",
+    "171": "PASS",
+    "172": "PASS",
+    "173": "PASS",
+    "175": "PASS",
+    "176": "PASS",
+    "177": "PASS",
+    "178": "PASS",
+    "179": "PASS",
+    "180": "PASS",
+    "181": "PASS",
+    "182": "PASS",
+    "183": "PASS",
+    "184": "PASS",
+    "185": "PASS",
+    "186": "PASS",
+    "187": "PASS",
+    "188": "PASS",
+    "189": "PASS",
+    "190": "PASS",
+    "191": "PASS",
+    "192": "PASS",
+    "193": "PASS",
+    "194": "PASS",
+    "195": "PASS",
+    "196": "PASS",
+    "197": "PASS",
+    "198": "PASS"
+  },
+  "freshInstall": "PASS",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v203.json",
+  "migrationInventorySha256": "4f7b4262dff8cd8b44bd5f9357eb48fba34a1009c245b14f9121da56cc309eff",
+  "evidenceTests": [
+    "baseline-compatibility.test.sh",
+    "build-clean-install-backup.sh",
+    "fresh-install.test.sh"
+  ]
+}

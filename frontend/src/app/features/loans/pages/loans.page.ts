@@ -1,3 +1,5 @@
+import { CollateralValuationLinkComponent } from '../../../shared/components/collateral-valuation-link.component';
+import { EconomicGroupLinkComponent } from '../../../shared/components/economic-group-link.component';
 import { DraftStorageService } from '../../../shared/services/draft-storage.service';
 import { ListStateService, pickListState } from '../../../shared/services/list-state.service';
 import { FormDraftSession } from '../../../shared/services/form-draft';
@@ -11,7 +13,7 @@ import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit, viewChild } f
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, debounceTime, distinctUntilChanged, finalize, map, of, Subject, switchMap, timer } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, finalize, firstValueFrom, map, of, Subject, switchMap, timer } from 'rxjs';
 import {
   LucidePlus as Plus, LucideLandmark as Landmark, LucideX as X,
   LucideCalendarDays as CalendarDays, LucidePercent as Percent,
@@ -32,9 +34,11 @@ import type {
   LoanClientOption,
   LoanClientOptionsResponse,
   LoanProduct,
-  LoanSimulation
+  LoanSimulation,
+  BusinessGateCheck
 } from '../models/loans.models';
 import type { LoanListView, LoanRateStanding } from '../domain/loans-page.logic';
+import { BranchSelectionService } from '../../../core/branch-selection.service';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { formatMoney } from '../../../shared/utils/currency';
@@ -72,10 +76,15 @@ import {
 import type { LoanForm } from '../domain/loans-page.types';
 import { LoanCreditAssessmentComponent } from '../components/loan-credit-assessment.component';
 import { LoanScenariosComponent } from '../components/loan-scenarios.component';
+import { clientDisplayName, ClientNamePipe } from '../../../shared/format/client-name';
+
+/** Plazo en meses equivalente, como lo calcula la API para comparar con los límites de los poderes. */
+const businessTermMonths = (installments: number, frequency: string) =>
+  frequency === 'WEEKLY' ? Math.ceil(installments * 12 / 52) : frequency === 'BIWEEKLY' ? Math.ceil(installments * 12 / 26) : installments;
 
 @Component({
   standalone: true,
-  imports: [UnsavedChangesDirective, DraftBannerComponent, ValidationFocusDirective, FormErrorSummaryComponent, 
+  imports: [CollateralValuationLinkComponent, EconomicGroupLinkComponent, ClientNamePipe, UnsavedChangesDirective, DraftBannerComponent, ValidationFocusDirective, FormErrorSummaryComponent,
     CommonModule, FormsModule, RouterLink, IconComponent, AccessibleDialogDirective,
     InputFilterDirective, AmountInputDirective, PaginationBarComponent, StatusBadgeComponent,
     LoanCreditAssessmentComponent, LoanScenariosComponent
@@ -97,6 +106,7 @@ export class LoansPage implements OnInit {
   });
   get recoveredDraftAge(): string { return this.draft.recoveredAge; }
   private readonly session = inject(SessionService);
+  private readonly branchSelection = inject(BranchSelectionService);
   private readonly toast = inject(ToastService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly route = inject(ActivatedRoute);
@@ -146,6 +156,8 @@ export class LoansPage implements OnInit {
   products: LoanProduct[] = [];
   selectedProduct: LoanProduct | null = null;
   selectedClient: LoanClientOption | null = null;
+  /** K4-B: requisitos de empresa pendientes del último intento. */
+  businessChecks: BusinessGateCheck[] = [];
   clientOptions: LoanClientOption[] = [];
   clientSearch = '';
   clientOptionsPage = 1;
@@ -235,6 +247,12 @@ export class LoansPage implements OnInit {
     // permiso, la URL solo muestra la lista.
     else if (this.route.snapshot.queryParamMap.get('accion') === 'nuevo' && this.canCreate) this.openForm();
   }
+  get canViewAllowanceBalance(): boolean {
+    return this.branchSelection.selected() === 'ALL' && this.branchSelection.context()?.canViewAll === true
+      && this.session.hasPermission('reports.view') && this.session.hasPermission('accounting.view')
+      && this.session.session()?.roleCode !== 'COLLECTOR' && !this.session.session()?.permissions.includes('portfolio.assigned');
+  }
+
   get canCreate(): boolean { return this.session.hasPermission('loans.create'); }
   /** El producto declara un rango: la tasa se puede elegir dentro de él. */
   get canChooseRate(): boolean {
@@ -499,7 +517,13 @@ export class LoansPage implements OnInit {
   async save(form: NgForm): Promise<void> {
     if (form.invalid || this.saving) { form.control.markAllAsTouched(); return; }
     const client = this.selectedClient;
-    const evaluation = this.persistReview ? this.assessment()?.draft() : null;
+    const worksheet = this.assessment();
+    if (this.persistReview && worksheet && !worksheet.canSaveDraft) {
+      this.error = 'Actualiza la consulta del sueldo antes de guardar la evaluación.';
+      this.reviewOpen = true;
+      return;
+    }
+    const evaluation = this.persistReview ? worksheet?.draft() : null;
     if (this.persistReview && (!evaluation || this.reviewReason.trim().length < 3)) {
       this.error = 'Indica el motivo para guardar la evaluación con esta solicitud.';
       this.reviewOpen = true;
@@ -510,9 +534,31 @@ export class LoansPage implements OnInit {
       expectedVersion: 0, idempotencyKey: crypto.randomUUID(), documentIds: []
     } : null;
     const simulation = this.simulation?.firstPaymentDate === this.model.firstPaymentDate ? this.simulation : null;
+    // K4-B: una empresa solo solicita si sus requisitos se cumplen; su huella viaja con la solicitud.
+    let businessLending: { checksSha256: string } | null = null;
+    this.businessChecks = [];
+    if (client?.partyType === 'COMPANY') {
+      try {
+        const gates = await firstValueFrom(this.loansApi.businessLendingReadiness(client.id, {
+          productId: this.model.productId, amount: Number(this.model.principal).toFixed(2), currency: this.organizationCurrency,
+          termMonths: businessTermMonths(Number(this.model.installmentCount), this.model.frequency)
+        }));
+        if (!gates.ready) {
+          this.businessChecks = gates.checks.filter((c) => c.status === 'FAIL');
+          this.error = 'La empresa todavía no cumple los requisitos para solicitar este préstamo.';
+          this.cdr.markForCheck();
+          return;
+        }
+        businessLending = { checksSha256: gates.checksSha256 };
+      } catch (error) {
+        this.error = loanApiErrorMessage(error, 'No pudimos comprobar los requisitos de la empresa.');
+        this.cdr.markForCheck();
+        return;
+      }
+    }
     const confirmed = await this.confirmation.ask({
       title: 'Confirmar nuevo préstamo',
-      message: `Se registrará un préstamo para ${client ? `${client.firstName} ${client.lastName}` : 'el cliente seleccionado'}.`,
+      message: `Se registrará un préstamo para ${client ? clientDisplayName(client) : 'el cliente seleccionado'}.`,
       detail: `${this.money(Number(this.model.principal))} de capital · ${this.model.installmentCount} cuotas ${this.frequencyLabel(this.model.frequency).toLowerCase()}es`
         + (simulation ? ` · Total estimado ${this.money(simulation.summary.totalPayable, simulation.currency)}` : ''),
       confirmLabel: 'Crear préstamo'
@@ -521,7 +567,8 @@ export class LoansPage implements OnInit {
 
     this.saving = true;
     this.loansApi.createLoan({
-      ...loanCreatePayload(this.model), ...(assessment ? { creditAssessment: assessment } : {})
+      ...loanCreatePayload(this.model), ...(assessment ? { creditAssessment: assessment } : {}),
+      ...(businessLending ? { businessLending } : {})
     }).pipe(
       finalize(() => {
         this.saving = false;

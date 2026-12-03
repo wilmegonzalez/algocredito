@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { canAdministerRolePermissions, grantsPermission } from '../src/core/security/permissions.js';
 
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workspaceRoot = path.resolve(backendRoot, '..');
@@ -41,9 +42,20 @@ test('every role read, update and delete is scoped by the authenticated tenant',
     'update, delete and response mapping must preserve the privilege boundary'
   );
   assert.ok(
-    (roleService.match(/!hasPermission\(auth, permission\)/g) ?? []).length >= 4,
+    (roleService.match(/!canAdministerRolePermissions\(auth, /g) ?? []).length === 4,
     'new and existing role permissions are checked against the actor'
   );
+});
+
+test('Owner can delegate explicit compliance permissions without acquiring operational access', () => {
+  const owner = { role: 'OWNER', roleCode: 'OWNER', permissions: ['*'] };
+  const operator = { role: 'CUSTOM', roleCode: 'CUSTOM_OPERATOR', permissions: ['roles.manage', '*'] };
+  for (const permission of ['compliance.reports.export', 'compliance.program.manage', 'compliance.investigations.decide']) {
+    assert.equal(grantsPermission(owner.permissions, permission), false);
+    assert.equal(canAdministerRolePermissions(owner, [permission]), true);
+    assert.equal(canAdministerRolePermissions(operator, [permission]), false);
+    assert.equal(canAdministerRolePermissions({ ...operator, roleCode: 'OWNER' }, [permission]), false);
+  }
 });
 
 test('database role identity and names are composite tenant constraints', () => {

@@ -1,0 +1,12 @@
+.checks, .review-form { display: grid; gap: .75rem; min-width: 0; }
+.results { display: grid; margin: 0; padding: 0; list-style: none; }
+.results > li, .checks header, .candidate {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .65rem;
+}
+.results > li, .candidate { border-block-start: 1px solid var(--border); padding-block: .55rem; }
+.results > li > form { flex: 1 1 100%; }
+small { display: block; color: var(--text-neutral-muted); overflow-wrap: anywhere; }

@@ -156,6 +156,15 @@ SELECT 'REVOKE ALL ON FUNCTION account_authorization_import_161(uuid, text, varc
 SELECT 'REVOKE ALL ON FUNCTION platform_installation_id_161() FROM PUBLIC'
  WHERE to_regprocedure('platform_installation_id_161()') IS NOT NULL
 \gexec
+SELECT 'REVOKE ALL ON FUNCTION economic_group_guard_218() FROM PUBLIC'
+ WHERE to_regprocedure('economic_group_guard_218()') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION economic_group_evidence_guard_218() FROM PUBLIC'
+ WHERE to_regprocedure('economic_group_evidence_guard_218()') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION collateral_review_guard_219() FROM PUBLIC'
+ WHERE to_regprocedure('collateral_review_guard_219()') IS NOT NULL
+\gexec
 -- Tablas y funciones de la aplicación, no las de extensiones. `ON ALL ... IN
 -- SCHEMA public` también recorre los objetos de pg_stat_statements, que crea
 -- el superusuario después de migrar: sobre sus vistas el migrador solo
@@ -177,6 +186,9 @@ SELECT format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %s TO %I', c.oid::r
   FROM pg_class c
   JOIN pg_namespace n ON n.oid = c.relnamespace
  WHERE n.nspname = 'public'
+   AND c.relname NOT IN ('external_interest_fences_225','external_interest_reservations_225',
+     'external_interest_cash_rules_226','external_interest_cash_postings_226','external_interest_return_requests_226',
+     'interest_bank_sim_key_227','interest_bank_sandbox_227','interest_bank_orders_227','interest_bank_beneficiaries_227','interest_bank_inbox_227','interest_bank_facts_227')
    AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
    AND NOT EXISTS (
      SELECT 1 FROM pg_depend d
@@ -189,6 +201,10 @@ SELECT format('GRANT EXECUTE ON ROUTINE %s TO %I', p.oid::regprocedure, :'app_ro
   FROM pg_proc p
   JOIN pg_namespace n ON n.oid = p.pronamespace
  WHERE n.nspname = 'public'
+   AND p.proname NOT IN ('external_interest_take_fence_225','external_interest_capitalization_guard_225',
+     'external_interest_reservation_guard_225','external_interest_rule_guard_226','external_interest_return_request_guard_226',
+     'external_interest_posting_guard_226','external_interest_cash_leg_guard_226','external_interest_complete_226','external_interest_cash_immutable_226',
+     'interest_bank_order_guard_227','interest_bank_beneficiary_guard_227','interest_bank_complete_227','interest_bank_journal_guard_227')
    AND p.prokind IN ('f', 'a', 'w')
    AND NOT EXISTS (
      SELECT 1 FROM pg_depend d
@@ -204,6 +220,23 @@ ALTER DEFAULT PRIVILEGES
   REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
   GRANT EXECUTE ON FUNCTIONS TO :"app_role";
+-- 218: las versiones solo admiten decisiones y la evidencia es de solo añadir.
+SELECT format('REVOKE UPDATE, DELETE ON economic_group_evidence FROM %I', :'app_role')
+ WHERE to_regclass('public.economic_group_evidence') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE ON economic_group_versions FROM %I', :'app_role')
+ WHERE to_regclass('public.economic_group_versions') IS NOT NULL
+\gexec
+SELECT format('GRANT UPDATE (status,decided_by,decision_reason) ON economic_group_versions TO %I', :'app_role')
+ WHERE to_regclass('public.economic_group_versions') IS NOT NULL
+\gexec
+-- 219: el runtime decide versiones; el contenido de la propuesta es inmutable.
+SELECT format('REVOKE UPDATE, DELETE ON %s FROM %I',oid::regclass,:'app_role')
+  FROM pg_class WHERE relnamespace='public'::regnamespace AND relname IN ('collateral_valuations','collateral_valuation_methods')
+\gexec
+SELECT format('GRANT UPDATE (status,decided_by,decision_reason) ON %s TO %I',oid::regclass,:'app_role')
+  FROM pg_class WHERE relnamespace='public'::regnamespace AND relname IN ('collateral_valuations','collateral_valuation_methods')
+\gexec
 -- 124: el estado de los períodos contables y su rastro solo cambian por el
 -- flujo formal (funciones SECURITY DEFINER del dueño del esquema). El rol
 -- runtime consulta e inserta períodos, pero no los actualiza ni escribe el
@@ -577,4 +610,231 @@ SELECT format('REVOKE UPDATE,DELETE,TRUNCATE ON customer_account_autodebit_manua
 -- Evaluaciones históricas: el runtime consulta y agrega versiones.
 SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.loan_credit_assessments FROM %I', :'app_role')
  WHERE to_regclass('public.loan_credit_assessments') IS NOT NULL
+\gexec
+
+-- 197: Compliance. Catálogos de solo lectura; registros de gobierno y
+-- evidencias sin borrado; bitácora de cumplimiento de solo añadir. La plantilla
+-- de tablas confidenciales solo la usa el migrador.
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON compliance_supervisors, compliance_institution_types, compliance_obligation_catalog, compliance_retention_rules FROM %I', :'app_role')
+ WHERE to_regclass('public.compliance_retention_rules') IS NOT NULL
+\gexec
+SELECT format('REVOKE DELETE, TRUNCATE ON compliance_regulatory_profiles, compliance_officer_designations, compliance_policies, compliance_policy_versions FROM %I', :'app_role')
+ WHERE to_regclass('public.compliance_officer_designations') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON compliance_evidence, compliance_audit_events FROM %I', :'app_role')
+ WHERE to_regclass('public.compliance_audit_events') IS NOT NULL
+\gexec
+SELECT 'REVOKE ALL ON FUNCTION compliance_protect_confidential_table_197(regclass) FROM PUBLIC'
+ WHERE to_regprocedure('compliance_protect_confidential_table_197(regclass)') IS NOT NULL
+\gexec
+SELECT format('REVOKE EXECUTE ON FUNCTION compliance_protect_confidential_table_197(regclass) FROM %I', :'app_role')
+ WHERE to_regprocedure('compliance_protect_confidential_table_197(regclass)') IS NOT NULL
+\gexec
+
+-- 198: assessments and reviewer decisions are both append-only.
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON public.compliance_risk_assessments, public.compliance_risk_assessment_reviews FROM %I', :'app_role')
+ WHERE to_regclass('public.compliance_risk_assessments') IS NOT NULL
+\gexec
+
+-- Historial de C3 de solo inserción. El sincronizador solo actualiza el puntero y estado de las fuentes.
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON compliance_screening_versions, compliance_screening_checks, compliance_screening_reviews, compliance_screening_pep, compliance_screening_pep_reviews FROM %I', :'app_role')
+ WHERE to_regclass('public.compliance_screening_checks') IS NOT NULL
+\gexec
+
+-- C4 is an append-only confidential history apart from rule state and worker progress.
+SELECT format('GRANT SELECT ON compliance_aml_operations TO %I', :'app_role')
+ WHERE to_regclass('public.compliance_aml_operations') IS NOT NULL
+\gexec
+SELECT format('REVOKE DELETE, TRUNCATE ON compliance_aml_rules, compliance_aml_runs, compliance_aml_findings, compliance_aml_reviews FROM %I', :'app_role')
+ WHERE to_regclass('public.compliance_aml_runs') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE ON compliance_aml_findings, compliance_aml_reviews FROM %I', :'app_role')
+ WHERE to_regclass('public.compliance_aml_runs') IS NOT NULL
+\gexec
+
+-- K1 (201): el expediente de una empresa se conserva. El runtime agrega versiones y documentos y
+-- solo cambia el estado de una versión; nunca borra ni reescribe documentos.
+SELECT format('REVOKE DELETE, TRUNCATE ON client_company_profiles, client_company_documents FROM %I', :'app_role')
+ WHERE to_regclass('public.client_company_profiles') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE ON client_company_documents FROM %I', :'app_role')
+ WHERE to_regclass('public.client_company_documents') IS NOT NULL
+\gexec
+
+-- K2 (206): estructura, poderes y beneficiarios finales se conservan. El runtime agrega y cambia
+-- estados; nunca borra.
+SELECT format('REVOKE DELETE, TRUNCATE ON client_related_persons, client_related_entities, client_company_relationships, client_representation_powers, client_beneficial_owner_determinations FROM %I', :'app_role')
+ WHERE to_regclass('public.client_company_relationships') IS NOT NULL
+\gexec
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON public.client_company_counterparties_206 FROM %I', :'app_role')
+ WHERE to_regclass('public.client_company_counterparties_206') IS NOT NULL
+\gexec
+
+-- K4-A (208): elegibilidad, análisis, límites y firmas se conservan; el runtime nunca borra.
+SELECT format('REVOKE DELETE, TRUNCATE ON loan_product_party_eligibility, client_business_financial_analyses, client_representation_power_limits, loan_contract_signatures FROM %I', :'app_role')
+ WHERE to_regclass('public.client_business_financial_analyses') IS NOT NULL
+\gexec
+
+-- K4-B (209): las constancias de puertas son de solo adición.
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON loan_business_gates FROM %I', :'app_role')
+ WHERE to_regclass('public.loan_business_gates') IS NOT NULL
+\gexec
+
+-- C5: investigation history is append-only, including alert assignments.
+SELECT format('GRANT SELECT ON public.compliance_investigation_sources TO %I', :'app_role')
+ WHERE to_regclass('public.compliance_investigation_sources') IS NOT NULL
+\gexec
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON public.compliance_investigations, public.compliance_investigation_triage, public.compliance_investigation_events FROM %I', :'app_role')
+ WHERE to_regclass('public.compliance_investigations') IS NOT NULL
+\gexec
+
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON public.compliance_regulatory_reports, public.compliance_regulatory_report_events FROM %I', :'app_role')
+ WHERE to_regclass('public.compliance_regulatory_reports') IS NOT NULL
+\gexec
+
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON public.compliance_program_items, public.compliance_program_events FROM %I', :'app_role')
+ WHERE to_regclass('public.compliance_program_items') IS NOT NULL
+\gexec
+
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON public.business_savings_product_eligibility, public.business_savings_signatures FROM %I', :'app_role')
+ WHERE to_regclass('public.business_savings_signatures') IS NOT NULL
+\gexec
+SELECT format('REVOKE DELETE, TRUNCATE ON public.business_savings_instruments FROM %I', :'app_role')
+ WHERE to_regclass('public.business_savings_instruments') IS NOT NULL
+\gexec
+-- K5-B (211): vínculos de apertura de solo adición; autorizaciones sin borrado (su consumo único lo guarda la base).
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON public.business_savings_account_links FROM %I', :'app_role')
+ WHERE to_regclass('public.business_savings_account_links') IS NOT NULL
+\gexec
+SELECT format('REVOKE DELETE, TRUNCATE ON public.business_savings_authorizations FROM %I', :'app_role')
+ WHERE to_regclass('public.business_savings_authorizations') IS NOT NULL
+\gexec
+
+-- 212: internal readers and trigger entrypoints need no direct runtime grant.
+-- PostgreSQL checks trigger function privileges when creating the trigger.
+SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, PUBLIC',oid::regprocedure,:'app_role') FROM pg_proc
+ WHERE pronamespace='public'::regnamespace AND prosecdef AND proname IN
+       ('business_savings_product_company_211','business_savings_contract_current_211','business_savings_signers_ok_211',
+        'business_savings_guard_211','business_savings_account_status_211','business_savings_mandate_guard_211')
+\gexec
+
+-- 215: historial de sueldos de clientes. DELETE solo mediante la política de anonimización.
+SELECT format('REVOKE UPDATE, TRUNCATE ON TABLE public.client_income_versions FROM %I', :'app_role')
+ WHERE to_regclass('public.client_income_versions') IS NOT NULL
+\gexec
+
+-- 216: capturas de Reportes de solo adición. Las guardas sellan la transacción.
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.report_portfolio_captures, public.report_portfolio_capture_loans, public.report_portfolio_capture_ledger FROM %I', :'app_role')
+ WHERE to_regclass('public.report_portfolio_captures') IS NOT NULL
+\gexec
+
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.bank_statement_details_221, public.bank_statement_matches_221 FROM %I', :'app_role')
+ WHERE to_regclass('public.bank_statement_details_221') IS NOT NULL
+\gexec
+
+-- La captura 222 se ejecuta por disparador, con escritura reservada a su dueño.
+SELECT format('REVOKE INSERT ON TABLE %s FROM %I',c.oid::regclass,:'app_role')
+  FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relname='report_obligation_evidence'
+\gexec
+SELECT format('REVOKE ALL ON SEQUENCE %s FROM %I, PUBLIC',c.oid::regclass,:'app_role')
+  FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relkind='S'
+    AND c.relname='report_obligation_evidence_sequence_seq'
+\gexec
+SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, PUBLIC',p.oid::regprocedure,:'app_role')
+  FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname='capture_report_obligation_222' AND p.prosecdef
+\gexec
+
+-- 224: the runtime may record proposals and decide them, with DB-enforced transitions.
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON public.external_interest_preparations_224 FROM %I', :'app_role')
+ WHERE to_regclass('public.external_interest_preparations_224') IS NOT NULL
+\gexec
+SELECT format('GRANT UPDATE (status, decided_by, decision_reason) ON public.external_interest_preparations_224 TO %I', :'app_role')
+ WHERE to_regclass('public.external_interest_preparations_224') IS NOT NULL
+\gexec
+
+-- 225: the application can read reservations. It cannot reserve, release or pay.
+SELECT format('REVOKE ALL ON TABLE %s FROM %I, PUBLIC',c.oid::regclass,:'app_role')
+  FROM pg_class c WHERE c.relnamespace='public'::regnamespace
+    AND c.relname IN ('external_interest_fences_225','external_interest_reservations_225')
+\gexec
+SELECT format('GRANT SELECT ON public.external_interest_reservations_225 TO %I', :'app_role')
+ WHERE to_regclass('public.external_interest_reservations_225') IS NOT NULL
+\gexec
+SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, PUBLIC',p.oid::regprocedure,:'app_role')
+  FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN
+    ('external_interest_take_fence_225','external_interest_capitalization_guard_225','external_interest_reservation_guard_225')
+\gexec
+
+-- 226: the runtime can issue guarded commands but cannot rewrite the book.
+SELECT format('REVOKE ALL ON TABLE %s FROM %I, PUBLIC', c.oid::regclass, :'app_role')
+ FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relname IN
+ ('external_interest_cash_rules_226','external_interest_cash_postings_226','external_interest_return_requests_226')
+\gexec
+SELECT format('GRANT SELECT,INSERT ON TABLE %s TO %I', c.oid::regclass, :'app_role')
+ FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relname IN
+ ('external_interest_cash_rules_226','external_interest_cash_postings_226','external_interest_return_requests_226')
+\gexec
+SELECT format('GRANT UPDATE (decision,decided_by) ON TABLE public.external_interest_cash_rules_226 TO %I', :'app_role')
+ WHERE to_regclass('public.external_interest_cash_rules_226') IS NOT NULL
+\gexec
+SELECT format('GRANT UPDATE (approved_by,withholding_unremitted) ON TABLE public.external_interest_return_requests_226 TO %I', :'app_role')
+ WHERE to_regclass('public.external_interest_return_requests_226') IS NOT NULL
+\gexec
+SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, PUBLIC',p.oid::regprocedure,:'app_role')
+ FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN
+ ('external_interest_rule_guard_226','external_interest_return_request_guard_226','external_interest_posting_guard_226',
+  'external_interest_cash_leg_guard_226','external_interest_complete_226','external_interest_cash_immutable_226')
+\gexec
+
+-- 227: only the simulator definer can write observations or read its signing key.
+SELECT format('REVOKE ALL ON TABLE %s FROM %I, PUBLIC',c.oid::regclass,:'app_role')
+ FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relname IN
+ ('interest_bank_sim_key_227','interest_bank_sandbox_227','interest_bank_orders_227','interest_bank_beneficiaries_227','interest_bank_inbox_227','interest_bank_facts_227')
+\gexec
+SELECT format('GRANT SELECT ON TABLE %s TO %I',c.oid::regclass,:'app_role')
+ FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relname IN
+ ('interest_bank_orders_227','interest_bank_inbox_227','interest_bank_facts_227')
+\gexec
+SELECT format('GRANT SELECT (tenant_id,branch_id,account_id,id,prepared_by,approved_by), INSERT (tenant_id,branch_id,account_id,id,destination,prepared_by), UPDATE (approved_by) ON TABLE %s TO %I',c.oid::regclass,:'app_role')
+ FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relname='interest_bank_beneficiaries_227'
+\gexec
+SELECT format('GRANT INSERT (tenant_id,account_id,id,request_id,beneficiary_id,rule_id,prepared_by), UPDATE (state,observation_id,return_requested_by,return_approved_by,withholding_unremitted) ON TABLE %s TO %I',c.oid::regclass,:'app_role')
+ FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relname='interest_bank_orders_227'
+\gexec
+SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, PUBLIC',p.oid::regprocedure,:'app_role')
+ FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN
+ ('interest_bank_order_guard_227','interest_bank_beneficiary_guard_227','interest_bank_complete_227','interest_bank_journal_guard_227')
+\gexec
+
+-- 228: the runtime inserts evidence, but cannot rewrite the receipt link or branch history.
+SELECT format('REVOKE UPDATE, DELETE, TRUNCATE ON TABLE %s FROM %I, PUBLIC',c.oid::regclass,:'app_role')
+  FROM pg_class c WHERE c.relnamespace='public'::regnamespace
+    AND (c.relname IN ('report_collection_action_receipts','report_portfolio_capture_principal_gl') OR
+      (c.relname='client_branch_transfers' AND to_regclass('public.report_collection_action_receipts') IS NOT NULL))
+\gexec
+SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, PUBLIC',p.oid::regprocedure,:'app_role')
+  FROM pg_proc p WHERE p.pronamespace='public'::regnamespace
+    AND p.proname IN ('report_action_receipt_guard_228','report_attribution_immutable_228')
+\gexec
+
+-- 229: make approved evidence append-only; the runtime can submit and decide.
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE %s FROM %I, PUBLIC',c.oid::regclass,:'app_role')
+ FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relname='report_risk_evidence_229'
+\gexec
+SELECT format('GRANT INSERT (tenant_id,kind,currency,effective_on,expires_on,account_id,payment_id,origin_installment_id,workout_id,reverses_id,amount,details,evidence_file_id,evidence_sha256,reason,prepared_by), UPDATE (status,decided_by,decision_reason) ON TABLE %s TO %I',c.oid::regclass,:'app_role')
+ FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relname='report_risk_evidence_229'
+\gexec
+SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, PUBLIC',p.oid::regprocedure,:'app_role')
+ FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname='report_risk_guard_229'
+\gexec
+
+-- 230: immutable proposals and restricted decision fields.
+SELECT format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE %s FROM %I, PUBLIC',c.oid::regclass,:'app_role')
+ FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relname='report_governance_230'
+\gexec
+SELECT format('GRANT INSERT (tenant_id,kind,branch_id,effective_on,payload,reason,prepared_by), UPDATE (status,decided_by,decision_reason) ON TABLE %s TO %I',c.oid::regclass,:'app_role')
+ FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relname='report_governance_230'
+\gexec
+SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, PUBLIC',p.oid::regprocedure,:'app_role')
+ FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN ('report_governance_guard_230','report_mapping_history_guard_230')
 \gexec

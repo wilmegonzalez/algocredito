@@ -4,6 +4,18 @@
     @if(canAssignToRole && !picking && loaded){<button type="button" class="button primary" data-open-picker [disabled]="loading || busy" (click)="openPicker()"><lucide-icon [img]="icons.Plus" [size]="16" /> Agregar usuarios</button>}
   </div>
   @if(role?.isOwner || currentMember?.roleCode === 'OWNER'){<p class="membership-notice">Propietario está protegido. Su cambio requiere el procedimiento de transferencia de propiedad.</p>}
+  @if(canReadMembers && assignmentBlockReason){
+    <p class="membership-notice">{{ assignmentBlockReason }}</p>
+  }
+  @if(!picking && needsDesignationGuidance){
+    <div class="membership-notice">
+      <strong>Designación del oficial de cumplimiento</strong>
+      <p>Agrega primero a los usuarios que necesitan los permisos de este rol. Para ejercer como oficial en las áreas confidenciales, registra la designación y haz que la confirme alguien distinto de la persona designada.</p>
+      @if(canViewDesignation){
+        <a routerLink="/cumplimiento" [queryParams]="{seccion: 'gobierno'}">Ir a Oficial de cumplimiento</a>
+      }
+    </div>
+  }
   @if(currentMember && currentMember.id === sessionId){<p class="membership-notice">No puedes modificar tus propios privilegios desde esta sección.</p>}
   @if(error){<div class="notice danger membership-error" role="alert"><span>{{error}}</span><button type="button" class="button secondary" [disabled]="loading || busy" (click)="load(true)">Reintentar</button></div>}
   @if(result){<p class="membership-result" role="status">{{result}}</p>}

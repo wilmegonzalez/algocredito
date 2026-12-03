@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import pg from 'pg';
 import { seedCashTenant, withBranch } from './helpers/cash-fixture.js';
 import { purgeAsOwner } from './helpers/owner-cleanup.js';
 import { pool, withTenant } from '../src/core/database/database.js';
@@ -20,8 +21,15 @@ test('PostgreSQL: directorios acotados y orden estable con volumen', {
   const tenants: string[] = [];
   const users: string[] = [];
   t.after(async () => {
-    try { await purgeAsOwner(pool, tenants, users); }
-    finally { await pool.end(); }
+    // Bulk fixture cleanup checks every foreign key for 5,000 clients.
+    // Leave application statement deadlines in place for all measured queries.
+    const cleanupPool = new pg.Pool({ connectionString: process.env.DATABASE_URL, statement_timeout: 120_000 });
+    try {
+      await purgeAsOwner(cleanupPool, tenants, users);
+    } finally {
+      await cleanupPool.end();
+      await pool.end();
+    }
   });
   const f = await seedCashTenant(setup, { label: 'Volumen' }).finally(() => setup.release());
   tenants.push(f.tenantId);

@@ -22,6 +22,12 @@
       @if (loading) {
         <div class="notification-state">Cargando…</div>
       } @else {
+        @if (hasComplianceTasks) {
+          <a routerLink="/mis-tareas" (click)="open = false">Consultar tareas de Cumplimiento</a>
+        }
+        @if (hasCollateralTasks) {
+          <a routerLink="/mis-tareas" (click)="open = false">Consultar garantías por revalorar</a>
+        }
         <div class="notification-preview">
           @for (item of items; track item.id) {
             <button type="button" [class.unread]="!item.readAt" [class.restricted]="item.restricted" (click)="select(item)">

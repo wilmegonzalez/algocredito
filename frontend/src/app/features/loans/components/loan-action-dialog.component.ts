@@ -1,3 +1,4 @@
+import { AmountInputDirective } from '../../../shared/ui/amount-input.directive';
 import { ApiErrorComponent } from '../../../shared/ui/api-error.component';
 import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
@@ -29,7 +30,7 @@ export interface LoanActionSubmission {
 @Component({
   selector: 'app-loan-action-dialog',
   standalone: true,
-  imports: [ApiErrorComponent, FormsModule, AccessibleDialogDirective],
+  imports: [AmountInputDirective, ApiErrorComponent, FormsModule, AccessibleDialogDirective],
   templateUrl: './loan-action-dialog.component.html',
   styleUrl: './loan-action-dialog.component.scss'
 })

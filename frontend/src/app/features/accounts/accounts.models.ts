@@ -100,6 +100,8 @@ export interface CustomerAccount {
   requestReason: string | null; decidedAt: string | null; decisionReason: string | null; activatedAt: string | null;
   closedAt: string | null; closeReason: string | null; version: number;
   holderClientId: string | null; holderFirstName: string | null; holderLastName: string | null;
+  /** K5-B: una empresa titular opera con la instrucción de sus firmantes. */
+  holderPartyType?: 'PERSON' | 'COMPANY' | null;
   /** 162: saldos derivados del subledger, texto decimal exacto (nunca Number). */
   ledgerBalance: string; heldBalance: string; minimumBalance: string; availableBalance: string;
   balanceSource: 'SUBLEDGER'; monetaryOperations: MonetaryOperations;
@@ -151,6 +153,7 @@ export interface PartyAffiliation {
 }
 
 export interface ComplianceProfileVersion {
+  occupation?: string | null; relationshipPurpose?: string | null; economicProfile?: string | null; expectedActivity?: string | null;
   id: string; version: number; nationality: string; residenceCountry: string; pepStatus: string;
   economicActivity: string; sourceOfFunds: string; sourceOfFundsDetail: string | null; expectedMonthlyBand: string;
   riskRating: string; dueDiligenceLevel: DueDiligenceLevel; nextReviewOn: string; preparedByName: string | null;
@@ -170,7 +173,7 @@ export interface ComplianceSelfReviewPolicy {
 
 export interface ComplianceProfile {
   clientName?:string;
-  defaults?: {economicActivity:string};
+  defaults?: {economicActivity:string; occupation?: string | null};
   documents?: Array<{id:string;documentType:string;side:string;version:number;expiresOn:string|null}>;
   reviewers?: Array<{id:string;name:string;declarationCurrent:boolean}>;
   reviewBlockReason?: 'PERMISSION'|'PREPARER'|'CONFLICT_OR_BRANCH'|'DECLARATION'|null;
@@ -180,6 +183,7 @@ export interface ComplianceProfile {
 }
 
 export interface ComplianceProfileInput {
+  relationshipPurpose?: string | null; economicProfile?: string | null; expectedActivity?: string | null;
   nationality: string; residenceCountry: string; pepStatus: string; economicActivity: string; sourceOfFunds: string;
   sourceOfFundsDetail: string | null; expectedMonthlyBand: string; riskRating: string;
   dueDiligenceLevel: DueDiligenceLevel; notes: string | null; nextReviewOn: string; identityDocumentId?:string|null;
@@ -305,7 +309,7 @@ export interface WithdrawalContext {
 }
 export interface WithdrawalInput {
   holderClientId: string; amount: string; cashSessionId: string | null; deliveredLines: DenominationLine[];
-  description: string | null; idempotencyKey: string;
+  description: string | null; idempotencyKey: string; businessInstruction?: BusinessInstruction | null;
 }
 export interface WithdrawalExecuteInput {
   version: number; cashSessionId: string | null; deliveredLines: DenominationLine[]; idempotencyKey: string;
@@ -439,6 +443,7 @@ export interface TransferDestination {
 }
 export interface TransferInput {
   holderClientId: string; destinationAccountId: string; amount: string; concept: string; idempotencyKey: string;
+  businessInstruction?: BusinessInstruction | null;
 }
 export interface TransferReversalCapabilities { canApprove: boolean; canReject: boolean; canCancel: boolean; selfApprovalBlocked: boolean }
 export interface TransferReversal {
@@ -549,7 +554,7 @@ export interface AutoDebitContext {
 }
 export interface AutoDebitMandateInput {
   loanId: string; accountId: string; maxAmount: string | null; startDate: string; endDate: string | null;
-  replacesMandateId: string | null; idempotencyKey: string;
+  replacesMandateId: string | null; idempotencyKey: string; businessInstrumentId?: string | null;
   consent: { identityVerified: true; informed: true; method: AutoDebitConsentMethod; reference: string;
     evidenceDocumentId: string | null; archiveLocation: string | null; notes: string | null };
 }
@@ -754,7 +759,7 @@ export interface ClosingContext {
 export interface ClosingInput {
   version: number; method: ClosingMethod; holderClientId: string; expectedAmount: string;
   destinationAccountId: string | null; cashSessionId: string | null; deliveredLines: DenominationLine[];
-  reason: string; idempotencyKey: string;
+  reason: string; idempotencyKey: string; businessInstruction?: BusinessInstruction | null;
 }
 export interface ClosingCompleteInput {
   version: number; cashSessionId: string | null; deliveredLines: DenominationLine[]; idempotencyKey: string;
@@ -881,4 +886,15 @@ export interface AccountsDashboardBlock {
 }
 export interface AccountsDashboard {
   from: string; to: string; asOf: string; bucket: 'day' | 'week' | 'month'; currencies: string[]; blocks: AccountsDashboardBlock[];
+}
+
+// --- K5-B: firmantes de empresas titulares --------------------------------------
+export type BusinessAct = 'ACCOUNT_WITHDRAW' | 'ACCOUNT_TRANSFER' | 'ACCOUNT_CLOSE';
+export interface BusinessInstruction { signerInstrumentIds: string[]; evidenceId: string }
+export interface BusinessAuthorities {
+  company: boolean; operationsEnabled: boolean;
+  signers: { id: string; title: string; name: string; acts: string[]; maxAmount: string | null; currency: string;
+    validUntil: string | null; signatureMode: 'INDIVIDUAL' | 'JOINT'; requiredSignatures: number }[];
+  mandates: { id: string; title: string; loanId: string | null; maxAmount: string | null; validUntil: string | null }[];
+  documents: { id: string; title: string }[];
 }

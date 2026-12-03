@@ -48,7 +48,7 @@
                 <button type="button" class="button secondary small" (click)="searchClient(relation)">Buscar</button></span>
               @if (relation.options.length) {
                 <span class="options">@for (option of relation.options; track option.id) {
-                  <button type="button" class="button ghost small" (click)="pick(relation, option)">{{ option.firstName }} {{ option.lastName }}</button> }</span>
+                  <button type="button" class="button ghost small" (click)="pick(relation, option)">{{ option | clientName }}</button> }</span>
               }
             </label>
           }

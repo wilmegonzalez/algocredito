@@ -22,6 +22,7 @@ import {
   BANK_DEPOSIT_REVERSAL_DAYS, bankDepositCloseSchema, bankDepositConfirmSchema, bankDepositFingerprint, bankDepositListSchema,
   bankDepositRegisterSchema, bankDepositReversalDecisionSchema, bankDepositReversalRequestSchema, maskTail, normalizeBankRef
 } from './account-bank-deposit.rules.js';
+import { clientDisplayName } from '../../shared/client-display-name.js';
 
 /**
  * Depósitos por transferencia bancaria y por cheque (189).
@@ -120,7 +121,7 @@ function present(row: DetailRow, req: Request) {
   const canApprove = hasPermission(auth, 'accounts.deposits.approve');
   return {
     ...rest,
-    holderName: full ? [holderFirstName, holderLastName].filter(Boolean).join(' ') || null : null,
+    holderName: full ? clientDisplayName({ firstName: holderFirstName, lastName: holderLastName }) || null : null,
     payerDocument: full ? row.payerDocument : maskTail(row.payerDocument),
     checkAccount: full ? row.checkAccount : maskTail(row.checkAccount),
     capabilities: {

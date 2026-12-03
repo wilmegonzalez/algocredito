@@ -103,12 +103,19 @@ test('cuentas: huella idempotente estable y nomenclatura sin marcado', () => {
   assert.throws(() => terminologySchema.parse({ labels: { 'loan.singular': 'Crédito' } }));
 });
 
-test('cuentas: las operaciones monetarias son depósito (163), retiro (164), transferencia interna (169), pago de préstamos (170), su débito automático (171) e intereses (173)', () => {
+test('cuentas: las rutas monetarias y sus permisos incluyen la liquidación externa (226)', () => {
   assert.deepEqual(LEDGER_STATE, { balanceSource: 'SUBLEDGER', monetaryOperations: 'CASH_DEPOSITS_WITHDRAWALS_TRANSFERS_AND_LOAN_PAYMENTS' });
   const routeSource = readFileSync(new URL('../src/modules/accounts/accounts.routes.ts', import.meta.url), 'utf8');
   const declared = [...routeSource.matchAll(/accountsRouter\.(get|post|put|patch|delete)\('([^']+)'/g)]
     .map(match => [match[1]!, match[2]!] as const);
-  assert.equal(declared.length, 186); // +1: GET /accounts/dashboard (panel de cuentas, 2026-11-13)
+  assert.equal(declared.length, 201);
+  assert.equal(new Set(declared.map(([method, path]) => `${method} ${path}`)).size, declared.length);
+  assert.deepEqual(declared.filter(([, path]) => path === '/accounts/statements/:statementId/export'),
+    [['get', '/accounts/statements/:statementId/export']]);
+  assert.match(routeSource,
+    /get\('\/accounts\/statements\/:statementId\/export', view, allowPermission\('reports\.view'\),\s*allowPermission\('reports\.export'\), scope\.statementId, controller\.statementExport\)/);
+  assert.match(routeSource,
+    /get\('\/accounts\/:accountId\/business-authorities', allowPermission\('accounts\.view'\), scope\.accountId, controller\.businessAuthorities\)/);
   // 189: depósitos por transferencia bancaria y cheque: registrar, confirmar (otra persona), rechazar, devolver y reversar.
   const bankRoutes = declared.filter(([, path]) => /bank-deposit/.test(path));
   assert.deepEqual(bankRoutes.map(([method, path]) => `${method} ${path}`).sort(), [
@@ -187,10 +194,31 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
   assert.match(routeSource, /post\('\/accounts\/autodebit\/exceptions\/:executionId\/notes', allowPermission\('accounts\.autodebit\.manage'\)/);
   // 173: intereses de ahorro. Condiciones y reversos con aprobación de otra persona, consulta y liquidación
   // anticipada antes de cerrar; el devengo y la acreditación periódicos los hace solo el worker.
-  const interestRoutes = declared.filter(([, path]) => /interest/.test(path));
+  const cashInterestRoutes = declared.filter(([, path]) => /interest-cash|external-cash/.test(path));
+  assert.deepEqual(cashInterestRoutes.map(([method,path]) => `${method} ${path}`).sort(), [
+    'get /accounts/interest-cash-queue',
+    'get /accounts/products/:productId/interest-cash-rules',
+    'post /accounts/products/:productId/interest-cash-rules',
+    'post /accounts/products/:productId/interest-cash-rules/:operationId/decision',
+    'get /accounts/:accountId/interest/external-cash',
+    'get /accounts/:accountId/interest/external-cash/:operationId/receipt',
+    'post /accounts/:accountId/interest/external-cash/:operationId/reserve',
+    'post /accounts/:accountId/interest/external-cash/:operationId/cancel',
+    'post /accounts/:accountId/interest/external-cash/:operationId/pay',
+    'post /accounts/:accountId/interest/external-cash/:operationId/request-return',
+    'post /accounts/:accountId/interest/external-cash/:operationId/approve-return',
+    'post /accounts/:accountId/interest/external-cash/:operationId/return'
+  ].sort());
+  assert.match(routeSource, /const operateExternalCash = \[allowPermission\('cash\.movements\.create'\), allowPermission\('cash\.sessions\.operate'\)\]/);
+  for (const action of ['pay','return']) {
+    const scoped = routeSource.split(`/:operationId/${action}', view, ...operateExternalCash,`)[1];
+    assert.match(scoped ?? '', /^\s*write\.account, requireAccountLicense,/);
+  }
+  const interestRoutes = declared.filter(([, path]) => /interest/.test(path) && !/interest-cash|external-cash/.test(path));
   assert.deepEqual(interestRoutes.map(([method, path]) => `${method} ${path}`).sort(), [
     'get /accounts/:accountId/interest', 'get /accounts/:accountId/interest/daily', 'get /accounts/interest-postings/:postingId/voucher',
     'get /accounts/interest-reversals/pending', 'get /accounts/interest-terms/pending', 'get /accounts/interest/reconciliation',
+    'get /accounts/:accountId/interest/external-preparations/:preparationId/receipt',
     'get /accounts/interest/runs', 'get /accounts/products/:productId/interest-terms', 'post /accounts/:accountId/interest/settle',
     'post /accounts/interest-postings/:postingId/reversals', 'post /accounts/interest-reversals/:reversalId/approve',
     'post /accounts/interest-reversals/:reversalId/cancel', 'post /accounts/interest-reversals/:reversalId/reject',
@@ -236,7 +264,7 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
     + readFileSync(new URL('../src/modules/customers/client-compliance.service.ts', import.meta.url), 'utf8');
   // Cuentas no escribe pagos, caja, préstamos ni contabilidad: Caja y
   // Contabilidad registran sus hechos con sus propios servicios.
-  const writes = [...source.matchAll(/(?:INSERT\s+INTO|UPDATE)\s+(?!SET\b|OF\b|SKIP\b|NOWAIT\b)([a-z_]+)/gi)].map(match => match[1]!.toLowerCase());
+  const writes = [...source.matchAll(/(?:INSERT\s+INTO|UPDATE)\s+(?!SET\b|OF\b|SKIP\b|NOWAIT\b)([a-z_][a-z_0-9]*)/gi)].map(match => match[1]!.toLowerCase());
   //177 permite únicamente la revisión de identidad legal; conserva la prohibición de DML monetario directo.
   const allowed = new Set(['bank_operation_documents','bank_statement_imports','bank_statement_credits','bank_statement_import_credits','bank_statement_deposit_matches', 'customer_account_autodebit_manual_retries','tenant_operator_versions','account_type_declarations', 'account_enablement_documents', 'stored_files', 'account_institution_links',
     'account_products', 'account_product_versions', 'customer_accounts', 'customer_account_parties',
@@ -249,8 +277,12 @@ test('cuentas: las operaciones monetarias son depósito (163), retiro (164), tra
     'customer_account_autodebit_attempts', 'customer_account_autodebit_alerts', 'account_product_interest_terms',
     'customer_account_interest_accruals', 'customer_account_interest_postings', 'customer_account_interest_reversals',
     'customer_account_interest_vouchers', 'customer_account_interest_runs', 'account_product_fee_terms',
+    // 226 solo escribe el libro propio y sus decisiones. Caja y el mayor siguen en sus servicios.
+    'external_interest_cash_rules_226', 'external_interest_cash_postings_226', 'external_interest_return_requests_226', 'interest_bank_beneficiaries_227', 'interest_bank_orders_227',
     'customer_account_fee_charges', 'customer_account_fee_refunds', 'customer_account_fee_vouchers',
-    'customer_account_bank_deposits', 'customer_account_bank_deposit_reversals', 'customer_account_bank_deposit_vouchers']);
+    'customer_account_bank_deposits', 'customer_account_bank_deposit_reversals', 'customer_account_bank_deposit_vouchers',
+    // K5-B (211): vínculo del contrato empresarial con la cuenta.
+    'business_savings_account_links']);
   for (const table of writes) assert.ok(allowed.has(table), `escritura fuera del módulo: ${table}`);
   // 172: el servicio de alertas solo escribe alertas (su historia la escribe la base): nunca dinero, cuotas,
   // ejecuciones, intentos ni mandatos.

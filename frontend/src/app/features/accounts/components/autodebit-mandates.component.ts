@@ -19,12 +19,13 @@ import {
 import type {
   AutoDebitConsentMethod, AutoDebitContext, AutoDebitMandate, AutoDebitMandateDetail, AutoDebitMandateInput
 } from '../accounts.models';
+import { clientDisplayName } from '../../../shared/format/client-name';
 
 type Action = 'approve' | 'reject' | 'suspend' | 'reactivate' | 'revoke';
 interface RegistrationForm {
   accountId: string; maxAmount: string; startDate: string; endDate: string; method: AutoDebitConsentMethod; reference: string;
   evidenceDocumentId: string; archiveLocation: string; notes: string; identityVerified: boolean; informed: boolean;
-  replacesMandateId: string | null; key: string; error: string;
+  replacesMandateId: string | null; key: string; error: string; businessInstrumentId: string;
 }
 
 /**
@@ -121,8 +122,9 @@ export class AutoDebitMandatesComponent implements OnChanges {
       accountId: replaces?.accountId ?? (eligible.length === 1 ? eligible[0]!.accountId : ''), maxAmount: replaces?.maxAmount ?? '',
       startDate: context.today, endDate: replaces?.endDate ?? '', method: 'SIGNED_FORM_DIGITIZED', reference: '',
       evidenceDocumentId: '', archiveLocation: '', notes: '', identityVerified: false, informed: false,
-      replacesMandateId: replaces?.id ?? null, key: newIdempotencyKey(), error: ''
+      replacesMandateId: replaces?.id ?? null, key: newIdempotencyKey(), error: '', businessInstrumentId: ''
     };
+    if (this.form.accountId) this.loadBusiness(this.form.accountId);
   }
 
   get formReady(): boolean {
@@ -130,7 +132,22 @@ export class AutoDebitMandatesComponent implements OnChanges {
     if (!form) return false;
     const evidence = form.method === 'SIGNED_FORM_DIGITIZED' ? !!form.evidenceDocumentId : form.archiveLocation.trim().length >= 3;
     return !!form.accountId && !!form.startDate && form.reference.trim().length >= 3 && evidence && form.identityVerified && form.informed
-      && (!form.maxAmount || /^\d+(\.\d{1,2})?$/.test(form.maxAmount.trim())) && (!form.endDate || form.endDate >= form.startDate);
+      && (!form.maxAmount || /^\d+(\.\d{1,2})?$/.test(form.maxAmount.trim())) && (!form.endDate || form.endDate >= form.startDate)
+      && (!this.business.company || (!!form.businessInstrumentId && !!form.maxAmount.trim()));
+  }
+
+  /** K5-B: mandatos aprobados de la empresa titular para este préstamo; la base revalida al registrar y cobrar. */
+  business: { company: boolean; mandates: { id: string; title: string; maxAmount: string | null }[] } = { company: false, mandates: [] };
+  loadBusiness(accountId: string) {
+    this.business = { company: false, mandates: [] };
+    if (!accountId) return;
+    this.api.businessAuthorities(accountId).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: value => {
+        this.business = { company: value.company, mandates: value.mandates.filter(item => item.loanId === this.loanId) };
+        this.cdr.markForCheck();
+      },
+      error: () => this.cdr.markForCheck()
+    });
   }
 
   get selectedAccount() {
@@ -143,6 +160,7 @@ export class AutoDebitMandatesComponent implements OnChanges {
     const input: AutoDebitMandateInput = {
       loanId: this.loanId, accountId: form.accountId, maxAmount: form.maxAmount.trim() || null, startDate: form.startDate,
       endDate: form.endDate || null, replacesMandateId: form.replacesMandateId, idempotencyKey: form.key,
+      ...(this.business.company ? { businessInstrumentId: form.businessInstrumentId } : {}),
       consent: { identityVerified: true, informed: true, method: form.method, reference: form.reference.trim(),
         evidenceDocumentId: form.method === 'SIGNED_FORM_DIGITIZED' ? form.evidenceDocumentId : null,
         archiveLocation: form.method === 'SIGNED_FORM_ARCHIVED' ? form.archiveLocation.trim() : null, notes: form.notes.trim() || null }
@@ -185,7 +203,7 @@ export class AutoDebitMandatesComponent implements OnChanges {
   }
 
   holder(mandate: { holderFirstName: string | null; holderLastName: string | null }) {
-    return [mandate.holderFirstName, mandate.holderLastName].filter(Boolean).join(' ');
+    return clientDisplayName(mandate);
   }
 }
 

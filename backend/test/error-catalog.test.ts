@@ -69,3 +69,20 @@ test('el catálogo cubre todo código que las migraciones pueden levantar', asyn
   );
   assert.deepEqual(missing, [], `códigos sin mensaje legible: ${missing.join(', ')}`);
 });
+
+
+test('las guardas 221 devuelven conflictos legibles y conservan su código', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sql = readFileSync(new URL(
+    '../../database/staged/r24d-221/algocredito_upgrade_221_integral_bank_statements.sql', import.meta.url), 'utf8');
+  const guards = new Set([...sql.matchAll(/RAISE EXCEPTION '(STATEMENT_[A-Z0-9_]+)' USING ERRCODE='23514'/g)]
+    .map(match => match[1]!));
+  assert.ok(guards.has('STATEMENT_MATCH_RESERVED'));
+  assert.ok(guards.has('STATEMENT_TRANSACTION_EXISTS'));
+  for (const code of guards) {
+    const { statusCode, payload } = await handle(Object.assign(new Error(code), { code: '23514' }));
+    assert.equal(statusCode, 409);
+    assert.equal(payload.code, code);
+    assert.doesNotMatch(String(payload.message), /23514|STATEMENT_|error inesperado/i);
+  }
+});

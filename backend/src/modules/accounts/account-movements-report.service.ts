@@ -92,16 +92,22 @@ async function period(client: PoolClient, tenantId: string, filters: Filters) {
  * Cuentas del alcance de quien consulta (empresa, sucursal por RLS y cartera) con los filtros de cuenta. Una sucursal
  * pedida fuera del alcance responde 403, como en el resto de reportes; la RLS de `customer_accounts` sigue aplicando.
  */
-function accountScope(req: Request, filters: Filters) {
+function movementScope(req: Request, filters: Filters) {
   const auth = authOf(req);
   if (filters.branchId) assertAuthorizedBranch(req, filters.branchId);
+  return { tenantId: auth.tenantId, userId: auth.userId, assignedOnly: assignedPortfolioOnly(req) };
+}
+
+type MovementScope = ReturnType<typeof movementScope>;
+
+function accountScope(scope: MovementScope, filters: Filters) {
   const where = ['a.tenant_id=$1'];
-  const values: unknown[] = [auth.tenantId, filters.from, filters.to];
+  const values: unknown[] = [scope.tenantId, filters.from, filters.to];
   if (filters.productId) { values.push(filters.productId); where.push(`a.product_id=$${values.length}`); }
   if (filters.branchId) { values.push(filters.branchId); where.push(`a.branch_id=$${values.length}`); }
   if (filters.account) { values.push(filters.account.toUpperCase()); where.push(`upper(a.account_number)=$${values.length}`); }
   if (filters.currency) { values.push(filters.currency); where.push(`a.currency=$${values.length}`); }
-  if (assignedPortfolioOnly(req)) { values.push(auth.userId); where.push(ACCOUNT_IN_PORTFOLIO_SQL('a', `$${values.length}`)); }
+  if (scope.assignedOnly) { values.push(scope.userId); where.push(ACCOUNT_IN_PORTFOLIO_SQL('a', `$${values.length}`)); }
   return { condition: where.join(' AND '), values };
 }
 
@@ -110,8 +116,8 @@ function accountScope(req: Request, filters: Filters) {
  * (187). El saldo posterior se calcula sobre todos los movimientos de la cuenta en el período (saldo al cierre del día
  * anterior + acumulado), y después se aplican el tipo y el estado: filtrar no cambia el saldo de una fila.
  */
-function movementQuery(req: Request, filters: MovementFilters) {
-  const { condition, values } = accountScope(req, filters);
+function movementQuery(scope: MovementScope, filters: MovementFilters) {
+  const { condition, values } = accountScope(scope, filters);
   const outer: string[] = [];
   if (filters.type) { values.push(filters.type); outer.push(`m.movement_type=$${values.length}`); }
   if (filters.state === 'ORIGINAL') outer.push('m.reversal_of IS NULL AND reversed.id IS NULL');
@@ -194,16 +200,23 @@ function present(row: DetailRow, names: boolean) {
 export async function accountMovementsDetail(req: Request) {
   const auth = authOf(req), filters = accountMovementsDetailSchema.parse(req.query ?? {});
   return repository.withTenant(auth.tenantId, async client => {
-    await period(client, auth.tenantId, filters);
-    const { build, values } = movementQuery(req, filters);
-    const total = (await client.query<{ total: number }>(build('count(*)::int AS total'), values)).rows[0]!.total;
-    const rows = await client.query<DetailRow>(
-      build(DETAIL_COLUMNS, DETAIL_JOINS, `${DETAIL_ORDER} LIMIT $${values.length + 1} OFFSET $${values.length + 2}`),
-      [...values, filters.pageSize, (filters.page - 1) * filters.pageSize]);
     const names = hasPermission(auth, 'clients.view');
+    const { items, total } = await readAccountMovementPage(client, movementScope(req, filters), filters, names, filters.page, filters.pageSize);
     return { from: filters.from, to: filters.to, total, page: filters.page, pageSize: filters.pageSize,
-      holderNamesIncluded: names, items: rows.rows.map(row => present(row, names)) };
+      holderNamesIncluded: names, items };
   });
+}
+
+export async function readAccountMovementPage(
+  client: PoolClient, scope: MovementScope, filters: MovementFilters, holderNames: boolean, page: number, limit: number
+) {
+  await period(client, scope.tenantId, filters);
+  const { build, values } = movementQuery(scope, filters);
+  const total = (await client.query<{ total: number }>(build('count(*)::int AS total'), values)).rows[0]!.total;
+  const rows = await client.query<DetailRow>(
+    build(DETAIL_COLUMNS, DETAIL_JOINS, `${DETAIL_ORDER} LIMIT $${values.length + 1} OFFSET $${values.length + 2}`),
+    [...values, limit, (page - 1) * limit]);
+  return { items: rows.rows.map(row => present(row, holderNames)), total };
 }
 
 interface GroupRow { currency: string; movementType: string; typeLabel: string; direction: string; reversal: boolean;
@@ -218,7 +231,7 @@ export async function accountMovementsSummary(req: Request) {
   const auth = authOf(req), filters = accountMovementsReportSchema.parse(req.query ?? {});
   return repository.withTenant(auth.tenantId, async client => {
     await period(client, auth.tenantId, filters);
-    const { condition, values } = accountScope(req, filters);
+    const { condition, values } = accountScope(movementScope(req, filters), filters);
     const groups = await client.query<GroupRow>(`SELECT m.currency, m.movement_type AS "movementType", t.label AS "typeLabel",
         m.direction, m.reversal_of IS NOT NULL AS reversal,
         COALESCE(m.document_references @> '[{"kind":"AUTODEBIT_MANDATE"}]'::jsonb, false) AS "autoDebit",
@@ -299,7 +312,7 @@ export async function exportAccountMovements(req: Request) {
   const auth = authOf(req), filters = accountMovementsExportSchema.parse(req.query ?? {});
   return repository.withTenant(auth.tenantId, async client => {
     await period(client, auth.tenantId, filters);
-    const { build, values } = movementQuery(req, filters);
+    const { build, values } = movementQuery(movementScope(req, filters), filters);
     const count = (await client.query<{ total: number }>(build('count(*)::int AS total'), values)).rows[0]!.total;
     if (count > ACCOUNT_MOVEMENTS_EXPORT_MAX_ROWS) {
       fail(422, 'ACCOUNT_MOVEMENTS_EXPORT_TOO_LARGE',
