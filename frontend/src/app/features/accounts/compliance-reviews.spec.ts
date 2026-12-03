@@ -33,7 +33,10 @@ describe('Revisión de cumplimiento: bandeja y expediente', () => {
       providers: [provideRouter([]),
         { provide: AccountsApi, useValue: api },
         { provide: ComplianceApiService, useValue: { riskDossier: () => of({matrix:null,profile:null,history:[],documents:[]}) } },
-        { provide: SessionService, useValue: { hasPermission: (p: string) => permissions.includes(p) } },
+        { provide: SessionService, useValue: {
+          hasPermission: (p: string) => permissions.includes(p),
+          hasRolePermission: (p: string) => permissions.includes(p)
+        } },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: (k: string) => query[k] ?? null }, paramMap: convertToParamMap({ clienteId: ID }) } } }]
     });
   });

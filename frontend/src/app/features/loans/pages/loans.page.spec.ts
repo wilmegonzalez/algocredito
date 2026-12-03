@@ -73,7 +73,7 @@ async function montar(
       {
         provide: SessionService,
         useValue: {
-          session: () => ({ organization: { currency: 'DOP', policies: {} } }),
+          session: () => ({ permissions: ['*'], organization: { currency: 'DOP', policies: {} } }),
           hasPermission: () => true
         }
       }

@@ -110,7 +110,7 @@ describe('Cuentas de Clientes', () => {
       imports: [AccountsPage, AccountDetailPage, ClientAccountsPanelComponent],
       providers: [provideRouter([]),
         { provide: AccountsApi, useValue: api },
-        { provide: SessionService, useValue: { hasPermission: (p: string) => permissions.includes(p) } },
+        { provide: SessionService, useValue: { session: () => null, hasPermission: (p: string) => permissions.includes(p) } },
         { provide: ConfirmationService, useValue: confirmation },
         { provide: ToastService, useValue: toast },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'acc-1' }) }, queryParamMap: of(convertToParamMap({})) } }]
