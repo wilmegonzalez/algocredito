@@ -36,10 +36,12 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/version-floors.s
 
 MODE=update
 QUIET=false
+RESUME_MAINTENANCE=false
 for argument in "$@"; do
   case "$argument" in
     --install) MODE=install ;;
     --update)  MODE=update ;;
+    --resume-maintenance) RESUME_MAINTENANCE=true ;;
     --quiet)   QUIET=true ;;
     -h|--help)
       sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
@@ -48,6 +50,7 @@ for argument in "$@"; do
     *) echo "Argumento desconocido: $argument" >&2; exit 2 ;;
   esac
 done
+[[ "$RESUME_MAINTENANCE" == "false" || "$MODE" == update ]] || exit 2
 
 PREFLIGHT_SELFTEST=false
 if [[ "$MODE" == "install" && "${APP_PREFLIGHT_SELFTEST:-${APP_PREFLIGHT_SELFTEST:-}}" == "1" ]]; then
@@ -306,6 +309,15 @@ if [[ "$MODE" == "update" ]]; then
   # orden.
   # -------------------------------------------------------------------------
   for unit in postgresql nginx clamav-daemon clamav-freshclam ${APP_SLUG}-api; do
+    if [[ "$unit" == "${APP_SLUG}-api" && "$RESUME_MAINTENANCE" == "true" ]]; then
+      if [[ "$(systemctl show "$unit" -p LoadState --value)" == loaded &&
+            "$(systemctl show "$unit" -p ActiveState --value)" == inactive ]]; then
+        ok "$unit detenido para reanudar el mantenimiento."
+      else
+        blocker "$unit debe estar instalado y detenido para reanudar."
+      fi
+      continue
+    fi
     if systemctl is-active --quiet "$unit" 2>/dev/null; then
       ok "$unit activo."
     else

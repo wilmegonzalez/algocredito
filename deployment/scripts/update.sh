@@ -10,6 +10,7 @@ set -Eeuo pipefail
 #
 # Opciones:
 #   --maintenance-window  detiene el API mientras migra (migraciones largas)
+#   --resume-maintenance  reanuda con el API detenido y el esquema ya avanzado
 #   --backup              respalda la base aunque no haya migraciones nuevas
 #
 # Pasos, y qué pasa si algo falla:
@@ -67,6 +68,7 @@ SELFTEST=false
 
 PACKAGE_ARG=""
 MAINTENANCE_WINDOW=false
+RESUME_MAINTENANCE=false
 FORCE_BACKUP=false
 API_STOPPED_FOR_MAINTENANCE=false
 DEPLOYMENT_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$"
@@ -120,7 +122,7 @@ cleanup() {
     SCHEMA_VERSION_AFTER="$(platform_postgresql_schema_version 2>/dev/null)"
   fi
   if [[ "$status" -ne 0 && "$API_STOPPED_FOR_MAINTENANCE" == "true" && "$ACTIVATED" != "true" ]]; then
-    if [[ "$SCHEMA_VERSION_BEFORE" =~ ^[0-9]+$ && "$SCHEMA_VERSION_AFTER" == "$SCHEMA_VERSION_BEFORE" ]]; then
+    if [[ "$RESUME_MAINTENANCE" != "true" && "$SCHEMA_VERSION_BEFORE" =~ ^[0-9]+$ && "$SCHEMA_VERSION_AFTER" == "$SCHEMA_VERSION_BEFORE" ]]; then
       systemctl start "$APP_API_UNIT" >/dev/null 2>&1
     else
       # A migration may have committed before a later verify/grant failed.
@@ -166,6 +168,7 @@ trap cleanup EXIT INT TERM
 while (($#)); do
   case "$1" in
     --maintenance-window) MAINTENANCE_WINDOW=true; shift ;;
+    --resume-maintenance) MAINTENANCE_WINDOW=true; RESUME_MAINTENANCE=true; shift ;;
     --backup) FORCE_BACKUP=true; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) usage >&2; fail "Opción desconocida: $1" ;;
@@ -199,6 +202,7 @@ if [[ "$(readlink -f "$PACKAGE/deployment/scripts/update.sh" 2>/dev/null)" != "$
   [[ -x "$PACKAGE/deployment/scripts/update.sh" ]] || fail "$PACKAGE no trae deployment/scripts/update.sh."
   args=("$PACKAGE")
   [[ "$MAINTENANCE_WINDOW" == "true" ]] && args+=(--maintenance-window)
+  [[ "$RESUME_MAINTENANCE" == "true" ]] && args+=(--resume-maintenance)
   [[ "$FORCE_BACKUP" == "true" ]] && args+=(--backup)
   trap - EXIT INT TERM
   exec "$PACKAGE/deployment/scripts/update.sh" "${args[@]}"
@@ -273,7 +277,18 @@ SCHEMA_VERSION_BEFORE="$(platform_postgresql_schema_version)"
 # El anfitrión, antes de copiar o migrar nada: disco, servicios, Nginx y el
 # ledger de migraciones. Sus avisos no detienen; sus bloqueos sí.
 STAGE="preflight"
-"$SCRIPT_DIR/preflight.sh" --update \
+preflight_args=(--update)
+if [[ "$RESUME_MAINTENANCE" == "true" ]]; then
+  PREVIOUS_RELEASE="$(app_layout_current_release)"
+  previous_schema="$(app_release_schema_version "$PREVIOUS_RELEASE/database")"
+  [[ "$previous_schema" =~ ^[0-9]+$ ]] && (( SCHEMA_VERSION_BEFORE > previous_schema )) \
+    || fail "La reanudación requiere que la base haya avanzado más allá del release activo."
+  [[ "$(systemctl show "$APP_API_UNIT" -p ActiveState --value)" == inactive ]] \
+    || fail "La reanudación requiere que $APP_API_UNIT esté detenido."
+  API_STOPPED_FOR_MAINTENANCE=true
+  preflight_args+=(--resume-maintenance)
+fi
+"$SCRIPT_DIR/preflight.sh" "${preflight_args[@]}" \
   || fail "El servidor no está listo. Resuelve los bloqueos y vuelve a intentarlo."
 
 # Una instalación con el layout por componente se convierte aquí, una vez.
@@ -299,6 +314,11 @@ RELEASE_DIR="$("$SCRIPT_DIR/install-release.sh" "$PACKAGE" --origin update | tai
 STAGE="configuracion"
 backend_validate_env "$RELEASE_DIR/backend" \
   || fail "La configuración de $APP_ENV no carga con la versión nueva. No se cambió nada."
+if [[ "$RESUME_MAINTENANCE" == "true" ]]; then
+  STAGE="verificacion_reanudacion"
+  "$SCRIPT_DIR/migrate.sh" --maintenance-window --verify-only "$RELEASE_DIR/database" \
+    || fail "El esquema aplicado todavía no supera su verificación."
+fi
 
 # ---------------------------------------------------------------------------
 # Base de datos: respaldo si el esquema va a cambiar, y migraciones.
@@ -332,7 +352,7 @@ if backend_restart_and_wait && platform_nginx_reload \
   :
 else
   echo "La versión nueva no quedó sana." >&2
-  if [[ "$SCHEMA_VERSION_AFTER" != "$SCHEMA_VERSION_BEFORE" ]]; then
+  if [[ "$RESUME_MAINTENANCE" == "true" || "$SCHEMA_VERSION_AFTER" != "$SCHEMA_VERSION_BEFORE" ]]; then
     ROLLBACK_RESULT="not_safe"
     fail "El API no supera el health check con $RELEASE_ID y la base ya está en $SCHEMA_VERSION_AFTER.
   La versión anterior no conoce ese esquema: no se vuelve atrás automáticamente.

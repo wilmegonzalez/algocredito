@@ -203,15 +203,15 @@ database_migrate() {
     migration_mode_args+=(--maintenance-window)
   fi
   SCHEMA_VERSION_BEFORE="$(platform_postgresql_schema_version)"
-  if "$SCRIPT_DIR/migrate.sh" "${migration_mode_args[@]}" \
+  if "$SCRIPT_DIR/migrate.sh" ${migration_mode_args[@]+"${migration_mode_args[@]}"} \
        --check-pending "$database_dir"; then
-    "$SCRIPT_DIR/migrate.sh" "${migration_mode_args[@]}" "$database_dir"
+    "$SCRIPT_DIR/migrate.sh" ${migration_mode_args[@]+"${migration_mode_args[@]}"} "$database_dir"
   else
     migration_check_status=$?
     [[ "$migration_check_status" -eq 3 ]] \
       || fail "No se pudo determinar si existen migraciones pendientes."
     echo "Sin migraciones nuevas; reconciliando privilegios y verificando runtime."
-    "$SCRIPT_DIR/migrate.sh" "${migration_mode_args[@]}" "$database_dir"
+    "$SCRIPT_DIR/migrate.sh" ${migration_mode_args[@]+"${migration_mode_args[@]}"} "$database_dir"
   fi
 
   latest_schema_version="$(app_release_schema_version "$database_dir")"

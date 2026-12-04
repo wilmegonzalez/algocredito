@@ -56,6 +56,10 @@ double migrate.sh <<'EOF'
 echo "migrate $*" >> "$CALLS"
 database="${@: -1}"
 latest="$(ls "$database"/algocredito_upgrade_*.sql | sed -nE 's/.*_upgrade_0*([0-9]+)_.*/\1/p' | sort -n | tail -1)"
+if [[ " $* " == *" --verify-only "* ]]; then
+  [[ "${MIGRATE_VERIFY_FAIL:-0}" != 1 ]]
+  exit $?
+fi
 if [[ " $* " == *" --check-pending "* ]]; then
   [[ "$(cat "$DB_VERSION_FILE")" -lt "$latest" ]] && exit 0 || exit 3
 fi
@@ -83,6 +87,7 @@ if [[ " $* " == *" algocredito-api.service "* ]]; then
     stop) touch "$HEALTH_COUNTS/api-stopped"; exit 0 ;;
     start|restart) rm -f "$HEALTH_COUNTS/api-stopped" ;;
     is-active) [[ ! -f "$HEALTH_COUNTS/api-stopped" ]] || exit 3 ;;
+    show) if [[ -f "$HEALTH_COUNTS/api-stopped" && " $* " == *"ActiveState"* ]]; then echo inactive; exit 0; fi ;;
   esac
 fi
 if [[ "$1" == "show" && " $* " == *"ActiveState"* ]]; then
@@ -606,6 +611,15 @@ MIGRATE_FAIL_AFTER_SCHEMA=1 must_fail "$P141/deployment/scripts/update.sh" --mai
 [[ -f "$HEALTH_COUNTS/api-stopped" ]] || fail "el API antiguo no quedó detenido."
 grep -q '"rollback":"not_safe"' "$PREFIX/var/log/algocredito/updates.jsonl" \
   || fail "el fallo posterior a migrar no registró rollback inseguro."
+
+: > "$CALLS"
+MIGRATE_VERIFY_FAIL=1 must_fail "$P141/deployment/scripts/update.sh" --resume-maintenance
+called '^preflight --update --resume-maintenance' || fail "no se ejecutó el preflight de reanudación."
+called '^migrate --maintenance-window --verify-only' || fail "no verificó el esquema antes de reanudar."
+! called '^systemctl (start|restart) algocredito-api.service' || fail "reinició la API tras fallar la verificación."
+must "$P141/deployment/scripts/update.sh" --resume-maintenance
+[[ "$(current)" == "$id141" && ! -f "$HEALTH_COUNTS/api-stopped" ]] \
+  || fail "la reanudación no activó el release nuevo."
 
 installation
 component_layout old134
