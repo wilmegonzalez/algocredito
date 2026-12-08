@@ -102,8 +102,14 @@ for component in database deployment backend frontend; do
   echo "-- $component"
   log="$WORK_DIR/build-$component.log"
   if ! "$SCRIPT_DIR/build-artifact.sh" "$component" --output "$WORK_DIR/artifacts" >"$log" 2>&1; then
+    failure_log="$(mktemp "$OUTPUT_DIR/build-$component.XXXXXX")"
+    cp "$log" "$failure_log"
+    if [[ "$component" == frontend ]]; then
+      LC_ALL=C tr '\r' '\n' < "$log" | LC_ALL=C sed $'s/\033\\[[0-9;]*[[:alpha:]]//g' \
+        | grep -E -A 8 '^[^[:space:]].* FAILED[[:space:]]*$' >&2 || true
+    fi
     tail -60 "$log" >&2
-    fail "Falló $component (pruebas o build). Log completo arriba."
+    fail "Falló $component (pruebas o build). Log completo: $failure_log"
   fi
   artifact="$(tail -1 "$log")"
   app_artifact_verify "$artifact" "$component" >/dev/null || fail "Artifact de $component inválido."

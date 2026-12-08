@@ -97,8 +97,8 @@ describe('Cuentas de Clientes — retiro en efectivo', () => {
     expect(c.ready).toBeFalse();
   });
 
-  it('bloqueos: sin autorización, sin pasivo o sin licencia no permite registrar', () => {
-    for (const [overrides, text] of [[{ authorized: false }, 'autorización'], [{ accountingConfigured: false }, 'pasivo'],
+  it('bloqueos: restricción para devolver fondos, falta de pasivo o falta de licencia', () => {
+    for (const [overrides, text] of [[{ authorized: false }, 'Hay una restricción que impide devolver fondos de esta cuenta.'], [{ accountingConfigured: false }, 'pasivo'],
       [{ commercialAvailable: false }, 'habilitado comercialmente']] as const) {
       api.withdrawalContext.and.returnValue(of(context(overrides as Partial<WithdrawalContext>)));
       const f = mount();
