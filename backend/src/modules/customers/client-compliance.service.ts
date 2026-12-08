@@ -7,8 +7,7 @@ import { dateInTimeZone } from '../../shared/date-time.js';
 import { audit } from '../../shared/utils.js';
 import { fail } from '../accounts/account-gates.js';
 import { complianceProfileSchema, complianceReviewSchema } from '../accounts/accounts.rules.js';
-import { assignedPortfolioOnly } from '../../shared/http/request-helpers.js';
-import { assertClientInScope, CLIENT_IN_PORTFOLIO_SQL } from './client-scope.js';
+import { assertClientInScope } from './client-scope.js';
 import { assertAuthorizedBranch } from '../branches/branch-access.service.js';
 import { complianceSelfReviewPolicy } from './client-compliance-self-review.policy.js';
 
@@ -175,22 +174,20 @@ const QUEUE_ORDER:Record<(typeof QUEUE_SORTS)[number],(dir:'ASC'|'DESC')=>string
 };
 /**
  * Bandeja de evaluaciones pendientes de revisión. Búsqueda, filtros, orden y paginación son de PostgreSQL.
- * El alcance (empresa, sucursales por RLS y cartera asignada) se aplica siempre; los filtros solo lo estrechan.
+ * La RLS de clientes aplica el mismo alcance efectivo que en el expediente; los filtros solo lo estrechan.
  * «Preparador» es quien registró la versión; el sistema no guarda asignación de revisor, así que no se expone.
  */
 export async function complianceReviewQueue(req:Request){
  const auth=authOf(req),query=queueQuery.parse(req.query);
  if(query.branchId)assertAuthorizedBranch(req,query.branchId);
- const limited=assignedPortfolioOnly(req);
  return repository.withTenant(auth.tenantId,async client=>{
    const from=`FROM client_compliance_profiles p JOIN clients c ON c.tenant_id=p.tenant_id AND c.id=p.client_id
      JOIN users u ON u.id=p.prepared_by
      LEFT JOIN branches b ON b.tenant_id=c.tenant_id AND b.id=${QUEUE_BRANCH_SQL}`;
-   // Alcance: pendiente (última versión sin revisión), no anonimizado y cartera asignada cuando corresponde.
+   // Solo la última versión sin revisión de clientes visibles y no anonimizados.
    const base=`p.tenant_id=$1 AND NOT c.is_anonymized AND NOT EXISTS(SELECT 1 FROM client_compliance_reviews r WHERE r.tenant_id=p.tenant_id AND r.profile_id=p.id)
-    AND NOT EXISTS(SELECT 1 FROM client_compliance_profiles n WHERE n.tenant_id=p.tenant_id AND n.client_id=p.client_id AND n.version>p.version)
-    AND ($2::boolean=false OR ${CLIENT_IN_PORTFOLIO_SQL('c','$3::uuid')})`;
-   const scopeParams:unknown[]=[auth.tenantId,limited,auth.userId];
+    AND NOT EXISTS(SELECT 1 FROM client_compliance_profiles n WHERE n.tenant_id=p.tenant_id AND n.client_id=p.client_id AND n.version>p.version)`;
+   const scopeParams:unknown[]=[auth.tenantId];
    const params=[...scopeParams];const where=[base];
    const add=(sql:(n:number)=>string,value:unknown)=>{params.push(value);where.push(sql(params.length));};
    if(query.search)add(n=>`concat_ws(' ',c.first_name,c.last_name) ILIKE '%'||$${n}||'%'`,query.search);
@@ -202,10 +199,10 @@ export async function complianceReviewQueue(req:Request){
    const count=await client.query<{total:number}>(`SELECT count(*)::int AS total ${from} WHERE ${predicate}`,params);
    const limit=params.length+1;
    const rows=await client.query(`SELECT p.id,p.client_id AS "clientId",concat_ws(' ',c.first_name,c.last_name) AS "clientName",p.version,p.prepared_at AS "preparedAt",
-     u.name AS "preparedByName",p.prepared_by AS "preparedById",p.risk_rating AS "riskRating",p.prepared_by=$3 AS "preparedByMe",
+     u.name AS "preparedByName",p.prepared_by AS "preparedById",p.risk_rating AS "riskRating",p.prepared_by=$${limit+2} AS "preparedByMe",
      ${QUEUE_BRANCH_SQL} AS "branchId",b.name AS "branchName"
      ${from} WHERE ${predicate} ORDER BY ${QUEUE_ORDER[query.sort](dir)} LIMIT $${limit} OFFSET $${limit+1}`,
-     [...params,query.pageSize,(query.page-1)*query.pageSize]);
+     [...params,query.pageSize,(query.page-1)*query.pageSize,auth.userId]);
    // Opciones de los filtros: sucursales y preparadores de lo pendiente dentro del alcance, sin aplicar los filtros elegidos.
    const preparers=await client.query<{id:string;name:string}>(`SELECT DISTINCT u.id,u.name ${from} WHERE ${base} ORDER BY u.name,u.id LIMIT 200`,scopeParams);
    const branches=await client.query<{id:string;name:string}>(`SELECT DISTINCT ${QUEUE_BRANCH_SQL} AS id,b.name ${from} WHERE ${base} AND ${QUEUE_BRANCH_SQL} IS NOT NULL ORDER BY b.name,${QUEUE_BRANCH_SQL} LIMIT 200`,scopeParams);

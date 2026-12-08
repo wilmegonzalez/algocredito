@@ -238,7 +238,7 @@ export async function assignCashier(req: Request) {
       await cashRepository.setMembershipOperationalType(client, {
         tenantId: auth.tenantId, userId: data.cashierUserId, operationalType: 'CASHIER'
       });
-      await operationalFunctions.assign(client, {
+      await operationalFunctions.ensureCashOperationalAssignment(client, {
         tenantId: auth.tenantId, userId: data.cashierUserId, functionCode: 'CASHIER',
         branchId: register.branch_id, effectiveFrom: created.effectiveFrom,
         effectiveUntil: created.effectiveUntil, reason: data.reason, actorId: auth.userId

@@ -19,6 +19,7 @@ test('PostgreSQL: bandeja de cumplimiento con filtros, orden y paginación sobre
   const { fakeRequest, seedCashTenant, withBranch } = await import('./helpers/cash-fixture.js');
   const { purgeAsOwner } = await import('./helpers/owner-cleanup.js');
   const { runWithBranchContext } = await import('../src/core/database/branch-request-context.js');
+  const { runWithClientActor } = await import('../src/core/security/client-access.js');
   const compliance = await import('../src/modules/customers/client-compliance.service.js');
   type Fixture = Awaited<ReturnType<typeof seedCashTenant>>;
 
@@ -45,7 +46,9 @@ test('PostgreSQL: bandeja de cumplimiento con filtros, orden y paginación sobre
     return id;
   }
   function req(f: Fixture, actor: string, query: Record<string, string> = {}, over: { roleCode?: string; permissions?: string[]; ctx?: unknown } = {}) {
-    const value = fakeRequest(f, actor, { role: 'OWNER', permissions: over.permissions ?? ['*'] }) as Request & { auth: Record<string, unknown> };
+    const value = fakeRequest(f, actor, { role: 'OWNER', permissions: over.permissions ?? ['*'] }) as Request & {
+      auth: { tenantId: string; userId: string; permissions: string[]; roleCode?: string }
+    };
     if (over.roleCode) value.auth.roleCode = over.roleCode;
     if (over.ctx) (value as unknown as { branchContext: unknown }).branchContext = over.ctx;
     value.query = query as Request['query'];
@@ -55,8 +58,10 @@ test('PostgreSQL: bandeja de cumplimiento con filtros, orden y paginación sobre
     branchId: string; branchName: string; preparedByMe: boolean; preparedAt: string; version: number };
   type Queue = { items: Row[]; total: number; page: number; pageSize: number; sort: string; order: string;
     filters: { preparers: Array<{ id: string; name: string }>; branches: Array<{ id: string; name: string }> } };
-  const call = (f: Fixture, request: Request, ctx?: unknown) =>
-    (ctx ? runWithBranchContext(ctx as never, () => compliance.complianceReviewQueue(request)) : withBranch(f, () => compliance.complianceReviewQueue(request))) as Promise<Queue>;
+  const call = (f: Fixture, request: ReturnType<typeof req>, ctx?: unknown) => {
+    const work = () => runWithClientActor(request.auth, () => compliance.complianceReviewQueue(request));
+    return (ctx ? runWithBranchContext(ctx as never, work) : withBranch(f, work)) as Promise<Queue>;
+  };
   async function rejects(work: Promise<unknown>, check: (e: { status?: number; code?: string; issues?: unknown }) => void) {
     await assert.rejects(work, (e: { status?: number; code?: string; issues?: unknown }) => { check(e); return true; });
   }
@@ -123,7 +128,7 @@ test('PostgreSQL: bandeja de cumplimiento con filtros, orden y paginación sobre
     const sign = order === 'desc' ? -1 : 1;
     return model.filter(filter).sort((a, b) => sign * keys[sort]!(a, b) || a.at - b.at).map(m => m.name);
   };
-  async function allPages(request: (q: Record<string, string>) => Request, query: Record<string, string>, pageSize = 50, ctx?: unknown) {
+  async function allPages(request: (q: Record<string, string>) => ReturnType<typeof req>, query: Record<string, string>, pageSize = 50, ctx?: unknown) {
     const names: string[] = []; let total = 0;
     for (let page = 1; ; page++) {
       const result = await call(f, request({ ...query, page: String(page), pageSize: String(pageSize) }), ctx);
@@ -214,13 +219,19 @@ test('PostgreSQL: bandeja de cumplimiento con filtros, orden y paginación sobre
     await rejects(call(f, limited({ branchId: main }), limitedCtx), e => { assert.equal(e.status, 403); assert.equal(e.code, 'BRANCH_ACCESS_DENIED'); });
     assert.equal((await call(f, limited({ branchId: north, risk: 'HIGH' }), limitedCtx)).total, expected(m => m.branch === north && m.risk === 'HIGH').length);
     // Cartera asignada: solo sus clientes, aunque el filtro pida a todos los preparadores o a otra sucursal.
-    const mine = (q: Record<string, string>) => req(f, portfolioUser, q, { roleCode: 'CUSTOM', permissions: ['clients.compliance.view', 'portfolio.assigned'] });
-    const portfolio = await allPages(mine, {});
+    const mine = (q: Record<string, string>) => req(f, portfolioUser, q, { roleCode: 'CUSTOM', permissions: ['clients.compliance.view', 'clients.scope.legacy', 'portfolio.assigned'] });
+    const bothBranches = { ...f.branchContext, allowedBranchIds: [main, north] };
+    const portfolio = await allPages(mine, {}, 50, bothBranches);
     assert.equal(portfolio.total, N / 10);
     assert.deepEqual(portfolio.names, expected(m => m.portfolio));
     const narrowed = await call(f, mine({ branchId: main, risk: 'LOW' }));
     assert.equal(narrowed.total, expected(m => m.portfolio && m.branch === main && m.risk === 'LOW').length);
     for (const row of narrowed.items) assert.equal(row.branchId, main);
+    // Un permiso adicional de cartera no reduce el alcance de clientes por sucursal.
+    const mixed = req(f, portfolioUser, { search: 'Cliente 0002' }, { roleCode: 'CUSTOM', ctx: limitedCtx, permissions: [
+      'clients.compliance.view', 'clients.scope.branches', 'portfolio.assigned'
+    ] });
+    assert.equal((await call(f, mixed, limitedCtx)).total, 1);
     // Otra empresa: nada, ni siquiera como opción de filtro.
     const other = await fixture('otra');
     const foreign = await withBranch(other, () => compliance.complianceReviewQueue(req(other, other.ownerId, { risk: 'HIGH' }))) as Queue;

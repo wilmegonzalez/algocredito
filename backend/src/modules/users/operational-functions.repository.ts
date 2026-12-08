@@ -79,34 +79,46 @@ export async function assign(
   return result.rows[0];
 }
 
-/** A vault assignment can use a matching appointment already made in Team. */
-export async function ensureCashOfficerAssignment(
+/** A register or vault can use a matching appointment already made in Team. */
+export async function ensureCashOperationalAssignment(
   client: PoolClient,
-  input: Omit<AssignmentInput, 'functionCode' | 'branchId'> & { branchId: string }
+  input: Omit<AssignmentInput, 'functionCode' | 'branchId'> & {
+    branchId: string;
+    functionCode: 'CASHIER' | 'CASH_OFFICER';
+  }
 ) {
   const existing = await client.query(
     `SELECT id
        FROM operational_function_assignments
       WHERE tenant_id = $1 AND user_id = $2 AND branch_id = $3
-        AND function_code = 'CASH_OFFICER' AND status = 'ACTIVE'
+        AND function_code = $6 AND status = 'ACTIVE'
         AND effective_from <= $4::date
         AND (effective_until IS NULL OR ($5::date IS NOT NULL AND effective_until >= $5::date))
       FOR UPDATE`,
-    [input.tenantId, input.userId, input.branchId, input.effectiveFrom, input.effectiveUntil ?? null]
+    [input.tenantId, input.userId, input.branchId, input.effectiveFrom, input.effectiveUntil ?? null, input.functionCode]
   );
   if (existing.rows.length) return;
 
   try {
-    await assign(client, { ...input, functionCode: 'CASH_OFFICER' });
+    await assign(client, input);
   } catch (error) {
     const conflict = error as { code?: string; message?: string };
     if (conflict?.code !== '23P01' || conflict.message !== 'OPERATIONAL_FUNCTION_OVERLAP_132') throw error;
     throw new OperationalFunctionError(
       'OPERATIONAL_FUNCTION_OVERLAP',
-      'Revisa la sucursal y las fechas de la función operativa del usuario. La asignación de bóveda debe quedar dentro de la vigencia de su función de Oficial de caja en esa sucursal.',
+      input.functionCode === 'CASHIER'
+        ? 'Revisa la función operativa del usuario. Su nombramiento como Cajero debe cubrir esta sucursal y toda la vigencia de la caja.'
+        : 'Revisa la sucursal y las fechas de la función operativa del usuario. La asignación de bóveda debe quedar dentro de la vigencia de su función de Oficial de caja en esa sucursal.',
       409
     );
   }
+}
+
+export function ensureCashOfficerAssignment(
+  client: PoolClient,
+  input: Omit<AssignmentInput, 'functionCode' | 'branchId'> & { branchId: string }
+) {
+  return ensureCashOperationalAssignment(client, { ...input, functionCode: 'CASH_OFFICER' });
 }
 
 /**

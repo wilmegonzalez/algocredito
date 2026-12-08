@@ -6,7 +6,7 @@ import { operationalFunctionChangeSchema } from '../src/modules/users/users.sche
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { PoolClient } from 'pg';
-import { ensureCashOfficerAssignment } from '../src/modules/users/operational-functions.repository.js';
+import { ensureCashOfficerAssignment, ensureCashOperationalAssignment } from '../src/modules/users/operational-functions.repository.js';
 
 test('la bóveda reutiliza el nombramiento vigente que cubre la sucursal y las fechas', async () => {
   const input = {
@@ -18,14 +18,33 @@ test('la bóveda reutiliza el nombramiento vigente que cubre la sucursal y las f
     query: async (sql: string, params: unknown[]) => {
       queries++;
       assert.match(sql, /branch_id = \$3/);
-      assert.match(sql, /function_code = 'CASH_OFFICER' AND status = 'ACTIVE'/);
+      assert.match(sql, /function_code = \$6 AND status = 'ACTIVE'/);
       assert.match(sql, /effective_from <= \$4::date/);
       assert.match(sql, /effective_until >= \$5::date/);
-      assert.deepEqual(params, ['tenant', 'officer', 'branch', '2026-12-08', '2026-12-08']);
+      assert.deepEqual(params, ['tenant', 'officer', 'branch', '2026-12-08', '2026-12-08', 'CASH_OFFICER']);
       return { rows: [{ id: 'existing-officer-function' }] };
     }
   } as unknown as PoolClient;
   await ensureCashOfficerAssignment(client, input);
+  assert.equal(queries, 1);
+});
+
+test('la caja reutiliza el nombramiento de Cajero si cubre su sucursal y vigencia', async () => {
+  let queries = 0;
+  const client = {
+    query: async (sql: string, params: unknown[]) => {
+      queries++;
+      assert.match(sql, /branch_id = \$3/);
+      assert.match(sql, /function_code = \$6 AND status = 'ACTIVE'/);
+      assert.match(sql, /effective_until IS NULL OR \(\$5::date IS NOT NULL AND effective_until >= \$5::date\)/);
+      assert.deepEqual(params, ['tenant', 'cashier', 'branch', '2026-12-08', null, 'CASHIER']);
+      return { rows: [{ id: 'existing-cashier-function' }] };
+    }
+  } as unknown as PoolClient;
+  await ensureCashOperationalAssignment(client, {
+    tenantId: 'tenant', userId: 'cashier', branchId: 'branch', actorId: 'admin',
+    functionCode: 'CASHIER', effectiveFrom: '2026-12-08', reason: 'Asignación de caja'
+  });
   assert.equal(queries, 1);
 });
 
