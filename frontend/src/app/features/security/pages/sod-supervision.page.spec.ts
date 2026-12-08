@@ -253,7 +253,7 @@ describe('supervisión de funciones: pantalla', () => {
 });
 
 describe('auditoría: enlace a la supervisión de funciones', () => {
-  async function montarAuditoria(canViewAll: boolean, roleCode = 'OWNER') {
+  async function montarAuditoria(canViewAll: boolean, roleCode = 'OWNER', permissions = ['*']) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [AuditPage],
@@ -264,7 +264,10 @@ describe('auditoría: enlace a la supervisión de funciones', () => {
           useValue: { auditLogs: () => of({ items: [], retentionMonths: 24, pagination: { page: 1, limit: 25, total: 0, totalPages: 1 },
             summary: {}, options: { actions: [], entityTypes: [], results: [], actors: [], branches: [] }, sections: ['INTERNAL'], actor: null }) }
         },
-        { provide: SessionService, useValue: { session: () => ({ role: 'OWNER', roleCode, permissions: ['*'] }), hasPermission: () => true } },
+        { provide: SessionService, useValue: {
+          session: () => ({ role: roleCode === 'OWNER' ? 'OWNER' : 'MEMBER', roleCode, permissions }),
+          hasPermission: (permission: string) => permissions.includes('*') || permissions.includes(permission)
+        } },
         { provide: BranchSelectionService, useValue: { context: () => ({ canViewAll }) } }
       ]
     });
@@ -278,6 +281,10 @@ describe('auditoría: enlace a la supervisión de funciones', () => {
   it('se ofrece con acceso a toda la empresa y no con alcance parcial o de cartera', async () => {
     expect(await montarAuditoria(true)).toBeTruthy();
     expect(await montarAuditoria(false)).toBeNull();
-    expect(await montarAuditoria(true, 'COLLECTOR')).toBeNull();
+    const permissions = ['audit.view', 'accounting.view', 'branches.view-all'];
+    for (const roleCode of ['COLLECTOR', 'CUSTOM']) {
+      expect(await montarAuditoria(true, roleCode, permissions)).toBeTruthy();
+      expect(await montarAuditoria(true, roleCode, [...permissions, 'portfolio.assigned'])).toBeNull();
+    }
   });
 });
