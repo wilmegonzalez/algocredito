@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
   "target": {
-    "baselineVersion": 231,
-    "schemaSha256": "7b33e65871e83cfde3db60fe54e8d91edd3a9e1c66779545fc8fa7a737e18fef",
-    "dataSha256": "ea670c4594ff26650c008b60872d0b0fe6b25da987ca3e3abbeafe064b2e323e"
+    "baselineVersion": 233,
+    "schemaSha256": "542cca59e9104064a2205f6c1c8a94f1415e57d4a139ea3550afdb8480a24a7c",
+    "dataSha256": "f93731a2bc4b4f42de7c6e8e53f7de7a5a658dcc93568e7f7b6a468b4e51c4f4"
   },
-  "assessedAt": "2026-12-03",
+  "assessedAt": "2026-12-08",
   "validationCandidates": [
     140,
     141,
@@ -86,569 +86,574 @@
     "91": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "92": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "93": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "94": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "95": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "96": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "103": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "104": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "105": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "106": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "107": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "108": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "109": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "110": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "111": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "112": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "116": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "117": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "118": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "119": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "120": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "121": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "122": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "123": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "124": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "125": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "126": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "127": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "128": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "129": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "130": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "131": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "132": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "133": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "134": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "135": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "136": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "137": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "140": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "141": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "142": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "143": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "144": {
       "reconstruction": "PASS",
       "upgrade": "PASS",
-      "reason": "Ensayo desde baseline original 144, checkpoint 196 y actualización a 231; datos, runtime/RLS, idempotencia y controles negativos verificados."
+      "reason": "Upgrade oficial validado con PostgreSQL desechable para 233."
     },
     "145": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "146": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "147": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "148": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "149": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "150": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "151": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "152": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "153": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "154": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "155": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "156": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "157": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "158": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "159": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "160": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "161": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "162": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "163": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "164": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "165": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "166": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "167": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "168": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "169": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "170": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "171": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "172": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "173": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "174": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "175": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "176": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "177": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "178": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "179": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "180": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "181": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "182": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "183": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "184": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "185": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "186": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "187": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "188": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "189": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "190": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "191": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "192": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "193": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "194": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "195": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "196": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "197": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "198": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "199": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "200": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "202": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "203": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "204": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "207": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "208": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "209": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "210": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "211": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "212": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "213": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "214": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "215": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "216": {
       "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 231 en este expediente."
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
     },
     "217": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "PASS",
-      "reason": "Upgrade oficial validado con PostgreSQL desechable para 231."
+      "reason": "Upgrade oficial validado con PostgreSQL desechable para 233."
     },
     "231": {
+      "upgrade": "NOT VERIFIED",
+      "reconstruction": "REPRODUCIBLE",
+      "reason": "Sin prueba de upgrade hacia 233 en este expediente."
+    },
+    "233": {
       "upgrade": "PASS",
       "reconstruction": "REPRODUCIBLE",
       "reason": "Instalación limpia y segunda ejecución sin cambios verificadas."
@@ -656,14 +661,13 @@
   },
   "historyRoutes": {},
   "freshInstall": "PASS",
-  "evidence": "deployment/reports/baseline-compatibility-evidence-v231-origin144-applied196.json",
-  "migrationInventorySha256": "cc9c65d8438712f765a7d13b7310c6f15fde58118eb375a83f9fa835ecfaa28d",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v233.json",
+  "migrationInventorySha256": "a5945e061e5dedeea03c8abb5d2c8c3b521fda13ea21a09dd40baac10a0133f2",
   "evidenceTests": [
     "build-baseline-from-history.sh",
     "build-clean-install-backup.sh",
     "baseline-compatibility.test.sh",
-    "migrate-empty-database.test.sh",
-    "extend-baseline-231-compatibility.sh"
+    "migrate-empty-database.test.sh"
   ],
-  "priorTargetEvidence": "deployment/reports/baseline-compatibility-evidence-v217.json"
+  "priorTargetEvidence": "deployment/reports/baseline-compatibility-evidence-v231-origin144-applied196.json"
 }
