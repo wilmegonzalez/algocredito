@@ -44,7 +44,8 @@ export const getLateFeeWorkbench: RequestHandler = async (req, res, next) => {
                 loan.interest_rate_day_count AS "interestRateDayCount",
                 client.id AS "clientId",
                 ${clientNameSql('client')} AS "clientName",
-                client.document_number AS "clientDocument"
+                CASE WHEN (SELECT current_setting('app.client_read_personal', true) IS DISTINCT FROM 'false')
+                     THEN client.document_number END AS "clientDocument"
            FROM loans AS loan
            JOIN clients AS client
              ON client.tenant_id = loan.tenant_id AND client.id = loan.client_id

@@ -108,7 +108,7 @@ async function buildScopeSnapshot(
     const user = options.users.find(
       (item: any) => item.id === data.scopeUserId
     );
-    if (!user || (data.scopeType === 'COLLECTOR' && user.roleCode !== 'COLLECTOR')) {
+    if (!user || (data.scopeType === 'COLLECTOR' && !user.canCollect)) {
       throw error(
         400,
         'INVALID_GOAL_SCOPE_USER',

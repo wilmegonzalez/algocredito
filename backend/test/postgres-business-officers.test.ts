@@ -783,3 +783,46 @@ test('PostgreSQL: dos transferencias simultáneas no se pisan la cartera', {
     await pool.end();
   }
 });
+
+test('PostgreSQL 232: cliente propio, préstamo asignado, sucursales, revocación y tenant', {
+  skip: !enabled
+}, async () => {
+  const pool = new Pool({ ...poolOptions, max: 1 });
+  const client = await pool.connect();
+  await client.query('BEGIN');
+  try {
+    await assertSchemaIncludes(client, 232);
+    const role = await client.query('SELECT rolsuper OR rolbypassrls AS bypass FROM pg_roles WHERE rolname = current_user');
+    assert.equal(role.rows[0].bypass, false, 'La prueba requiere el rol runtime sujeto a RLS.');
+    const scenario = await seed(client);
+    const { tenantId, otherTenantId, officerId, multiBranchOfficerId, mainBranchId, northBranchId } = scenario;
+    const own = await makeClient(client, scenario, { branchId: mainBranchId, assignedTo: officerId });
+    const related = await makeClient(client, scenario, { branchId: mainBranchId, assignedTo: multiBranchOfficerId });
+    const other = await makeClient(client, scenario, { branchId: mainBranchId, assignedTo: multiBranchOfficerId });
+    const north = await makeClient(client, scenario, { branchId: northBranchId, assignedTo: multiBranchOfficerId });
+    await makeLoan(client, scenario, { clientId: related, branchId: mainBranchId, assignedTo: officerId, status: 'DRAFT' });
+
+    async function visible(mode: string, branchIds: string[], tenant = tenantId, all = false) {
+      await context(client, tenant, { all, branchIds });
+      await client.query(`SELECT set_config('app.client_scope', $1, true),
+        set_config('app.client_actor', $2, true), set_config('app.client_scope_branches', $3, true)`,
+      [mode, officerId, branchIds.join(',')]);
+      const result = await client.query('SELECT id FROM clients WHERE id = ANY($1::uuid[]) ORDER BY id',
+        [[own, related, other, north]]);
+      return result.rows.map(row => row.id);
+    }
+
+    assert.deepEqual(await visible('own', [mainBranchId]), [own]);
+    assert.deepEqual(await visible('portfolio', [mainBranchId]), [own, related].sort());
+    assert.deepEqual(await visible('branches', [mainBranchId]), [own, related, other].sort());
+    assert.deepEqual(await visible('branches', [mainBranchId, northBranchId]), [own, related, other, north].sort());
+    assert.deepEqual(await visible('institution', [], tenantId, true), [own, related, other, north].sort());
+    assert.deepEqual(await visible('lookup', [northBranchId]), [north]);
+    assert.deepEqual(await visible('none', [mainBranchId, northBranchId]), []);
+    assert.deepEqual(await visible('institution', [], otherTenantId, true), []);
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+    await pool.end();
+  }
+});

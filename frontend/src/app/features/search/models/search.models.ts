@@ -13,6 +13,7 @@ export interface GlobalSearchItem {
   title: string;
   subtitle: string;
   status?: string | null;
+  limited?: boolean;
   /** Subtipo legible: «Solicitud», «Recibo», «Jornada», «Cajero»… */
   kind?: string | null;
   url: string;
@@ -30,4 +31,15 @@ export interface GlobalSearchResponse {
     total: number;
     hasMore: boolean;
   }>;
+}
+
+export type ClientLookupType = 'CODE' | 'CEDULA' | 'RNC' | 'LOAN' | 'ACCOUNT' | 'NAME';
+export type ClientLookupPurpose = 'FIND' | 'OPEN_SAVINGS' | 'CREATE_LOAN' | 'CASH_PAYMENT' | 'COLLECTION_ACTION';
+
+export interface ClientLookupItem {
+  name: string;
+  code: string | null;
+  id?: string;
+  loanId?: string;
+  loanNumber?: string;
 }

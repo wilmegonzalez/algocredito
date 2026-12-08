@@ -14,7 +14,7 @@ import * as repository from './branches.repository.js';
 const branchIdSchema = z.string().guid('Invalid uuid');
 
 export function canViewAllBranches(auth: SessionUser): boolean {
-  return auth.role === 'OWNER' || hasPermission(auth, 'branches.view-all');
+  return hasPermission(auth, 'branches.view-all');
 }
 
 type AuthorizedBranchRow = Awaited<ReturnType<typeof repository.activeAuthorizedBranchContext>>[number];

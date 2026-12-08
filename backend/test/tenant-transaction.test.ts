@@ -31,11 +31,15 @@ test('sets tenant context before work and commits all payment operations togethe
          set_config('app.branch_scope_enabled', $2, true),
          set_config('app.branch_all', $3, true),
          set_config('app.branch_ids', $4, true),
-         set_config('app.request_mobile_write', $5, true)`,
+         set_config('app.request_mobile_write', $5, true),
+         set_config('app.client_scope', $6, true),
+         set_config('app.client_actor', $7, true),
+         set_config('app.client_scope_branches', $8, true),
+         set_config('app.client_read_personal', $9, true)`,
     'PAYMENT_AND_RECEIPT_WORK',
     'COMMIT'
   ]);
-  assert.deepEqual(queries[1]?.values, ['tenant-a', 'false', 'false', '', 'false']);
+  assert.deepEqual(queries[1]?.values, ['tenant-a', 'false', 'false', '', 'false', '', '', '', 'true']);
 });
 
 test('rolls back payment, allocations and receipt when any critical step fails', async () => {
@@ -62,7 +66,7 @@ test('rolls back payment, allocations and receipt when any critical step fails',
 test('transaction sets the Mobile restriction only for authenticated write requests', async () => {
   const markers: unknown[] = [];
   const client = { async query(sql: string, values?: unknown[]) {
-    if (sql.includes('app.request_mobile_write')) markers.push(values?.at(-1));
+    if (sql.includes('app.request_mobile_write')) markers.push(values?.[4]);
     return { rows: [], rowCount: 0 };
   } };
   const run = () => runTenantTransaction(client as never, 'tenant', async () => undefined);

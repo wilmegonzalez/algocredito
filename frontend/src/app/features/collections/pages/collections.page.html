@@ -15,6 +15,10 @@
         <a class="button secondary" routerLink="/reportes/collection-cohort-effectiveness">Efectividad de cobranza</a>
       }
     </app-page-header>
+    @if (canCreate) {
+      <app-client-lookup purpose="COLLECTION_ACTION"
+        (selected)="$event.loanId && openAction({id: $event.loanId, clientName: $event.name, loanNumber: $event.loanNumber ?? ''})" />
+    }
 
 
     <section class="surface collection-workday" aria-label="Trabajo diario de cobranza">

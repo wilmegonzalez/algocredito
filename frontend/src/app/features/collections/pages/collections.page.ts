@@ -1,3 +1,4 @@
+import { ClientLookupComponent } from '../../search/components/client-lookup.component';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ListStateService, pickListState } from '../../../shared/services/list-state.service';
 import { CollectionHistoryComponent } from '../components/collection-history.component';
@@ -52,7 +53,7 @@ import {
 
 @Component({
   standalone: true,
-  imports: [ CollectionHistoryComponent,QuantityPipe,PageHeaderComponent,
+  imports: [ClientLookupComponent,  CollectionHistoryComponent,QuantityPipe,PageHeaderComponent,
     CommonModule,
     FormsModule,
     RouterLink,
@@ -121,7 +122,7 @@ export class CollectionsPage implements OnInit {
   error = '';
   formError = '';
   saving = false;
-  selected: DelinquencyItem | null = null;
+  selected: Pick<DelinquencyItem, 'id' | 'clientName' | 'loanNumber'> | null = null;
   model = this.emptyModel();
 
   get canCreate(): boolean { return this.session.hasPermission('collections.create'); }
@@ -290,7 +291,7 @@ export class CollectionsPage implements OnInit {
     this.page = page;
     this.load();
   }
-  openAction(item: DelinquencyItem): void {
+  openAction(item: Pick<DelinquencyItem, 'id' | 'clientName' | 'loanNumber'>): void {
     if (!this.canCreate) return;
     this.selected = item;
     this.model = this.emptyModel();

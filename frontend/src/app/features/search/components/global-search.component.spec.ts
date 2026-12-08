@@ -1,3 +1,4 @@
+import { SessionService } from '../../../core/session.service';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { delay, of } from 'rxjs';
@@ -53,6 +54,7 @@ describe('GlobalSearchComponent', () => {
       imports: [GlobalSearchComponent],
       providers: [
         { provide: SearchApiService, useValue: { globalSearch } },
+        { provide: SessionService, useValue: { hasPermission: () => false } },
         { provide: Router, useValue: { navigateByUrl } }
       ]
     }).compileComponents();

@@ -1,3 +1,4 @@
+import { runWithClientActor } from './client-access.js';
 import { databaseGuardMessage } from '../http/database-guard-catalog.js';
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
@@ -267,8 +268,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       const branchRows = await activeAuthorizedBranchContext(client, {
         tenantId: auth.tenantId,
         userId: auth.userId,
-        viewAll: membership.role === 'OWNER'
-          || grantsPermission(membership.permissions ?? [], 'branches.view-all')
+        viewAll: grantsPermission(membership.permissions ?? [], 'branches.view-all')
       });
       return { kind: 'ok' as const, membership, accessPolicy, branchRows };
     });
@@ -381,7 +381,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       sessionDurationMinutes: policyEvaluation.effectiveDurationMinutes,
       dpopPublicJwk: membership.publicJwk
     };
-    next();
+    runWithClientActor((req as AuthenticatedRequest).auth, next);
   } catch (error) {
     if (error instanceof DpopValidationError) {
       if (verifiedAuth) {

@@ -54,7 +54,7 @@ export function governanceActor(req:Parameters<RequestHandler>[0],kind:Kind,acti
   const needed=[kind==='MAP'?'accounting.view':'branches.reports.view',
     ...(action==='review' ? ['accounting.period.manage'] : action==='propose' ?
       [kind==='MAP'?'accounting.mappings.manage':'collection-goals.manage'] : [])];
-  if (!branch.canViewAll || branch.mode!=='ALL' || hasAssignedPortfolioScope(auth.roleCode,auth.permissions)
+  if (!branch.canViewAll || branch.mode!=='ALL' || hasAssignedPortfolioScope(auth.permissions)
     || !needed.every(permission=>grantsPermission(auth.permissions,permission))) {
     throw problem(403,'REPORT_GOVERNANCE_FORBIDDEN','Se requiere el alcance institucional y los permisos de esta operación.');
   }

@@ -68,7 +68,19 @@
           <form #roleForm="ngForm" (ngSubmit)="save(roleForm)">
             <div class="role-form-body panel-body">
               <div class="form-grid">
-                @if(!editingRole){<label class="full">Perfil inicial<select name="rolePreset" [(ngModel)]="rolePreset" (ngModelChange)="applyRolePreset($event)"><option value="CUSTOM">Personalizado · elegir permisos</option><option value="BUSINESS_OFFICER" [disabled]="!canUseBusinessPreset">Oficial de negocios · cartera asignada</option></select><small>Es una plantilla revisable. Crear o asignar este rol no nombra a la persona como Oficial de negocios.</small></label>}
+                @if (!editingRole) {
+                  <label class="full">Perfil inicial
+                    <select name="rolePreset" [(ngModel)]="rolePreset" (ngModelChange)="applyRolePreset($event)">
+                      <option value="CUSTOM">Personalizado · elegir permisos</option>
+                      <option value="BUSINESS_OFFICER" [disabled]="!canUseBusinessPreset">Oficial de negocios · cartera asignada</option>
+                      <option value="COMPLIANCE_CONSULTATION" [disabled]="!canUseCompliancePreset">Cumplimiento · consulta</option>
+                    </select>
+                    <small>Revisa los permisos antes de guardar. Las designaciones se gestionan por separado.</small>
+                    @if (rolePreset === 'COMPLIANCE_CONSULTATION') {
+                      <small>Al asignarlo, revisa las sucursales y los demás roles del usuario. Los permisos de esos roles se acumulan.</small>
+                    }
+                  </label>
+                }
                 <label>Nombre del rol *
                   <input name="name" [(ngModel)]="model.name" required minlength="2" maxlength="80" placeholder="Supervisor de cobros">
                 </label>
@@ -96,6 +108,7 @@
                 </div>
               </div>
 
+              <p class="permission-empty">Estos permisos corresponden a este rol. Cada usuario también conserva los permisos que le conceden sus otros roles asignados.</p>
               <div class="permission-toolbar">
                 <label class="search-box permission-search">
                   <lucide-icon [img]="icons.Search" [size]="15" />
@@ -196,7 +209,7 @@
     <button type="button" id="role-permissions-tab" role="tab" aria-controls="role-permissions-panel" [attr.aria-selected]="detailSection === 'permissions'" [attr.tabindex]="detailSection === 'permissions' ? 0 : -1" (click)="detailSection = 'permissions'"><lucide-icon [img]="icons.ShieldCheck" [size]="16" /> Permisos <span>{{role.isOwner ? permissionCount : role.permissions.length}}</span></button>
    </div>
    <div class="panel-body role-detail-body">
-    <section id="role-users-panel" role="tabpanel" aria-labelledby="role-users-tab" [hidden]="detailSection !== 'users'"><app-role-memberships [role]="role" (changed)="membershipsChanged($event)" (pending)="membershipPending = $event" /></section>
+    <section id="role-users-panel" role="tabpanel" aria-labelledby="role-users-tab" [hidden]="detailSection !== 'users'"><app-role-memberships [role]="role" [permissionCatalog]="permissionCatalog" (changed)="membershipsChanged($event)" (pending)="membershipPending = $event" /></section>
     <section id="role-permissions-panel" role="tabpanel" aria-labelledby="role-permissions-tab" [hidden]="detailSection !== 'permissions'">
      <div class="detail-section-heading"><div><h3>Permisos del rol</h3><p>Acciones autorizadas para sus miembros.</p></div>@if(canManageRole(role)){<button class="button secondary" (click)="editDetail(role)" [disabled]="membershipPending"><lucide-icon [img]="icons.Pencil" [size]="15" /> Editar permisos</button>}</div>
      @if(role.isOwner){<p class="notice info">Acceso total. El rol Propietario está protegido.</p>}@else{

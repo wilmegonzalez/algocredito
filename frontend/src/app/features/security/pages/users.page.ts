@@ -845,7 +845,11 @@ export class UsersPage implements OnInit, OnDestroy {
         label: 'Restablecer contraseña',
         icon: KeyRound,
         disabled: !this.canResetPassword(member),
-        disabledReason: 'No puedes restablecer esta contraseña.'
+        disabledReason: member.id === this.session.session()?.membershipId
+          ? 'Para cambiar tu propia contraseña, abre Perfil → Cambiar contraseña.'
+          : member.roleCode === 'OWNER' || !member.isActive
+            ? 'El restablecimiento administrativo exige una cuenta activa distinta del propietario.'
+            : 'El restablecimiento requiere autoridad sobre todos los permisos efectivos del usuario. Puede recuperar su acceso desde Iniciar sesión.'
       });
     }
     if (this.session.hasPermission('users.mfa.reset')) {
@@ -895,7 +899,8 @@ export class UsersPage implements OnInit, OnDestroy {
     return canResetTeamMemberPassword(
       member,
       this.session.session()?.membershipId,
-      (permission) => this.session.hasPermission(permission)
+      (permission) => this.session.hasPermission(permission),
+      (permission) => this.session.hasRolePermission(permission)
     );
   }
 

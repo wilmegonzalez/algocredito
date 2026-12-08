@@ -1,3 +1,5 @@
+import { ClientLookupComponent } from '../../search/components/client-lookup.component';
+import { clientScopeIsAssigned } from '../../../shared/utils/client-access';
 import { CollateralValuationLinkComponent } from '../../../shared/components/collateral-valuation-link.component';
 import { EconomicGroupLinkComponent } from '../../../shared/components/economic-group-link.component';
 import { DraftStorageService } from '../../../shared/services/draft-storage.service';
@@ -84,7 +86,7 @@ const businessTermMonths = (installments: number, frequency: string) =>
 
 @Component({
   standalone: true,
-  imports: [CollateralValuationLinkComponent, EconomicGroupLinkComponent, ClientNamePipe, UnsavedChangesDirective, DraftBannerComponent, ValidationFocusDirective, FormErrorSummaryComponent,
+  imports: [ClientLookupComponent, CollateralValuationLinkComponent, EconomicGroupLinkComponent, ClientNamePipe, UnsavedChangesDirective, DraftBannerComponent, ValidationFocusDirective, FormErrorSummaryComponent,
     CommonModule, FormsModule, RouterLink, IconComponent, AccessibleDialogDirective,
     InputFilterDirective, AmountInputDirective, PaginationBarComponent, StatusBadgeComponent,
     LoanCreditAssessmentComponent, LoanScenariosComponent
@@ -249,8 +251,7 @@ export class LoansPage implements OnInit {
   }
   get canViewAllowanceBalance(): boolean {
     return this.branchSelection.selected() === 'ALL' && this.branchSelection.context()?.canViewAll === true
-      && this.session.hasPermission('reports.view') && this.session.hasPermission('accounting.view')
-      && this.session.session()?.roleCode !== 'COLLECTOR' && !this.session.session()?.permissions.includes('portfolio.assigned');
+      && this.session.hasPermission('reports.view') && this.session.hasPermission('accounting.view') && !clientScopeIsAssigned(this.session.session()?.permissions);
   }
 
   get canCreate(): boolean { return this.session.hasPermission('loans.create'); }
@@ -409,6 +410,10 @@ export class LoansPage implements OnInit {
       void this.router.navigateByUrl(returnPath);
     }
   }
+  selectLocatedClient(id: string | undefined): void {
+    if (id && this.canCreate) this.fetchClientOptions('', 1, false, id);
+  }
+
   openClientPicker(): void {
     this.clientPickerOpen = true;
     if (!this.clientOptions.length && !this.clientOptionsLoading) {

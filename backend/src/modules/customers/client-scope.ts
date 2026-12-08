@@ -24,14 +24,11 @@ export async function assertClientInScope(
 ): Promise<void> {
   const auth = authOf(req);
   const hideArchived = options.hideArchived === true && !canReadArchivedClients(auth.permissions);
-  const assignedOnly = assignedPortfolioOnly(req);
-  if (!hideArchived && !assignedOnly) return;
   const visible = await client.query(
     `SELECT 1 FROM clients c
       WHERE c.tenant_id = $1 AND c.id = $2
-        AND ($3::boolean = false OR (NOT c.is_archived AND NOT c.is_anonymized))
-        AND ($4::boolean = false OR ${CLIENT_IN_PORTFOLIO_SQL('c', '$5')})`,
-    [auth.tenantId, clientId, hideArchived, assignedOnly, auth.userId]
+        AND ($3::boolean = false OR (NOT c.is_archived AND NOT c.is_anonymized))`,
+    [auth.tenantId, clientId, hideArchived]
   );
   if (!visible.rowCount) throw notFound('CLIENT_NOT_FOUND', 'Cliente no encontrado.');
 }

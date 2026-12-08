@@ -17,7 +17,7 @@ import { IconComponent } from '../../../shared/ui/icon.component';
 import { RowActionsMenuComponent, type RowAction } from '../../../shared/ui/row-actions-menu.component';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { AccessibleTablesDirective } from '../../../shared/ui/accessible-tables.directive';
-import type { RoleDefinition, TeamMember } from '../models/security.models';
+import type { PermissionGroup, RoleDefinition, TeamMember } from '../models/security.models';
 
 export interface MembershipSnapshot { members: TeamMember[]; roles: RoleDefinition[]; }
 type CandidateFilter = Exclude<RolePeopleGroup, 'MEMBERS'>;
@@ -31,6 +31,7 @@ type CandidateFilter = Exclude<RolePeopleGroup, 'MEMBERS'>;
 export class RoleMembershipsComponent implements OnInit {
   @Input() role: RoleDefinition | null = null;
   @Input() member: TeamMember | null = null;
+  @Input() permissionCatalog: PermissionGroup[] = [];
   @Output() changed = new EventEmitter<MembershipSnapshot>();
   @Output() pending = new EventEmitter<boolean>();
   private readonly api = inject(SecurityApiService);
@@ -104,6 +105,23 @@ export class RoleMembershipsComponent implements OnInit {
   }
   rolesOf(member: TeamMember) {
     return member.roles?.length ? member.roles : [{roleId: member.roleId, roleName: member.roleName, roleCode: member.roleCode, isPrimary: true}];
+  }
+  permissionsFromOtherRoles(member: TeamMember): string[] {
+    if (!this.role || this.role.permissions.includes('*')) return [];
+    const direct = new Set(this.role.permissions);
+    return (member.effectivePermissions ?? member.permissions).filter(permission => !direct.has(permission));
+  }
+  permissionFromOtherRoles(member: TeamMember, key: string): string {
+    const label = key === '*' ? 'Acceso del propietario'
+      : this.permissionCatalog.flatMap(group => group.permissions).find(permission => permission.key === key)?.label
+        ?? key;
+    const sources = this.rolesOf(member).filter(assignment => {
+      if (assignment.roleId === this.role?.id) return false;
+      const permissions = this.catalog.find(role => role.id === assignment.roleId)?.permissions
+        ?? (assignment.isPrimary ? member.permissions : []);
+      return permissions.includes(key);
+    }).map(assignment => assignment.isPrimary ? `${assignment.roleName} (principal)` : assignment.roleName);
+    return sources.length ? `${label} por ${sources.join(', ')}` : label;
   }
   canChange(member: TeamMember, role?: RoleDefinition) {
     return this.canManage && member.id !== this.sessionId && member.roleCode !== 'OWNER'

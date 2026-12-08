@@ -1,3 +1,4 @@
+import { clientScopeIsAssigned } from '../../../shared/utils/client-access';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -75,7 +76,7 @@ export class ReportRiskEvidenceComponent {
   get kind(): RiskEvidenceKind { return this.section()==='RECOVERY' && this.reversal ? 'REVERSAL' : this.section(); }
   get institutional() {
     return this.branch.selected()==='ALL' && this.session.hasPermission('branches.view-all')
-      && !this.session.session()?.permissions.includes('portfolio.assigned') && this.session.session()?.roleCode!=='COLLECTOR';
+      && !clientScopeIsAssigned(this.session.session()?.permissions);
   }
 
   get canPropose() { return this.session.hasPermission(proposer[this.kind]); }

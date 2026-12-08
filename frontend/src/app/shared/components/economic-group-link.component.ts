@@ -1,3 +1,4 @@
+import { clientScopeIsAssigned } from '../utils/client-access';
 import { Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SessionService } from '../../core/session.service';
@@ -21,8 +22,7 @@ export class EconomicGroupLinkComponent {
   readonly exposure = input(false);
   get canOpen() {
     return ['clients.view', 'clients.compliance.view', 'branches.view-all'].every(key => this.session.hasPermission(key))
-      && this.session.session()?.roleCode !== 'COLLECTOR'
-      && !this.session.session()?.permissions.includes('portfolio.assigned');
+      && !clientScopeIsAssigned(this.session.session()?.permissions);
   }
   get canReport() {
     return this.canOpen && this.session.hasPermission('reports.view') && this.session.hasPermission('loans.view');

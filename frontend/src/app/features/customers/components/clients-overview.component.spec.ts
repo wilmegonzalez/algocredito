@@ -49,7 +49,7 @@ async function montar(
   entradas: Partial<{
     clients: Client[]; loading: boolean; loadError: string;
     total: number; totalPages: number; page: number; pageSize: number;
-    approval: ClientApprovalFilter; search: string;
+    approval: ClientApprovalFilter; search: string; assignedPortfolioOnly: boolean;
   }> = {}
 ): Promise<ComponentFixture<ClientsOverviewComponent>> {
   TestBed.resetTestingModule();
@@ -173,6 +173,15 @@ describe('directorio de clientes', () => {
     const contenido = texto(fixture);
     expect(contenido).toContain('No encontramos coincidencias');
     expect(contenido).toContain('Ver todos los clientes');
+    expect(contenido).not.toContain('Agregar cliente');
+  });
+
+  it('explica el alcance de cartera sin sugerir un alta duplicada', async () => {
+    const fixture = await montar({ clients: [], total: 0, assignedPortfolioOnly: true });
+    const contenido = texto(fixture);
+    expect(contenido).toContain('No hay clientes en tu cartera visible');
+    expect(contenido).toContain('Nuevo cliente');
+    expect(contenido).not.toContain('Crea tu primer cliente');
     expect(contenido).not.toContain('Agregar cliente');
   });
 

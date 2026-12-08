@@ -30,7 +30,9 @@ export async function goalOptions(client: PoolClient, tenantId: string) {
            'id', user_account.id,
            'name', user_account.name,
            'roleName', role.name,
-           'roleCode', role.code
+           'roleCode', role.code,
+           'canCollect', membership_effective_permissions_058(membership.tenant_id, membership.id)
+             && ARRAY['*','collections.create']::text[]
          ) ORDER BY user_account.name)
          FROM memberships membership
          JOIN users user_account

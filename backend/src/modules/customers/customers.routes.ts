@@ -31,6 +31,7 @@ customersRouter.get('/clients', allowPermission('clients.view'), controller.getC
 customersRouter.get(
   '/clients/document-availability',
   allowAnyPermission('clients.create', 'clients.edit'),
+  allowPermission('clients.sensitive.view'),
   controller.getClientDocumentAvailability
 );
 // Keep this static collection route before the UUID detail route regardless of router mount order.
@@ -45,25 +46,25 @@ customersRouter.post('/clients/:id/review', allowPermission('clients.approve'), 
 customersRouter.post('/clients/:id/reopen', allowPermission('clients.reopen'), controller.postClientsByIdReopen);
 customersRouter.get('/clients/:id/approval-history', allowPermission('clients.view'), controller.getClientsByIdApprovalHistory);
 // K1: expediente de clientes empresa.
-customersRouter.get('/clients/:id/company-profile', allowPermission('clients.view'), company.getCompanyProfile);
+customersRouter.get('/clients/:id/company-profile', allowPermission('clients.view'), allowPermission('clients.sensitive.view'), company.getCompanyProfile);
 customersRouter.post('/clients/:id/company-profile', allowPermission('clients.company.manage'), company.postCompanyProfile);
 customersRouter.post('/clients/:id/company-profile/:versionId/review', allowPermission('clients.company.review'), company.postCompanyProfileReview);
-customersRouter.get('/clients/:id/company-documents', allowPermission('clients.view'), company.getCompanyDocuments);
+customersRouter.get('/clients/:id/company-documents', allowPermission('clients.view'), allowPermission('clients.sensitive.view'), company.getCompanyDocuments);
 customersRouter.post('/clients/:id/company-documents', allowPermission('clients.company.manage'),
   express.raw({ type: ['application/pdf', 'image/jpeg', 'image/png'], limit: config.MAX_UPLOAD_BYTES }),
   company.postCompanyDocument);
-customersRouter.get('/clients/:id/company-documents/:documentId/content', allowPermission('clients.view'), company.getCompanyDocumentContent);
+customersRouter.get('/clients/:id/company-documents/:documentId/content', allowPermission('clients.view'), allowPermission('clients.sensitive.view'), company.getCompanyDocumentContent);
 // K2: estructura societaria, representación y beneficiarios finales.
-customersRouter.get('/clients/:id/company-structure', allowPermission('clients.view'), structure.getCompanyStructure);
+customersRouter.get('/clients/:id/company-structure', allowPermission('clients.view'), allowPermission('clients.sensitive.view'), structure.getCompanyStructure);
 customersRouter.get('/clients/:id/company-structure/lookup', allowPermission('clients.company.manage'), structure.getCompanyPartyLookup);
 customersRouter.post('/clients/:id/company-structure/relationships', allowPermission('clients.company.manage'), structure.postCompanyRelationship);
 customersRouter.post('/clients/:id/company-structure/relationships/:relationshipId/end', allowPermission('clients.company.manage'), structure.postCompanyRelationshipEnd);
-customersRouter.get('/clients/:id/representation-powers', allowPermission('clients.view'), structure.getRepresentationPowers);
+customersRouter.get('/clients/:id/representation-powers', allowPermission('clients.view'), allowPermission('clients.sensitive.view'), structure.getRepresentationPowers);
 customersRouter.post('/clients/:id/representation-powers', allowPermission('clients.company.manage'), structure.postRepresentationPower);
 customersRouter.post('/clients/:id/representation-powers/:powerId/review', allowPermission('clients.company.review'), structure.postRepresentationPowerReview);
 customersRouter.post('/clients/:id/representation-powers/:powerId/revoke', allowPermission('clients.company.manage'), structure.postRepresentationPowerRevoke);
-customersRouter.get('/clients/:id/representation/check', allowPermission('clients.view'), structure.getRepresentationCheck);
-customersRouter.get('/clients/:id/beneficial-owners', allowPermission('clients.view'), structure.getBeneficialOwners);
+customersRouter.get('/clients/:id/representation/check', allowPermission('clients.view'), allowPermission('clients.sensitive.view'), structure.getRepresentationCheck);
+customersRouter.get('/clients/:id/beneficial-owners', allowPermission('clients.view'), allowPermission('clients.sensitive.view'), structure.getBeneficialOwners);
 customersRouter.post('/clients/:id/beneficial-owners/determinations', allowPermission('clients.company.manage'), structure.postBeneficialOwnerDetermination);
 customersRouter.post('/clients/:id/beneficial-owners/determinations/:determinationId/review', allowPermission('clients.company.review'), structure.postBeneficialOwnerReview);
 customersRouter.get('/client-assignees', allowPermission('clients.assign'), controller.getClientAssignees);

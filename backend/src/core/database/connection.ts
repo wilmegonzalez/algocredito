@@ -1,3 +1,4 @@
+import { canReadClientPersonalData, currentClientActor, resolveClientScope } from '../security/client-access.js';
 import pg from 'pg';
 import { config } from '../config/environment.js';
 import { assertTenantMatchesDeployment } from '../config/deployment.js';
@@ -220,6 +221,7 @@ export async function runTenantTransaction<T>(
     : 'BEGIN');
   try {
     const branchContext = currentBranchContext();
+    const actor = currentClientActor();
     const selectedBranchIds = branchContext?.branchId
       ? [branchContext.branchId]
       : branchContext?.allowedBranchIds ?? [];
@@ -231,13 +233,21 @@ export async function runTenantTransaction<T>(
          set_config('app.branch_scope_enabled', $2, true),
          set_config('app.branch_all', $3, true),
          set_config('app.branch_ids', $4, true),
-         set_config('app.request_mobile_write', $5, true)`,
+         set_config('app.request_mobile_write', $5, true),
+         set_config('app.client_scope', $6, true),
+         set_config('app.client_actor', $7, true),
+         set_config('app.client_scope_branches', $8, true),
+         set_config('app.client_read_personal', $9, true)`,
       [
         tenantId,
         branchContext ? 'true' : 'false',
         branchContext?.mode === 'ALL' ? 'true' : 'false',
         selectedBranchIds.join(','),
-        currentRequestContext()?.mobileWrite ? 'true' : 'false'
+        currentRequestContext()?.mobileWrite ? 'true' : 'false',
+        actor ? (actor.tenantId === tenantId ? resolveClientScope(actor.permissions) : 'none') : '',
+        actor?.userId ?? '',
+        branchContext?.allowedBranchIds.join(',') ?? '',
+        actor && !canReadClientPersonalData(actor.permissions) ? 'false' : 'true'
       ]
     );
     const started = performance.now();

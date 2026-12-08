@@ -335,6 +335,15 @@ describe('team page validators', () => {
     )).toBeFalse();
   });
 
+  it('compara los permisos efectivos de todos los roles sin aplicar restricciones comerciales al permiso comparado', () => {
+    const target = member({ permissions: ['clients.view'], effectivePermissions: ['clients.view', 'payments.create'] });
+    const canReset = (permission: string) => permission === 'team.password.reset';
+    const rolePermission = (permission: string) => ['clients.view', 'payments.create'].includes(permission);
+    expect(canResetTeamMemberPassword(target, 'current-member', canReset, rolePermission)).toBeTrue();
+    expect(canResetTeamMemberPassword(target, 'current-member', canReset, p => p === 'clients.view')).toBeFalse();
+    expect(canResetTeamMemberPassword(target, 'current-member', () => false, rolePermission)).toBeFalse();
+  });
+
   it('valida reinicios MFA incluyendo la excepción exclusiva del owner', () => {
     const allowed = (permission: string) => permission === 'users.mfa.reset';
     const owner = member({ id: 'owner', roleCode: 'OWNER' });

@@ -51,13 +51,14 @@ export function canEditTeamMember(
 export function canResetTeamMemberPassword(
   member: TeamMember,
   currentMembershipId: string | undefined,
-  hasPermission: TeamPermissionCheck
+  hasPermission: TeamPermissionCheck,
+  hasRolePermission: TeamPermissionCheck = hasPermission
 ): boolean {
   return hasPermission('team.password.reset')
     && member.roleCode !== 'OWNER'
     && member.id !== currentMembershipId
     && member.isActive
-    && member.permissions.every((permission) => hasPermission(permission));
+    && (member.effectivePermissions ?? member.permissions).every(hasRolePermission);
 }
 
 export function canResetTeamMemberMfa(

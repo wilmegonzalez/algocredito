@@ -97,6 +97,7 @@ export class ClientsOverviewComponent {
   @Input({ required: true }) canAssign = false;
   @Input({ required: true }) canCreateLoan = false;
   @Input({ required: true }) currentRole: string | undefined;
+  @Input() assignedPortfolioOnly = false;
   @Input({ required: true }) currentUserId: string | undefined;
   @Input({ required: true }) loanPolicies: ClientLoanPolicies | undefined;
   @Input({ required: true }) organizationCurrency = 'DOP';

@@ -1,0 +1,164 @@
+diff --git a/backend/src/admin/principal-contract.ts b/backend/src/admin/principal-contract.ts
+--- a/backend/src/admin/principal-contract.ts
++++ b/backend/src/admin/principal-contract.ts
+@@ -1,5 +1,5 @@
+ /** Explicitly supported principal contracts; future schema versions must be certified separately. */
+-export const PRINCIPAL_SCHEMAS = [184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217] as const;
++export const PRINCIPAL_SCHEMAS = [184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233] as const;
+ export const PRINCIPAL_SCHEMA_RANGE = `${PRINCIPAL_SCHEMAS[0]}–${PRINCIPAL_SCHEMAS.at(-1)}`;
+ 
+ export function supportsPrincipalSchema(value: unknown): boolean {
+diff --git a/deployment/admin/scripts/lib/admin-common.sh b/deployment/admin/scripts/lib/admin-common.sh
+--- a/deployment/admin/scripts/lib/admin-common.sh
++++ b/deployment/admin/scripts/lib/admin-common.sh
+@@ -53,8 +53,8 @@
+ ADMIN_KEEP_RELEASES="${ADMIN_KEEP_RELEASES:-3}"
+ # Esquema principal que exige el puente del panel (backend/src/admin/server.ts).
+ ADMIN_REQUIRED_PRINCIPAL_SCHEMA=184
+-ADMIN_MAXIMUM_PRINCIPAL_SCHEMA=217
+-admin_supports_principal_schema() { [[ "$1" == 184 || "$1" == 185 || "$1" == 186 || "$1" == 187 || "$1" == 188 || "$1" == 189 || "$1" == 190 || "$1" == 191 || "$1" == 192 || "$1" == 193 || "$1" == 194 || "$1" == 195 || "$1" == 196 || "$1" == 197 || "$1" == 198 || "$1" == 199 || "$1" == 200 || "$1" == 201 || "$1" == 202 || "$1" == 203 || "$1" == 204 || "$1" == 205 || "$1" == 206 || "$1" == 207 || "$1" == 208 || "$1" == 209 || "$1" == 210 || "$1" == 211 || "$1" == 212 || "$1" == 213 || "$1" == 214 || "$1" == 215 || "$1" == 216 || "$1" == 217 ]]; }
++ADMIN_MAXIMUM_PRINCIPAL_SCHEMA=233
++admin_supports_principal_schema() { [[ "$1" == 184 || "$1" == 185 || "$1" == 186 || "$1" == 187 || "$1" == 188 || "$1" == 189 || "$1" == 190 || "$1" == 191 || "$1" == 192 || "$1" == 193 || "$1" == 194 || "$1" == 195 || "$1" == 196 || "$1" == 197 || "$1" == 198 || "$1" == 199 || "$1" == 200 || "$1" == 201 || "$1" == 202 || "$1" == 203 || "$1" == 204 || "$1" == 205 || "$1" == 206 || "$1" == 207 || "$1" == 208 || "$1" == 209 || "$1" == 210 || "$1" == 211 || "$1" == 212 || "$1" == 213 || "$1" == 214 || "$1" == 215 || "$1" == 216 || "$1" == 217 || "$1" == 218 || "$1" == 219 || "$1" == 220 || "$1" == 221 || "$1" == 222 || "$1" == 223 || "$1" == 224 || "$1" == 225 || "$1" == 226 || "$1" == 227 || "$1" == 228 || "$1" == 229 || "$1" == 230 || "$1" == 231 || "$1" == 232 || "$1" == 233 ]]; }
+ ADMIN_SCHEMA_TARGET=4
+ unset __admin_prefix
+ 
+diff --git a/deployment/admin/scripts/package-admin.sh b/deployment/admin/scripts/package-admin.sh
+--- a/deployment/admin/scripts/package-admin.sh
++++ b/deployment/admin/scripts/package-admin.sh
+@@ -226,7 +226,7 @@
+     "packageFiles": len(paths),
+     "adminSchemaVersion": manifest["schemaVersion"],
+     "adminMigrationChecksums": manifest["files"],
+-    "requiredPrincipalSchema": {"minimum": 184, "maximum": 217},
++    "requiredPrincipalSchema": {"minimum": 184, "maximum": 233},
+     "compatiblePublicVersions": {"1.5.2": ["1.5.3"], "1.5.5": ["1.5.14"], "1.5.15": ["1.5.16"]}.get(version, []),
+     "nodeMajor": int(node_major),
+     "nodeEngine": backend.get("engines", {}).get("node"),
+@@ -272,5 +272,5 @@
+ printf '%s  %s\n' "$(sha256_of "$ARCHIVE")" "$NAME.tar.gz" > "$ARCHIVE.sha256"
+ echo
+ echo "Paquete Admin listo: $ARCHIVE"
+-echo "  producto $VERSION · release $RELEASE_ID · Admin schema4 · principal184–217 · gitDirty=$GIT_DIRTY"
++echo "  producto $VERSION · release $RELEASE_ID · Admin schema4 · principal184–233 · gitDirty=$GIT_DIRTY"
+ echo "$ARCHIVE"
+diff --git a/backend/test/admin-principal-contract.test.ts b/backend/test/admin-principal-contract.test.ts
+--- a/backend/test/admin-principal-contract.test.ts
++++ b/backend/test/admin-principal-contract.test.ts
+@@ -1,7 +1,7 @@
+ import assert from 'node:assert/strict';
+ import test from 'node:test';
+ import {supportsPrincipalSchema} from '../src/admin/principal-contract.js';
+-test('Admin004 supports184–217; rejects incompatible/unknown contracts',()=>{
+- for(const schema of [184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217])assert.equal(supportsPrincipalSchema(schema),true);
+- for(const schema of [175,179,183,218,999,null,undefined,'184','185','186','190','191','192','193','194','195','196','197','198','199','200',true,NaN,Infinity,191.5,185.5])assert.equal(supportsPrincipalSchema(schema),false);
++test('Admin004 supports184–233; rejects incompatible/unknown contracts',()=>{
++ for(const schema of [184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233])assert.equal(supportsPrincipalSchema(schema),true);
++ for(const schema of [175,179,183,234,999,null,undefined,'184','185','186','190','191','192','193','194','195','196','197','198','199','200',true,NaN,Infinity,191.5,185.5])assert.equal(supportsPrincipalSchema(schema),false);
+ });
+diff --git a/deployment/tests/admin-principal-preflight.test.py b/deployment/tests/admin-principal-preflight.test.py
+--- a/deployment/tests/admin-principal-preflight.test.py
++++ b/deployment/tests/admin-principal-preflight.test.py
+@@ -27,7 +27,7 @@
+                               capture_output=True, text=True, timeout=10)
+ 
+     def test_supported_schemas_and_admin3_upgrade(self):
+-        for schema in ('184', '185', '186', '187', '188', '189', '190', '191', '192', '193', '194', '195', '196', '197', '198', '199', '200', '201', '202', '203', '204', '205', '206', '207', '208', '209', '210', '211', '212', '213', '214', '215', '216', '217'):
++        for schema in map(str, range(184, 234)):
+             with self.subTest(schema=schema):
+                 result=self.run_preflight(schema)
+                 self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+@@ -40,7 +40,7 @@
+         self.assertIn('PASS|admin: schema|4',result.stdout)
+ 
+     def test_unknown_or_invalid_schemas_rejected(self):
+-        for schema in ('175','183','218','999','','186.0','186x'):
++        for schema in ('175','183','234','999','','186.0','186x'):
+             with self.subTest(schema=schema):
+                 result=self.run_preflight(schema)
+                 self.assertNotEqual(result.returncode,0,result.stdout)
+diff --git a/backend/test/fixtures/admin-settings-connections.ts b/backend/test/fixtures/admin-settings-connections.ts
+--- a/backend/test/fixtures/admin-settings-connections.ts
++++ b/backend/test/fixtures/admin-settings-connections.ts
+@@ -30,15 +30,15 @@
+  await superuser.query('ALTER ROLE cfg_bridge BYPASSRLS');await assert.rejects(verifyConnections(profile),/aislados/);await superuser.query('ALTER ROLE cfg_bridge NOBYPASSRLS');passes('BYPASSRLS rejected');
+  await superuser.query('GRANT CONNECT ON DATABASE cfg_admin TO cfg_bridge');await assert.rejects(verifyConnections(profile),/aislados/);await superuser.query('REVOKE CONNECT ON DATABASE cfg_admin FROM cfg_bridge');passes('cross-database CONNECT rejected');
+  const main=new pg.Client({connectionString:process.env.CFG_SUPER_URL!.replace('/postgres','/cfg_main')});await main.connect();try{await main.query('GRANT SELECT(id) ON loans TO cfg_bridge');await assert.rejects(verifyConnections(profile),/financiero/);await main.query('REVOKE SELECT(id) ON loans FROM cfg_bridge');}finally{await main.end();}passes('even column-only financial SELECT rejected');
+- if(expectedSchema===217){
++ if(expectedSchema===233){
+   const future=new pg.Client({connectionString:process.env.CFG_SUPER_URL!.replace('/postgres','/cfg_main')});await future.connect();
+   try{
+-   await future.query("INSERT INTO schema_migrations(version,name) VALUES(218,'Synthetic unsupported future contract')");
++   await future.query("INSERT INTO schema_migrations(version,name) VALUES(234,'Synthetic unsupported future contract')");
+    try{await assert.rejects(verifyConnections(profile),e=>(e as {code?:string}).code==='ADMIN_CONNECTION_SCHEMA');}
+-   finally{assert.equal((await future.query("DELETE FROM schema_migrations WHERE version=218 AND name='Synthetic unsupported future contract'")).rowCount,1);}
+-   assert.equal((await verifyConnections(profile)).mainSchema,217);
++   finally{assert.equal((await future.query("DELETE FROM schema_migrations WHERE version=234 AND name='Synthetic unsupported future contract'")).rowCount,1);}
++   assert.equal((await verifyConnections(profile)).mainSchema,233);
+   }finally{await future.end();}
+-  passes('real PostgreSQL218 rejected before activation; principal217 remains valid');
++  passes('real PostgreSQL234 rejected before activation; principal233 remains valid');
+  }
+ 
+  if (expectedSchema >= 214) {
+diff --git a/deployment/admin/README.md b/deployment/admin/README.md
+--- a/deployment/admin/README.md
++++ b/deployment/admin/README.md
+@@ -1,6 +1,6 @@
+ # Ubicación vigente del proyecto Admin
+ 
+-> Fuentes actuales: Admin4 compatible con principal184–217, con el puente excluido de AML, investigaciones y expedientes empresariales.
++> Contrato candidato: Admin004 acepta estáticamente principal184–233. La validación PostgreSQL del par 233/004 está pendiente. El puente sigue excluido de AML, investigaciones, expedientes empresariales y datos de búsqueda operativa.
+ > El preflight acepta184–217; Admin3 se actualiza a4 por el migrador oficial. No editar ni reaplicar versiones históricas.
+ > [Compatibilidad vigente](../../docs/PROJECT_STATE.md#compatibilidad-principal217--2026-11-30). Paquetes antiguos conservan su rango.
+ > Seguridad documental: seis columnas necesarias; storage_key revocada y política por rol limita archivos al contrato institucional/de ahorro. Ver [validación192](../../docs/ADMIN_DOCUMENT_METADATA_SECURITY_192.md).
+diff --git a/backend/src/admin/services/connection-settings.service.ts b/backend/src/admin/services/connection-settings.service.ts
+--- a/backend/src/admin/services/connection-settings.service.ts
++++ b/backend/src/admin/services/connection-settings.service.ts
+@@ -71,9 +71,11 @@
+     throw new AdminError(409,'ADMIN_CONNECTION_COMPLIANCE_ACCESS','El usuario del puente tiene acceso a registros de Cumplimiento que no corresponden al panel.');
+   }
+   const privateReportingAccess = (await b.query(`SELECT EXISTS (
+-    SELECT 1 FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relname IN
+-      ('report_profitability_methodologies', 'client_income_versions', 'report_portfolio_captures',
+-       'report_portfolio_capture_loans', 'report_portfolio_capture_ledger')
++    SELECT 1 FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND (
++      starts_with(c.relname,'report_') OR starts_with(c.relname,'external_interest_')
++      OR starts_with(c.relname,'interest_bank_') OR starts_with(c.relname,'economic_group_')
++      OR c.relname IN ('client_income_versions','client_lookup_budgets','collateral_valuation_methods',
++                       'collateral_valuations','bank_statement_details_221','bank_statement_matches_221'))
+       AND (has_any_column_privilege(current_user,c.oid,'SELECT, INSERT, UPDATE, REFERENCES')
+         OR has_table_privilege(current_user,c.oid,'DELETE, TRUNCATE, TRIGGER'))
+   ) OR EXISTS (
+diff --git a/deployment/scripts/lib/admin-integration-privileges.sql b/deployment/scripts/lib/admin-integration-privileges.sql
+--- a/deployment/scripts/lib/admin-integration-privileges.sql
++++ b/deployment/scripts/lib/admin-integration-privileges.sql
+@@ -45,18 +45,22 @@
+ SELECT 'REVOKE EXECUTE ON FUNCTION public.loan_credit_assessment_visible_196(uuid,uuid,uuid,text) FROM PUBLIC'
+  WHERE to_regprocedure('public.loan_credit_assessment_visible_196(uuid,uuid,uuid,text)') IS NOT NULL
+ \gexec
+--- 214–216: las clasificaciones, sueldos y capturas quedan fuera de ambos roles de Admin.
++-- Los recursos operativos de Principal quedan fuera de ambos roles de Admin.
+ SELECT format('REVOKE ALL ON TABLE %s FROM %I, %I, PUBLIC',c.oid::regclass,:'integration_role',:'admin_role')
+-  FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relname IN
+-    ('report_profitability_methodologies','client_income_versions','report_portfolio_captures',
+-     'report_portfolio_capture_loans','report_portfolio_capture_ledger')
++  FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND (
++    starts_with(c.relname,'report_') OR starts_with(c.relname,'external_interest_')
++    OR starts_with(c.relname,'interest_bank_') OR starts_with(c.relname,'economic_group_')
++    OR c.relname IN ('client_income_versions','client_lookup_budgets','collateral_valuation_methods',
++                     'collateral_valuations','bank_statement_details_221','bank_statement_matches_221'))
+ \gexec
+ SELECT format('REVOKE ALL PRIVILEGES (%s) ON TABLE %s FROM %I, %I, PUBLIC',
+        string_agg(quote_ident(a.attname), ', ' ORDER BY a.attnum),c.oid::regclass,:'integration_role',:'admin_role')
+   FROM pg_class c JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
+- WHERE c.relnamespace='public'::regnamespace AND c.relname IN
+-    ('report_profitability_methodologies','client_income_versions','report_portfolio_captures',
+-     'report_portfolio_capture_loans','report_portfolio_capture_ledger')
++ WHERE c.relnamespace='public'::regnamespace AND (
++    starts_with(c.relname,'report_') OR starts_with(c.relname,'external_interest_')
++    OR starts_with(c.relname,'interest_bank_') OR starts_with(c.relname,'economic_group_')
++    OR c.relname IN ('client_income_versions','client_lookup_budgets','collateral_valuation_methods',
++                     'collateral_valuations','bank_statement_details_221','bank_statement_matches_221'))
+  GROUP BY c.oid
+ \gexec
+ SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, %I, PUBLIC',p.oid::regprocedure,:'integration_role',:'admin_role')

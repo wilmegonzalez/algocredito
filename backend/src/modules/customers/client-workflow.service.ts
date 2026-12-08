@@ -1,3 +1,5 @@
+import { resolveClientScope } from '../../core/security/client-access.js';
+
 export const CLIENT_APPROVAL_STATUSES = [
   'PENDING_APPROVAL',
   'APPROVED',
@@ -82,10 +84,11 @@ export function isClientEligibleForLoan(
 }
 
 export function hasAssignedPortfolioScope(
-  roleCode: string,
   permissions: readonly string[]
 ): boolean {
-  return roleCode === 'COLLECTOR' || permissions.includes('portfolio.assigned');
+  return permissions.includes('portfolio.assigned')
+    || resolveClientScope(permissions) === 'own'
+    || resolveClientScope(permissions) === 'portfolio';
 }
 
 export function canAccessAssignedRecord(input: {

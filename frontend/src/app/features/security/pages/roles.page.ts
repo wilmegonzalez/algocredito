@@ -132,11 +132,26 @@ export class RolesPage implements OnInit {
     if (snapshot.roles.length) { this.roles = snapshot.roles; this.detailRole = this.roles.find(r => r.id === this.detailRole?.id) ?? this.detailRole; }
   }
   rolePreset = 'CUSTOM';
-  readonly businessOfficerPermissions = ['dashboard.view', 'clients.view', 'loans.view', 'payments.view', 'collections.view', 'agenda.view', 'notifications.view', 'branches.view', 'portfolio.assigned'];
+  readonly businessOfficerPermissions = ['dashboard.view', 'clients.view', 'loans.view', 'payments.view', 'collections.view', 'agenda.view', 'notifications.view', 'branches.view', 'clients.scope.portfolio', 'portfolio.assigned'];
+  readonly complianceConsultationPermissions = ['compliance.view', 'clients.view', 'clients.scope.branches', 'clients.compliance.view', 'branches.view'];
   get canUseBusinessPreset(): boolean { return this.businessOfficerPermissions.every(p => this.canGrantPermission(p)); }
+  get canUseCompliancePreset(): boolean {
+    return this.complianceConsultationPermissions.every(permission => this.canGrantPermission(permission));
+  }
   applyRolePreset(value: string): void {
     if (value === 'BUSINESS_OFFICER' && !this.canUseBusinessPreset) return;
-    this.model = value === 'BUSINESS_OFFICER' ? {name: 'Oficial de negocios', description: 'Consulta y seguimiento de la cartera asignada. La función operativa se nombra por separado.', permissions: [...this.businessOfficerPermissions]} : this.emptyModel();
+    if (value === 'COMPLIANCE_CONSULTATION' && !this.canUseCompliancePreset) return;
+    if (value === 'BUSINESS_OFFICER') {
+      this.model = {name: 'Oficial de negocios', description: 'Consulta y seguimiento de la cartera asignada. La función operativa se nombra por separado.', permissions: [...this.businessOfficerPermissions]};
+    } else if (value === 'COMPLIANCE_CONSULTATION') {
+      this.model = {
+        name: 'Cumplimiento · Consulta',
+        description: 'Consulta clientes y expedientes de cumplimiento en las sucursales autorizadas.',
+        permissions: [...this.complianceConsultationPermissions]
+      };
+    } else {
+      this.model = this.emptyModel();
+    }
     this.formError = '';
   }
   model = this.emptyModel();

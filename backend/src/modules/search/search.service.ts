@@ -1,3 +1,5 @@
+import { lookupClients, normalizedLookupTerm } from './client-lookup.service.js';
+import { canReadClientPersonalData } from '../../core/security/client-access.js';
 import type { PoolClient } from 'pg';
 import type { Request, RequestHandler } from 'express';
 import { grantsPermission } from '../../core/security/permissions.js';
@@ -48,6 +50,7 @@ export interface SearchItem {
   url: string;
   actions: SearchAction[];
   totalCount?: number;
+  limited?: boolean;
 }
 
 const LABELS: Record<SearchType, string> = {
@@ -112,6 +115,7 @@ type Scope = {
   tenantId: string;
   userId: string;
   assignedOnly: boolean;
+  clientPersonalData: boolean;
   terms: Terms;
   limit: number;
   offset: number;
@@ -130,8 +134,8 @@ async function clients(client: PoolClient, scope: Scope, can: (p: string) => boo
             concat_ws(' · ',
               NULLIF(customer.client_code, ''),
               customer.trade_name,
-              NULLIF(customer.document_number, ''),
-              NULLIF(customer.phone, '')
+              CASE WHEN $7::boolean THEN NULLIF(customer.document_number, '') END,
+              CASE WHEN $7::boolean THEN NULLIF(customer.phone, '') END
             ) AS subtitle,
             customer.approval_status::text AS status,
             customer.status::text AS "lifecycle",
@@ -141,20 +145,20 @@ async function clients(client: PoolClient, scope: Scope, can: (p: string) => boo
      WHERE customer.tenant_id = $1
        AND customer.is_archived = false
        AND customer.is_anonymized = false
-       AND ($2::boolean = false OR customer.assigned_to = $3)
        AND (
-         ${fold(clientNameSql('customer'))} LIKE $4
-         OR ${fold("COALESCE(customer.trade_name, '')")} LIKE $4
-         OR ($5::text IS NOT NULL AND (
-           customer.normalized_document_number LIKE $5
-           OR regexp_replace(COALESCE(customer.phone, ''), '\\D', '', 'g') LIKE $5
+         ${fold(clientNameSql('customer'))} LIKE $2
+         OR ${fold("COALESCE(customer.trade_name, '')")} LIKE $2
+         OR ($7::boolean AND $3::text IS NOT NULL AND (
+           customer.normalized_document_number LIKE $3
+           OR regexp_replace(COALESCE(customer.phone, ''), '\\D', '', 'g') LIKE $3
          ))
-         OR upper(COALESCE(customer.client_code, '')) LIKE $6
-         OR upper(COALESCE(customer.document_number, '')) LIKE $6
+         OR upper(COALESCE(customer.client_code, '')) LIKE $4
+         OR ($7::boolean AND upper(COALESCE(customer.document_number, '')) LIKE $4)
        )
      ORDER BY ${clientSortSql('customer')}, customer.id
-     LIMIT $7 OFFSET $8`,
-    params(scope)
+     LIMIT $5 OFFSET $6`,
+    [scope.tenantId, scope.terms.text, scope.terms.digits, scope.terms.code,
+      scope.limit, scope.offset, scope.clientPersonalData]
   );
   return result.rows.map((row) => {
     const actions: SearchAction[] = [];
@@ -187,11 +191,11 @@ async function loans(client: PoolClient, scope: Scope, can: (p: string) => boole
        AND (
          upper(loan.loan_number) LIKE $6
          OR ${fold(clientNameSql('customer'))} LIKE $4
-         OR ($5::text IS NOT NULL AND customer.normalized_document_number LIKE $5)
+         OR ($9::boolean AND $5::text IS NOT NULL AND customer.normalized_document_number LIKE $5)
        )
      ORDER BY loan.created_at DESC, loan.id
      LIMIT $7 OFFSET $8`,
-    params(scope)
+    [...params(scope), scope.clientPersonalData]
   );
   return result.rows.map((row) => {
     const actions: SearchAction[] = [];
@@ -317,11 +321,12 @@ export async function globalSearch(req: Request) {
   const auth = authOf(req);
   const { q, page, limit } = globalSearchSchema.parse(req.query);
   const can = (permission: string) =>
-    auth.role === 'OWNER' || grantsPermission(auth.permissions, permission);
+    grantsPermission(auth.permissions, permission);
   const scope: Scope = {
     tenantId: auth.tenantId,
     userId: auth.userId,
     assignedOnly: assignedPortfolioOnly(req),
+    clientPersonalData: canReadClientPersonalData(auth.permissions),
     terms: termsOf(q),
     limit,
     offset: (page - 1) * limit
@@ -339,6 +344,17 @@ export async function globalSearch(req: Request) {
     }
     return result;
   });
+
+  const code = normalizedLookupTerm('CODE', q);
+  if (page === 1 && can('clients.lookup') && code
+      && !groups.some(result => result.type === 'CLIENT' && result.items.length)) {
+    const result = await lookupClients(req, { type: 'CODE', purpose: 'FIND', term: code, page: 1 });
+    const alias = result.items[0];
+    if (alias) groups.push({
+      type: 'CLIENT', label: 'Localización de cliente', total: 0, hasMore: false,
+      items: [{ id: code, type: 'CLIENT', title: alias.name, subtitle: code, limited: true, url: '', actions: [] }]
+    });
+  }
 
   return { query: q, page, limit, groups };
 }

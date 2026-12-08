@@ -1,3 +1,4 @@
+import { runWithClientActor } from '../../core/security/client-access.js';
 import { createHash } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import type { PoolClient } from 'pg';
@@ -100,7 +101,7 @@ async function checkedContext(client: PoolClient, tenantId: string, userId: stri
   const policy = await resolveMembershipAccessPolicy(client, { tenantId, userId, membershipId: payload.membership });
   if (!policy?.evaluation.allowed
       || Date.now() >= new Date(identity.issuedAt).getTime() + policy.evaluation.effectiveDurationMinutes * 60_000) throw inaccessible();
-  const canViewAll = identity.role === 'OWNER' || grantsPermission(identity.permissions, 'branches.view-all');
+  const canViewAll = grantsPermission(identity.permissions, 'branches.view-all');
   const branches = await activeAuthorizedBranchContext(client, { tenantId, userId, viewAll: canViewAll });
   const branchIds = branches.map(branch => branch.id);
   const branch: BranchContext = { mode: payload.branch ? 'BRANCH' : 'ALL', branchId: payload.branch,
@@ -235,14 +236,14 @@ export async function processReportExport(tenant: string, id: string, attempt: n
     if (!job || job.status !== 'RUNNING' || job.attempts !== attempt) return;
     const payload = payloadSchema.parse(job.payload);
     const context = await withTenant(tenant, client => checkedContext(client, tenant, job.requester, payload, id));
-    const data = await runWithBranchContext(context.branch, () => withTenant(tenant, async client => {
+    const data = await runWithClientActor(context.identity, () => runWithBranchContext(context.branch, () => withTenant(tenant, async client => {
       await client.query("SELECT set_config('statement_timeout',$1,true)", [String(config.REPORT_EXPORT_SQL_TIMEOUT_MS)]);
       return readDetailedExport(client, context.identity, context.branch, context.definition, payload.filters, config.REPORT_EXPORT_MAX_ROWS);
-    }, { readOnlySnapshot: true }));
+    }, { readOnlySnapshot: true })));
     const artifact = await renderDetailedReport(data.report, payload.filters.format);
     const digest = projectedDigest(data.report);
     if (artifact.buffer.length > config.REPORT_EXPORT_MAX_BYTES) throw problem(413, 'REPORT_EXPORT_BYTES', 'El archivo supera el tamaño permitido. Acota los filtros.');
-    await runWithBranchContext(context.branch, () => withTenant(tenant, async client => {
+    await runWithClientActor(context.identity, () => runWithBranchContext(context.branch, () => withTenant(tenant, async client => {
       const latest = await checkedContext(client, tenant, job.requester, payload, id);
       await client.query("SELECT set_config('statement_timeout',$1,true)", [String(config.REPORT_EXPORT_SQL_TIMEOUT_MS)]);
       const authorized = await readDetailedExport(client, latest.identity, latest.branch, latest.definition, payload.filters,
@@ -261,7 +262,7 @@ export async function processReportExport(tenant: string, id: string, attempt: n
         await audit(client, tenant, job.requester, 'REPORT_EXPORT_GENERATED', 'background-job', id, data.auditData);
         await notifyReport(client, tenant, id, job.requester, 'SUCCEEDED', 'delivery' in payload);
       }
-    }));
+    })));
   } catch (error) {
     const status = (error as { status?: number }).status;
     await withTenant(tenant, async client => {
@@ -323,8 +324,9 @@ export async function invalidateRevokedScheduledFiles(client: PoolClient, tenant
 }
 
 async function downloadVerifiedReport(tenant: string, user: string, id: string, payload: Payload) {
-  const { branch } = await withTenant(tenant, client => checkedContext(client, tenant, user, payload, id));
-  const verdict = await runWithBranchContext(branch, () => withTenant(tenant, async client => {
+  const initial = await withTenant(tenant, client => checkedContext(client, tenant, user, payload, id));
+  const { branch } = initial;
+  const verdict = await runWithClientActor(initial.identity, () => runWithBranchContext(branch, () => withTenant(tenant, async client => {
     const { identity, definition } = await checkedContext(client, tenant, user, payload, id);
     const file = await client.query<{ digest: string | null }>(
       `SELECT result->>'digest' AS digest FROM background_jobs WHERE tenant_id=$1 AND id=$2
@@ -349,7 +351,7 @@ async function downloadVerifiedReport(tenant: string, user: string, id: string, 
     if (!bytes.rows[0]?.data) throw missing();
     await audit(client, tenant, user, 'REPORT_EXPORT_DOWNLOADED', 'background-job', id, { reportCode: definition.code, format: payload.filters.format });
     return Buffer.from(bytes.rows[0].data, 'base64');
-  }));
+  })));
   if (!verdict) throw problem(409, 'REPORT_EXPORT_RESULT_CHANGED', 'El resultado cambió. Solicita un archivo actualizado.');
   return verdict;
 }

@@ -1,3 +1,4 @@
+import { ClientLookupComponent } from './client-lookup.component';
 import { QuantityPipe } from '../../../shared/format/format.pipes';
 import { LabelPipe } from '../../../shared/format/format.pipes';
 import { CommonModule } from '@angular/common';
@@ -43,7 +44,7 @@ import type {
 @Component({
   selector: 'app-global-search',
   standalone: true,
-  imports: [ QuantityPipe, LabelPipe,CommonModule, IconComponent],
+  imports: [ClientLookupComponent,  QuantityPipe, LabelPipe,CommonModule, IconComponent],
   templateUrl: './global-search.component.html',
   styleUrl: './global-search.component.scss'
 })
@@ -195,7 +196,7 @@ export class GlobalSearchComponent {
   }
 
   select(item: GlobalSearchItem): void {
-    this.go(item.url);
+    if (!item.limited) this.go(item.url);
   }
 
   /** Solo rutas internas: el servidor manda caminos relativos, nunca externos. */

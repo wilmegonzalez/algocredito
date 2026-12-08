@@ -1,3 +1,4 @@
+import { clientScopeIsAssigned } from '../../../shared/utils/client-access';
 import type { StatusTone } from '../../../shared/ui/status-badge.component';
 import { CASH_MOVEMENT_LABELS } from '../../../shared/utils/cash-movement-labels';
 import { statusLabel } from '../../../shared/utils/ui-language';
@@ -214,5 +215,5 @@ export function sodErrorMessage(code: string | undefined): string | null {
  */
 export function sodScopeAvailable(input: { roleCode?: string | null; permissions?: readonly string[] | null; canViewAll?: boolean | null }): boolean {
   if (!input.canViewAll) return false;
-  return input.roleCode !== 'COLLECTOR' && !(input.permissions ?? []).includes('portfolio.assigned');
+  return !clientScopeIsAssigned(input.permissions);
 }

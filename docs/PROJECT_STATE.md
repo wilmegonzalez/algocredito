@@ -1,11 +1,21 @@
 # Estado actual — AlgoCrédito
 
+## Autorización granular de clientes · Esquema local 233
+
+Se añadieron alcances por titularidad, cartera, sucursal e institución.
+El directorio, búsqueda y reportes usan el alcance de la sesión. La búsqueda
+limitada tiene coincidencias exactas, permiso separado para nombre y cuota
+compartida. Exportación y datos personales conservan permisos independientes.
+La base local pasó de 217 a 233 con 14 preflights y 16 verificadores aprobados,
+sin huecos ni pendientes. Se comprobó RLS con el rol runtime y se verificó el
+respaldo anterior. [Matriz y evidencia local](CLIENT_ACCESS_AUTHORIZATION.md).
+
 ## Integración final de los reportes · Candidato 230
 
 El código de los 50 reportes quedó integrado en el checkout principal.
 La cadena 218–230 está inventariada y coincide con el consolidado. Admin004
-se entrega mediante un parche verificado contra su checkout. La base local
-sigue en 217. [Integración, pruebas y actualización posterior](REPORTS_R4_INTEGRATION_230.md).
+se entrega mediante un parche verificado contra su checkout. El punto de partida
+de esa integración local fue 217. [Integración, pruebas y actualización posterior](REPORTS_R4_INTEGRATION_230.md).
 
 ## Candidato 230 · Cierre de metas y mapeos
 
@@ -3591,7 +3601,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-12-03**
+**Última actualización: 2026-12-08**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -4429,7 +4439,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.6.2**.
+- Producto / objetivo estable: **1.6.3**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

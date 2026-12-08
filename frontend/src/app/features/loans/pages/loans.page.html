@@ -285,6 +285,7 @@
                 } @else {
                   <div class="client-picker">
                     <lucide-icon class="picker-search" [img]="icons.Search" [size]="17" />
+                    <app-client-lookup purpose="CREATE_LOAN" (selected)="selectLocatedClient($event.id)" />
                     <input id="loan-client-search"
                       type="search"
                       autocomplete="off"

@@ -285,14 +285,19 @@
 } @else {
   <section class="surface empty-state">
     <span class="empty-icon"><lucide-icon [img]="icons.Users" [size]="25" /></span>
-    <h3>{{ search || approval ? 'No encontramos coincidencias' : 'Crea tu primer cliente' }}</h3>
-    <p>{{ search || approval ? 'Prueba con otro nombre, teléfono o documento, o quita el filtro de aprobación.' : 'Agrega sus datos para comenzar a otorgar y gestionar préstamos.' }}</p>
+    @if (search || approval || partyType) {
+      <h3>No encontramos coincidencias</h3>
+      <p>Prueba con otra búsqueda o cambia los filtros del directorio.</p>
+    } @else if (assignedPortfolioOnly) {
+      <h3>No hay clientes en tu cartera visible</h3>
+      <p>Aquí aparecen los clientes que tienes asignados o que tienen un préstamo a tu cargo, dentro de las sucursales autorizadas.</p>
+    } @else {
+      <h3>No hay clientes en este alcance</h3>
+      <p>Revisa la sucursal seleccionada y las sucursales autorizadas para tu usuario.</p>
+    }
     @if (approval) {
       <button class="button secondary" type="button"
         (click)="approvalFilterChange.emit('')">Ver todos los clientes</button>
-    }
-    @if (!search && !approval && canCreate) {
-      <button class="button primary" type="button" (click)="createRequested.emit()"><lucide-icon [img]="icons.Plus" [size]="16" /> Agregar cliente</button>
     }
   </section>
 }

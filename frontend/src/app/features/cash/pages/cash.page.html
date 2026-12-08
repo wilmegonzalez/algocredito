@@ -11,6 +11,9 @@
 </app-page-header>
 
 <app-cash-interest-queue />
+@if (activeSection === 'operation') {
+  <app-client-lookup purpose="CASH_PAYMENT" (selected)="selectPaymentLoan($event.loanId)" />
+}
 
 @if (groupSections.length > 1) {
 <nav class="workspace-navigation" aria-label="Secciones de caja" role="tablist">

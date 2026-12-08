@@ -85,7 +85,7 @@ describe('supervisión de funciones: lógica', () => {
   it('se ofrece solo con acceso a toda la empresa y sin límite de cartera, como en el servidor', () => {
     expect(sodScopeAvailable({ roleCode: 'OWNER', permissions: ['*'], canViewAll: true })).toBeTrue();
     expect(sodScopeAvailable({ roleCode: 'OWNER', permissions: ['*'], canViewAll: false })).toBeFalse();
-    expect(sodScopeAvailable({ roleCode: 'COLLECTOR', permissions: ['audit.view'], canViewAll: true })).toBeFalse();
+    expect(sodScopeAvailable({ roleCode: 'COLLECTOR', permissions: ['audit.view', 'portfolio.assigned'], canViewAll: true })).toBeFalse();
     expect(sodScopeAvailable({ roleCode: 'CUSTOM', permissions: ['audit.view', 'portfolio.assigned'], canViewAll: true })).toBeFalse();
   });
 });

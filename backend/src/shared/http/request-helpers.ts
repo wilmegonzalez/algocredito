@@ -42,7 +42,7 @@ export const authOf = (req: Request) => (req as AuthenticatedRequest).auth;
 
 export const assignedPortfolioOnly = (req: Request) => {
   const auth = authOf(req);
-  return hasAssignedPortfolioScope(auth.roleCode, auth.permissions);
+  return hasAssignedPortfolioScope(auth.permissions);
 };
 
 export const money = z.coerce.number().positive().max(999_999_999)

@@ -24,6 +24,15 @@ function migrationCoverage(requiredVersions: readonly number[]) {
 }
 
 export async function assertDatabaseMigrations(): Promise<void> {
+  const clientScopeCoverage = await migrationCoverage([232, 233]);
+  const clientScopePolicy = await pool.query<{ present: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='clients'
+       AND policyname='client_scope_232' AND permissive='RESTRICTIVE' AND cmd='ALL')
+       AND to_regclass('public.client_lookup_budgets') IS NOT NULL AS present`);
+  if (clientScopeCoverage.rowCount !== 2 || !clientScopePolicy.rows[0]?.present) {
+    throw new Error('Faltan los contratos de autorización granular y búsqueda de clientes (232–233).');
+  }
+
   const enablementCoverage = await migrationCoverage([174, 175]);
   const enablementStructure = await pool.query<{ present: boolean }>(
     `SELECT to_regprocedure('public.customer_accounts_schema_contract_174()') IS NOT NULL AS present`);

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { CLIENT_PERSONAL_FIELDS, canReadClientPersonalData, clientDirectoryProjection, resolveClientScope } from '../../core/security/client-access.js';
 import { loanBalanceSql } from '../loans/loan-balance.sql.js';
 import { canReadArchivedClients } from './client-lifecycle.rules.js';
 import type { RequestHandler } from 'express';
@@ -28,7 +30,7 @@ import {
 import {
   currentTenantPolicy
 } from '../../core/policies/tenant-policy.service.js';
-import { operationalBranchId } from '../branches/branch-access.service.js';
+import { assertAuthorizedBranch, operationalBranchId, selectedBranchId } from '../branches/branch-access.service.js';
 import { audit, referenceNumber } from '../../shared/utils.js';
 import { dateInTimeZone } from '../../shared/date-time.js';
 import * as businessOfficers from '../business-officers/business-officers.repository.js';
@@ -163,10 +165,10 @@ export const getClients: RequestHandler = async (req, res, next) => {
                 origin_branch.name AS "originBranchName",
                 c.servicing_branch_id AS "servicingBranchId",
                 servicing_branch.name AS "servicingBranchName",
-                (SELECT COUNT(*)::int FROM loans l
+                CASE WHEN $11::boolean THEN (SELECT COUNT(*)::int FROM loans l
                  WHERE l.tenant_id = c.tenant_id AND l.client_id = c.id
-                   AND ($3::boolean = false OR l.assigned_to = $4)) AS "loanCount",
-                COALESCE((
+                   AND ($3::boolean = false OR l.assigned_to = $4)) ELSE 0 END AS "loanCount",
+                CASE WHEN $11::boolean THEN COALESCE((
                   SELECT jsonb_agg(
                     jsonb_build_object('currency', balances.currency, 'amount', balances.amount)
                     ORDER BY balances.currency
@@ -196,7 +198,7 @@ export const getClients: RequestHandler = async (req, res, next) => {
                       AND ($3::boolean = false OR l.assigned_to = $4)
                     GROUP BY l.currency
                   ) balances
-                ), '[]'::jsonb) AS "activeCreditByCurrency"
+                ), '[]'::jsonb) ELSE '[]'::jsonb END AS "activeCreditByCurrency"
          FROM clients c
          JOIN users creator ON creator.id = c.created_by
          LEFT JOIN users reviewer ON reviewer.id = c.reviewed_by
@@ -209,8 +211,9 @@ export const getClients: RequestHandler = async (req, res, next) => {
           AND servicing_branch.tenant_id = c.tenant_id
          WHERE c.tenant_id = $1
            AND ($2 = '' OR concat_ws(
-             ' ', ${clientNameSql('c')}, c.trade_name, c.document_number,
-             c.phone, c.client_code
+             ' ', ${clientNameSql('c')}, c.trade_name,
+             CASE WHEN $10::boolean THEN c.document_number END,
+             CASE WHEN $10::boolean THEN c.phone END, c.client_code
            ) ILIKE '%' || $2 || '%'
            OR EXISTS (
              SELECT 1 FROM loans searched_loan
@@ -219,16 +222,6 @@ export const getClients: RequestHandler = async (req, res, next) => {
                AND ($3::boolean = false OR searched_loan.assigned_to = $4)
                AND searched_loan.loan_number ILIKE '%' || $2 || '%'
            ))
-           AND (
-             $3::boolean = false
-             OR c.assigned_to = $4
-             OR EXISTS (
-               SELECT 1 FROM loans assigned_loan
-               WHERE assigned_loan.tenant_id = c.tenant_id
-                 AND assigned_loan.client_id = c.id
-                 AND assigned_loan.assigned_to = $4
-             )
-           )
            AND ($5::boolean = true OR (c.is_archived=false AND c.is_anonymized=false))
            AND ($8 = '' OR c.approval_status::text = $8)
            AND ($9 = '' OR c.party_type = $9)
@@ -243,7 +236,9 @@ export const getClients: RequestHandler = async (req, res, next) => {
           query.limit,
           offsetOf(query),
           approval,
-          partyType
+          partyType,
+          canReadClientPersonalData(auth.permissions),
+          hasPermission(auth, 'loans.view')
         ]
       );
       /*
@@ -258,8 +253,9 @@ export const getClients: RequestHandler = async (req, res, next) => {
          FROM clients c
          WHERE c.tenant_id = $1
            AND ($2 = '' OR concat_ws(
-             ' ', ${clientNameSql('c')}, c.trade_name, c.document_number,
-             c.phone, c.client_code
+             ' ', ${clientNameSql('c')}, c.trade_name,
+             CASE WHEN $8::boolean THEN c.document_number END,
+             CASE WHEN $8::boolean THEN c.phone END, c.client_code
            ) ILIKE '%' || $2 || '%'
            OR EXISTS (
              SELECT 1 FROM loans searched_loan
@@ -268,22 +264,12 @@ export const getClients: RequestHandler = async (req, res, next) => {
                AND ($3::boolean = false OR searched_loan.assigned_to = $4)
                AND searched_loan.loan_number ILIKE '%' || $2 || '%'
            ))
-           AND (
-             $3::boolean = false
-             OR c.assigned_to = $4
-             OR EXISTS (
-               SELECT 1 FROM loans assigned_loan
-               WHERE assigned_loan.tenant_id = c.tenant_id
-                 AND assigned_loan.client_id = c.id
-                 AND assigned_loan.assigned_to = $4
-             )
-           )
            AND ($5::boolean = true OR (c.is_archived=false AND c.is_anonymized=false))
            AND ($6 = '' OR c.approval_status::text = $6)
            AND ($7 = '' OR c.party_type = $7)`,
-        [auth.tenantId, search, assignedOnly, auth.userId, includeArchived, approval, partyType]
+        [auth.tenantId, search, assignedOnly, auth.userId, includeArchived, approval, partyType, canReadClientPersonalData(auth.permissions)]
       );
-      return pageOf(result.rows, Number(count.rows[0].total), query);
+      return pageOf(result.rows.map(row => clientDirectoryProjection(row, auth.permissions)), Number(count.rows[0].total), query);
     });
     res.json(response);
   } catch (error) {
@@ -429,16 +415,6 @@ export const getClientById: RequestHandler = async (req, res, next) => {
          WHERE customer.tenant_id = $1
            AND customer.id = $2
            AND (
-             $3::boolean = false
-             OR customer.assigned_to = $4
-             OR EXISTS (
-               SELECT 1 FROM loans assigned_loan
-               WHERE assigned_loan.tenant_id = customer.tenant_id
-                 AND assigned_loan.client_id = customer.id
-                 AND assigned_loan.assigned_to = $4
-             )
-           )
-           AND (
              $5::boolean = true
              OR (customer.is_archived=false AND customer.is_anonymized=false)
            )`,
@@ -458,7 +434,7 @@ export const getClientById: RequestHandler = async (req, res, next) => {
       res.status(404).json({ message: 'Cliente no encontrado.' });
       return;
     }
-    res.json(customer);
+    res.json(clientDirectoryProjection(customer, auth.permissions));
   } catch (error) {
     next(error);
   }
@@ -489,7 +465,10 @@ export const postClients: RequestHandler = async (req, res, next) => {
        * El cupo de la prueba se comprueba antes de trabajar: valida, resuelve
        * la política y genera el código para nada si no cabe uno más.
        */
+      const clientScope = resolveClientScope(auth.permissions);
+      await client.query("SELECT set_config('app.client_scope', 'legacy', true)");
       const cupo = await evaluatePlanResource(client, auth.tenantId, 'CLIENTS');
+      await client.query("SELECT set_config('app.client_scope', $1, true)", [clientScope]);
       if (!cupo.allowed) throw resourceLimitError('CLIENTS', cupo, cupo.upgradeTo);
       // Quien crea el cliente se queda con él **solo si es Oficial de
       // negocios elegible en esa sucursal**. Antes bastaba con tener el
@@ -501,7 +480,7 @@ export const postClients: RequestHandler = async (req, res, next) => {
         : null;
       const policyVersion = await currentTenantPolicy(client, auth.tenantId);
       const policy = policyVersion.config;
-      const workflow = initialClientApproval(auth.role === 'OWNER', policy);
+      const workflow = initialClientApproval(auth.permissions.includes('*'), policy);
       const policyErrors = clientRequirementErrors(policy, data);
       if (Object.keys(policyErrors).length) return { policyErrors };
       const actorResult = await client.query(
@@ -509,6 +488,11 @@ export const postClients: RequestHandler = async (req, res, next) => {
         [auth.userId]
       );
       const actorName = actorResult.rows[0]?.name ?? auth.email;
+      const newClientId = randomUUID();
+      await client.query(
+        "SELECT set_config('app.client_scope', 'created', true), set_config('app.client_actor', $1, true)",
+        [newClientId]
+      );
       const result = await client.query(
         /*
          * El código visible se genera aquí, como el número de préstamo.
@@ -528,7 +512,7 @@ export const postClients: RequestHandler = async (req, res, next) => {
            status, approval_status, created_by, reviewed_by,
            reviewed_at, assigned_to, policy_version_id, policy_snapshot,
            origin_branch_id, servicing_branch_id, client_code,
-           party_type, legal_name, trade_name)
+           party_type, legal_name, trade_name, id)
          VALUES ($1, NULLIF($2, ''), $3, NULLIF($4, ''), $5, $6, $7,
                  NULLIF($8, ''), $9, $10, $11, $12, $13, $14,
                  $15::client_status, $16::client_approval_status, $17::uuid,
@@ -539,7 +523,7 @@ export const postClients: RequestHandler = async (req, res, next) => {
                  END,
                  CASE WHEN $16::client_approval_status = 'APPROVED' THEN CURRENT_TIMESTAMP ELSE NULL END,
                  $18::uuid, $19::uuid, $20::jsonb, $21::uuid, $21::uuid, $22,
-                 $23, $24, $25)
+                 $23, $24, $25, $26)
          RETURNING id, client_code AS "clientCode",
                    party_type AS "partyType", legal_name AS "legalName",
                    trade_name AS "tradeName",
@@ -563,8 +547,12 @@ export const postClients: RequestHandler = async (req, res, next) => {
           workflow.operationalStatus, workflow.approvalStatus, auth.userId,
           assignedTo, policyVersion.id, JSON.stringify(policy), branchId,
           referenceNumber('CLI'),
-          record.partyType, record.legalName, record.tradeName
+          record.partyType, record.legalName, record.tradeName, newClientId
         ]
+      );
+      await client.query(
+        "SELECT set_config('app.client_scope', $1, true), set_config('app.client_actor', $2, true)",
+        [clientScope, auth.userId]
       );
       const newClient = result.rows[0];
       await recordApprovalEvent(client, {
@@ -610,7 +598,7 @@ export const postClients: RequestHandler = async (req, res, next) => {
         {
           approvalStatus: workflow.approvalStatus,
           automatic: workflow.approvalStatus === 'APPROVED',
-          automaticByOwner: auth.role === 'OWNER',
+          automaticByOwner: auth.permissions.includes('*'),
           policyVersion: policyVersion.version
         }
       );
@@ -628,7 +616,7 @@ export const postClients: RequestHandler = async (req, res, next) => {
       });
       return;
     }
-    res.status(201).json(created);
+    res.status(201).json(clientDirectoryProjection(created, auth.permissions));
   } catch (error) {
     next(error);
   }
@@ -646,23 +634,16 @@ export const patchClientsById: RequestHandler = async (req, res, next) => {
     const personPatch = clientPatchSchema.extend(statusField).strict().safeParse(req.body);
     const companyPatch = companyClientPatchSchema.extend(statusField).strict().safeParse(req.body);
     if (!personPatch.success && !companyPatch.success) throw personPatch.error;
-    const assignedOnly = assignedPortfolioOnly(req);
+    if (!canReadClientPersonalData(auth.permissions)
+        && CLIENT_PERSONAL_FIELDS.some(field => Object.hasOwn(req.body, field))) {
+      res.status(403).json({ message: 'No tienes permiso para modificar los datos personales de este cliente.' });
+      return;
+    }
+    const restrictedByLegacyPortfolio = auth.permissions.includes('portfolio.assigned');
     const updated = await repository.withTenant(auth.tenantId, async (client) => {
       const current = await client.query(
-        `SELECT * FROM clients
-         WHERE tenant_id = $1 AND id = $2
-           AND (
-             $3::boolean = false
-             OR assigned_to = $4
-             OR EXISTS (
-               SELECT 1 FROM loans assigned_loan
-               WHERE assigned_loan.tenant_id = clients.tenant_id
-                 AND assigned_loan.client_id = clients.id
-                 AND assigned_loan.assigned_to = $4
-             )
-           )
-         FOR UPDATE`,
-        [auth.tenantId, clientId, assignedOnly, auth.userId]
+        `SELECT * FROM clients WHERE tenant_id = $1 AND id = $2 FOR UPDATE`,
+        [auth.tenantId, clientId]
       );
       if (!current.rowCount) return null;
       const row = current.rows[0];
@@ -671,7 +652,7 @@ export const patchClientsById: RequestHandler = async (req, res, next) => {
       if (!isCompanyRow && !personPatch.success) throw personPatch.error;
       const data = (isCompanyRow ? companyPatch.data : personPatch.data) as
         NonNullable<typeof personPatch.data> & NonNullable<typeof companyPatch.data>;
-      if (assignedOnly && row.approval_status === 'APPROVED') {
+      if (restrictedByLegacyPortfolio && row.approval_status === 'APPROVED') {
         return { error: 'ASSIGNED_PORTFOLIO_READ_ONLY' } as const;
       }
       if (data.status === 'ACTIVE' && row.approval_status !== 'APPROVED') {
@@ -876,11 +857,11 @@ export const patchClientsById: RequestHandler = async (req, res, next) => {
     }
     if ('error' in updated && updated.error === 'ASSIGNED_PORTFOLIO_READ_ONLY') {
       res.status(403).json({
-        message: 'Los cobradores solo pueden corregir clientes pendientes o devueltos.'
+        message: 'Con la restricción de cartera asignada solo puedes corregir clientes pendientes o devueltos.'
       });
       return;
     }
-    res.json(updated);
+    res.json(clientDirectoryProjection(updated, auth.permissions));
   } catch (error) {
     next(error);
   }
@@ -907,7 +888,7 @@ export const postClientsByIdReview: RequestHandler = async (req, res, next) => {
       if (!currentResult.rowCount) return { error: 'NOT_FOUND' } as const;
       const current = currentResult.rows[0];
       if (!canReviewClient({
-        isOwner: auth.role === 'OWNER',
+        isOwner: auth.permissions.includes('*'),
         hasApprovalPermission: hasPermission(auth, 'clients.approve'),
         actorUserId: auth.userId,
         createdByUserId: current.created_by
@@ -1082,24 +1063,11 @@ export const getClientsByIdApprovalHistory: RequestHandler = async (req, res, ne
   try {
     const auth = authOf(req);
     const clientId = uuid.parse(req.params.id);
-    const assignedOnly = assignedPortfolioOnly(req);
     const history = await repository.withTenant(auth.tenantId, async (client) => {
       const customer = await client.query(
-        `SELECT 1
-         FROM clients
-         WHERE tenant_id = $1 AND id = $2
-           AND ($5::boolean OR (is_archived = false AND is_anonymized = false))
-           AND (
-             $3::boolean = false
-             OR assigned_to = $4
-             OR EXISTS (
-               SELECT 1 FROM loans assigned_loan
-               WHERE assigned_loan.tenant_id = clients.tenant_id
-                 AND assigned_loan.client_id = clients.id
-                 AND assigned_loan.assigned_to = $4
-             )
-           )`,
-        [auth.tenantId, clientId, assignedOnly, auth.userId, canReadArchivedClients(auth.permissions)]
+        `SELECT 1 FROM clients WHERE tenant_id = $1 AND id = $2
+           AND ($3::boolean OR (NOT is_archived AND NOT is_anonymized))`,
+        [auth.tenantId, clientId, canReadArchivedClients(auth.permissions)]
       );
       if (!customer.rowCount) return null;
       const result = await client.query(
@@ -1141,7 +1109,8 @@ export const getClientAssignees: RequestHandler = async (req, res, next) => {
     const auth = authOf(req);
     const branchId = req.query.branchId
       ? uuid.parse(req.query.branchId)
-      : null;
+      : selectedBranchId(req);
+    if (branchId) assertAuthorizedBranch(req, branchId);
     const assignees = await repository.withTenant(auth.tenantId, (client) =>
       businessOfficers.eligibleOfficers(client, auth.tenantId, branchId));
     res.json(assignees);
@@ -1324,7 +1293,7 @@ export const getClientDocumentAvailability: RequestHandler = async (req, res, ne
     });
     res.json({
       available: !found,
-      existing: found?.canRead
+      existing: found?.canRead && canReadClientPersonalData(auth.permissions)
         ? {
             id: found.id,
             name: found.name,

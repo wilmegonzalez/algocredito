@@ -22,20 +22,22 @@
     (keydown)="onKeydown($event)" />
   <kbd>{{ shortcutLabel }}</kbd>
   @if (open) {
-    <div id="global-search-results" class="search-results" role="listbox" aria-label="Resultados de la búsqueda">
+    <div class="search-results">
+      <app-client-lookup />
+      <div id="global-search-results" role="listbox" aria-label="Resultados de la búsqueda">
       @if (loading) {
         <div class="search-state" role="status">Buscando…</div>
       } @else if (error) {
         <div class="search-state error" role="alert">{{ error }}</div>
       } @else if (query.trim().length < 2) {
-        <div class="search-state">Escribe al menos 2 caracteres: nombre, cédula, teléfono, número de préstamo o recibo.</div>
+        <div class="search-state">Escribe al menos 2 caracteres: nombre, cédula, teléfono, código de cliente, número de préstamo o recibo.</div>
       } @else if (!flatResults.length) {
         <div class="search-state">No encontramos resultados visibles para «{{ query.trim() }}».</div>
       } @else {
         @for (group of response?.groups ?? []; track group.type) {
           @if (group.items.length) {
             <section class="search-group" [attr.aria-label]="group.label">
-              <span>{{ group.label }} <small>{{ group.total | quantity }}</small></span>
+              <span>{{ group.label }} @if (group.total) { <small>{{ group.total | quantity }}</small> }</span>
               @for (item of group.items; track item.type + item.id) {
                 <div class="search-item"
                   role="option"
@@ -43,6 +45,12 @@
                   [attr.aria-selected]="isActive(item)"
                   [class.active]="isActive(item)"
                   (mouseenter)="activeIndex = resultIndex(item)">
+                  @if (item.limited) {
+                    <div class="search-item-main">
+                      <strong>{{ item.title }}</strong>
+                      <small>{{ item.subtitle }}</small>
+                    </div>
+                  } @else {
                   <button type="button" class="search-item-main" tabindex="-1" (click)="select(item)">
                     <strong>{{ item.title }}</strong>
                     <small>
@@ -51,6 +59,7 @@
                     </small>
                     @if (item.status) { <em>{{ item.status | label:'status' }}</em> }
                   </button>
+                  }
                   <!--
                     Acciones ya filtradas por permiso en el servidor. Con el
                     teclado: ← → cambia de acción, Enter la ejecuta.
@@ -75,6 +84,7 @@
           }
         }
       }
+      </div>
     </div>
   }
 </div>

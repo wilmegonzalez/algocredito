@@ -690,6 +690,7 @@
             @if (!opening.clientId) {
               <div class="client-search">
                 <label class="visually-hidden" for="opening-client-search">Buscar cliente por nombre o documento</label>
+                <app-client-lookup purpose="OPEN_SAVINGS" (selected)="selectLocatedClient($event.id, $event.name)" />
                 <input id="opening-client-search" name="clientSearch" type="search" autocomplete="off" [(ngModel)]="opening.clientSearch" placeholder="Buscar por nombre o documento" (ngModelChange)="opening.searched = false" (keydown.enter)="$event.preventDefault(); searchClients()" data-testid="opening-client-search" [disabled]="busy" />
                 <button type="button" class="button secondary" [disabled]="busy || opening.searching || opening.clientSearch.trim().length < 2" (click)="searchClients()">{{ opening.searching ? 'Buscando…' : 'Buscar' }}</button>
               </div>

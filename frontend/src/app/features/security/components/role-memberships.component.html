@@ -4,6 +4,9 @@
     @if(canAssignToRole && !picking && loaded){<button type="button" class="button primary" data-open-picker [disabled]="loading || busy" (click)="openPicker()"><lucide-icon [img]="icons.Plus" [size]="16" /> Agregar usuarios</button>}
   </div>
   @if(role?.isOwner || currentMember?.roleCode === 'OWNER'){<p class="membership-notice">Propietario está protegido. Su cambio requiere el procedimiento de transferencia de propiedad.</p>}
+  @if (role && !role.isOwner && canManage) {
+    <p class="membership-note">Puedes quitar un rol adicional de un usuario autorizado. Si aparece como Principal, sustitúyelo en Equipo → Usuarios → Editar usuario.</p>
+  }
   @if(canReadMembers && assignmentBlockReason){
     <p class="membership-notice">{{ assignmentBlockReason }}</p>
   }
@@ -91,7 +94,22 @@
                           [disabled]="busy || loading" (change)="selectMember(selectedRemovals, m, removalCheck.checked)">
                       }
                     </td>}
-                    <th scope="row"><span class="member-copy"><strong>{{m.name}}</strong><small>{{m.username}} · {{m.email}}</small></span></th>
+                    <th scope="row">
+                      <span class="member-copy">
+                        <strong>{{ m.name }}</strong><small>{{ m.username }} · {{ m.email }}</small>
+                        @let inherited = permissionsFromOtherRoles(m);
+                        @if (inherited.length) {
+                          <details>
+                            <summary>Permisos por otros roles ({{ inherited.length }})</summary>
+                            <ul>
+                              @for (permission of inherited; track permission) {
+                                <li>{{ permissionFromOtherRoles(m, permission) }}</li>
+                              }
+                            </ul>
+                          </details>
+                        }
+                      </span>
+                    </th>
                     <td>{{m.primaryBranchName || 'Sin sucursal principal'}}</td>
                     <td><div class="member-state"><app-status-badge [label]="m.isActive ? 'Activo' : 'Inactivo'" [tone]="m.isActive ? 'POSITIVE' : 'NEUTRAL'" />
                       @if(isPrimary(m)){<app-status-badge class="primary-badge" label="Principal" tone="NEUTRAL" title="Es su rol principal. Para sustituirlo utiliza Editar usuario." />}

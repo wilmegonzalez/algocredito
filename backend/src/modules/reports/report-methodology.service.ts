@@ -47,7 +47,7 @@ export async function approvedProfitabilityMethodologies(
 function institutionActor(req: Request) {
   const auth = authOf(req);
   const branch = branchContextOf(req);
-  if (!branch.canViewAll || branch.mode !== 'ALL' || hasAssignedPortfolioScope(auth.roleCode, auth.permissions)) {
+  if (!branch.canViewAll || branch.mode !== 'ALL' || hasAssignedPortfolioScope(auth.permissions)) {
     throw { status: 403, code: 'REPORT_INSTITUTIONAL_SCOPE_REQUIRED',
       message: 'Selecciona Todas las sucursales con acceso institucional.' };
   }

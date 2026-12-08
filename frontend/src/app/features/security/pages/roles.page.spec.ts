@@ -350,4 +350,12 @@ describe('roles y permisos', () => {
     expect(apiOf().updateMember).not.toHaveBeenCalled();expect(apiOf().changeMemberRole).not.toHaveBeenCalled();
   });
 
+  it('el perfil de Cumplimiento solo prepara permisos de consulta', async () => {
+    const c = (await montar()).componentInstance;
+    c.openCreate();
+    c.applyRolePreset('COMPLIANCE_CONSULTATION');
+    expect(c.model.permissions).toEqual(['compliance.view', 'clients.view', 'clients.scope.branches', 'clients.compliance.view', 'branches.view']);
+    expect(apiOf().changeMemberRole).not.toHaveBeenCalled();
+  });
+
 });

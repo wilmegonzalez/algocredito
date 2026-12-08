@@ -67,8 +67,8 @@ test('approved clients cannot be reviewed again and only approved active clients
 });
 
 test('collector scope enforces assignment and tenant isolation', () => {
-  assert.equal(hasAssignedPortfolioScope('COLLECTOR', []), true);
-  assert.equal(hasAssignedPortfolioScope('CUSTOM', ['portfolio.assigned']), true);
+  assert.equal(hasAssignedPortfolioScope([]), false);
+  assert.equal(hasAssignedPortfolioScope(['portfolio.assigned']), true);
   assert.equal(canAccessAssignedRecord({
     authenticatedTenantId: 'tenant-a',
     recordTenantId: 'tenant-a',

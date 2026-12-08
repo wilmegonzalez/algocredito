@@ -1,3 +1,4 @@
+import { clientScopeIsAssigned } from '../utils/client-access';
 import { Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SessionService } from '../../core/session.service';
@@ -16,7 +17,6 @@ export class CollateralValuationLinkComponent {
   readonly loanId=input<string|null>();
   readonly collateralId=input<string|null>();
   get visible(){
-    return ['guarantees.view','loans.view','clients.view','branches.view-all'].every(key=>this.session.hasPermission(key))
-      && this.session.session()?.roleCode!=='COLLECTOR' && !this.session.session()?.permissions.includes('portfolio.assigned');
+    return ['guarantees.view','loans.view','clients.view','branches.view-all'].every(key=>this.session.hasPermission(key)) && !clientScopeIsAssigned(this.session.session()?.permissions);
   }
 }

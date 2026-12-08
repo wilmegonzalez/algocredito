@@ -5,6 +5,47 @@ import { assignCashierSchema, assignOfficerSchema } from '../src/modules/cash/ca
 import { operationalFunctionChangeSchema } from '../src/modules/users/users.schemas.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { PoolClient } from 'pg';
+import { ensureCashOfficerAssignment } from '../src/modules/users/operational-functions.repository.js';
+
+test('la bóveda reutiliza el nombramiento vigente que cubre la sucursal y las fechas', async () => {
+  const input = {
+    tenantId: 'tenant', userId: 'officer', branchId: 'branch', actorId: 'admin',
+    effectiveFrom: '2026-12-08', effectiveUntil: '2026-12-08', reason: 'Asignación de bóveda'
+  };
+  let queries = 0;
+  const client = {
+    query: async (sql: string, params: unknown[]) => {
+      queries++;
+      assert.match(sql, /branch_id = \$3/);
+      assert.match(sql, /function_code = 'CASH_OFFICER' AND status = 'ACTIVE'/);
+      assert.match(sql, /effective_from <= \$4::date/);
+      assert.match(sql, /effective_until >= \$5::date/);
+      assert.deepEqual(params, ['tenant', 'officer', 'branch', '2026-12-08', '2026-12-08']);
+      return { rows: [{ id: 'existing-officer-function' }] };
+    }
+  } as unknown as PoolClient;
+  await ensureCashOfficerAssignment(client, input);
+  assert.equal(queries, 1);
+});
+
+test('la bóveda conserva el bloqueo cuando existe una función operativa incompatible', async () => {
+  const client = {
+    query: async (sql: string) => {
+      if (sql.startsWith('INSERT')) {
+        throw Object.assign(new Error('OPERATIONAL_FUNCTION_OVERLAP_132'), { code: '23P01' });
+      }
+      return { rows: [] };
+    }
+  } as unknown as PoolClient;
+  await assert.rejects(
+    ensureCashOfficerAssignment(client, {
+      tenantId: 'tenant', userId: 'officer', branchId: 'branch', actorId: 'admin',
+      effectiveFrom: '2026-12-08', reason: 'Asignación de bóveda'
+    }),
+    { code: 'OPERATIONAL_FUNCTION_OVERLAP', status: 409 }
+  );
+});
 
 test('la función operativa efectiva es única y General no se mezcla con RBAC', () => {
   assert.deepEqual(operationalFunctions({ operationalType: 'GENERAL', isBusinessOfficer: true }), ['GENERAL']);

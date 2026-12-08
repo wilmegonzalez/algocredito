@@ -31,6 +31,21 @@ describe('Membresías bidireccionales',()=>{
  it('muestra roles actuales, características y principal sin botón de retirada',()=>{const f=mount();expect(f.nativeElement.textContent).toContain('Roles asignados');expect(f.nativeElement.textContent).toContain('Principal');expect(f.nativeElement.querySelector('.membership-row button')).toBeNull();expect(f.componentInstance.availableRoles.map(r=>r.id)).toEqual(['extra']);});
  it('filtra miembros por nombre y sucursal sin alterar la relación',()=>{api.users.and.returnValue(of([{...member,primaryBranchName:'Norte',roles:[...member.roles!,{roleId:'extra',roleCode:'EXTRA',roleName:'Consulta',isPrimary:false}]}]));const f=mount(true);f.componentInstance.search='Norte';void f.componentInstance.loadPage(1);expect(f.componentInstance.assignedMembers.length).toBe(1);f.componentInstance.search='No existe';void f.componentInstance.loadPage(1);expect(f.componentInstance.assignedMembers.length).toBe(0);});
 
+ it('distingue el permiso de alta efectivo del permiso concedido por el rol consultado', () => {
+   const collector = {...primary, name: 'Cobrador', permissions: ['clients.create', 'payments.create']};
+   const assigned = {...member, permissions: collector.permissions, effectivePermissions: [...collector.permissions, 'clients.view'],
+     roles: [{roleId: collector.id, roleCode: collector.code, roleName: collector.name, isPrimary: true},
+       {roleId: extra.id, roleCode: extra.code, roleName: extra.name, isPrimary: false}]};
+   api.users.and.returnValue(of([assigned]));
+   api.roles.and.returnValue(of({roles: [collector, extra]}));
+   const f = mount(true);
+   f.componentRef.setInput('permissionCatalog', [{group: 'Clientes', permissions: [{key: 'clients.create', label: 'Crear clientes'}]}]);
+   f.detectChanges();
+   expect(f.componentInstance.permissionsFromOtherRoles(assigned)).toEqual(['clients.create', 'payments.create']);
+   expect(f.nativeElement.textContent).toContain('Crear clientes por Cobrador (principal)');
+   expect(f.nativeElement.textContent).not.toContain('clients.edit');
+ });
+
  it('el Propietario puede asignar un rol de Cumplimiento con permisos de ejercicio explícito', async () => {
    const complianceRole = { ...extra, permissions: ['compliance.reports.view'] };
    hasRolePermission.and.callFake((permission: string) => permission !== 'compliance.reports.view');

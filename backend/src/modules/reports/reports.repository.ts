@@ -1048,9 +1048,10 @@ function clientDetailQuery(code: ReportCode): string {
       AND ($5::text='' OR client.status::text=$5)
       AND ($8::uuid IS NULL OR client.servicing_branch_id=$8)
       AND ($6::uuid IS NULL OR client.assigned_to=$6)
-      AND ($9::boolean=false OR client.assigned_to=$10) ${extra}
+      ${extra}
       AND ($12::text='' OR ${clientNameSql('client')} ILIKE $12
-        OR client.document_number ILIKE $12 OR client.phone ILIKE $12)
+        OR ((SELECT current_setting('app.client_read_personal', true) IS DISTINCT FROM 'false')
+          AND (client.document_number ILIKE $12 OR client.phone ILIKE $12)))
     ORDER BY client.first_name,client.last_name,client.id,portfolio.currency LIMIT $13 OFFSET $14`;
 }
 

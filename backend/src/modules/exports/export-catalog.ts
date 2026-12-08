@@ -39,7 +39,7 @@ export const EXPORT_CATALOG: ExportDefinition[] = [
   {
     code: 'CLIENTS',
     label: 'Clientes',
-    permission: 'clients.view',
+    permission: 'clients.export',
     formats: ['csv'],
     inlineRowLimit: 5_000,
     columns: [

@@ -76,7 +76,7 @@ export class CollectionGoalFormDialogComponent implements OnChanges {
   get scopeUsers(): CollectionGoalOptions['users'] {
     const users = this.options?.users ?? [];
     return this.model.scopeType === 'COLLECTOR'
-      ? users.filter((user) => user.roleCode === 'COLLECTOR')
+      ? users.filter((user) => user.canCollect)
       : users;
   }
 

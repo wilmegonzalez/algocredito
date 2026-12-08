@@ -1,3 +1,5 @@
+import { ClientLookupComponent } from '../../search/components/client-lookup.component';
+import { clientScopeIsAssigned } from '../../../shared/utils/client-access';
 import {BankEvidenceComponent} from '../../documents/components/bank-evidence.component';
 import { ListStateService, pickListState } from '../../../shared/services/list-state.service';
 import {BankStatementReviewComponent} from '../components/bank-statement-review.component';
@@ -89,7 +91,7 @@ interface ProductForm {
 @Component({
   selector: 'app-accounts-page',
   standalone: true,
-  imports: [ClientNamePipe, BankEvidenceComponent,BankStatementReviewComponent, AccountMovementsReportComponent, AccountsDashboardComponent, ClientAccountsPanelComponent, UnsavedChangesDirective, AccountEnablementComponent, AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, AutoDebitExceptionsComponent, ProductInterestTermsComponent, ProductFeeTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
+  imports: [ClientLookupComponent, ClientNamePipe, BankEvidenceComponent,BankStatementReviewComponent, AccountMovementsReportComponent, AccountsDashboardComponent, ClientAccountsPanelComponent, UnsavedChangesDirective, AccountEnablementComponent, AccountOperationsComponent, AutoDebitAdminComponent, AutoDebitAlertsComponent, AutoDebitExceptionsComponent, ProductInterestTermsComponent, ProductFeeTermsComponent, CommonModule, FormsModule, RouterLink, PageHeaderComponent, IconComponent, StatusBadgeComponent,
     EmptyStateComponent, AccessibleDialogDirective, IdentityConflictsComponent],
   templateUrl: './accounts.page.html',
   styleUrl: './accounts.page.scss'
@@ -194,8 +196,7 @@ export class AccountsPage implements OnInit {
   productError = '';
 
   get canViewSavingsHistory() {
-    return this.session.hasPermission('reports.view') && this.session.hasPermission('accounts.view')
-      && this.session.session()?.roleCode !== 'COLLECTOR' && !this.session.session()?.permissions.includes('portfolio.assigned');
+    return this.session.hasPermission('reports.view') && this.session.hasPermission('accounts.view') && !clientScopeIsAssigned(this.session.session()?.permissions);
   }
 
   get canViewSavingsGroupConcentration() {
@@ -745,6 +746,11 @@ export class AccountsPage implements OnInit {
       productId: this.openableProducts.length === 1 ? this.openableProducts[0]!.id : '' };
   }
   async closeOpening() { if (!this.busy && await this.unsaved.confirmDiscard('los datos sin guardar')) {this.openingCompletion=null;this.opening = this.emptyOpening();} }
+  selectLocatedClient(id: string | undefined, name: string): void {
+    if (!id || !this.opening.open || !this.canOpen || this.busy) return;
+    this.opening.clients = [{ id, firstName: name, lastName: '' }];
+    this.selectOpeningClient(id);
+  }
   searchClients() {
     const search = this.opening.clientSearch.trim();
     if (search.length < 2 || this.busy || this.opening.searching) return;

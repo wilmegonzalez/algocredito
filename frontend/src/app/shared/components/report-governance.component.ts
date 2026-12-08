@@ -1,3 +1,4 @@
+import { clientScopeIsAssigned } from '../utils/client-access';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -83,8 +84,8 @@ export class ReportGovernanceComponent extends ApiClient {
   get endpoint() { return `${this.base}/reports/governance`; }
   get canAccess() {
     const current=this.session.session();
-    return this.branch.selected()==='ALL' && !!current && current.roleCode!=='COLLECTOR'
-      && !current.permissions.includes('portfolio.assigned') && this.session.hasPermission('branches.view-all')
+    return this.branch.selected()==='ALL' && !!current
+      && !clientScopeIsAssigned(current.permissions) && this.session.hasPermission('branches.view-all')
       && this.session.hasPermission(this.kind()==='MAP'?'accounting.view':'branches.reports.view');
   }
   get canPropose() { return this.session.hasPermission(this.kind()==='MAP'?'accounting.mappings.manage':'collection-goals.manage'); }

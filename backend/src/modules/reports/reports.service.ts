@@ -1,3 +1,4 @@
+import { canReadClientPersonalData, resolveClientScope } from '../../core/security/client-access.js';
 import type { RequestHandler } from 'express';
 import { config } from '../../core/config/environment.js';
 import type { z } from 'zod';
@@ -71,9 +72,10 @@ export function reportIsAvailable(
   report: ReportDefinition,
   cashModuleEnabled: boolean
 ) {
-  return (!report.requiredPermission || grantsPermission(auth.permissions, report.requiredPermission))
+  return (report.category !== 'CLIENTS' || canSeeClients(auth))
+    && (!report.requiredPermission || grantsPermission(auth.permissions, report.requiredPermission))
     && (!report.additionalReadPermission || grantsPermission(auth.permissions, report.additionalReadPermission))
-    && (!report.excludesAssignedPortfolio || !hasAssignedPortfolioScope(auth.roleCode, auth.permissions))
+    && (!report.excludesAssignedPortfolio || !hasAssignedPortfolioScope(auth.permissions))
     && (report.code !== 'ECONOMIC_GROUP_EXPOSURE' || (grantsPermission(auth.permissions, 'clients.view')
       && grantsPermission(auth.permissions, 'branches.view-all')))
     && (report.code !== 'SAVINGS_GROUP_CONCENTRATION' || (grantsPermission(auth.permissions, 'clients.view')
@@ -105,6 +107,7 @@ export function canExportReport(
   report: ReportDefinition
 ) {
   return grantsPermission(auth.permissions, 'reports.view') && grantsPermission(auth.permissions, 'reports.export')
+    && (report.category !== 'CLIENTS' || (canSeeClients(auth) && grantsPermission(auth.permissions, 'clients.export')))
     && (!report.requiredExportPermission
       || grantsPermission(auth.permissions, report.requiredExportPermission));
 }
@@ -116,11 +119,11 @@ export function canExportReport(
  * archivados se aplican aparte.
  */
 function canSeeClients(auth: ReportActor): boolean {
-  return auth.role === 'OWNER' || grantsPermission(auth.permissions, 'clients.view');
+  return grantsPermission(auth.permissions, 'clients.view') && resolveClientScope(auth.permissions) !== 'none';
 }
 
 export function canReadArchived(auth: ReportActor): boolean {
-  return auth.role === 'OWNER' || canReadArchivedClients(auth.permissions);
+  return canReadArchivedClients(auth.permissions);
 }
 
 /** Filtrar por un cliente lo identifica: exige poder ver clientes. */
@@ -134,11 +137,22 @@ function assertClientFilterAllowed(auth: ReportActor, clientId: string | undefin
   }
 }
 
+async function assertVisibleReportClient(client: PoolClient, auth: ReportActor, clientId: string | undefined) {
+  if (!clientId) return;
+  assertClientFilterAllowed(auth, clientId);
+  const visible = await client.query(
+    `SELECT 1 FROM clients WHERE tenant_id = $1 AND id = $2
+      AND ($3::boolean OR (NOT is_archived AND NOT is_anonymized))`,
+    [auth.tenantId, clientId, canReadArchived(auth)]
+  );
+  if (!visible.rowCount) throw { status: 404, code: 'CLIENT_NOT_FOUND', message: 'Cliente no encontrado.' };
+}
+
 function clientOptionScope(req: Parameters<RequestHandler>[0]): repository.ClientOptionScope {
   const auth = authOf(req);
   return {
     readArchivedClients: canReadArchived(auth),
-    assignedOnly: assignedPortfolioOnly(req),
+    assignedOnly: false,
     userId: auth.userId
   };
 }
@@ -150,6 +164,7 @@ async function buildReport(req: Parameters<RequestHandler>[0], exportMode = fals
     : reportQuerySchema.parse(req.query);
   assertClientFilterAllowed(auth, query.clientId);
   return repository.reportsRepository.withTenant(auth.tenantId, async (client) => {
+    await assertVisibleReportClient(client, auth, query.clientId);
     const organization = await repository.operationalContext(client, auth.tenantId);
     const filters: ReportFilters = {
       ...reportPeriod(query, organization.operationalDate),
@@ -160,7 +175,7 @@ async function buildReport(req: Parameters<RequestHandler>[0], exportMode = fals
       operationalDate: organization.operationalDate,
       assignedOnly: assignedPortfolioOnly(req),
       currentUserId: auth.userId,
-      clientsVisible: canSeeClients(auth),
+      clientsVisible: canSeeClients(auth) && (!exportMode || grantsPermission(auth.permissions, 'clients.export')),
       readArchivedClients: canReadArchived(auth)
     };
     const data = await repository.reportData(
@@ -278,7 +293,7 @@ function detailedFilters(
     sortBy: query.sortBy,
     sortDirection: query.sortDirection,
     operationalDate,
-    assignedOnly: hasAssignedPortfolioScope(auth.roleCode, auth.permissions),
+    assignedOnly: hasAssignedPortfolioScope(auth.permissions),
     currentUserId: auth.userId,
     readArchivedClients: canReadArchived(auth)
   };
@@ -379,6 +394,7 @@ export const getDetailedReport: RequestHandler = async (req, res, next) => {
           auth, definition, organization.cashModuleEnabled === true
         );
         const filters = detailedFilters(query, organization.operationalDate, auth, branchContextOf(req), definition);
+        await assertVisibleReportClient(client, auth, filters.clientId);
         const [data, options] = await Promise.all([
           readReportData(
             client,
@@ -413,7 +429,10 @@ export const getDetailedReport: RequestHandler = async (req, res, next) => {
           },
           filters: appliedFilters(filters),
           summary: data.summary,
-          rows: data.rows,
+          rows: canReadClientPersonalData(auth.permissions) ? data.rows : data.rows.map(row => ({
+            ...row,
+            ...Object.fromEntries(definition.columns.filter(column => column.sensitive).map(column => [column.key, null]))
+          })),
           pagination: {
             page: query.page,
             pageSize: query.pageSize,
@@ -464,6 +483,7 @@ export async function readDetailedExport(
     || selectedColumns.some((key) => !definition.columns.some((column) => column.key === key)))) {
     throw { status: 400, code: 'REPORT_COLUMNS_INVALID', message: 'Selecciona columnas disponibles para este reporte.' };
   }
+  await assertVisibleReportClient(client, auth, filters.clientId);
   const data = await readReportData(
     client, auth, branch, filters, definition.code, 1, rowLimit + 1
   );
@@ -480,13 +500,13 @@ export async function readDetailedExport(
       clients: canSeeClients(auth),
       clientId: filters.clientId,
       branches: Boolean(filters.branchId)
-    }, { readArchivedClients: filters.readArchivedClients ?? false, assignedOnly: filters.assignedOnly, userId: auth.userId }
+    }, { readArchivedClients: filters.readArchivedClients ?? false, assignedOnly: false, userId: auth.userId }
   );
   // Un archivo que sale de la aplicación no lleva datos personales
   // completos sin `sensitive.export`: la misma regla y máscara que el
   // catálogo de exportaciones (la pantalla no cambia).
-  const sensitiveIncluded = auth.role === 'OWNER'
-    || grantsPermission(auth.permissions, 'sensitive.export');
+  const sensitiveIncluded = grantsPermission(auth.permissions, 'sensitive.export')
+    && canReadClientPersonalData(auth.permissions);
   const sensitiveKeys = definition.columns
     .filter((column) => column.sensitive)
     .map((column) => column.key);

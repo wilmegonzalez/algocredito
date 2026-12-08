@@ -178,6 +178,14 @@ Desde **Bóveda y efectivo**, abre el día cuando corresponda y usa **Fondear b�
 
 ## 8. Cumplimiento
 
+**Preparar el acceso del oficial.** En **Equipo → Roles → Nuevo rol**, puedes
+partir de **Cumplimiento · consulta**. Este perfil permite consultar clientes y
+expedientes en las sucursales autorizadas. Comprueba en la matriz de acceso
+efectivo si otro rol concede **Crear clientes** o limita la visibilidad a la
+**cartera asignada**. Si esa función ya no le corresponde, cambia el rol
+principal o retira el adicional que la concede. Revisa las sucursales del
+usuario y tramita por separado su designación y cualquier permiso confidencial.
+
 | Área | Ruta | Procedimiento y resultado esperado |
 | --- | --- | --- |
 | Gobierno | `/cumplimiento` | Revisa responsables, designaciones, políticas, cobertura y pendientes. Verifica que la asignación y los permisos estén vigentes antes de decidir o exportar. |
@@ -322,6 +330,11 @@ En **Reportes programados** (`/reportes/programados`), elige un lector elegible 
 4. Para un cambio formal de propietario, usa **Transferir propiedad** exclusivamente cuando corresponda. Comprueba quién recibirá el rol y revisa el resultado en la ficha y auditoría.
 
 ### Horarios, excepciones y recuperación
+
+El restablecimiento administrativo compara los permisos efectivos de todos
+los roles del usuario. Si falta autoridad sobre alguno, el usuario puede
+recuperar su acceso desde **¿Olvidaste tu contraseña?** si el canal de
+recuperación está habilitado. Para cambiar la contraseña propia, usa **Perfil**.
 
 - En **Horarios de acceso**, pulsa **Nuevo horario**, configura los bloques por día y verifica el predeterminado. En **Asignación por usuario**, distingue horario propio de horario predeterminado. Para permitir acceso temporal, abre **Excepciones** del usuario, registra vigencia y motivo, y verifica su expiración.
 - En **Editar usuario**, usa **Restablecer** en Contraseña del usuario si estás autorizado. El flujo genera una contraseña temporal e invalida las sesiones anteriores. El restablecimiento de **Autenticación multifactor** exige motivo e invalida el factor, los códigos de recuperación y las sesiones.

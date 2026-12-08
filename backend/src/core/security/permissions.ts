@@ -10,7 +10,14 @@ export const PERMISSION_CATALOG = [
   {
     group: 'Clientes',
     permissions: [
-      { key: 'clients.view', label: 'Ver clientes' },
+      { key: 'clients.view', label: 'Consultar el directorio y expedientes de clientes' },
+      { key: 'clients.scope.own', label: 'Alcance de clientes: titularidad asignada' },
+      { key: 'clients.scope.portfolio', label: 'Alcance de clientes: cartera y préstamos asignados' },
+      { key: 'clients.scope.branches', label: 'Alcance de clientes: sucursales autorizadas' },
+      { key: 'clients.scope.institution', label: 'Alcance de clientes: toda la institución' },
+      { key: 'clients.scope.legacy', label: 'Alcance de clientes conservado del esquema anterior' },
+      { key: 'clients.sensitive.view', label: 'Consultar identificación y datos personales de clientes' },
+      { key: 'clients.export', label: 'Exportar el directorio de clientes' },
       { key: 'clients.create', label: 'Crear clientes' },
       { key: 'clients.edit', label: 'Editar clientes' },
       { key: 'clients.income.view', label: 'Consultar sueldos de clientes y socios' },
@@ -39,6 +46,14 @@ export const PERMISSION_CATALOG = [
       { key: 'portfolio.officers.view', label: 'Consultar Oficiales de negocios y el historial de responsables' },
       { key: 'portfolio.officers.manage', label: 'Nombrar y retirar Oficiales de negocios' },
       { key: 'portfolio.officers.transfer', label: 'Transferir cartera entre Oficiales de negocios' }
+    ]
+  },
+  {
+    group: 'Clientes · Búsqueda operativa',
+    permissions: [
+      { key: 'clients.lookup', label: 'Localizar por código exacto de cliente' },
+      { key: 'clients.lookup.identifiers', label: 'Localizar por cédula, RNC, préstamo o cuenta exactos' },
+      { key: 'clients.lookup.name', label: 'Localizar por el inicio del nombre de un cliente' }
     ]
   },
   {
@@ -398,6 +413,9 @@ export const PERMISSION_DEPENDENCIES: Partial<Record<PermissionKey, PermissionKe
   'agenda.edit': ['agenda.view'],
   'agenda.complete': ['agenda.view'],
   'agenda.assign': ['agenda.view', 'team.view'],
+  'clients.scope.institution': ['branches.view-all'],
+  'clients.sensitive.view': ['clients.view'],
+  'clients.export': ['clients.view'],
   'clients.create': ['clients.view'],
   'clients.edit': ['clients.view'],
   'clients.income.view': ['clients.view'],
@@ -763,6 +781,8 @@ export const DEFAULT_TENANT_ROLES = [
       (permission) => ![
         'roles.manage',
         'portfolio.assigned',
+        'clients.scope.own', 'clients.scope.portfolio', 'clients.scope.institution',
+        'clients.scope.legacy', 'clients.lookup', 'clients.lookup.identifiers', 'clients.lookup.name',
         ...EXPLICIT_ADMIN_PERMISSIONS,
         ...OWNER_ONLY_GRANT_PERMISSIONS
       ].includes(permission)
@@ -774,7 +794,7 @@ export const DEFAULT_TENANT_ROLES = [
     name: 'Cobrador',
     description: 'Consulta clientes y préstamos, y registra cobros.',
     permissions: [
-      'dashboard.view', 'clients.view', 'clients.create',
+      'dashboard.view', 'clients.view', 'clients.create', 'clients.scope.portfolio', 'clients.sensitive.view', 'clients.export',
       'loans.view', 'payments.view', 'payments.create',
       'collections.view', 'collections.create', 'portfolio.assigned',
       'agenda.view', 'agenda.create', 'agenda.edit', 'agenda.complete',
@@ -789,7 +809,7 @@ export const DEFAULT_TENANT_ROLES = [
     name: 'Consulta',
     description: 'Acceso de solo lectura a la operación.',
     permissions: [
-      'dashboard.view', 'clients.view', 'loans.view', 'payments.view',
+      'dashboard.view', 'clients.view', 'clients.scope.branches', 'clients.sensitive.view', 'clients.export', 'loans.view', 'payments.view',
       'agenda.view', 'notifications.view', 'reports.view', 'branches.view',
       'cash.view'
     ],
@@ -804,7 +824,7 @@ export const DEFAULT_TENANT_ROLES = [
     permissions: [
       'dashboard.view', 'branches.view', 'cash.view',
       'cash.sessions.operate', 'cash.movements.create',
-      'payments.view', 'payments.create', 'clients.view', 'loans.view'
+      'payments.view', 'payments.create', 'clients.view', 'clients.scope.branches', 'clients.sensitive.view', 'clients.export', 'loans.view'
     ],
     isOwner: false
   },
@@ -820,7 +840,7 @@ export const DEFAULT_TENANT_ROLES = [
       'cash.sessions.approve', 'cash.sessions.reopen', 'cash.movements.create',
       'cash.movements.reverse', 'reports.view', 'cash.reports.view',
       'cash.reconciliation.approve-exception', 'cash.custody.open',
-      'payments.view'
+      'payments.view', 'clients.scope.branches'
     ],
     isOwner: false
   }
@@ -847,7 +867,7 @@ export function legacyRoleFromCode(code: string): 'ADMIN' | 'COLLECTOR' | 'VIEWE
 }
 
 export function grantsPermission(permissions: string[], permission: string): boolean {
-  return permissions.includes(permission) || (!permission.startsWith('compliance.investigations.') && !permission.startsWith('compliance.reports.') && !permission.startsWith('compliance.program.') && permissions.includes('*'));
+  return permissions.includes(permission) || (!permission.startsWith('compliance.investigations.') && !permission.startsWith('compliance.reports.') && !permission.startsWith('compliance.program.') && !permission.startsWith('clients.lookup.') && permissions.includes('*'));
 }
 
 /** Administrative authority over a role is distinct from permission to use its functions. */

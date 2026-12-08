@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { dateInTimeZone } from '../../shared/date-time.js';
 import { config } from '../../core/config/environment.js';
+import { canReadClientPersonalData } from '../../core/security/client-access.js';
 import { hasPermission } from '../../core/security/auth.middleware.js';
 import { canReadArchivedClients } from '../customers/client-lifecycle.rules.js';
 import { assignedPortfolioOnly, authOf, policyFor } from '../../shared/http/request-helpers.js';
@@ -24,7 +25,7 @@ function controlled(status: number, code: string, message: string) {
 
 function can(req: Request, permission: string): boolean {
   const auth = authOf(req);
-  return auth.role === 'OWNER' || hasPermission(auth, permission);
+  return hasPermission(auth, permission);
 }
 
 /**
@@ -39,11 +40,11 @@ function canExportSensitive(req: Request): boolean {
 
 /** Lo que este usuario puede exportar. Alimenta el menú de exportaciones. */
 export async function catalog(req: Request) {
-  const sensitive = canExportSensitive(req);
+  const sensitive = canExportSensitive(req) && canReadClientPersonalData(authOf(req).permissions);
   return {
     canExportSensitive: sensitive,
     items: EXPORT_CATALOG
-      .filter((item) => can(req, item.permission))
+      .filter((item) => can(req, item.permission) && (item.code !== 'CLIENTS' || can(req, 'clients.view')))
       .map((item) => ({
         code: item.code,
         label: item.label,
@@ -79,7 +80,7 @@ export async function download(req: Request, res: Response): Promise<void> {
       404, 'EXPORT_NOT_FOUND', 'Esa exportación no existe.'
     );
   }
-  if (!can(req, definition.permission)) {
+  if (!can(req, definition.permission) || (definition.code === 'CLIENTS' && !can(req, 'clients.view'))) {
     throw controlled(
       403,
       'EXPORT_FORBIDDEN',
@@ -95,7 +96,7 @@ export async function download(req: Request, res: Response): Promise<void> {
   }
   if (data.branchId) assertAuthorizedBranch(req, data.branchId);
   const context = branchContextOf(req);
-  const sensitive = canExportSensitive(req);
+  const sensitive = canExportSensitive(req) && canReadClientPersonalData(authOf(req).permissions);
 
   const rows = await repository.exportsRepository.withTenant(
     auth.tenantId,
@@ -107,9 +108,9 @@ export async function download(req: Request, res: Response): Promise<void> {
       // puede sacar datos de una sucursal que el usuario no ve.
       allowedBranchIds: context.canViewAll ? [] : context.allowedBranchIds,
       limit: definition.inlineRowLimit,
-      assignedOnly: assignedPortfolioOnly(req),
+      assignedOnly: definition.code !== 'CLIENTS' && assignedPortfolioOnly(req),
       userId: auth.userId,
-      canReadArchivedClients: auth.role === 'OWNER' || canReadArchivedClients(auth.permissions),
+      canReadArchivedClients: canReadArchivedClients(auth.permissions),
       // La misma fecha operativa que usan cobranza y la ficha: antes la
       // exportación de vencidas medía el atraso con la fecha del servidor.
       operationalDate: dateInTimeZone(new Date(), (await policyFor(client, auth.tenantId)).timezone)

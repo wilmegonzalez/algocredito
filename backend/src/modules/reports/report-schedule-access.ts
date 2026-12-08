@@ -55,7 +55,7 @@ export async function scheduledBranchIdentities(client: PoolClient, tenantId: st
   assertReportAvailable(identity, definition, organization.cashModuleEnabled === true);
   if (!canExportReport(identity, definition)) throw scheduleDenied();
   const branches = await activeAuthorizedBranchContext(client, { tenantId, userId,
-    viewAll: identity.role === 'OWNER' || grantsPermission(identity.permissions, 'branches.view-all') });
+    viewAll: grantsPermission(identity.permissions, 'branches.view-all') });
   if (checkHours) {
     const policy = await resolveMembershipAccessPolicy(client, { tenantId, userId, membershipId: membership });
     if (!policy?.evaluation.allowed) throw scheduleDenied();
@@ -81,9 +81,7 @@ export async function scheduledIdentity(client: PoolClient, tenantId: string, us
 export function assertScheduleDistribution(owner: ReportActor, recipient: ReportActor) {
   if (owner.userId === recipient.userId) return;
   if (!grantsPermission(owner.permissions, 'users.view')
-      || hasAssignedPortfolioScope(owner.roleCode, owner.permissions)
-      || (recipient.role === 'OWNER' && owner.role !== 'OWNER')
-      || (owner.role !== 'OWNER' && owner.roleCode !== recipient.roleCode)
+      || hasAssignedPortfolioScope(owner.permissions)
       || recipient.permissions.some(permission => !grantsPermission(owner.permissions, permission))) throw scheduleDenied();
 }
 

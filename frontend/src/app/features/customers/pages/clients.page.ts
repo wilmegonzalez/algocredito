@@ -1,3 +1,4 @@
+import { clientScopeIsAssigned } from '../../../shared/utils/client-access';
 import { SensitiveBrowserStateService } from '../../../core/sensitive-browser-state.service';
 import { ListStateService, pickListState } from '../../../shared/services/list-state.service';
 import { UnsavedChangesService } from '../../../shared/services/unsaved-changes.service';
@@ -164,7 +165,7 @@ export class ClientsPage implements OnInit {
     this.approval = CLIENT_APPROVAL_FILTERS.some(item => item.value === saved.approval)
       ? saved.approval as ClientApprovalFilter : '';
     this.partyType = saved.partyType === 'PERSON' || saved.partyType === 'COMPANY' ? saved.partyType : '';
-    this.includeArchived = saved.includeArchived;
+    this.includeArchived = saved.includeArchived && this.canManageLifecycle;
     this.page = Math.max(1, Math.trunc(saved.page));
     this.searchInput.pipe(
       debounceTime(350),
@@ -234,6 +235,10 @@ export class ClientsPage implements OnInit {
   }
   get currentRole(): string | undefined {
     return this.session.session()?.role;
+  }
+  get assignedPortfolioOnly(): boolean {
+    const session = this.session.session();
+    return clientScopeIsAssigned(session?.permissions);
   }
   get currentUserId(): string | undefined {
     return this.session.session()?.user.id;
@@ -322,7 +327,7 @@ export class ClientsPage implements OnInit {
     this.searchInput.next(search);
   }
   updateArchived(includeArchived: boolean): void {
-    this.includeArchived = includeArchived;
+    this.includeArchived = includeArchived && this.canManageLifecycle;
     this.page = 1;
     this.load();
   }

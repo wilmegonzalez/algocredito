@@ -95,7 +95,7 @@ function actor(req: Request, kind: Kind, operation: 'view'|'propose'|'review') {
   const auth = authOf(req), branch = branchContextOf(req);
   const required = ['reports.view', ...permissions[kind].view,
     ...(operation==='propose' ? [permissions[kind].propose] : operation==='review' ? ['accounting.period.manage'] : [])];
-  if (!branch.canViewAll || branch.mode!=='ALL' || hasAssignedPortfolioScope(auth.roleCode,auth.permissions)
+  if (!branch.canViewAll || branch.mode!=='ALL' || hasAssignedPortfolioScope(auth.permissions)
     || !required.every(key => grantsPermission(auth.permissions,key))) {
     throw problem(403,'REPORT_RISK_ACTOR_FORBIDDEN','Se requiere acceso institucional vigente para esta evidencia.');
   }

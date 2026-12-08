@@ -98,14 +98,19 @@ test('global search is permission filtered, paginated and tenant scoped', () => 
   // prefijo en mayúsculas para números de expediente.
   assert.match(searchService, /translate\(lower\(/);
   assert.match(searchService, /normalized_document_number LIKE \$5/);
-  assert.match(searchService, /regexp_replace\(COALESCE\(customer\.phone, ''\), '\\\\D', '', 'g'\) LIKE \$5/);
-  assert.match(searchService, /upper\(COALESCE\(customer\.client_code, ''\)\) LIKE \$6/);
+  assert.match(searchService, /regexp_replace\(COALESCE\(customer\.phone, ''\), '\\\\D', '', 'g'\) LIKE \$3/);
+  assert.match(searchService, /upper\(COALESCE\(customer\.client_code, ''\)\) LIKE \$4/);
   assert.match(searchService, /upper\(loan\.loan_number\) LIKE \$6/);
   assert.match(searchService, /upper\(payment\.receipt_number\) LIKE \$6/);
   assert.match(searchService, /upper\(COALESCE\(payment\.reference, ''\)\) LIKE \$6/);
   assert.match(searchService, /upper\(COALESCE\(identity\.cashier_code, ''\)\) LIKE \$6/);
-  // Cartera propia cuando el rol la exige, en clientes, préstamos y pagos.
-  assert.equal((searchService.match(/\$2::boolean = false OR (customer|loan)\.assigned_to = \$3/g) ?? []).length, 3);
+  // The client query follows the same restrictive policy as the directory.
+  // Loan and payment results retain their resource-specific portfolio predicate.
+  assert.match(searchService, /\$7::boolean AND \$3::text IS NOT NULL/);
+  assert.equal((searchService.match(/\$2::boolean = false OR loan\.assigned_to = \$3/g) ?? []).length, 2);
+  const clientPolicy = readFileSync(new URL('../../database/algocredito_upgrade_232_client_access.sql', import.meta.url), 'utf8');
+  assert.match(clientPolicy, /ON public\.clients AS RESTRICTIVE/);
+  assert.match(clientPolicy, /l\.tenant_id = row_tenant AND l\.client_id = row_id AND l\.assigned_to = actor/);
   // Las acciones nunca se mandan sin permiso.
   assert.match(searchService, /can\('loans\.create'\) && row\.lifecycle === 'ACTIVE'/);
   assert.match(searchService, /can\('payments\.create'\) && PAYABLE_STATUSES\.has\(row\.status\)/);

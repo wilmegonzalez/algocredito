@@ -61,6 +61,7 @@ export class ClientFormDialogComponent implements AfterViewInit, OnChanges {
    * Antigüedad del borrador recuperado. Vacío cuando se empieza de cero.
    * Se dice explícitamente: recuperar trabajo sin avisar desconcierta.
    */
+  @Input() showPersonalFields = true;
   @Input() recoveredDraftAge = '';
   /** Aviso de identificación ya registrada. No bloquea el envío. */
   @Input() documentWarning = '';

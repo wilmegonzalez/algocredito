@@ -225,7 +225,8 @@ test('economic exposure needs credit, compliance, client and institutional acces
     assert.equal(reportIsAvailable({ ...auth, permissions: permissions.filter(key => key !== missing) }, report, true), false, missing);
   }
   assert.equal(reportIsAvailable({ ...auth, permissions: [...permissions, 'portfolio.assigned'] }, report, true), false);
-  assert.equal(reportIsAvailable({ ...auth, roleCode: 'COLLECTOR', permissions }, report, true), false);
+  assert.equal(reportIsAvailable({ ...auth, roleCode: 'COLLECTOR', permissions }, report, true), true);
+  assert.equal(reportIsAvailable({ ...auth, permissions: [...permissions, 'clients.scope.portfolio'] }, report, true), false);
 });
 
 test('professional exports contain filtered report metadata and typed XLSX data', async () => {

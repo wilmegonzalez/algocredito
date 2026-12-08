@@ -40,6 +40,7 @@ export class ClientEditDialogComponent implements OnInit {
   documentWarning = '';
   checkingDocument = false;
   get canEdit(): boolean { return this.session.hasPermission('clients.edit') && !this.client.isArchived && !this.client.isAnonymized; }
+  get canEditPersonalData(): boolean { return this.session.hasPermission('clients.sensitive.view'); }
   get policies() { return this.session.session()?.organization.policies; }
   ngOnInit(): void { this.load(); }
   load(): void {
@@ -95,7 +96,13 @@ export class ClientEditDialogComponent implements OnInit {
     this.saving = true;
     this.error = '';
     this.cdr.markForCheck();
-    this.api.updateClient(this.client.id, updateClientPayload(this.model)).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+    const payload = this.canEditPersonalData ? updateClientPayload(this.model) : {
+      ...(this.model.partyType === 'COMPANY'
+        ? { partyType: 'COMPANY', legalName: this.model.legalName, tradeName: this.model.tradeName }
+        : { firstName: this.model.firstName, lastName: this.model.lastName }),
+      ...(this.current.approvalStatus === 'APPROVED' ? { status: this.model.status } : {})
+    };
+    this.api.updateClient(this.client.id, payload).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
       this.saving = false; this.cdr.markForCheck();
     })).subscribe({ next: saved => {
       this.finished = true;

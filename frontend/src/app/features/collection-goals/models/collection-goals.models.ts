@@ -111,6 +111,7 @@ export interface CollectionGoalOptions {
     name: string;
     roleName: string;
     roleCode: string;
+    canCollect?: boolean;
   }>;
   targets: Array<{
     id: string;

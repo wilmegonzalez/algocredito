@@ -308,7 +308,8 @@ export const getLoanClientOptions: RequestHandler = async (req, res, next) => {
       const matches = await client.query(
         `SELECT c.id, c.client_code AS "clientCode",
                 c.first_name AS "firstName", c.last_name AS "lastName", ${clientNameSql('c')} AS name,
-                c.legal_name AS "legalName", c.party_type AS "partyType", c.document_number AS "documentNumber", c.phone
+                c.legal_name AS "legalName", c.party_type AS "partyType", CASE WHEN (SELECT current_setting('app.client_read_personal', true) IS DISTINCT FROM 'false') THEN c.document_number END AS "documentNumber",
+                CASE WHEN (SELECT current_setting('app.client_read_personal', true) IS DISTINCT FROM 'false') THEN c.phone END AS phone
          FROM clients c
          WHERE c.tenant_id = $1
            AND c.status = 'ACTIVE'
@@ -321,8 +322,9 @@ export const getLoanClientOptions: RequestHandler = async (req, res, next) => {
            AND (
              $2 = ''
              OR POSITION($2 IN lower(concat_ws(
-               ' ', ${clientNameSql('c')}, c.document_number,
-               c.phone, c.client_code
+               ' ', ${clientNameSql('c')}, c.client_code,
+               CASE WHEN (SELECT current_setting('app.client_read_personal', true) IS DISTINCT FROM 'false')
+                    THEN concat_ws(' ', c.document_number, c.phone) END
              ))) > 0
            )
          ORDER BY lower(${clientNameSql('c')}), c.id
@@ -336,7 +338,8 @@ export const getLoanClientOptions: RequestHandler = async (req, res, next) => {
         const selectedResult = await client.query(
           `SELECT c.id, c.client_code AS "clientCode",
                   c.first_name AS "firstName", c.last_name AS "lastName", ${clientNameSql('c')} AS name,
-                  c.legal_name AS "legalName", c.party_type AS "partyType", c.document_number AS "documentNumber", c.phone
+                  c.legal_name AS "legalName", c.party_type AS "partyType", CASE WHEN (SELECT current_setting('app.client_read_personal', true) IS DISTINCT FROM 'false') THEN c.document_number END AS "documentNumber",
+                CASE WHEN (SELECT current_setting('app.client_read_personal', true) IS DISTINCT FROM 'false') THEN c.phone END AS phone
            FROM clients c
            WHERE c.tenant_id = $1
              AND c.id = $2

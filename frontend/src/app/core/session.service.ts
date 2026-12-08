@@ -146,7 +146,7 @@ export class SessionService {
   /** RBAC puro; útil para mostrar una acción bloqueada sin concederla. */
   hasRolePermission(permission: string): boolean {
     const permissions = this.state()?.permissions ?? [];
-    return permissions.includes(permission) || (!permission.startsWith('compliance.investigations.') && !permission.startsWith('compliance.reports.') && !permission.startsWith('compliance.program.') && permissions.includes('*'));
+    return permissions.includes(permission) || (!permission.startsWith('compliance.investigations.') && !permission.startsWith('compliance.reports.') && !permission.startsWith('compliance.program.') && !permission.startsWith('clients.lookup.') && permissions.includes('*'));
   }
 
   /** Caja es capacidad de empresa, además de permiso individual. */

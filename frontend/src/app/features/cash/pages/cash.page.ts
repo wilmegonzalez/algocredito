@@ -1,3 +1,4 @@
+import { ClientLookupComponent } from '../../search/components/client-lookup.component';
 import { CashInterestQueueComponent } from '../components/cash-interest-queue.component';
 import type { CashDifference } from '../models/cash.models';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -76,7 +77,7 @@ import type {
 
 @Component({
   standalone: true,
-  imports: [
+  imports: [ClientLookupComponent,
     PageHeaderComponent,
     CashInterestQueueComponent,
     AccessibleTablesDirective,
@@ -255,6 +256,10 @@ export class CashPage implements OnInit {
         foco: null, sesion: null, diferencia: null, entrega: null },
       queryParamsHandling: 'merge'
     });
+  }
+
+  selectPaymentLoan(loanId: string | undefined): void {
+    if (loanId) void this.router.navigate(['/pagos'], { queryParams: { loanId, accion: 'nuevo' } });
   }
 
   refreshActiveSection(): void {

@@ -18,7 +18,7 @@ const columns = `version,effective_on::text AS "effectiveOn",basis,prepared_by A
 function actor(req: Request, permission?: string) {
   const auth = authOf(req);
   const scope = branchContextOf(req);
-  if (!scope.canViewAll || scope.mode !== 'ALL' || hasAssignedPortfolioScope(auth.roleCode, auth.permissions)
+  if (!scope.canViewAll || scope.mode !== 'ALL' || hasAssignedPortfolioScope(auth.permissions)
     || ['reports.view','collections.view','payments.view',...(permission ? [permission] : [])]
       .some(key => !grantsPermission(auth.permissions,key))) {
     throw { status: 403, code: 'COLLECTION_METHOD_FORBIDDEN', message: 'Se requiere acceso institucional autorizado.' };

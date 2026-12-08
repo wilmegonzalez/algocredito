@@ -1,3 +1,4 @@
+import { clientScopeIsAssigned } from '../../../shared/utils/client-access';
 import {BankEvidenceComponent} from '../../documents/components/bank-evidence.component';
 import { IntegralBankStatementsComponent } from './integral-bank-statements.component';
 import { CommonModule } from '@angular/common';
@@ -61,8 +62,7 @@ export class OperationalAccountingComponent implements OnInit {
   get expenseAccounts() { return this.overview.accounts.filter(a=>a.isActive && a.allowsPosting && ['EXPENSE','ASSET'].includes(a.accountType)); }
   get liabilityAccounts() { return this.overview.accounts.filter(a=>a.isActive && a.allowsPosting && a.accountType==='LIABILITY'); }
   get canViewBankReport() {
-    return this.session.hasPermission('reports.view') && this.session.hasPermission('accounting.view')
-      && this.session.session()?.roleCode !== 'COLLECTOR' && !this.session.session()?.permissions.includes('portfolio.assigned');
+    return this.session.hasPermission('reports.view') && this.session.hasPermission('accounting.view') && !clientScopeIsAssigned(this.session.session()?.permissions);
   }
   get selectedBank() { return this.banks.find(b=>b.id===this.selectedBankId); }
   get pendingExpenses() { return this.expenses.filter(e=>e.status==='PENDING'); }

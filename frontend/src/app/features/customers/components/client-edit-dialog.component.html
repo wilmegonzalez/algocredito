@@ -1,5 +1,6 @@
 @if (current) {
   <app-client-form-dialog [model]="model" [editingClient]="current" [saving]="saving" [error]="error"
+    [showPersonalFields]="canEditPersonalData"
     [requireClientDocument]="policies?.requireClientDocument ?? false"
     [requireClientEmail]="policies?.requireClientEmail ?? false"
     [requireClientAddress]="policies?.requireClientAddress ?? false"

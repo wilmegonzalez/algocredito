@@ -64,6 +64,7 @@
           <label>Nombre comercial
             <input name="tradeName" [(ngModel)]="model.tradeName" maxlength="200" placeholder="Opcional">
           </label>
+          @if (showPersonalFields) {
           <label>RNC *
             <input #rnc="ngModel" name="documentNumber" [(ngModel)]="model.documentNumber" appInputMask="RNC" required
               inputmode="numeric" maxlength="11" pattern="[0-9-]+" autocomplete="off" placeholder="1-01-00000-1"
@@ -78,6 +79,7 @@
               <small class="field-warning">{{ documentWarning }}</small>
             }
           </label>
+          }
         } @else {
         <label>Nombre *
           <input #firstName="ngModel" name="firstName" [(ngModel)]="model.firstName" required minlength="2" maxlength="80" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' -]+" autocomplete="given-name" placeholder="Ana">
@@ -91,6 +93,7 @@
             <small class="field-error">{{ lastName.errors?.['required'] ? 'El apellido es obligatorio.' : 'Usa al menos 2 caracteres y solamente letras.' }}</small>
           }
         </label>
+        @if (showPersonalFields) {
         <label>Tipo de documento *
           <select name="documentType" [(ngModel)]="model.documentType" (ngModelChange)="documentTypeChanged.emit()" required>
             <option value="CEDULA">Cédula</option>
@@ -162,6 +165,8 @@
           </label>
         }
         }
+        }
+        @if (showPersonalFields) {
         <label>Teléfono *
           <input #phone="ngModel" name="phone" type="tel" [(ngModel)]="model.phone" appInputMask="PHONE" required minlength="7" maxlength="12" pattern="[0-9-]+" inputmode="tel" autocomplete="tel" placeholder="809-999-9999">
           @if (phone.invalid && phone.touched) {
@@ -174,6 +179,7 @@
             <small class="field-error">{{ email.errors?.['required'] ? 'La empresa requiere el correo electrónico.' : 'Escribe un correo electrónico válido.' }}</small>
           }
         </label>
+        }
         @if (editingClient?.approvalStatus === 'APPROVED') {
           <label>Estado
             <select name="status" [(ngModel)]="model.status" required>
@@ -187,6 +193,7 @@
           obligatorio escondido en un bloque plegado deja el formulario
           inválido sin que se vea por qué.
         -->
+        @if (showPersonalFields) {
         @if (requireClientAddress) {
           <label class="full">Dirección *
             <input #address="ngModel" name="address" [(ngModel)]="model.address" required maxlength="500" placeholder="Calle, sector, ciudad">
@@ -220,6 +227,7 @@
             </div>
           }
         </div>
+        }
         @if (error) {
           <app-api-error class="form-error-block" [error]="error" />
         }

@@ -88,6 +88,7 @@ export class CollectionGoalsApiService extends ApiClient {
         name: string;
         roleName: string;
         roleCode: string;
+        canCollect?: boolean;
       }>>(`${this.base}/payments/collectors`);
     }
 

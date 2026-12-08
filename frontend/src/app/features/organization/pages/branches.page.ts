@@ -1,3 +1,4 @@
+import { clientScopeIsAssigned } from '../../../shared/utils/client-access';
 import { money } from '../../../shared/format/number-format';
 import { CommonModule } from '@angular/common';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
@@ -67,8 +68,7 @@ export class BranchesPage implements OnInit {
   }
 
   get canOpenMetricsReport(): boolean {
-    return this.canViewMetrics && this.session.hasPermission('reports.view')
-      && this.session.session()?.roleCode !== 'COLLECTOR' && !this.session.session()?.permissions.includes('portfolio.assigned');
+    return this.canViewMetrics && this.session.hasPermission('reports.view') && !clientScopeIsAssigned(this.session.session()?.permissions);
   }
 
   get canOpenSavingsReport(): boolean {
