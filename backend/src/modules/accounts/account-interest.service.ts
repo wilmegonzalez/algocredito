@@ -9,7 +9,7 @@ import { audit } from '../../shared/utils.js';
 import { allocateCommercialNumber } from '../numbering/numbering.engine.js';
 import * as accountingRepository from '../accounting/accounting.repository.js';
 import { recordExplicitAccountingEvent, reverseAccountingEvent } from '../accounting/accounting-ledger.service.js';
-import { classAuthorized, interestClassAuthorized, fail, resolveCommercialAccess } from './account-gates.js';
+import { legalClassAuthorized, interestClassAuthorized, fail, resolveCommercialAccess } from './account-gates.js';
 import { assertDecisionAllowed } from './accounts.service.js';
 import { balanceSnapshot, postMovement } from './account-ledger.service.js';
 import { interestReconciliation } from './account-deposit-reconciliation.js';
@@ -464,7 +464,7 @@ export async function cancelInterestTerms(req: Request) {
 
 async function blockReason(client: PoolClient, tenantId: string, account: InterestAccount) {
   if (!(await resolveCommercialAccess(client, tenantId, 'RETURN')).available) return 'COMMERCIAL_UNAVAILABLE' as const;
-  if (!(await classAuthorized(client, tenantId, account.regulatory_class))) return 'AUTHORIZATION_REQUIRED' as const;
+  if (!(await legalClassAuthorized(client, tenantId, account.regulatory_class))) return 'AUTHORIZATION_REQUIRED' as const;
   if (!(await interestClassAuthorized(client,tenantId,account.regulatory_class))) return 'FISCAL_TREATMENT_UNSUPPORTED' as const;
   if (!(await interestRoles(client, tenantId, account.branch_id, account.currency))) return 'ACCOUNTING_NOT_CONFIGURED' as const;
   return null;

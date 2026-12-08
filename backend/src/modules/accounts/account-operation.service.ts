@@ -61,7 +61,7 @@ async function checkActor(client: PoolClient, req: Request, op: Pick<Operation, 
     await assertCommercialAccess(client, auth.tenantId, release ? 'RELEASE' : op.kind === 'DEPOSIT_APPROVAL' ? 'NEW_ACTIVITY' : 'REVERSAL');
     const account = await readDepositAccount(client, auth.tenantId, op.account_id);
     if (!await classAuthorized(client, auth.tenantId, account.regulatory_class))
-        fail(409, 'ACCOUNT_AUTHORIZATION_REQUIRED', 'La autorización regulatoria no está vigente.');
+        fail(409, 'ACCOUNT_AUTHORIZATION_REQUIRED', 'La institución tiene bloqueadas las nuevas operaciones de este tipo.');
     await client.query('SELECT account_operation_actor_check_165($1,$2,$3,$4,$5)', [auth.tenantId, op.account_id, op.client_id, auth.userId, op.kind === 'DEPOSIT_REVERSAL']);
     return account;
 }

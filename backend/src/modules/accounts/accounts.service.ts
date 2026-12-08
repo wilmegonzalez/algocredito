@@ -96,10 +96,13 @@ export async function availability(req: Request) {
     const authorizedByClass = new Map<string, boolean>();
     for (const item of catalog.rows) {
       const status = await classAuthorizationStatus(client, auth.tenantId, item.code);
-      authorizedByClass.set(item.code, status.authorized);
+      const authorized = item.code === 'DEPOSIT_TAKING'
+        ? await classAuthorized(client, auth.tenantId, item.code)
+        : status.authorized;
+      authorizedByClass.set(item.code, authorized);
       classes.push({
         ...item,
-        authorized: status.authorized,
+        authorized,
         signatureVerified: status.signatureVerified,
         legacyUnsignedRecords: status.legacyUnsignedRecords,
         lastAction: status.latest?.action ?? null,
@@ -904,7 +907,7 @@ async function decide(req: Request, approve: boolean) {
     if (approve) {
       const type = await productType(client, account.product_type);
       if (!type?.isAvailable || !await classAuthorized(client, auth.tenantId, type.regulatoryClass)) {
-        fail(409, 'ACCOUNT_AUTHORIZATION_REQUIRED', 'La autorización legal de esta clase de producto no está vigente.');
+        fail(409, 'ACCOUNT_AUTHORIZATION_REQUIRED', 'La institución tiene un bloqueo para activar este tipo de cuenta.');
       }
       const version = await client.query<HolderVersion>(`SELECT requires_affiliation, affiliation_type, min_due_diligence_level,
           requires_identity_document FROM account_product_versions WHERE tenant_id=$1 AND id=$2`,

@@ -97,7 +97,7 @@ export class AccountWithdrawalComponent implements OnChanges {
     const c = this.context;
     if (!c) return '';
     if (!c.commercialAvailable) return COMMERCIAL_UNAVAILABLE_SHORT;
-    if (!c.authorized) return 'La empresa no tiene una autorización legal vigente para esta clase de producto.';
+    if (!c.authorized) return 'Hay una restricción que impide devolver fondos de esta cuenta.';
     if (!c.holder) return 'La cuenta no tiene un titular vigente.';
     if (!c.accountingConfigured) return 'Contabilidad aún no tiene configurada la cuenta de pasivo de depósitos de clientes.';
     return '';

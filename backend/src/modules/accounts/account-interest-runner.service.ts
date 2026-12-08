@@ -6,7 +6,7 @@ import { runWithBranchContext } from '../../core/database/branch-request-context
 import { isDatabaseUnavailable } from '../../core/database/connection.js';
 import { ensureInterestExecutor, ensureInterestExecutorMembership, INTEREST_EXECUTOR_ID } from '../../shared/system-actors.js';
 import { annotateWorkerContext, isShutdownNoise, workersAreStopping, reportWorkerIssue, workerErrorCode } from '../../shared/worker-lifecycle.js';
-import { classAuthorized, interestClassAuthorized, resolveCommercialAccess } from './account-gates.js';
+import { legalClassAuthorized, interestClassAuthorized, resolveCommercialAccess } from './account-gates.js';
 import { autoDebitSchemaNotice, classifyAutoDebitSchema, type AutoDebitSchemaNotice, type AutoDebitSchemaState }
   from './account-autodebit.rules.js';
 import {
@@ -246,7 +246,7 @@ async function processAccount(tenantId: string, accountId: string, counters: Run
         if (!(await getEffectiveEntitlements(client, tenantId)).canWrite || !(await resolveCommercialAccess(client, tenantId, 'RETURN')).available) {
           return { kind: 'BLOCKED' as const, reason: 'COMMERCIAL_UNAVAILABLE' as const };
         }
-        if (!(await classAuthorized(client, tenantId, peek.regulatory_class))) {
+        if (!(await legalClassAuthorized(client, tenantId, peek.regulatory_class))) {
           return { kind: 'BLOCKED' as const, reason: 'AUTHORIZATION_REQUIRED' as const };
         }
         const roles = await interestRoles(client, tenantId, peek.branch_id, peek.currency);

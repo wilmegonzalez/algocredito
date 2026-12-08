@@ -140,7 +140,7 @@ async function assertPayable(client: PoolClient, tenantId: string, account: Acco
   }
   if (!await classAuthorized(client, tenantId, account.regulatory_class)) {
     fail(409, 'ACCOUNT_AUTHORIZATION_REQUIRED',
-      'La empresa no tiene una autorización legal vigente para esta clase de producto. La registra la plataforma.');
+      'La institución tiene bloqueadas las nuevas operaciones de este tipo.');
   }
   if (!await liabilityConfigured(client, tenantId, account.branch_id, account.currency)) {
     fail(409, 'ACCOUNT_LOAN_PAYMENT_ACCOUNTING_NOT_CONFIGURED',

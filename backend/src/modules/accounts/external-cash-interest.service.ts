@@ -13,7 +13,7 @@ import { recordExplicitAccountingEvent, reverseAccountingEvent, type ExplicitLin
 import { renderDetailedReport } from '../reports/report-export.service.js';
 import { interestAccount } from './account-interest.service.js';
 import { fingerprint } from './account-interest.rules.js';
-import { classAuthorized } from './account-gates.js';
+import { legalClassAuthorized } from './account-gates.js';
 import { ACCOUNT_IN_PORTFOLIO_SQL } from './account-portfolio-scope.js';
 
 type Action = 'rules' | 'propose' | 'decide' | 'activity' | 'reserve' | 'cancel' | 'pay' | 'request-return' | 'approve-return' | 'return';
@@ -85,7 +85,7 @@ async function applyCash(req: Request, db: PoolClient, accountId: string, id: st
   if (session.branch_id !== account.branch_id) throw failure(422, 'ACCOUNT_BRANCH_MISMATCH', 'La jornada debe corresponder a la sucursal de la cuenta.');
   const retry = await previous();
   if (retry) return replay(retry);
-  if (!returning && !await classAuthorized(db, tenantId, account.regulatory_class)) {
+  if (!returning && !await legalClassAuthorized(db, tenantId, account.regulatory_class)) {
     throw failure(409, 'ACCOUNT_AUTHORIZATION_REQUIRED', 'La institución debe tener autorización vigente para el producto.');
   }
   const opDate = String(session.operational_date).slice(0, 10);

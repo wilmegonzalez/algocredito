@@ -288,7 +288,7 @@ describe('Cuentas de Clientes', () => {
     api.availability.and.returnValue(of(availability(true, false)));
     const f = TestBed.createComponent(AccountsPage); f.detectChanges();
     const notice = f.nativeElement.querySelector('[data-testid="accounts-regulatory-unavailable"]').textContent as string;
-    expect(notice).toContain('Habilitación institucional pendiente: Ahorro a la vista.');
+    expect(notice).toContain('Nuevas operaciones bloqueadas para Ahorro a la vista.');
     expect(notice).not.toContain('Depósito a plazo');
     expect(f.nativeElement.querySelector('[data-testid="accounts-commercial-unavailable"]')).toBeNull();
   });
@@ -396,10 +396,10 @@ describe('Cuentas de Clientes', () => {
     expect(Object.keys(api.saveTerminology.calls.mostRecent().args[0]).sort()).toEqual(Object.keys(defaults).sort());
   });
 
-  it('sin autorización legal el tipo aparece sin autorización y no se configura', () => {
+  it('si la operación está bloqueada, el producto no se configura', () => {
     api.availability.and.returnValue(of(availability(true, false)));
     const f = TestBed.createComponent(AccountsPage); f.detectChanges(); f.componentInstance.settingsMode = true; f.componentInstance.tab = 'configuration'; f.componentRef.injector.get(ChangeDetectorRef).markForCheck(); f.detectChanges();
-    expect(f.nativeElement.textContent).toContain('No habilitado');
+    expect(f.componentInstance.productAvailabilityLabel(availability(true, false).types[0]!)).toBe('Operación bloqueada');
     expect(f.componentInstance.configurableTypes.length).toBe(0);
   });
 

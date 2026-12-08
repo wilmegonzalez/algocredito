@@ -1,5 +1,30 @@
 # Estado actual — AlgoCrédito
 
+## Ahorro a la vista por suscripción · Candidato 234
+
+El plan vigente que incluye Cuentas permite configurar Ahorro a la vista y
+tramitar la apertura de cada cuenta sin solicitar habilitación a AlgoCrédito.
+La apertura conserva el producto activo, los permisos del personal, las
+validaciones del titular y la aprobación independiente cuando corresponda.
+La revisión documental existente sigue aplicando a la remuneración.
+
+La migración incremental 234 conserva las suspensiones explícitas y las guardas de
+la operadora. Una cuenta activa puede devolver fondos bajo sus controles existentes
+cuando el plan vence o se detienen las nuevas operaciones. La API resuelve la
+suscripción y PostgreSQL limita la admisión institucional al contexto del tenant.
+El historial administrativo, la separación entre bases y los contratos del puente
+se conservan. [Parche de compatibilidad de Admin004 con principal 234](admin004-principal-234.patch).
+
+PostgreSQL desechable validó la instalación vacía de 234 y las actualizaciones
+desde 144 con checkpoint 233, 217 y 233. El guard de compatibilidad y SHA-256
+del baseline pasaron sobre el checkout actual. [Evidencia del baseline](../deployment/reports/baseline-compatibility-evidence-v234.json).
+Las compilaciones locales de backend y frontend están en
+`artifacts/build-234-local/`. La suite de backend en el entorno restringido
+registró 1319 aprobadas, 283 omitidas y un fallo al abrir un socket Unix. El
+empaquetado oficial requiere un árbol Git limpio. Queda pendiente validar el
+par de releases con Admin004 y los checksums del paquete final.
+
+
 ## Autorización granular de clientes · Esquema local 233
 
 Se añadieron alcances por titularidad, cartera, sucursal e institución.

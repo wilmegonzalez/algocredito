@@ -30,8 +30,8 @@
 }
 @if (!settingsMode && unauthorizedTypes.length) {
   <p class="notice warning" role="status" data-testid="accounts-regulatory-unavailable">
-    <span class="notice-copy"><strong>Habilitación institucional pendiente: {{ unauthorizedTypes.join(', ') }}.</strong> Revisa la habilitación antes de abrir cuentas o registrar nuevas operaciones. Las devoluciones de fondos conservan sus controles.</span>
-    @if (canReviewEnablement) { <a class="button secondary small" routerLink="/configuracion/cuentas" [queryParams]="{seccion: 'habilitacion'}">Configurar habilitación</a> }
+    <span class="notice-copy"><strong>Nuevas operaciones bloqueadas para {{ unauthorizedTypes.join(', ') }}.</strong> Consulta el estado de la institución en Configuración de cuentas.</span>
+    @if (canReviewEnablement) { <a class="button secondary small" routerLink="/configuracion/cuentas" [queryParams]="{seccion: 'habilitacion'}">Consultar estado institucional</a> }
   </p>
 }
 

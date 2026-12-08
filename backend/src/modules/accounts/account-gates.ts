@@ -124,8 +124,15 @@ export async function classAuthorizationStatus(client: PoolClient, tenantId: str
   };
 }
 
-export async function classAuthorized(client: PoolClient, tenantId: string, regulatoryClass: string) {
+export async function legalClassAuthorized(client: PoolClient, tenantId: string, regulatoryClass: string) {
   return (await classAuthorizationStatus(client, tenantId, regulatoryClass)).authorized;
+}
+
+export async function classAuthorized(client: PoolClient, tenantId: string, regulatoryClass: string) {
+  if (regulatoryClass !== 'DEPOSIT_TAKING') return legalClassAuthorized(client, tenantId, regulatoryClass);
+  const result = await client.query<{ allowed: boolean }>(
+    'SELECT public.account_operational_class_authorized_234($1,$2) AS allowed', [tenantId, regulatoryClass]);
+  return result.rows[0]?.allowed === true;
 }
 
 export async function assertTypeOpenable(client: PoolClient, tenantId: string, code: string) {
@@ -134,14 +141,9 @@ export async function assertTypeOpenable(client: PoolClient, tenantId: string, c
   if (!type.isAvailable) {
     fail(409, 'ACCOUNT_PRODUCT_TYPE_UNAVAILABLE', 'Este tipo de producto está reservado y todavía no puede ofrecerse.');
   }
-  const status = await classAuthorizationStatus(client, tenantId, type.regulatoryClass);
-  if (!status.authorized) {
-    if (status.requiresAuthorization && status.platformEligibility?.legalBasisValid && !status.platformEligibility.eligible) {
-      fail(409, 'ACCOUNT_PLATFORM_ELIGIBILITY_REQUIRED',
-        'AlgoCrédito todavía no ha aprobado la elegibilidad de la institución para este tipo de cuenta. La solicitud se revisa desde la plataforma.');
-    }
+  if (!await classAuthorized(client, tenantId, type.regulatoryClass)) {
     fail(409, 'ACCOUNT_AUTHORIZATION_REQUIRED',
-      'La institución necesita una habilitación vigente para este tipo de cuenta. El propietario puede revisarla en Configuración.');
+      'La institución tiene un bloqueo para nuevas operaciones con este tipo de cuenta. Revisa su estado en Configuración de cuentas.');
   }
   return type;
 }
@@ -153,11 +155,12 @@ export async function interestClassAuthorized(client:PoolClient,tenantId:string,
 }
 /** Explicitly authorized 3D separation: a return is never a new opening/deposit. */
 export async function accountReturnAllowed(client:PoolClient,tenantId:string,accountId:string,regulatoryClass:string){
- const status=await classAuthorizationStatus(client,tenantId,regulatoryClass);
- const ready=(await client.query("SELECT to_regprocedure('account_return_allowed_174(uuid,uuid)') IS NOT NULL AS ready")).rows[0].ready;
- if(!ready)return status.authorized;
- const permitted=(await client.query('SELECT account_return_allowed_174($1,$2) AS allowed',[tenantId,accountId])).rows[0].allowed;
- if(!permitted)return false;if(status.authorized)return true;
+ const { rows } = await client.query<{ allowed: boolean; savings: boolean }>(
+   `SELECT public.account_return_allowed_174($1,$2) AS allowed,
+      EXISTS (SELECT 1 FROM public.customer_accounts
+        WHERE tenant_id=$1 AND id=$2 AND product_type='SAVINGS_DEMAND') AS savings`, [tenantId,accountId]);
+ if (rows[0]?.allowed !== true) return false;
+ if (rows[0].savings || await legalClassAuthorized(client,tenantId,regulatoryClass)) return true;
  const declared=(await client.query(`SELECT EXISTS(SELECT 1 FROM account_type_declarations d JOIN customer_accounts a ON a.tenant_id=d.tenant_id AND a.product_type=d.product_type JOIN organizations o ON o.id=a.tenant_id
  WHERE a.tenant_id=$1 AND a.id=$2 AND d.action='ENABLED' AND d.created_at<=a.activated_at) AS valid`,[tenantId,accountId])).rows[0].valid;
  if(declared)return true;

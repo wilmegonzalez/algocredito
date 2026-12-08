@@ -205,7 +205,7 @@ describe('3D habilitación responsable',()=>{
   const granted=view();granted.types[0]!.state='DECLARED_ENABLED';granted.types[0]!.current=revision(1,'ENABLED');api.enablementOverview.and.returnValue(of(granted));
   tick(30_000);f.detectChanges();
   expect(f.nativeElement.querySelector('[data-testid="savings-status"]')?.getAttribute('data-status')).toBe('APPROVED');
-  expect(f.nativeElement.textContent).toContain('Tu solicitud fue aprobada. Ya puedes configurar tus productos de ahorro.');
+  expect(f.nativeElement.textContent).toContain('La revisión documental fue aprobada.');
   const calls=api.enablementOverview.calls.count();tick(90_000);expect(api.enablementOverview.calls.count()).withContext('sin revisión abierta deja de consultar').toBe(calls);
   f.destroy();
  }));

@@ -83,7 +83,7 @@ export async function assertDepositable(client: PoolClient, tenantId: string, ac
   }
   if (!await classAuthorized(client, tenantId, account.regulatory_class)) {
     fail(409, 'ACCOUNT_AUTHORIZATION_REQUIRED',
-      'La empresa no tiene una autorización legal vigente para esta clase de producto. La registra la plataforma.');
+      'La institución tiene bloqueadas las nuevas operaciones de este tipo.');
   }
   // El alta directa no recibe efectivo sujeto a doble control. El workflow2C.1
   // autoriza y revalida la ejecución dentro de la misma transacción.

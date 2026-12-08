@@ -33,6 +33,13 @@ export async function assertDatabaseMigrations(): Promise<void> {
     throw new Error('Faltan los contratos de autorización granular y búsqueda de clientes (232–233).');
   }
 
+  const savingsCoverage = await migrationCoverage([234]);
+  const savingsContract = await pool.query<{ present: boolean }>(
+    `SELECT to_regprocedure('public.account_operational_class_authorized_234(uuid,character varying)') IS NOT NULL AS present`);
+  if (savingsCoverage.rowCount !== 1 || !savingsContract.rows[0]?.present) {
+    throw new Error('Falta la migración 234 de acceso a Ahorros por suscripción.');
+  }
+
   const enablementCoverage = await migrationCoverage([174, 175]);
   const enablementStructure = await pool.query<{ present: boolean }>(
     `SELECT to_regprocedure('public.customer_accounts_schema_contract_174()') IS NOT NULL AS present`);

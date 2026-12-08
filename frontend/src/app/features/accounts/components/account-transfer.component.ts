@@ -96,7 +96,7 @@ export class AccountTransferComponent implements OnChanges {
     const c = this.context;
     if (!c) return '';
     if (!c.commercialAvailable) return COMMERCIAL_UNAVAILABLE_SHORT;
-    if (!c.authorized) return 'La empresa no tiene una autorización legal vigente para esta clase de producto.';
+    if (!c.authorized) return 'La institución tiene bloqueadas las nuevas transferencias de este tipo.';
     if (!c.policy.transfersEnabled) return 'El producto de esta cuenta no admite transferencias internas.';
     if (!c.holder) return 'La cuenta no tiene un titular vigente.';
     if (!c.accountingConfigured) return 'Contabilidad aún no tiene configurada la cuenta de pasivo de depósitos de clientes.';

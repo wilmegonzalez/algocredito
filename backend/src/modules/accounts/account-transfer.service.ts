@@ -163,7 +163,7 @@ export async function assertTransferable(client: PoolClient, tenantId: string, o
   for (const account of [origin, destination]) {
     if (!await classAuthorized(client, tenantId, account.regulatory_class)) {
       fail(409, 'ACCOUNT_AUTHORIZATION_REQUIRED',
-        'La empresa no tiene una autorización legal vigente para esta clase de producto. La registra la plataforma.');
+        'La institución tiene bloqueadas las nuevas operaciones de este tipo.');
     }
   }
   if (origin.max_transfer_per_operation !== null && minor(amount) > minor(origin.max_transfer_per_operation)) {
@@ -984,7 +984,7 @@ export async function approveTransferReversal(req: Request) {
     const destination = await readAccount(client, auth.tenantId, row.destination_account_id);
     for (const account of [origin, destination]) {
       if (!await classAuthorized(client, auth.tenantId, account.regulatory_class)) {
-        fail(409, 'ACCOUNT_AUTHORIZATION_REQUIRED', 'La autorización regulatoria no está vigente.');
+        fail(409, 'ACCOUNT_AUTHORIZATION_REQUIRED', 'La institución tiene bloqueadas las nuevas operaciones de este tipo.');
       }
     }
     if (minor(await availableFor(client, auth.tenantId, destination.id, row.hold_id)) < minor(row.amount)) {

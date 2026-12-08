@@ -1,6 +1,6 @@
 <section aria-labelledby="enablement-title" data-testid="account-enablement" [attr.aria-busy]="busy || refreshing">
-  <div class="form-header"><div><h2 id="enablement-title">Habilitación de tipos de cuenta</h2><p class="muted">Habilita los tipos que tu institución puede ofrecer y conserva su respaldo documental.</p></div><button class="button secondary small" type="button" (click)="load()" [disabled]="refreshing || busy">Actualizar estado</button></div>
-  <p class="muted legal-note">La declaración no es una licencia gubernamental ni una verificación oficial de AlgoCrédito.</p>
+  <div class="form-header"><div><h2 id="enablement-title">Habilitación de tipos de cuenta</h2><p class="muted">Consulta las restricciones de operación y el respaldo documental.</p></div><button class="button secondary small" type="button" (click)="load()" [disabled]="refreshing || busy">Actualizar estado</button></div>
+  <p class="muted legal-note">El plan que incluye Cuentas permite configurar y abrir ahorro a la vista sin solicitar habilitación a AlgoCrédito. Esta sección conserva la revisión documental que se usa para operaciones sujetas a requisitos adicionales, como la remuneración.</p>
   @if(error){<p class="notice error" role="alert">{{error}}</p>}
   @if(notice && !error && !busy){<p class="notice" [class.info]="!!editor" [class.success]="!editor" role="status">{{notice}}</p>}
   @if(busy){<p class="muted" role="status">Procesando solicitud…</p>}
@@ -58,7 +58,7 @@
           @if(v.canManage){
             @if(st==='IN_REVIEW'&&canEdit(type)){<details class="secondary-details"><summary>Actualizar la renovación presentada</summary><p class="muted">Tu autorización anterior sigue en revisión de renovación. Una nueva versión sustituye la presentada y AlgoCrédito revisará la más reciente.</p><button type="button" class="button secondary small" (click)="edit(type)" [disabled]="busy" data-testid="enablement-update">Revisar declaración</button></details>}
             @if(st==='IN_REVIEW'){<details class="secondary-details"><summary>Retirar la solicitud</summary><p class="muted">Retirarla detiene esta revisión y se registra como suspensión voluntaria, con tu contraseña. El historial y los documentos se conservan; para volver a solicitar, presenta una nueva solicitud.</p><button type="button" class="button danger small" (click)="withdraw(type)" [disabled]="busy" data-testid="enablement-withdraw">Retirar la solicitud</button></details>}
-            @if(st==='APPROVED'&&canEdit(type)){<details class="secondary-details"><summary>Actualizar la declaración o suspender nuevas aperturas</summary><p class="muted">Una nueva versión de la declaración inicia otra revisión de AlgoCrédito y detiene nuevas aperturas hasta su aprobación.</p><button type="button" class="button secondary small" (click)="edit(type)" [disabled]="busy" data-testid="enablement-update">Revisar declaración</button></details>}
+            @if(st==='APPROVED'&&canEdit(type)){<details class="secondary-details"><summary>Actualizar la declaración o suspender nuevas aperturas</summary><p class="muted">Una nueva versión inicia otra revisión documental. Esta revisión se exige para la remuneración.</p><button type="button" class="button secondary small" (click)="edit(type)" [disabled]="busy" data-testid="enablement-update">Revisar declaración</button></details>}
             @if(st==='REVOKED'&&canEdit(type)){<details class="secondary-details"><summary>Presentar una nueva declaración</summary><p class="muted">La revocación solo la revisa AlgoCrédito. Una nueva declaración permite solicitar esa revisión.</p><button type="button" class="button secondary small" (click)="edit(type)" [disabled]="busy" data-testid="enablement-renew">Presentar nueva declaración</button></details>}
           }
         </article>
@@ -81,7 +81,7 @@
       }
       @if(operator; as op){
         @if(!v.institution.financialOperator?.current){<dl class="institution-summary"><div><dt>{{op.source==='DIRECT'?'Tu empresa':'Institución representada'}}</dt><dd>{{op.legalName}}</dd></div><div><dt>RNC</dt><dd>{{op.taxId}}</dd></div><div><dt>Estado</dt><dd class="positive">{{op.source==='DIRECT'?'Ofrece las cuentas directamente':'Representación aprobada'}}</dd></div></dl>}
-        @if(operatorRequirementsPending){<p class="notice warning" data-testid="issuer-pending"><span class="notice-copy">Completa el perfil tributario de la institución operadora antes de habilitar ahorro. La representación aprobada no habilita cuentas por sí sola.</span>@if(canReviewFiscal){<a class="button secondary small" routerLink="/contabilidad" [queryParams]="{tab:'FISCAL'}">Revisar Fiscalidad</a>}@else{<span>Una persona con acceso a Contabilidad y gestión fiscal debe completarlo.</span>}</p>}
+        @if(operatorRequirementsPending){<p class="notice warning" data-testid="issuer-pending"><span class="notice-copy">Completa el perfil tributario de la institución operadora antes de operar a su nombre. La representación aprobada no habilita cuentas por sí sola.</span>@if(canReviewFiscal){<a class="button secondary small" routerLink="/contabilidad" [queryParams]="{tab:'FISCAL'}">Revisar Fiscalidad</a>}@else{<span>Una persona con acceso a Contabilidad y gestión fiscal debe completarlo.</span>}</p>}
       } @else {
         @if(!v.institution.financialOperator?.current){<p class="muted">Aún no hay una institución que pueda ofrecer cuentas. Si representas una institución distinta del suscriptor, solicita su revisión antes de comenzar a operar.</p>}
       }
@@ -158,7 +158,7 @@
         }
         @if(step === 3){
           <label>Condiciones fiscales de las cuentas<select name="fiscalMode" [(ngModel)]="draft.fiscalMode"><option value="NON_REMUNERATED">Cuentas sin intereses</option><option value="WITHHOLDING_REQUIRED">Intereses con retención: todavía no disponible</option><option value="NO_WITHHOLDING_DOCUMENTED">Tratamiento sin retención respaldado documentalmente</option></select></label>
-          @if(draft.fiscalMode==='NON_REMUNERATED'){<p class="muted">La habilitación se utilizará para cuentas sin remuneración.</p>}
+          @if(draft.fiscalMode==='NON_REMUNERATED'){<p class="muted">Esta opción registra las condiciones de los productos sin remuneración.</p>}
           @else if(draft.fiscalMode==='WITHHOLDING_REQUIRED'){<p class="notice warning">El sistema todavía no practica retenciones sobre intereses. Puedes documentar esta condición, pero la remuneración permanecerá bloqueada.</p>}
           @else{<p class="muted">Solo corresponde cuando existe fundamento fiscal específico. No se presume una exención por ser cooperativa. Las condiciones de intereses requieren su aprobación independiente.</p><p [class.positive]="hasTaxEvidence">{{hasTaxEvidence?'Fundamento fiscal seleccionado.':'Pendiente: vuelve a Documentos y selecciona el fundamento fiscal.'}}</p>}
         }

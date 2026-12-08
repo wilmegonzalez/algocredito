@@ -1,5 +1,10 @@
 # Elegibilidad de ahorro decidida exclusivamente por AlgoCrédito Admin — 2026-10-31
 
+> **Candidato 234.** El proceso descrito abajo sigue siendo aplicable a la
+> revisión documental para remunerar cuentas. La apertura y operación ordinaria
+> de Ahorro a la vista usan el acceso comercial del plan y respetan las
+> suspensiones explícitas y los controles operativos. Véase el [estado actual](PROJECT_STATE.md#ahorro-a-la-vista-por-suscripción--candidato-234).
+
 ## Extensión informativa181 y revisión documental —2026-10-31
 
 La concesión y la política financiera siguen siendo exclusivamente las de180.

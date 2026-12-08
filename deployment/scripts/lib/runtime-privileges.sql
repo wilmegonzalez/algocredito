@@ -838,3 +838,13 @@ SELECT format('GRANT INSERT (tenant_id,kind,branch_id,effective_on,payload,reaso
 SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I, PUBLIC',p.oid::regprocedure,:'app_role')
  FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN ('report_governance_guard_230','report_mapping_history_guard_230')
 \gexec
+
+-- 234: solo el runtime público ejecuta la admisión operativa bajo su RLS.
+SELECT format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', proc) FROM (
+  SELECT to_regprocedure('public.account_operational_class_authorized_234(uuid,character varying)') AS proc
+) AS savings WHERE proc IS NOT NULL
+\gexec
+SELECT format('GRANT EXECUTE ON FUNCTION %s TO %I', proc, :'app_role') FROM (
+  SELECT to_regprocedure('public.account_operational_class_authorized_234(uuid,character varying)') AS proc
+) AS savings WHERE proc IS NOT NULL
+\gexec

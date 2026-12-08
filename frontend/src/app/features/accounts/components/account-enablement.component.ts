@@ -155,18 +155,18 @@ export class AccountEnablementComponent implements OnInit, OnDestroy {
     if (['NOT_ENABLED', 'INCOMPLETE'].includes(t.state) || t.state === 'PLATFORM_REVIEW_PENDING') return 'NONE';
     return 'ATTENTION';
   }
-  readonly statusTitles: Record<RequestStatus, string> = {NONE: 'No habilitado', DRAFT: 'Borrador guardado', IN_REVIEW: 'Solicitud en revisión',
+  readonly statusTitles: Record<RequestStatus, string> = {NONE: 'Sin solicitud documental', DRAFT: 'Borrador guardado', IN_REVIEW: 'Solicitud en revisión',
     NEEDS_INFO: 'Información adicional requerida', REJECTED: 'Solicitud no aprobada', APPROVED: 'Solicitud aprobada', SUSPENDED: 'Suspendida',
     REVOKED: 'Elegibilidad revocada', EXPIRED: 'Autorización vencida', ATTENTION: 'Requiere atención'};
   statusMessage(t: EnablementType): string {
     switch (this.status(t)) {
-      case 'NONE': return 'Solicita la habilitación con los datos y documentos que respaldan las facultades de tu institución.';
+      case 'NONE': return 'Si necesitas remunerar las cuentas, presenta los documentos que respaldan las facultades de tu institución.';
       case 'DRAFT': return 'Tienes un borrador guardado. Complétalo y envíalo cuando tengas la documentación.';
       case 'IN_REVIEW': return 'Recibimos tu solicitud. Estamos revisando la información presentada.';
       case 'NEEDS_INFO': return 'Necesitamos información adicional para continuar con tu solicitud.';
       case 'REJECTED': return 'Tu solicitud no fue aprobada. Revisa la observación y presenta una nueva solicitud si corresponde.';
-      case 'APPROVED': return t.state === 'LEGACY_TRANSITION' ? 'Tu habilitación anterior continúa mientras AlgoCrédito completa su revisión. Puedes configurar tus productos de ahorro.'
-        : 'Tu solicitud fue aprobada. Ya puedes configurar tus productos de ahorro.';
+      case 'APPROVED': return t.state === 'LEGACY_TRANSITION' ? 'La aprobación documental anterior continúa mientras AlgoCrédito completa su revisión.'
+        : 'La revisión documental fue aprobada. Para remunerar cuentas también aplican las condiciones fiscales del producto.';
       case 'SUSPENDED': return t.state === 'SUSPENDED' ? 'Suspendiste las nuevas aperturas. Las cuentas existentes, sus saldos y su historial se conservan.'
         : 'AlgoCrédito suspendió la elegibilidad. No se admiten nuevas aperturas ni depósitos; las cuentas existentes, sus saldos y las devoluciones autorizadas se conservan.';
       case 'REVOKED': return 'AlgoCrédito revocó la elegibilidad. No se admiten nuevas aperturas ni depósitos; las cuentas existentes, sus saldos y las devoluciones autorizadas se conservan.';
@@ -179,7 +179,7 @@ export class AccountEnablementComponent implements OnInit, OnDestroy {
       case 'IN_REVIEW': return 'No necesitas realizar ninguna acción por ahora. Te mostraremos aquí la respuesta de AlgoCrédito.';
       case 'NEEDS_INFO': return 'Completa la información indicada y envía la solicitud actualizada. La versión anterior se conserva en el historial.';
       case 'REJECTED': return 'Puedes presentar una nueva solicitud con la documentación corregida.';
-      case 'APPROVED': return 'Configura los productos de ahorro que ofrecerás. Cada apertura mantiene sus requisitos y aprobación.';
+      case 'APPROVED': return 'Consulta los requisitos fiscales antes de configurar la remuneración del producto.';
       case 'SUSPENDED': return t.state === 'SUSPENDED' ? 'Cuando corresponda, presenta una nueva solicitud.' : 'Solo AlgoCrédito puede levantar la suspensión.';
       case 'REVOKED': return 'Una nueva revisión requiere una declaración posterior.';
       case 'DRAFT': return 'Completa los pasos pendientes y envía la solicitud.';
@@ -190,15 +190,15 @@ export class AccountEnablementComponent implements OnInit, OnDestroy {
     return ({PLATFORM_BLOCKED: 'Existe una suspensión o revocación de AlgoCrédito. Solicita su revisión; una nueva declaración no la levanta.',
       REPRESENTATION_REQUIRED: 'Renueva la representación de la misma institución. La operadora, las obligaciones y las devoluciones autorizadas se conservan.',
       FISCAL_PROFILE_REQUIRED: 'Actualiza el perfil tributario de la operadora en Contabilidad, sección Fiscal DGII.',
-      DECLARATION_RENEWAL_REQUIRED: 'La representación ya fue revisada. Confirma una nueva solicitud; aprobar la representación no habilita ahorro por sí solo.',
-      INSTITUTION_CHANGED: 'La institución de esta habilitación ya no es la que ofrece las cuentas. Las nuevas aperturas están detenidas; las cuentas existentes se conservan.'} as Record<string, string>)[state]
+      DECLARATION_RENEWAL_REQUIRED: 'La representación ya fue revisada. Actualiza la documentación si necesitas remunerar las cuentas.',
+      INSTITUTION_CHANGED: 'La documentación presentada corresponde a otra operadora. Revisa el respaldo de la institución actual.'} as Record<string, string>)[state]
       ?? 'Revisa los requisitos de habilitación.';
   }
   /** Acción principal: solo cuando el servidor autoriza crear, completar o subsanar una declaración. */
   primaryEditLabel(t: EnablementType): string | null {
     if (!this.canEdit(t)) return null;
     switch (this.status(t)) {
-      case 'NONE': return 'Solicitar habilitación';
+      case 'NONE': return 'Presentar documentación';
       case 'DRAFT': return 'Completar solicitud';
       case 'NEEDS_INFO': return 'Completar información';
       case 'REJECTED': return 'Presentar una nueva solicitud';
@@ -287,7 +287,7 @@ export class AccountEnablementComponent implements OnInit, OnDestroy {
     const withdrawing = action === 'SUSPENDED' && this.withdrawal(this.editor);
     this.api.saveEnablement(this.editor.code, {...body, idempotencyKey: this.submission!.key})
       .pipe(takeUntilDestroyed(this.destroy), finalize(() => {this.busy = false; this.cdr.markForCheck();})).subscribe({
-        next: () => {this.formChanges?.markSaved(); this.editor = null; this.draft = this.empty(); this.submission = null; this.notice = action === 'DRAFT' ? 'Borrador guardado. Puedes continuar más adelante.' : action === 'SUSPENDED' ? (withdrawing ? 'Solicitud retirada. El historial y los documentos se conservan.' : 'Habilitación suspendida. El historial se conserva.') : 'Solicitud enviada. AlgoCrédito revisará la información antes de que puedas abrir cuentas de ahorro.'; this.load(); this.changed.emit();},
+        next: () => {this.formChanges?.markSaved(); this.editor = null; this.draft = this.empty(); this.submission = null; this.notice = action === 'DRAFT' ? 'Borrador guardado. Puedes continuar más adelante.' : action === 'SUSPENDED' ? (withdrawing ? 'Solicitud retirada. El historial y los documentos se conservan.' : 'Habilitación suspendida. El historial se conserva.') : 'Solicitud enviada. AlgoCrédito revisará la documentación presentada.'; this.load(); this.changed.emit();},
         error: e => {this.draft.password = ''; this.draft.totpCode = ''; this.error = apiErrorMessage(e, 'No se pudo registrar la declaración.');
           // Si AlgoCrédito ya tiene la solicitud, el formulario se cierra y se muestra su estado.
           if (e?.error?.code === 'ACCOUNT_DECLARATION_UNDER_REVIEW') { this.formChanges?.markSaved(); this.editor = null; this.draft = this.empty(); this.submission = null; this.load(); }}

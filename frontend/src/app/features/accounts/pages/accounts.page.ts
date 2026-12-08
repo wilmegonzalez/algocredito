@@ -133,7 +133,7 @@ export class AccountsPage implements OnInit {
   get settingsSections(): { tab: AccountsTab; section: string; label: string; help: string }[] {
     return [
       ...(this.canManageProducts ? [{tab: 'products' as const, section: 'productos', label: 'Productos de cuentas', help: 'Condiciones y versiones'}] : []),
-      ...(this.canReviewEnablement ? [{tab: 'configuration' as const, section: 'habilitacion', label: 'Habilitación de tipos de cuenta', help: 'Declaraciones y respaldo legal'}] : []),
+      ...(this.canReviewEnablement ? [{tab: 'configuration' as const, section: 'habilitacion', label: 'Habilitación de tipos de cuenta', help: 'Restricciones y respaldo legal'}] : []),
       ...(this.canConfigureAutoDebit ? [{tab: 'autodebit' as const, section: 'debitos', label: 'Débitos automáticos', help: 'Horario y reglas de cobro'}] : []),
       ...(this.canManageTerms ? [{tab: 'names' as const, section: 'nombres', label: 'Personalización de nombres', help: 'El lenguaje de tu institución'}] : [])
     ];
@@ -247,7 +247,7 @@ export class AccountsPage implements OnInit {
   get commercialAvailable() { return this.availability?.commercial.available === true; }
   /** Estado comercial real del backend; nunca se infiere que el plan excluya el módulo. */
   get commercialNotice() { return commercialNotice(this.availability?.commercial.reason ?? null); }
-  /** Tipos ofrecidos por la plataforma sin autorización regulatoria vigente (llave legal, aparte de la comercial). */
+  /** Tipos disponibles con un bloqueo institucional de operación. */
   get unauthorizedTypes() {
     return (this.availability?.types ?? []).filter(type => type.isAvailable && !type.authorized).map(type => type.label);
   }
@@ -1016,18 +1016,18 @@ export class AccountsPage implements OnInit {
   // --- Nomenclatura -----------------------------------------------------------
   productAvailabilityLabel(type: AccountsAvailability['types'][number]) {
     if (!type.isAvailable) return 'No disponible';
-    if (!type.authorized) return 'Sin autorización legal';
+    if (!type.authorized) return 'Operación bloqueada';
     return type.canConfigure ? 'Habilitado' : 'No habilitado';
   }
   productAvailabilityHelp(type: AccountsAvailability['types'][number]) {
     if (!type.isAvailable) return 'Esta versión no permite operar este producto. No se habilita cambiando permisos o contratando otro plan.';
     const reasons: string[] = [];
-    if (!type.authorized) reasons.push('Requiere una autorización vigente. Reúne la documentación y coordina su revisión con un administrador independiente de la plataforma.');
+    if (!type.authorized) reasons.push('Consulta el estado institucional para identificar la restricción.');
     if (!this.commercialAvailable) reasons.push(this.commercialNotice);
     if (type.canConfigure) reasons.push(this.canManageProducts
       ? 'Puedes configurarlo en la pestaña Productos. Cada apertura conserva sus requisitos y aprobación.'
       : 'Un administrador con permiso para gestionar productos puede configurarlo en la pestaña Productos.');
-    if (!reasons.length) reasons.push('Solicita al administrador de la plataforma revisar la disponibilidad de este producto.');
+    if (!reasons.length) reasons.push('Consulta la configuración del producto.');
     return reasons.join(' ');
   }
   get termKeys() { return Object.keys(this.termDefaults); }
