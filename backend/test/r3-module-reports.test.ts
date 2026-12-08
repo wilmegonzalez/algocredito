@@ -22,11 +22,23 @@ test('el catálogo general oculta accesos restringidos aunque la sesión pueda v
   assert.deepEqual(await moduleReportsFor(request([
     'reports.view', 'compliance.investigations.view', 'compliance.reports.view'
   ])), []);
-  assert.deepEqual(await moduleReportsFor(request(['accounting.view'], 'ALL', 'COLLECTOR')), []);
   const accounting = await moduleReportsFor(request(['accounting.view', 'fiscal.view'], 'SINGLE'));
   assert.ok(accounting.some(view => view.id === '40-diario'));
   assert.ok(accounting.some(view => view.id === '40-mayor'));
   assert.ok(accounting.every(view => view.id !== '43'));
+});
+
+test('Contabilidad respeta el alcance de cartera efectivo con cualquier nombre de rol', async () => {
+  const permissions = ['accounting.view'];
+  const unrestricted = await moduleReportsFor(request(permissions));
+  assert.ok(unrestricted.some(view => view.id === '40-mayor'));
+  for (const roleCode of ['COLLECTOR', 'CUSTOM']) {
+    assert.deepEqual(await moduleReportsFor(request(permissions, 'ALL', roleCode)), unrestricted);
+    assert.deepEqual(
+      await moduleReportsFor(request([...permissions, 'portfolio.assigned'], 'ALL', roleCode)),
+      []
+    );
+  }
 });
 
 test('C7 consulta la autoridad institucional y audita solo una exportación autorizada', async (t) => {

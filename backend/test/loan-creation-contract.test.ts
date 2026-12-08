@@ -37,7 +37,8 @@ test('client options require loan creation permission and tenant filtering', () 
   assert.match(serviceSource, /c\.status = 'ACTIVE'/);
   assert.match(serviceSource, /c\.approval_status = 'APPROVED'/);
   assert.match(serviceSource, /LIMIT \$6 OFFSET \$7/);
-  assert.match(serviceSource, /c\.phone, c\.client_code/);
+  assert.match(serviceSource,
+    /c\.client_code,\s+CASE WHEN \(SELECT current_setting\('app\.client_read_personal', true\) IS DISTINCT FROM 'false'\)\s+THEN concat_ws\(' ', c\.document_number, c\.phone\) END/);
   assert.match(serviceSource, /c\.client_code AS "clientCode"/);
 });
 

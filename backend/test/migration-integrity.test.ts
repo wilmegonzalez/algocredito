@@ -50,6 +50,12 @@ const PUBLISHED_UNREPEATABLE: Readonly<Record<string, string>> = {
     '88235c756dd4561af9b73a01266d80e8c3224028da9e048832ad5c3af2bc8f24',
   'algocredito_upgrade_153_payroll_bonus_tax_bases.sql':
     '45a56b5b2a17ad4573451ab96a247fd90c56ce5e2819772f56b3ec67dc227edb',
+  // Publicadas y aplicadas antes de 1.6.3. El migrador vuelve a comprobar
+  // sus huellas y omite el SQL aplicado. El DDL y su registro son atómicos.
+  'algocredito_upgrade_232_client_access.sql':
+    'ed72ea793c6d16b5bfdae8d68a10d859e56f30feafb306855ccb8d7c75e07783',
+  'algocredito_upgrade_233_client_lookup_budget.sql':
+    'e9849d1ad62e57e21142322dcff0c586ab3c468cb7abb09a6063cfde8bc18934',
 };
 
 function sha256(file: string): string {

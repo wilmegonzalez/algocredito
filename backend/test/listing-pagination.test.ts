@@ -103,8 +103,9 @@ for (const scenario of scenarios) {
       );
       const listing = listingQuery(captured);
       if (scenario.name === 'clientes') {
-        assert.match(listing.sql, /c\.phone, c\.client_code/,
-          'clientes debe buscar también por teléfono y código');
+        assert.match(listing.sql, /CASE WHEN \$10::boolean THEN c\.phone END, c\.client_code/,
+          'la búsqueda por teléfono requiere permiso de datos sensibles y el código sigue disponible');
+        assert.equal(listing.values[9], false, 'sin permiso, el teléfono queda fuera de la búsqueda');
         assert.match(listing.sql, /c\.client_code AS "clientCode"/,
           'clientes debe devolver código para distinguir coincidencias');
       }
