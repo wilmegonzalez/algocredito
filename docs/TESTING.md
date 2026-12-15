@@ -4414,6 +4414,20 @@ PRODUCTION. [Resultados completos](../backend/docs/PRODUCTION_READINESS_AUDIT.md
 
 ## Audit16.3 — Baselines históricos y upgrades
 
+Para el salto 1.6.4 → 1.6.5, ejecuta
+`UPDATE_COMPATIBILITY_POSTGRES=1 bash deployment/tests/update-rollback.test.sh`.
+La prueba restaura el baseline original 144, avanza a 234 con el migrador
+oficial y conserva el ledger. Ejecuta `update.sh` con paquetes firmados
+de prueba y PostgreSQL 17 real. Comprueba rechazo temprano con el catálogo
+anterior, avance a 238, checksum y restauración del respaldo de 234 y
+segunda ejecución sin cambios. Los servicios de plataforma y la salud
+del API se simulan. El manifiesto y la evidencia que viajan con el
+componente de base se comprueban con
+`bash deployment/scripts/package-release.sh --check-compatibility`.
+La suite estática general de despliegue alcanza estos controles y conserva
+un fallo ajeno a esta ruta por nombres de instancia fijos en
+`repair-admin-document-scope-v205.sh`.
+
 Pruebas focalizadas, sin bases persistentes:
 
 ```bash

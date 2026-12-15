@@ -84,6 +84,64 @@ class CompatibilityTests(unittest.TestCase):
         self.assertIsNone(row['originalRequired'])
         self.assertEqual(row['supported'],'BLOCKED')
 
+    def test_release_requires_inherited_origins_and_checkpoint_evidence(self):
+        reports = self.path / 'reports'
+        reports.mkdir()
+        (reports / 'baseline-compatibility-policy-v234.json').write_text(json.dumps({
+            'target': {'baselineVersion': 234},
+            'baselines': {'144': {'upgrade': 'PASS'}, '234': {'upgrade': 'PASS'}},
+            'historyRoutes': {}
+        }))
+        self.policy.update(releaseEvidenceFormat=1, evidence='deployment/reports/evidence.json')
+        evidence = {key: self.policy[key] for key in ('target', 'migrationInventorySha256', 'freshInstall')}
+        evidence['logsSha256'] = {'test.log': 'f' * 64}
+        report = reports / 'evidence.json'
+        def save_evidence():
+            report.write_text(json.dumps(evidence))
+            self.policy['releaseEvidenceSha256'] = compat.digest(report)
+            self.save()
+        save_evidence()
+        with self.assertRaisesRegex(ValueError, 'routes omitted'):
+            compat.validate_release(self.path, reports)
+        for origin in (144, 234):
+            self.registry['baselines'][str(origin)] = self.fingerprint
+            self.policy['baselines'][str(origin)] = {'upgrade': 'PASS'}
+        self.save()
+        with self.assertRaisesRegex(ValueError, 'missing tested baseline routes'):
+            compat.validate_release(self.path, reports)
+        evidence['baselineUpgrades'] = [
+            dict(source=source, target=self.version, kind='baseline', status='PASS',
+                 dataPreserved=True, runtimeNonOwner=True, rls=True, idempotent=True,
+                 sourceSchemaSha256=self.fingerprint['schemaSha256'], sourceDataSha256=self.fingerprint['dataSha256'])
+            for source in (144, 234)]
+        save_evidence()
+        with self.assertRaisesRegex(ValueError, 'checkpoint'):
+            compat.validate_release(self.path, reports)
+        evidence['baselineUpgrades'].append(dict(evidence['baselineUpgrades'][0], intermediateAppliedSchema=234))
+        save_evidence()
+        compat.validate_release(self.path, reports)
+        with self.assertRaises(FileNotFoundError):
+            compat.validate_release(self.path)
+        (self.path / compat.EVIDENCE_NAME).write_bytes(report.read_bytes())
+        compat.validate_release(self.path)
+        (self.path / compat.EVIDENCE_NAME).write_bytes(report.read_bytes() + b' ')
+        with self.assertRaisesRegex(ValueError, 'evidence checksum'):
+            compat.validate_release(self.path)
+        (self.path / compat.EVIDENCE_NAME).write_bytes(report.read_bytes())
+        compat.guard(self.path, 'baseline', 144, 234, self.fingerprint['schemaSha256'])
+        with self.assertRaisesRegex(ValueError, 'ledger fingerprint'):
+            compat.guard(self.path, 'baseline', 144, 234, '0' * 64)
+        self.registry['baselines']['144'] = dict(self.fingerprint, schemaSha256='0' * 64)
+        self.save()
+        with self.assertRaisesRegex(ValueError, 'source fingerprint differs'):
+            compat.validate_release(self.path, reports)
+        (self.path / f'algocredito_upgrade_{self.version + 1}_fixture.sql').write_text('SELECT 1;')
+        next_plan = compat.route_plan(self.path, reports)
+        self.assertEqual(next_plan['target'], self.version + 1)
+        self.assertIn(self.version, next_plan['baselines'])
+        with self.assertRaisesRegex(ValueError, 'inventory changed'):
+            compat.validate_release(self.path, reports)
+
     def test_present_modified_and_missing_originals(self):
         artifact=f'algocredito_baseline_v{self.version:03d}.backup'
         original=b'synthetic binary checksum fixture, NOT a PostgreSQL baseline'

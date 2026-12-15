@@ -82,6 +82,10 @@ shim() { cat > "$BIN/$1"; chmod +x "$BIN/$1"; }
 shim systemctl <<'EOF'
 #!/usr/bin/env bash
 echo "systemctl $*" >> "$CALLS"
+if [[ "$1" == "show" && " $* " == *"LoadState"* ]]; then
+  echo loaded
+  exit 0
+fi
 if [[ " $* " == *" algocredito-api.service "* ]]; then
   case "$1" in
     stop) touch "$HEALTH_COUNTS/api-stopped"; exit 0 ;;
@@ -259,14 +263,18 @@ make_package() {
   printf '<html><app-root></app-root>%s</html>\n' "$marker" > "$package/frontend/index.html"
   for number in $(seq 137 "$schema"); do echo "-- $number" > "$package/database/algocredito_upgrade_${number}_x.sql"; done
   echo '{"baselineVersion":137}' > "$package/database/algocredito_baseline.json"
+  if [[ -n "${TEST_PACKAGE_DATABASE:-}" ]]; then
+    rm -rf "$package/database"
+    cp -LR "$TEST_PACKAGE_DATABASE" "$package/database"
+  fi
   cp -R "$SCRIPTS" "$package/deployment/scripts"
   mkdir -p "$package/deployment/env"
   echo 'plantilla' > "$package/deployment/env/install.conf.example"
   app_package_write_launchers "$package" algocredito
   if [[ -n "${UNSIGNED:-}" ]]; then
-    app_package_seal "$package" "$version" "$schema" 137 "$schema" "$schema" 24 '' '' false >/dev/null
+    app_package_seal "$package" "$version" "$schema" "${TEST_PACKAGE_BASELINE:-137}" "$schema" "$schema" 24 '' '' false >/dev/null
   else
-    app_package_seal "$package" "$version" "$schema" 137 "$schema" "$schema" 24 '' '' true >/dev/null
+    app_package_seal "$package" "$version" "$schema" "${TEST_PACKAGE_BASELINE:-137}" "$schema" "$schema" 24 '' '' true >/dev/null
     openssl dgst -sha256 -sign "$APP_RELEASE_SIGNING_KEY" -out "$package/RELEASE.sig" "$package/RELEASE.json"
   fi
   printf '%s' "$package"
@@ -327,6 +335,11 @@ called() { grep -Eq "$1" "$CALLS"; }
 current() { basename "$(readlink -f "$APP/current")"; }
 previous() { basename "$(readlink -f "$APP/previous")"; }
 tree_hash() { (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum); }
+
+if [[ "${UPDATE_COMPATIBILITY_POSTGRES:-0}" == 1 ]]; then
+  source "$TEST_DIR/update-compatibility-238.fixture.sh"
+  exit
+fi
 
 # --- 1. Integridad del paquete -------------------------------------------------
 P140="$(make_package 1.4.0 137 v140)"

@@ -291,6 +291,21 @@ fi
 "$SCRIPT_DIR/preflight.sh" "${preflight_args[@]}" \
   || fail "El servidor no está listo. Resuelve los bloqueos y vuelve a intentarlo."
 
+# Certificar la ruta del paquete antes de copiarlo o cambiar el layout. El
+# migrador informa el baseline de origen, el esquema aplicado y el destino.
+STAGE="compatibilidad_base"
+pending=false
+if "$SCRIPT_DIR/migrate.sh" --check-pending "$PACKAGE/database"; then
+  pending=true
+else
+  check_status=$?
+  case "$check_status" in
+    3) ;;
+    65) fail "El migrador rechazó la ruta o el historial de la base. Revisa el diagnóstico anterior." ;;
+    *) fail "No se pudo consultar el estado de las migraciones. Revisa el diagnóstico anterior." ;;
+  esac
+fi
+
 # Una instalación con el layout por componente se convierte aquí, una vez.
 STAGE="layout"
 app_layout_adopt_components
@@ -323,14 +338,6 @@ fi
 # ---------------------------------------------------------------------------
 # Base de datos: respaldo si el esquema va a cambiar, y migraciones.
 # ---------------------------------------------------------------------------
-STAGE="migraciones_pendientes"
-pending=false
-if "$SCRIPT_DIR/migrate.sh" --check-pending "$RELEASE_DIR/database" >/dev/null; then
-  pending=true
-else
-  check_status=$?
-  [[ "$check_status" -eq 3 ]] || fail "No se pudo determinar si hay migraciones pendientes."
-fi
 if [[ "$pending" == "true" || "$FORCE_BACKUP" == "true" ]]; then
   STAGE="backup"
   platform_postgresql_require_backup_space

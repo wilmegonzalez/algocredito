@@ -98,7 +98,18 @@ spec=importlib.util.spec_from_file_location('compat',sys.argv[1]);compat=importl
 r=pathlib.Path(sys.argv[2]);p=r/'algocredito_baseline.json';m=json.load(open(p));m['dataSha256']='0'*64;json.dump(m,open(p,'w'))
 f={k:m[k] for k in ('schemaSha256','dataSha256')}
 json.dump({'baselines':{str(m['baselineVersion']):f}},open(r/'algocredito_baseline_fingerprints.json','w'))
-json.dump({'formatVersion':1,'target':{**f,'baselineVersion':m['baselineVersion']},'freshInstall':'PASS','migrationInventorySha256':compat.migration_inventory_digest(r)},open(r/'algocredito_baseline_compatibility.json','w'))
+evidence={'target':{**f,'baselineVersion':m['baselineVersion']},'freshInstall':'PASS',
+          'migrationInventorySha256':compat.migration_inventory_digest(r),'baselineUpgrades':[],
+          'logsSha256':{'synthetic-test.log':'a'*64}}
+report=r.parent/'deployment/reports/baseline-fixture.json'
+report.parent.mkdir(parents=True,exist_ok=True)
+report.write_text(json.dumps(evidence))
+policy={key:evidence[key] for key in ('target','freshInstall','migrationInventorySha256')}
+policy.update(formatVersion=1,baselines={str(m['baselineVersion']):{'upgrade':'PASS'}},historyRoutes={},
+              releaseEvidenceFormat=1,evidence='deployment/reports/baseline-fixture.json',
+              releaseEvidenceSha256=compat.digest(report))
+(r/'algocredito_baseline_compatibility.json').write_text(json.dumps(policy))
+(r/'algocredito_verify_legacy_modes.json').write_text('{"formatVersion":1,"verifications":{}}')
 PYFIXTURE
 echo '#!/usr/bin/env bash' > "$PROJECT/deployment/scripts/deploy.sh"
 chmod +x "$PROJECT/deployment/scripts/deploy.sh"
@@ -126,7 +137,7 @@ chmod 0700 "$LOCKED_CWD"
 info "huella: no requiere acceso al cwd privado del operador."
 
 # Repositorio Git real: el manifest toma el commit de aquí, no de un valor escrito.
-if command -v git >/dev/null; then
+if [[ "${APP_TEST_DISABLE_GIT_FIXTURE:-0}" != 1 ]] && command -v git >/dev/null; then
   git -C "$PROJECT" init -q
   git -C "$PROJECT" -c user.email=t@example.test -c user.name=t add -A >/dev/null
   git -C "$PROJECT" -c user.email=t@example.test -c user.name=t commit -qm fuente
@@ -211,9 +222,11 @@ database/README.md
 database/algocredito_baseline.json
 database/algocredito_baseline_compatibility.json
 database/algocredito_baseline_fingerprints.json
+database/algocredito_baseline_release_evidence.json
 database/algocredito_baseline_v137.backup
 database/algocredito_upgrade_137_x.sql
-database/algocredito_verify_137_x.sql"
+database/algocredito_verify_137_x.sql
+database/algocredito_verify_legacy_modes.json"
 checksum_ok "$DATABASE"
 [[ "$(meta "$DATABASE" baselineVersion)" == 137 ]] || fail "metadata database"
 # Un baseline que no coincide con su manifiesto no se empaqueta.
@@ -221,6 +234,15 @@ cp "$PROJECT/database/algocredito_baseline_v137.backup" "$WORK/baseline.orig"
 echo 'otro' > "$PROJECT/database/algocredito_baseline_v137.backup"
 build database >/dev/null && fail "se empaquetó un baseline que no coincide con el manifiesto."
 cp "$WORK/baseline.orig" "$PROJECT/database/algocredito_baseline_v137.backup"
+printf ' ' >> "$PROJECT/deployment/reports/baseline-fixture.json"
+build database >/dev/null && fail "se empaquetó evidencia alterada."
+grep -q 'evidence checksum differs' "$WORK/build.err" || fail "no identificó la huella de evidencia."
+python3 - "$PROJECT/deployment/reports/baseline-fixture.json" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+path.write_bytes(path.read_bytes()[:-1])
+PY
 info "database: migraciones, manifiesto y el baseline verificado; sin volcados, archive/ ni baselines viejos."
 
 # --- deployment ---------------------------------------------------------------
@@ -228,6 +250,8 @@ DEPLOYMENT="$(build deployment)" || { cat "$WORK/build.err" >&2; fail "build dep
 expect_contents "$DEPLOYMENT" "ARTIFACT.json
 deployment
 deployment/README.md
+deployment/reports
+deployment/reports/baseline-fixture.json
 deployment/scripts
 deployment/scripts/deploy.sh"
 python3 -c 'import sys,tarfile

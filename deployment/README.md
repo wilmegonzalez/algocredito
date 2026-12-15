@@ -1313,8 +1313,35 @@ El flujo existente de `update.sh`/preflight/migrate usa el catálogo versionado
 `database/algocredito_baseline_compatibility.json`. Antes del primer cambio de
 base se rechaza una ruta sin evidencia para el destino del paquete. Se conserva
 la validación de ledger, checksums, mantenimiento, preflights/verifies y runtime.
-El empaquetador de database incorpora el catálogo y el registro de fingerprints;
-una evidencia ausente, alterada o correspondiente a otro destino impide empaquetar.
+El ledger conserva su baseline inicial. Por ejemplo, una instalación puede
+mostrar esquema aplicado 234 y conservar `baseline_v144`. El actualizador
+comprueba la ruta desde ese origen y muestra ambos números antes de copiar el
+release o generar el respaldo.
+
+El empaquetador incorpora el catálogo, el registro de huellas y la evidencia
+ligada por SHA-256. Bloquea antes de compilar si falta una ruta declarada o
+heredada, o si cambió el inventario SQL. Para comprobarlo sin generar un paquete:
+
+```bash
+bash deployment/scripts/package-release.sh --check-compatibility
+```
+
+Para un destino nuevo, conserva las políticas previas y prepara su baseline
+canónico. El plan detecta el destino desde las migraciones y recupera los
+orígenes admitidos por el catálogo y las políticas archivadas desde 234. El
+ensayo restaura los baselines originales en PostgreSQL 17 desechable, prueba
+rutas directas y puntos de partida instalados en 234 y genera evidencia en un
+directorio temporal para revisión. Incluye instalación limpia, controles
+negativos y repetición idempotente.
+
+```bash
+python3 deployment/scripts/lib/baseline-compatibility.py routes database --reports deployment/reports
+bash deployment/tests/certify-baseline-routes.sh
+```
+
+Promueve únicamente la política y el informe del directorio `validated` si todos
+los ensayos aprueban. Conserva los informes y políticas previos. Ejecuta de
+nuevo `package-release.sh --check-compatibility` con esos archivos.
 
 Para consultar soporte y disponibilidad local sin conectarse:
 

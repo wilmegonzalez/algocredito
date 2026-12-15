@@ -27,6 +27,18 @@
     "algocredito_verify_202_compliance_investigations.sql": {
       "mode": "read-only",
       "sha256": "d74c7927c2bc1b4ccbb01fe14f7d95bba55c47d16a630ac55ba8cb05d1176590"
+    },
+    "algocredito_verify_214_report_methodology.sql": {
+      "mode": "read-only",
+      "sha256": "b0cec3faf0bb7ff83898ce278dab069de9243baea71c23fec6a72bc0179c27cb"
+    },
+    "algocredito_verify_215_client_income.sql": {
+      "mode": "read-only",
+      "sha256": "487650eb132cac506544dd3e785a76d3ace6a875f3d917e8228c71e3894b5da7"
+    },
+    "algocredito_verify_216_reporting_structure.sql": {
+      "mode": "read-only",
+      "sha256": "27e21f5284ddc88eb7908a7dd04fe5270eb267285a6ef6717eedf8235c7480aa"
     }
   }
 }

@@ -1,5 +1,19 @@
 # Estado actual — AlgoCrédito
 
+## Actualización 1.6.4 a 1.6.5 · origen 144 y destino 238
+
+El bloqueo se reprodujo con `baseline_v144` y esquema aplicado 234. El
+ledger conserva el origen al migrar. La política de 238 había omitido el
+origen 144 admitido por 234. La
+[evidencia de rutas](../deployment/reports/baseline-compatibility-evidence-v238-lineage.json)
+cubre 144, 217, 233, 234, 236 y 237 directamente hacia 238, además de las
+rutas desde 144, 217 y 233 con 234 realmente instalado como paso previo.
+También pasó la instalación limpia. El empaquetador comprueba evidencia,
+huellas y rutas heredadas antes de compilar. El actualizador comprueba el
+paquete contra el ledger antes de copiar el release. La regresión con
+paquetes firmados de prueba validó bloqueo temprano, actualización
+1.6.4 → 1.6.5, restauración del respaldo de 234 e idempotencia.
+
 ## Esquema local 238 · integración y regresiones de PostgreSQL
 
 **GO técnico local.** PostgreSQL 17 completó 1903/1903 pruebas, con cero

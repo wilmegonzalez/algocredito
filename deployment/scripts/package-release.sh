@@ -5,6 +5,7 @@ set -Eeuo pipefail
 # Genera el paquete de instalación de AlgoCrédito, en TU equipo.
 #
 #   ./deployment/scripts/package-release.sh [--output DIR] [--force]
+#   ./deployment/scripts/package-release.sh --check-compatibility
 #
 # Una sola vez, aquí y no en el servidor:
 #   - pruebas y build del backend y del frontend (build-artifact.sh);
@@ -35,11 +36,13 @@ source "$SCRIPT_DIR/lib/package.sh"
 
 OUTPUT_DIR="$SOURCE_ROOT/artifacts"
 FORCE=false
+CHECK_COMPATIBILITY=false
 WORK_DIR=""
 while (($#)); do
   case "$1" in
     --output) [[ $# -ge 2 ]] || { echo "Falta valor para --output." >&2; exit 64; }; OUTPUT_DIR="$2"; shift 2 ;;
     --force) FORCE=true; shift ;;
+    --check-compatibility) CHECK_COMPATIBILITY=true; shift ;;
     -h|--help) sed -n '4,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Opción desconocida: $1" >&2; exit 64 ;;
   esac
@@ -52,6 +55,11 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT INT TERM
+
+python3 "$SCRIPT_DIR/lib/baseline-compatibility.py" release "$SOURCE_ROOT/database" \
+  --reports "$SOURCE_ROOT/deployment/reports" \
+  || fail "Rutas de actualización sin evidencia vigente. No se genera el paquete."
+[[ "$CHECK_COMPATIBILITY" == "false" ]] || exit 0
 
 [[ $EUID -ne 0 ]] || fail "No empaquetes como root."
 for tool in node npm python3 rsync tar gzip sha256sum; do
@@ -115,6 +123,10 @@ for component in database deployment backend frontend; do
   app_artifact_verify "$artifact" "$component" >/dev/null || fail "Artifact de $component inválido."
   app_artifact_metadata "$artifact" > "$WORK_DIR/$component.json"
   app_artifact_extract "$artifact" "$component" "$PACKAGE/$component"
+  if [[ "$component" == database ]]; then
+    python3 "$SCRIPT_DIR/lib/baseline-compatibility.py" release "$PACKAGE/database" \
+      || fail "El artefacto de base no contiene la evidencia de las rutas."
+  fi
 done
 
 echo "== Dependencias de producción del backend"

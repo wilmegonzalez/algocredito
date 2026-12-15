@@ -290,9 +290,10 @@ pass "El respaldo nocturno se instala, apunta a una ruta real y puede escribir"
 # donde solo existían como prosa.
 PREFLIGHT="$SCRIPTS/preflight.sh"
 [[ -x "$PREFLIGHT" ]] || fail "preflight.sh no es ejecutable."
-contains "$UPDATE" '"$SCRIPT_DIR/preflight.sh" --update'
-before "$UPDATE" '"$SCRIPT_DIR/preflight.sh" --update' 'STAGE="copia_release"'
-before "$UPDATE" '"$SCRIPT_DIR/preflight.sh" --update' 'database_migrate "$RELEASE_DIR/database"'
+contains "$UPDATE" 'preflight_args=(--update)'
+before "$UPDATE" '"$SCRIPT_DIR/preflight.sh" "${preflight_args[@]}"' '--check-pending "$PACKAGE/database"'
+before "$UPDATE" '--check-pending "$PACKAGE/database"' 'STAGE="copia_release"'
+before "$UPDATE" '--check-pending "$PACKAGE/database"' 'database_migrate "$RELEASE_DIR/database"'
 
 INSTALL="$SCRIPTS/install.sh"
 BOOTSTRAP="$SCRIPTS/bootstrap-install.sh"
@@ -634,7 +635,7 @@ not_contains "$DATABASE_MODULE" "pg_restore --clean"
 before "$UPDATE" '  database_backup' 'database_migrate "$RELEASE_DIR/database"'
 pass "Backup validado antes de migrar; restauración automática destructiva ausente"
 
-contains "$DATABASE_MODULE" '"$SCRIPT_DIR/migrate.sh" "${migration_mode_args[@]}" "$database_dir"'
+contains "$DATABASE_MODULE" '"$SCRIPT_DIR/migrate.sh" ${migration_mode_args[@]+"${migration_mode_args[@]}"} "$database_dir"'
 # El mensaje pasó de una línea a un parte de estado: hacía falta distinguir
 # «el release no llegó a activarse» de «la base pudo avanzar a medias», que es
 # lo único que importa decidir a las tres de la mañana.

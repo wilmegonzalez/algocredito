@@ -1854,6 +1854,9 @@ Contrato: [Passkeys/WebAuthn](../backend/docs/PASSKEYS_WEBAUTHN.md).
 - El catálogo de compatibilidad debe coincidir con el destino y con el inventario
   publicado de upgrades/preflights/verifies. No contiene permisos ni reglas
   financieras y no sustituye las guardas del migrador.
+- El baseline de origen y el esquema aplicado son datos distintos del ledger.
+  El paquete conserva la evidencia por origen y destino, contrasta rutas
+  heredadas y vincula la evidencia con su SHA-256 antes de empaquetar.
 - Una ruta sin evidencia PASS se rechaza antes de cualquier escritura, incluidos
   bootstrap, ledger/checksums y GRANT runtime. No hay bypass de compatibilidad.
 - No se fabrican originales, no se reescriben fingerprints, no se reparan datos
