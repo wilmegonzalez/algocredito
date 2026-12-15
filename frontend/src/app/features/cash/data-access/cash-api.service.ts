@@ -1,6 +1,6 @@
 import { HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { defer, finalize, shareReplay, type Observable } from 'rxjs';
 import { DenominationsApiService } from '../../../shared/data-access/denominations-api.service';
 import { ApiClient } from '../../../core/http/api-client';
 import type { CashCashierAssignment, CashCustodyDetail, CashCustodyPolicy, CashDailySummary, CashDenomination, CashEffectiveLimits, CashFundDelivery, CashFundDeliveryDetail, CashLimitExceptionRequest, CashLimitPolicy, CashOfficerAssignment, CashOfficerCustody, CashOfficerProfile, CashPaymentMethod, CashRegister, CashSessionDetail, CashSessionSubmissionResult, CashAudit, CashAuditDetail, CashListPage, CashSessionsResponse, CashDifference, CashDifferenceDetail, CashDifferenceReport, CashDifferenceTolerancePolicy, CashTransfer, CashTransferDetail, CashTransferReceipt, CashVault, CashVaultDayDetail, CashVaultDayRequest, CashVaultDayResult, CashierCodeChange, CashierProfile, EligibleCashSessions } from '../models/cash.models';
@@ -12,6 +12,7 @@ export interface CashFundDeliveryConfirmationResult extends CashFundDelivery {
 @Injectable({ providedIn: 'root' })
 export class CashApiService extends ApiClient {
   private readonly denominations = inject(DenominationsApiService);
+  private readonly denominationRequests = new Map<string, Observable<CashDenomination[]>>();
 
   cashSettings() {
       return this.http.get<{
@@ -252,10 +253,19 @@ export class CashApiService extends ApiClient {
   // --- Bóveda, custodia del oficial, denominaciones y entregas -----------
 
   /** Delegado en el servicio compartido: la ruta se define en un solo sitio. */
-  cashDenominations(currency: string) {
-      return this.denominations.forCurrency(currency) as unknown as
-        Observable<CashDenomination[]>;
-    }
+  cashDenominations(currency: string): Observable<CashDenomination[]> {
+    return defer(() => {
+      const pending = this.denominationRequests.get(currency);
+      if (pending) return pending;
+      const source = this.denominations.forCurrency(currency) as unknown as Observable<CashDenomination[]>;
+      const request = source.pipe(
+        finalize(() => this.denominationRequests.delete(currency)),
+        shareReplay({ bufferSize: 1, refCount: true })
+      );
+      this.denominationRequests.set(currency, request);
+      return request;
+    });
+  }
 
   custodyPolicy() {
       return this.http.get<CashCustodyPolicy>(`${this.base}/cash/custody-policy`);

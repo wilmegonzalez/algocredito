@@ -1,6 +1,7 @@
 import { inject, Injectable, NgZone } from '@angular/core';
 import { IdempotencyKeysService } from '../../../shared/services/idempotency-keys.service';
-import { finalize, Subject } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subject, tap, type Subscription } from 'rxjs';
+import { CashViewReads } from './cash-view-reads';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import { SessionService } from '../../../core/session.service';
@@ -83,7 +84,12 @@ export class CashVaultFacade {
   custodies: CashOfficerCustody[] = [];
   myCustodyDetail: CashCustodyDetail | null = null;
   private selectedCustodyId: string | null = null;
-  private custodyRequest = 0;
+  private readonly reads = new CashViewReads();
+  private custodyRequest?: Subscription;
+  private vaultDayRequest?: Subscription;
+  loadingCustodyDetail = false;
+  loadingDeliveries = false;
+  deliveryError = '';
   pendingDeliveries: CashFundDeliveryDetail[] = [];
   denominationsByCurrency: Record<string, CashDenomination[]> = {};
 
@@ -182,56 +188,90 @@ export class CashVaultFacade {
     this.viewChanges.next();
   }
 
+  cancelViewReads(): void {
+    this.reads.cancel();
+    this.error = '';
+    this.deliveryError = '';
+    this.vaults = [];
+    this.custodies = [];
+    this.myCustodyDetail = null;
+  }
+
   load(): void {
     if (this.loading) return;
     this.loading = true;
     this.error = '';
-    this.cashApi.custodyPolicy().pipe(finalize(() => {
+    const showCustodies = this.canManageVault || this.canOpenCustody || this.canReviewCustody;
+    const policy = this.cashApi.custodyPolicy().pipe(
+      tap(data => { this.policy = data; }),
+      catchError(error => this.vaultReadError(error, 'No pudimos cargar la política de custodia.'))
+    );
+    const vaults = showCustodies ? this.cashApi.vaults().pipe(
+      tap(data => { this.vaults = data; this.notifyViewChange(); }),
+      catchError(error => this.vaultReadError(error, 'No pudimos cargar las bóvedas.'))
+    ) : of(null);
+    const custodies = showCustodies ? this.cashApi.custodies().pipe(
+      tap(data => {
+        this.custodies = data;
+        const unfinished = data.filter(c => !['CLOSED', 'CANCELLED'].includes(c.status));
+        const selected = data.find(c => c.id === this.selectedCustodyId)
+          ?? unfinished.find(c => c.id === this.myCustodyDetail?.custody.id)
+          ?? unfinished.find(c => c.officerUserId === this.currentUserId) ?? unfinished[0];
+        if (selected) this.loadCustodyDetail(selected.id);
+        else this.myCustodyDetail = null;
+        this.notifyViewChange();
+      }),
+      catchError(error => this.vaultReadError(error, 'No pudimos cargar las custodias.'))
+    ) : of(null);
+
+    forkJoin([policy, vaults, custodies]).pipe(this.reads.untilExit(), finalize(() => {
       this.loading = false;
       this.notifyViewChange();
-    })).subscribe({
-      next: (policy) => { this.policy = policy; },
-      error: (error) => { this.error = apiErrorMessage(error, 'No pudimos cargar la política de custodia.'); }
-    });
-    if (this.canManageVault || this.canOpenCustody || this.canReviewCustody) {
-      this.cashApi.vaults().pipe(finalize(() => this.notifyViewChange())).subscribe({
-        next: (vaults) => { this.vaults = vaults; }
-      });
-      this.cashApi.custodies().pipe(finalize(() => this.notifyViewChange())).subscribe({
-        next: (custodies) => {
-          this.custodies = custodies;
-          const unfinished = custodies.filter(c => !['CLOSED', 'CANCELLED'].includes(c.status));
-          const selected = custodies.find(c => c.id === this.selectedCustodyId)
-            ?? unfinished.find(c => c.id === this.myCustodyDetail?.custody.id)
-            ?? unfinished.find(c => c.officerUserId === this.currentUserId) ?? unfinished[0];
-          if (selected) this.loadCustodyDetail(selected.id);
-          else this.myCustodyDetail = null;
-        }
-      });
-    }
+    })).subscribe();
     this.loadPendingDeliveries();
     if (this.canFund || this.canReviewCustody) this.overview.loadCashiers();
     const orgCurrency = this.session.session()?.organization.currency;
     if (orgCurrency) this.loadDenominations(orgCurrency, () => undefined);
   }
 
+  private vaultReadError(error: unknown, fallback: string) {
+    this.error = apiErrorMessage(error, fallback);
+    this.notifyViewChange();
+    return of(null);
+  }
+
   loadPendingDeliveries(): void {
+    if (this.loadingDeliveries || !['cash.sessions.fund', 'cash.sessions.operate', 'cash.custody.review']
+      .some(permission => this.session.hasPermission(permission))) return;
+    this.loadingDeliveries = true;
+    this.deliveryError = '';
+    this.pendingDeliveries = [];
     this.cashApi.fundDeliveries({ status: 'PENDING_CONFIRMATION' }).pipe(
-      finalize(() => this.notifyViewChange())
+      this.reads.untilExit(),
+      finalize(() => {
+        this.loadingDeliveries = false;
+        this.notifyViewChange();
+      })
     ).subscribe({
-      next: (deliveries) => { this.pendingDeliveries = deliveries as unknown as CashFundDeliveryDetail[]; }
+      next: (deliveries) => { this.pendingDeliveries = deliveries; },
+      error: (error) => {
+        this.deliveryError = apiErrorMessage(error, 'No pudimos cargar las entregas pendientes.');
+      }
     });
   }
 
   loadCustodyDetail(custodyId: string): void {
+    if (this.loadingCustodyDetail && this.selectedCustodyId === custodyId) return;
+    this.custodyRequest?.unsubscribe();
     if (this.myCustodyDetail?.custody.id !== custodyId) this.myCustodyDetail = null;
     this.selectedCustodyId = custodyId;
-    const request = ++this.custodyRequest;
-    this.cashApi.custodyDetail(custodyId).pipe(finalize(() => this.notifyViewChange())).subscribe({
-      next: (detail) => { if (request === this.custodyRequest) this.myCustodyDetail = detail; },
-      error: (error) => {
-        if (request === this.custodyRequest) this.error = apiErrorMessage(error, 'No pudimos cargar la custodia.');
-      }
+    this.loadingCustodyDetail = true;
+    this.custodyRequest = this.cashApi.custodyDetail(custodyId).pipe(this.reads.untilExit(), finalize(() => {
+      this.loadingCustodyDetail = false;
+      this.notifyViewChange();
+    })).subscribe({
+      next: (detail) => { this.myCustodyDetail = detail; },
+      error: (error) => { this.error = apiErrorMessage(error, 'No pudimos cargar la custodia.'); }
     });
   }
 
@@ -245,10 +285,14 @@ export class CashVaultFacade {
       return;
     }
     this.zone.run(() => {
-      this.cashApi.cashDenominations(currency).subscribe({
+      this.cashApi.cashDenominations(currency).pipe(this.reads.untilExit()).subscribe({
         next: (denominations) => {
           this.denominationsByCurrency[currency] = denominations;
           onLoaded();
+          this.notifyViewChange();
+        },
+        error: (error) => {
+          this.error = apiErrorMessage(error, 'No pudimos cargar las denominaciones.');
           this.notifyViewChange();
         }
       });
@@ -285,6 +329,7 @@ export class CashVaultFacade {
    * ciegas en el que se ve el resultado no comprueba nada.
    */
   openVaultDayDialog(vault: CashVault, mode: 'OPEN' | 'CLOSE'): void {
+    this.vaultDayRequest?.unsubscribe();
     this.vaultDayMode = mode;
     this.modalError = '';
     this.vaultDayDetail = null;
@@ -292,7 +337,8 @@ export class CashVaultFacade {
       branchId: vault.branchId, currency: vault.currency, lines: [], notes: ''
     };
     this.showVaultDay = true;
-    this.cashApi.cashVaultDay(vault.id).pipe(
+    this.vaultDayRequest = this.cashApi.cashVaultDay(vault.id).pipe(
+      this.reads.untilExit(),
       finalize(() => this.notifyViewChange())
     ).subscribe({
       next: (detail) => {
@@ -500,7 +546,7 @@ export class CashVaultFacade {
     if (this.saving) return;
     this.saving = true;
     this.modalError = '';
-    this.cashApi.deliveryDetail(delivery.id).pipe(finalize(() => {
+    this.cashApi.deliveryDetail(delivery.id).pipe(this.reads.untilExit(), finalize(() => {
       this.saving = false;
       this.notifyViewChange();
     })).subscribe({

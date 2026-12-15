@@ -4,9 +4,12 @@ import type { CashDifference } from '../models/cash.models';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { AccessibleTablesDirective } from '../../../shared/ui/accessible-tables.directive';
 import {
+  afterNextRender,
   ChangeDetectorRef,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   inject,
   OnInit
 } from '@angular/core';
@@ -130,7 +133,9 @@ export class CashPage implements OnInit {
   readonly operational = inject(OperationalContextService);
   private readonly router = inject(Router);
   private viewRefreshQueued = false;
-  private readonly loadedSections = new Set<CashWorkspaceSection>();
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private activeViewKey = '';
   activeSection: CashWorkspaceSection = 'operation';
 
   get activeGroup() { return cashGroupForSection(this.activeSection) ?? CASH_GROUPS[0]; }
@@ -189,10 +194,11 @@ export class CashPage implements OnInit {
   get activeLoading(): boolean {
     switch (this.activeSection) {
       case 'operation': return this.overview.loading || this.overview.loadingSessions
-        || this.overview.loadingCashiers || this.workflow.loadingOperationSnapshot;
+        || this.overview.loadingCashiers || this.workflow.loadingOperationSnapshot || this.vault.loadingDeliveries;
       case 'sessions': return this.overview.loadingSessionHistory;
       case 'reconciliation': return this.overview.loadingAudits || this.overview.loadingDifferences;
-      case 'cash': return this.vault.loading || this.overview.loadingTransfers;
+      case 'cash': return this.vault.loading || this.vault.loadingDeliveries || this.vault.loadingCustodyDetail
+        || this.overview.loadingTransfers || this.overview.loadingReferenceData || this.overview.loadingCashiers;
       case 'administration': return this.overview.loadingReferenceData
         || this.overview.loadingCashiers || this.overview.loadingOfficers
         || this.overview.loadingLimitPolicies || this.overview.loadingLimitExceptions;
@@ -206,6 +212,11 @@ export class CashPage implements OnInit {
     this.vault.viewChanges.pipe(
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(() => this.scheduleViewRefresh());
+    this.overview.sessionsLoaded.pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => {
+      if (this.activeSection === 'operation') this.workflow.loadOperationSnapshot(this.currentActiveSession?.id);
+    });
     this.route.queryParamMap.pipe(
       takeUntilDestroyed(this.destroyRef)
     ).subscribe((params) => {
@@ -215,12 +226,26 @@ export class CashPage implements OnInit {
       const defaultSection = requestedGroup?.defaultSection ?? 'operation';
       const nextSection = permitted && requested ? requested
         : this.sections.some((section) => section.id === defaultSection) ? defaultSection : 'operation';
-      this.activateSection(nextSection);
-      this.openDeepLink(params.get('sesion'), params.get('diferencia'), params.get('entrega'));
-      // «Traspasos» del menú: misma sección de efectivo, desplazada a los traslados.
-      if (params.get('foco') === 'traslados') {
-        setTimeout(() => document.querySelector('app-cash-transfers')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+      const transfers = nextSection === 'cash' && params.get('foco') === 'traslados';
+      const viewKey = transfers ? 'transfers' : nextSection;
+      if (viewKey !== this.activeViewKey) {
+        this.overview.cancelViewReads();
+        this.vault.cancelViewReads();
+        this.workflow.cancelViewReads();
+        this.lastDeepLink = '';
+        this.activeViewKey = viewKey;
+        this.activeSection = nextSection;
+        this.refreshActiveSection();
+        if (transfers) {
+          afterNextRender(() => {
+            if (this.activeViewKey === viewKey) {
+              this.host.nativeElement.querySelector('app-cash-transfers')
+                ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            }
+          }, { injector: this.injector });
+        }
       }
+      this.openDeepLink(params.get('sesion'), params.get('diferencia'), params.get('entrega'));
     });
   }
 
@@ -232,8 +257,9 @@ export class CashPage implements OnInit {
   private openDeepLink(sessionId: string | null, differenceId: string | null, deliveryId: string | null = null): void {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const key = `${sessionId ?? ''}|${differenceId ?? ''}|${deliveryId ?? ''}`;
-    if (key === '||' || key === this.lastDeepLink) return;
+    if (key === this.lastDeepLink) return;
     this.lastDeepLink = key;
+    if (key === '||') return;
     if (sessionId && uuid.test(sessionId)) this.workflow.openDetail(sessionId);
     if (differenceId && uuid.test(differenceId)) {
       this.overview.openDifferenceDetail({ id: differenceId } as CashDifference);
@@ -249,7 +275,6 @@ export class CashPage implements OnInit {
     if (!this.sections.some((item) => item.id === section)) return;
     const group = cashGroupForSection(section);
     if (!group) return;
-    this.activateSection(section);
     void this.router.navigate(['/caja'], {
       // Al cambiar de sección a mano, los enlaces profundos ya cumplieron.
       queryParams: { grupo: group.id, vista: section === 'operation' ? null : section,
@@ -265,11 +290,8 @@ export class CashPage implements OnInit {
   refreshActiveSection(): void {
     switch (this.activeSection) {
       case 'operation':
-        this.overview.refresh();
+        this.overview.load(false);
         this.vault.loadPendingDeliveries();
-        if (this.currentActiveSession) {
-          this.workflow.loadOperationSnapshot(this.currentActiveSession.id, true);
-        }
         break;
       case 'sessions':
         this.overview.loadReferenceData();
@@ -322,43 +344,12 @@ export class CashPage implements OnInit {
     ) ?? null;
   }
 
-  private activateSection(section: CashWorkspaceSection): void {
-    this.activeSection = section;
-    if (this.loadedSections.has(section)) return;
-    this.loadedSections.add(section);
-    switch (section) {
-      case 'operation':
-        this.overview.load();
-        this.vault.loadPendingDeliveries();
-        // El historial de Jornadas tiene su propia consulta paginada: se pide
-        // al entrar a esa sección, no se hereda de la operación.
-        break;
-      case 'sessions':
-        this.overview.loadReferenceData();
-        this.overview.loadSessionHistory();
-        break;
-      case 'reconciliation':
-        this.overview.loadReferenceData();
-        this.overview.loadReconciliation();
-        break;
-      case 'cash':
-        this.overview.loadReferenceData();
-        this.vault.load();
-        this.overview.loadCashManagement();
-        break;
-      case 'administration': this.overview.loadAdministration(); break;
-    }
-  }
-
   private scheduleViewRefresh(): void {
     if (this.viewRefreshQueued) return;
     this.viewRefreshQueued = true;
     queueMicrotask(() => {
       this.viewRefreshQueued = false;
       if (!this.destroyRef.destroyed) {
-        if (this.activeSection === 'operation' && this.currentActiveSession) {
-          this.workflow.loadOperationSnapshot(this.currentActiveSession.id);
-        }
         this.cdr.detectChanges();
       }
     });

@@ -3,7 +3,8 @@ import { IdempotencyKeysService } from '../../../shared/services/idempotency-key
 import { formatMoney } from '../../../shared/utils/currency';
 import { cashSessionWorkflow, type CashSessionWorkflowView } from '../domain/cash-session-workflow';
 import { inject, Injectable, NgZone } from '@angular/core';
-import { finalize } from 'rxjs';
+import { finalize, type Subscription } from 'rxjs';
+import { CashViewReads } from './cash-view-reads';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { BrowserFileService } from '../../../shared/services/browser-file.service';
@@ -66,7 +67,10 @@ export class CashSessionWorkflowFacade {
   /** Entre pulsar y confirmar: un segundo envío no abre otra confirmación. */
   confirming = false;
   operationSnapshot: CashSessionDetail | null = null;
-  private operationSnapshotSessionId = '';
+  private readonly reads = new CashViewReads();
+  private operationSnapshotRequest?: Subscription;
+  private snapshotRequestedFor?: string;
+  operationSnapshotError = '';
   loadingOperationSnapshot = false;
   loadingDetail = false;
   saving = false;
@@ -100,7 +104,7 @@ export class CashSessionWorkflowFacade {
     this.showReturn = true;
     this.returnReason = 'Devolución de efectivo por cierre de jornada';
     this.modalError = '';
-    this.cashApi.cashDenominations(currency).subscribe({
+    this.cashApi.cashDenominations(currency).pipe(this.reads.untilExit()).subscribe({
       next: rows => {
         if (this.detail?.session.id === id && this.showReturn) {
           this.returnEntries = denominationEntries(rows);
@@ -261,14 +265,13 @@ export class CashSessionWorkflowFacade {
     this.loadMyPendingDifferences();
     const orgCurrency = this.session.session()?.organization.currency;
     if (orgCurrency) this.ensureDenominationsCached(orgCurrency);
-    this.cashApi.cashSessionDetail(id).pipe(finalize(() => {
+    this.cashApi.cashSessionDetail(id).pipe(this.reads.untilExit(), finalize(() => {
       this.loadingDetail = false;
       this.overview.notifyViewChange();
     })).subscribe({
       next: (detail) => {
         this.detail = detail;
         this.operationSnapshot = detail;
-        this.operationSnapshotSessionId = detail.session.id;
         this.declarationLines = createCashDeclarationLines(detail.summary);
         this.applyDenominationsToDeclaration(detail.session.currency);
       },
@@ -278,26 +281,32 @@ export class CashSessionWorkflowFacade {
     });
   }
 
-  loadOperationSnapshot(id: string, force = false): void {
-    if (
-      !id
-      || this.loadingOperationSnapshot
-      || (!force && this.operationSnapshotSessionId === id)
-    ) return;
+  cancelViewReads(): void {
+    this.reads.cancel();
+    this.operationSnapshot = null;
+    this.operationSnapshotError = '';
+  }
+
+  loadOperationSnapshot(id?: string): void {
+    if (this.loadingOperationSnapshot && this.snapshotRequestedFor === id) return;
+    this.operationSnapshotRequest?.unsubscribe();
+    this.operationSnapshotError = '';
+    if (!id || this.operationSnapshot?.session.id !== id) this.operationSnapshot = null;
+    if (!id) return;
+
+    this.snapshotRequestedFor = id;
     this.loadingOperationSnapshot = true;
-    this.cashApi.cashSessionDetail(id).pipe(finalize(() => {
-      this.loadingOperationSnapshot = false;
-      this.overview.notifyViewChange();
-    })).subscribe({
-      next: (detail) => {
-        this.operationSnapshot = detail;
-        this.operationSnapshotSessionId = id;
-      },
-      error: () => {
-        // Resumen y jornadas siguen utilizables. Error detallado aparecerá si
-        // usuario abre jornada explícitamente.
+    this.operationSnapshotRequest = this.cashApi.cashSessionDetail(id).pipe(
+      this.reads.untilExit(),
+      finalize(() => {
+        this.loadingOperationSnapshot = false;
+        this.overview.notifyViewChange();
+      })
+    ).subscribe({
+      next: (detail) => { this.operationSnapshot = detail; },
+      error: (error) => {
         this.operationSnapshot = null;
-        this.operationSnapshotSessionId = '';
+        this.operationSnapshotError = apiErrorMessage(error, 'No pudimos cargar el detalle de la jornada actual.');
       }
     });
   }
@@ -306,14 +315,13 @@ export class CashSessionWorkflowFacade {
     if (this.loadingDetail || this.saving) return;
     this.loadingDetail = true;
     this.modalError = '';
-    this.cashApi.cashSessionDetail(id).pipe(finalize(() => {
+    this.cashApi.cashSessionDetail(id).pipe(this.reads.untilExit(), finalize(() => {
       this.loadingDetail = false;
       this.overview.notifyViewChange();
     })).subscribe({
       next: (detail) => {
         this.detail = detail;
         this.operationSnapshot = detail;
-        this.operationSnapshotSessionId = id;
         this.declarationLines = createCashDeclarationLines(detail.summary);
         this.applyDenominationsToDeclaration(detail.session.currency);
         this.openMovementForm('OUTFLOW');
@@ -327,7 +335,7 @@ export class CashSessionWorkflowFacade {
   private ensureDenominationsCached(currency: string): void {
     if (this.denominationsByCurrency[currency]) return;
     this.zone.run(() => {
-      this.cashApi.cashDenominations(currency).subscribe({
+      this.cashApi.cashDenominations(currency).pipe(this.reads.untilExit()).subscribe({
         next: (denominations) => {
           this.denominationsByCurrency[currency] = denominations;
         }
@@ -344,7 +352,7 @@ export class CashSessionWorkflowFacade {
       return;
     }
     this.zone.run(() => {
-      this.cashApi.cashDenominations(currency).subscribe({
+      this.cashApi.cashDenominations(currency).pipe(this.reads.untilExit()).subscribe({
         next: (denominations) => {
           this.denominationsByCurrency[currency] = denominations;
           const line = this.cashDeclarationLine;
@@ -379,7 +387,7 @@ export class CashSessionWorkflowFacade {
       this.myPendingDifferences = [];
       return;
     }
-    this.cashApi.cashDifferences({ status: 'PENDING_EXPLANATION' }).subscribe({
+    this.cashApi.cashDifferences({ status: 'PENDING_EXPLANATION' }).pipe(this.reads.untilExit()).subscribe({
       next: (rows) => {
         this.myPendingDifferences = rows.filter((row) => row.responsibleUserId === userId);
         this.overview.notifyViewChange();
@@ -402,7 +410,7 @@ export class CashSessionWorkflowFacade {
         this.movementDraft.denominationLines = denominationEntries(cached);
       } else {
         this.zone.run(() => {
-          this.cashApi.cashDenominations(currency).subscribe({
+          this.cashApi.cashDenominations(currency).pipe(this.reads.untilExit()).subscribe({
             next: (denominations) => {
               this.denominationsByCurrency[currency] = denominations;
               this.movementDraft.denominationLines = denominationEntries(denominations);
@@ -695,12 +703,12 @@ export class CashSessionWorkflowFacade {
     this.actionKind = null;
     this.overview.loadSessions();
     this.cashApi.cashSessionDetail(id).pipe(
+      this.reads.untilExit(),
       finalize(() => this.overview.notifyViewChange())
     ).subscribe({
       next: (detail) => {
         this.detail = detail;
         this.operationSnapshot = detail;
-        this.operationSnapshotSessionId = detail.session.id;
         this.overview.refreshSummaryAfterMutation();
       },
       error: (error) => {

@@ -22,6 +22,8 @@ describe('Navegación de Caja y bóveda', () => {
         providers: [
           { provide: CashOverviewFacade, useValue: {
             viewChanges: NEVER,
+            sessionsLoaded: NEVER,
+            cancelViewReads: jasmine.createSpy('cancelViewReads'),
             canRequestAudits: true,
             canManage: true,
             load: jasmine.createSpy('load'),
@@ -32,10 +34,11 @@ describe('Navegación de Caja y bóveda', () => {
             loadCashManagement: jasmine.createSpy('loadCashManagement'),
             loadAdministration: jasmine.createSpy('loadAdministration')
           } },
-          { provide: CashSessionWorkflowFacade, useValue: {} },
+          { provide: CashSessionWorkflowFacade, useValue: { cancelViewReads: jasmine.createSpy('cancelViewReads') } },
           { provide: CashVaultFacade, useValue: {
             viewChanges: NEVER,
             canManageVault: true,
+            cancelViewReads: jasmine.createSpy('cancelViewReads'),
             pendingToConfirm: [],
             pendingSent: [],
             load: jasmine.createSpy('load'),

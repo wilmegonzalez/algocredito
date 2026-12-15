@@ -11,7 +11,13 @@
 </app-page-header>
 
 <app-cash-interest-queue />
+@if ((activeSection === 'operation' || activeSection === 'cash') && vault.deliveryError) {
+  <p class="form-error" role="alert">{{ vault.deliveryError }}</p>
+}
 @if (activeSection === 'operation') {
+  @if (workflow.operationSnapshotError) {
+    <p class="form-error" role="alert">{{ workflow.operationSnapshotError }}</p>
+  }
   <app-client-lookup purpose="CASH_PAYMENT" (selected)="selectPaymentLoan($event.loanId)" />
 }
 
@@ -110,6 +116,9 @@
     />
   }
 
+  @if ((activeSection === 'cash' || activeSection === 'reconciliation') && overview.error) {
+    <p class="form-error" role="alert">{{ overview.error }}</p>
+  }
   @if (activeSection === 'cash') {
     @if (vault.error) { <p class="form-error" role="alert">{{ vault.error }}</p> }
     @if (vault.canManageVault || vault.canOpenCustody || vault.canReviewCustody || vault.pendingToConfirm.length || vault.pendingSent.length) {

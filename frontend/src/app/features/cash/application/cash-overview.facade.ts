@@ -1,7 +1,7 @@
 import { inject, Injectable, Injector } from '@angular/core';
 import { IdempotencyKeysService } from '../../../shared/services/idempotency-keys.service';
 import { NOTES_MIN_LENGTH, REASON_MIN_LENGTH } from '../../../shared/utils/reason';
-import { finalize, forkJoin, of, Subject } from 'rxjs';
+import { finalize, forkJoin, Subject } from 'rxjs';
 import type { Observable, Subscription } from 'rxjs';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
@@ -11,6 +11,7 @@ import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { AuthApiService } from '../../auth/data-access/auth-api.service';
 import { OrganizationApiService } from '../../organization/data-access/organization-api.service';
 import type { BranchContextResponse } from '../../organization/models/organization.models';
+import { CashViewReads } from './cash-view-reads';
 import { CashApiService } from '../data-access/cash-api.service';
 import {
   activeCashRegisters,
@@ -101,6 +102,15 @@ export class CashOverviewFacade {
   private readonly injector = inject(Injector);
 
   readonly viewChanges = new Subject<void>();
+  readonly sessionsLoaded = new Subject<void>();
+  private readonly reads = new CashViewReads();
+  private summaryRequest?: Subscription;
+  private exportingDailyReport = false;
+  private summaryRequestDate = '';
+  private transfersRequest?: Subscription;
+  private differenceDetailRequest?: Subscription;
+  private differenceReportRequest?: Subscription;
+  private cashierProfileRequest?: Subscription;
 
   summary: CashDailySummary | null = null;
   registers: CashRegister[] = [];
@@ -111,10 +121,13 @@ export class CashOverviewFacade {
   officers: CashOfficerAssignment[] = [];
   denominations: CashDenomination[] = [];
   branchContext: BranchContextResponse | null = null;
-  loading = false;
+  private loadingSummary = false;
+  get loading(): boolean { return this.loadingSummary || this.exportingDailyReport; }
   loadingReferenceData = false;
   loadingSessions = false;
-  loadingCashiers = false;
+  private loadingCurrentCashiers = false;
+  private loadingCashierHistory = false;
+  get loadingCashiers(): boolean { return this.loadingCurrentCashiers || this.loadingCashierHistory; }
   loadingOfficers = false;
   saving = false;
   error = '';
@@ -156,8 +169,11 @@ export class CashOverviewFacade {
   limitExceptions: CashLimitExceptionRequest[] = [];
   effectiveLimits: CashEffectiveLimits | null = null;
   loadingLimitPolicies = false;
+  private limitPoliciesRequest?: Subscription;
   loadingLimitExceptions = false;
+  private limitExceptionsRequest?: Subscription;
   loadingEffectiveLimits = false;
+  private effectiveLimitsRequest?: Subscription;
   limitScopeFilter = '';
   limitStatusFilter = 'ACTIVE';
   limitExceptionStatusFilter = '';
@@ -268,11 +284,12 @@ export class CashOverviewFacade {
   }
 
   loadTransfers(): void {
+    this.transfersRequest?.unsubscribe();
     this.loadingTransfers = true;
     this.transfersError = '';
-    this.cashApi.cashTransfers({
+    this.transfersRequest = this.cashApi.cashTransfers({
       status: this.transferStatusFilter || undefined
-    }).pipe(finalize(() => {
+    }).pipe(this.reads.untilExit(), finalize(() => {
       this.loadingTransfers = false;
       this.notifyViewChange();
     })).subscribe({
@@ -528,7 +545,7 @@ export class CashOverviewFacade {
       auditType: this.auditTypeFilter || undefined,
       from: this.auditFrom || undefined,
       to: this.auditTo || undefined
-    }).pipe(finalize(() => {
+    }).pipe(this.reads.untilExit(), finalize(() => {
       this.loadingAudits = false;
       this.notifyViewChange();
     })).subscribe({
@@ -566,7 +583,7 @@ export class CashOverviewFacade {
     this.auditDetailRequest?.unsubscribe();
     this.loadingAuditDetail = true;
     this.auditDetail = { audit, lines: [], participants: [] };
-    this.auditDetailRequest = this.cashApi.cashAudit(audit.id).pipe(finalize(() => {
+    this.auditDetailRequest = this.cashApi.cashAudit(audit.id).pipe(this.reads.untilExit(), finalize(() => {
       this.loadingAuditDetail = false;
       this.notifyViewChange();
     })).subscribe({
@@ -828,7 +845,7 @@ export class CashOverviewFacade {
       differenceType: this.differenceTypeFilter || undefined,
       from: this.differenceFrom || undefined,
       to: this.differenceTo || undefined
-    }).pipe(finalize(() => {
+    }).pipe(this.reads.untilExit(), finalize(() => {
       this.loadingDifferences = false;
       this.notifyViewChange();
     })).subscribe({
@@ -865,9 +882,10 @@ export class CashOverviewFacade {
   }
 
   openDifferenceDetail(difference: CashDifference): void {
+    this.differenceDetailRequest?.unsubscribe();
     this.loadingDifferenceDetail = true;
     this.differenceDetail = null;
-    this.cashApi.cashDifference(difference.id).pipe(finalize(() => {
+    this.differenceDetailRequest = this.cashApi.cashDifference(difference.id).pipe(this.reads.untilExit(), finalize(() => {
       this.loadingDifferenceDetail = false;
       this.notifyViewChange();
     })).subscribe({
@@ -881,6 +899,7 @@ export class CashOverviewFacade {
   }
 
   closeDifferenceDetail(): void {
+    this.differenceDetailRequest?.unsubscribe();
     this.differenceDetail = null;
     this.notifyViewChange();
   }
@@ -1045,7 +1064,7 @@ export class CashOverviewFacade {
 
   loadTolerancePolicies(): void {
     if (!this.canManageTolerance) return;
-    this.cashApi.cashDifferenceTolerancePolicies().subscribe({
+    this.cashApi.cashDifferenceTolerancePolicies().pipe(this.reads.untilExit()).subscribe({
       next: (rows) => {
         this.tolerancePolicies = rows;
         this.notifyViewChange();
@@ -1064,7 +1083,8 @@ export class CashOverviewFacade {
     to: string,
     groupBy: 'BRANCH' | 'USER' | 'ORIGIN' | 'TYPE'
   ): void {
-    this.cashApi.cashDifferenceReport({ from, to, groupBy }).subscribe({
+    this.differenceReportRequest?.unsubscribe();
+    this.differenceReportRequest = this.cashApi.cashDifferenceReport({ from, to, groupBy }).pipe(this.reads.untilExit()).subscribe({
       next: (report) => {
         this.differenceReport = report;
         this.notifyViewChange();
@@ -1131,10 +1151,29 @@ export class CashOverviewFacade {
     this.viewChanges.next();
   }
 
-  load(): void {
+  cancelViewReads(): void {
+    this.sessionHistoryLoaded = false;
+    this.reads.cancel();
+    this.error = '';
+    this.summary = null;
+    this.sessions = [];
+    this.sessionHistory = [];
+    this.audits = [];
+    this.differences = [];
+    this.transfers = [];
+    this.registers = [];
+    this.branchContext = null;
+    this.cashiers = [];
+    this.cashierHistory = [];
+    this.officers = [];
+    this.limitPolicies = [];
+    this.limitExceptions = [];
+  }
+
+  load(refreshHistory = true): void {
     this.loadSummary();
     this.loadReferenceData();
-    this.loadSessions();
+    this.loadSessions(refreshHistory);
     if (this.canOpen || this.canFund) this.loadCashiers();
   }
 
@@ -1165,7 +1204,7 @@ export class CashOverviewFacade {
     forkJoin({
       registers: this.cashApi.cashRegisters(),
       context: this.organizationApi.branchContext()
-    }).pipe(finalize(() => {
+    }).pipe(this.reads.untilExit(), finalize(() => {
       this.loadingReferenceData = false;
       this.notifyViewChange();
     })).subscribe({
@@ -1177,12 +1216,12 @@ export class CashOverviewFacade {
         const currency = registers[0]?.currency
           ?? this.session.session()?.organization.currency;
         if (currency) {
-          this.cashApi.cashDenominations(currency).subscribe({
+          this.cashApi.cashDenominations(currency).pipe(this.reads.untilExit()).subscribe({
             next: (denominations) => {
               this.denominations = denominations;
               this.notifyViewChange();
             },
-            error: () => { this.denominations = []; }
+            error: () => { this.denominations = []; this.notifyViewChange(); }
           });
         }
       },
@@ -1195,19 +1234,22 @@ export class CashOverviewFacade {
     });
   }
 
-  loadSummary(): void {
-    if (this.loading) return;
-    this.loading = true;
+  loadSummary(force = false): void {
+    if (!force && this.loadingSummary && this.summaryRequestDate === this.summaryDate) return;
+    this.summaryRequest?.unsubscribe();
+    this.summaryRequestDate = this.summaryDate;
+    this.loadingSummary = true;
     this.error = '';
-    this.cashApi.cashDailySummary(this.summaryDate || undefined).pipe(
+    this.summaryRequest = this.cashApi.cashDailySummary(this.summaryDate || undefined).pipe(
+      this.reads.untilExit(),
       finalize(() => {
-        this.loading = false;
+        this.loadingSummary = false;
         this.notifyViewChange();
       })
     ).subscribe({
       next: (summary) => {
         this.summary = summary;
-        this.summaryDate = summary.operationalDate;
+        if (summary) this.summaryDate = summary.operationalDate;
       },
       error: (error) => {
         this.error = apiErrorMessage(error, 'No pudimos cargar el resumen diario.');
@@ -1217,10 +1259,10 @@ export class CashOverviewFacade {
 
   exportDailyReport(): void {
     if (!this.summary || this.loading) return;
-    this.loading = true;
+    this.exportingDailyReport = true;
     this.cashApi.cashDailyReportCsv(this.summaryDate || undefined).pipe(
       finalize(() => {
-        this.loading = false;
+        this.exportingDailyReport = false;
         this.notifyViewChange();
       })
     ).subscribe({
@@ -1238,24 +1280,27 @@ export class CashOverviewFacade {
    * Una consulta nueva cancela la anterior: antes, pedir otra mientras
    * cargaba se descartaba en silencio y la pantalla quedaba desactualizada.
    */
-  loadSessions(): void {
+  loadSessions(refreshHistory = true): void {
     this.sessionsRequest?.unsubscribe();
     this.loadingSessions = true;
     this.sessionsRequest = this.cashApi.cashSessions({
       page: 1,
       limit: 50,
       status: this.statusFilter || undefined
-    }).pipe(finalize(() => {
+    }).pipe(this.reads.untilExit(), finalize(() => {
       this.loadingSessions = false;
       this.notifyViewChange();
     })).subscribe({
-      next: (response) => { this.sessions = response.items; },
+      next: (response) => {
+        this.sessions = response.items;
+        this.sessionsLoaded.next();
+      },
       error: (error) => {
         this.error = apiErrorMessage(error, 'No pudimos cargar las jornadas.');
       }
     });
     // Tras abrir, cerrar o reabrir una jornada el historial también cambia.
-    if (this.sessionHistoryLoaded) this.loadSessionHistory();
+    if (refreshHistory && this.sessionHistoryLoaded) this.loadSessionHistory();
   }
 
   /** Historial de jornadas y cierres: paginado y filtrado en el servidor. */
@@ -1271,7 +1316,7 @@ export class CashOverviewFacade {
       status: filters.status || undefined,
       from: filters.from || undefined,
       to: filters.to || undefined
-    }).pipe(finalize(() => {
+    }).pipe(this.reads.untilExit(), finalize(() => {
       this.loadingSessionHistory = false;
       this.notifyViewChange();
     })).subscribe({
@@ -1558,13 +1603,14 @@ export class CashOverviewFacade {
   }
 
   openSettings(): void {
+    if (this.saving) return;
     this.modalError = '';
     this.settingsReason = '';
     this.saving = true;
     forkJoin({
       settings: this.cashApi.cashSettings(),
       methods: this.cashApi.cashPaymentMethods()
-    }).pipe(finalize(() => {
+    }).pipe(this.reads.untilExit(), finalize(() => {
       this.saving = false;
       this.notifyViewChange();
     })).subscribe({
@@ -1639,25 +1685,30 @@ export class CashOverviewFacade {
   }
 
   loadCashiers(includeHistory = false): void {
-    if (this.loadingCashiers) return;
-    this.loadingCashiers = true;
-    forkJoin({
-      current: this.cashApi.cashiers({ status: 'ACTIVE' }),
-      history: includeHistory
-        ? this.cashApi.cashiers({ status: 'INACTIVE' })
-        : of<CashCashierAssignment[] | null>(null)
-    }).pipe(finalize(() => {
-      this.loadingCashiers = false;
-      this.notifyViewChange();
-    })).subscribe({
-      next: ({ current, history }) => {
-        this.cashiers = current;
-        if (history) this.cashierHistory = history;
-      },
-      error: (error) => {
-        this.error = apiErrorMessage(error, 'No pudimos cargar los cajeros de la sucursal.');
-      }
-    });
+    if (!this.loadingCurrentCashiers) {
+      this.loadingCurrentCashiers = true;
+      this.cashApi.cashiers({ status: 'ACTIVE' }).pipe(this.reads.untilExit(), finalize(() => {
+        this.loadingCurrentCashiers = false;
+        this.notifyViewChange();
+      })).subscribe({
+        next: (rows) => { this.cashiers = rows; },
+        error: (error) => {
+          this.error = apiErrorMessage(error, 'No pudimos cargar los cajeros de la sucursal.');
+        }
+      });
+    }
+    if (includeHistory && !this.loadingCashierHistory) {
+      this.loadingCashierHistory = true;
+      this.cashApi.cashiers({ status: 'INACTIVE' }).pipe(this.reads.untilExit(), finalize(() => {
+        this.loadingCashierHistory = false;
+        this.notifyViewChange();
+      })).subscribe({
+        next: (rows) => { this.cashierHistory = rows; },
+        error: (error) => {
+          this.error = apiErrorMessage(error, 'No pudimos cargar el historial de cajeros.');
+        }
+      });
+    }
   }
 
   openCashierAssign(): void {
@@ -1735,7 +1786,8 @@ export class CashOverviewFacade {
     this.cashierCodeCurrent = null;
     this.modalError = '';
     this.showCashierCode = true;
-    this.cashApi.cashierProfile(assignment.cashierUserId).subscribe({
+    this.cashierProfileRequest?.unsubscribe();
+    this.cashierProfileRequest = this.cashApi.cashierProfile(assignment.cashierUserId).pipe(this.reads.untilExit()).subscribe({
       next: (profile) => {
         this.cashierCodeCurrent = profile.cashierCode;
         this.cashierCodeDraft.code = profile.cashierCode ?? '';
@@ -1778,7 +1830,7 @@ export class CashOverviewFacade {
   loadOfficers(): void {
     if (this.loadingOfficers) return;
     this.loadingOfficers = true;
-    this.cashApi.officers().pipe(finalize(() => {
+    this.cashApi.officers().pipe(this.reads.untilExit(), finalize(() => {
       this.loadingOfficers = false;
       this.notifyViewChange();
     })).subscribe({
@@ -1862,12 +1914,12 @@ export class CashOverviewFacade {
   }
 
   loadLimitPolicies(): void {
-    if (this.loadingLimitPolicies) return;
+    this.limitPoliciesRequest?.unsubscribe();
     this.loadingLimitPolicies = true;
-    this.cashApi.cashLimitPolicies({
+    this.limitPoliciesRequest = this.cashApi.cashLimitPolicies({
       scopeType: this.limitScopeFilter || undefined,
       status: this.limitStatusFilter || undefined
-    }).pipe(finalize(() => {
+    }).pipe(this.reads.untilExit(), finalize(() => {
       this.loadingLimitPolicies = false;
       this.notifyViewChange();
     })).subscribe({
@@ -1882,11 +1934,11 @@ export class CashOverviewFacade {
   }
 
   loadLimitExceptions(): void {
-    if (this.loadingLimitExceptions) return;
+    this.limitExceptionsRequest?.unsubscribe();
     this.loadingLimitExceptions = true;
-    this.cashApi.cashLimitExceptions({
+    this.limitExceptionsRequest = this.cashApi.cashLimitExceptions({
       status: this.limitExceptionStatusFilter || undefined
-    }).pipe(finalize(() => {
+    }).pipe(this.reads.untilExit(), finalize(() => {
       this.loadingLimitExceptions = false;
       this.notifyViewChange();
     })).subscribe({
@@ -1905,9 +1957,11 @@ export class CashOverviewFacade {
    * advertencia: la validación que decide ocurre siempre en el backend.
    */
   loadEffectiveLimits(branchId: string, currency: string, vaultId?: string): void {
-    if (!branchId || !currency || this.loadingEffectiveLimits) return;
+    if (!branchId || !currency) return;
+    this.effectiveLimitsRequest?.unsubscribe();
     this.loadingEffectiveLimits = true;
-    this.cashApi.cashEffectiveLimits({ branchId, currency, vaultId }).pipe(
+    this.effectiveLimitsRequest = this.cashApi.cashEffectiveLimits({ branchId, currency, vaultId }).pipe(
+      this.reads.untilExit(),
       finalize(() => {
         this.loadingEffectiveLimits = false;
         this.notifyViewChange();
@@ -2141,10 +2195,6 @@ export class CashOverviewFacade {
 
   refreshSummaryAfterMutation(): void {
     this.summary = null;
-    this.cashApi.cashDailySummary(this.summaryDate || undefined).pipe(
-      finalize(() => this.notifyViewChange())
-    ).subscribe({
-      next: (summary) => { this.summary = summary; }
-    });
+    this.loadSummary(true);
   }
 }

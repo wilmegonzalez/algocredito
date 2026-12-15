@@ -1,5 +1,24 @@
 # Trazabilidad invariante → servicio → guarda → test
 
+## Navegación de Caja, Custodia y Bóveda
+
+La ruta Angular controla la entrada y la reentrada. Al cambiar de vista,
+se cancelan sus lecturas y la nueva vista consulta sus datos. La jornada
+activa se consulta a partir de la respuesta de Jornadas. Su finalización
+actualiza la presentación y deja el reintento al botón Actualizar.
+
+`frontend/playwright.cash-navigation.config.ts`, con la semilla
+`CASH158_UI_E2E=1` del arnés de Onboarding y un build de desarrollo,
+cubre la navegación rápida, cancelación de una respuesta pendiente,
+salida del módulo, reentrada y recuperación ante errores de jornada y
+bóveda. `playwright.cash-guided.config.ts` verifica el flujo operativo
+de entrega, devolución, recuento y cierre.
+
+Validación del 2026-12-15 en PostgreSQL 17 desechable. Chromium reprodujo
+la consulta repetida y la reentrada sin lectura en la versión anterior.
+Con la corrección pasaron los tres casos de navegación y el cierre guiado
+en Chromium de escritorio y WebKit móvil. Karma pasó 77/77 en Caja.
+
 Cómo ejecutar las pruebas PostgreSQL contra un clúster real (rol sin
 `SUPERUSER` ni `BYPASSRLS`):
 
