@@ -455,7 +455,7 @@ export class UsersPage implements OnInit, OnDestroy {
   }
 
   get isOwner(): boolean {
-    return isTeamOwner(this.session.session()?.roleCode);
+    return isTeamOwner(this.session.session()?.isTenantOwner);
   }
 
   get assignableRoles(): RoleDefinition[] {
@@ -686,11 +686,16 @@ export class UsersPage implements OnInit, OnDestroy {
     if (form.invalid || this.saving) { form.control.markAllAsTouched(); return; }
     const unavailable = this.operationalFunctionUnavailable(this.model.operationalType);
     if (unavailable) { this.error = unavailable; return; }
-    const role = this.roles.find((item) => item.id === this.model.roleId);
+    if (!this.model.roleId) {
+      this.error = 'Selecciona al menos un rol para crear el acceso.';
+      return;
+    }
+    const selectedRoles = new Set([this.model.roleId, ...this.model.additionalRoleIds]);
+    const roleNames = this.roles.filter(role => selectedRoles.has(role.id)).map(role => role.name).join(', ');
     const confirmed = await this.confirmation.ask({
       title: 'Confirmar nuevo acceso',
       message: `Se agregará a ${this.model.firstName} ${this.model.lastName} a los usuarios de esta empresa.`,
-      detail: newTeamMemberAccessDetail(this.model, role?.name),
+      detail: newTeamMemberAccessDetail(this.model, roleNames),
       confirmLabel: 'Crear acceso'
     });
     if (!confirmed) return;
@@ -832,7 +837,7 @@ export class UsersPage implements OnInit, OnDestroy {
         label: 'Editar usuario',
         icon: Pencil,
         disabled: !this.canEdit(member),
-        disabledReason: member.roleCode === 'OWNER'
+        disabledReason: member.isTenantOwner
           ? 'El propietario se administra mediante transferencia.'
           : member.id === this.session.session()?.membershipId
             ? 'No puedes cambiar tu propio acceso desde esta pantalla.'
@@ -847,7 +852,7 @@ export class UsersPage implements OnInit, OnDestroy {
         disabled: !this.canResetPassword(member),
         disabledReason: member.id === this.session.session()?.membershipId
           ? 'Para cambiar tu propia contraseña, abre Perfil → Cambiar contraseña.'
-          : member.roleCode === 'OWNER' || !member.isActive
+          : member.isTenantOwner || !member.isActive
             ? 'El restablecimiento administrativo exige una cuenta activa distinta del propietario.'
             : 'El restablecimiento requiere autoridad sobre todos los permisos efectivos del usuario. Puede recuperar su acceso desde Iniciar sesión.'
       });
@@ -1007,7 +1012,7 @@ export class UsersPage implements OnInit, OnDestroy {
   get canManageOperationalProfile(): boolean {
     return (this.cashModuleEnabled && (this.session.hasPermission('cash.cashiers.manage')
       || this.session.hasPermission('cash.officers.manage')
-      || this.session.session()?.role === 'OWNER')) || this.canManageBusinessOfficers;
+      || this.session.session()?.isTenantOwner === true)) || this.canManageBusinessOfficers;
   }
 
   get activeCashierAssignment(): TeamMemberCashierAssignment | null {
@@ -1025,7 +1030,7 @@ export class UsersPage implements OnInit, OnDestroy {
   get canEditCashierCode(): boolean {
     return this.cashModuleEnabled && !!this.operationalProfile?.cashierCode
       && (this.session.hasPermission('cash.cashiers.manage')
-        || this.session.session()?.role === 'OWNER');
+        || this.session.session()?.isTenantOwner === true);
   }
 
   get cashierCodeChanged(): boolean {
@@ -1275,23 +1280,25 @@ export class UsersPage implements OnInit, OnDestroy {
     this.editModel.additionalRoleIds = [...current];
   }
 
-  toggleCreateAdditionalRole(roleId: string, event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
-    const current = new Set(this.model.additionalRoleIds);
-    if (checked) current.add(roleId); else current.delete(roleId);
-    this.model.additionalRoleIds = [...current];
+  toggleCreateRole(roleId: string, event: Event): void {
+    const selected = new Set([this.model.roleId, ...this.model.additionalRoleIds].filter(Boolean));
+    if ((event.target as HTMLInputElement).checked) selected.add(roleId);
+    else selected.delete(roleId);
+    const [displayRole = '', ...roleIds] = selected;
+    this.model.roleId = displayRole;
+    this.model.additionalRoleIds = roleIds;
   }
 
   // --- Oficial de negocios -----------------------------------------------
 
   get canManageBusinessOfficers(): boolean {
     return this.session.hasPermission('portfolio.officers.manage')
-      || this.session.session()?.role === 'OWNER';
+      || this.session.session()?.isTenantOwner === true;
   }
 
   get canTransferPortfolio(): boolean {
     return this.session.hasPermission('portfolio.officers.transfer')
-      || this.session.session()?.role === 'OWNER';
+      || this.session.session()?.isTenantOwner === true;
   }
 
   get isBusinessOfficer(): boolean {
@@ -1650,13 +1657,13 @@ export class UsersPage implements OnInit, OnDestroy {
     }
     const membershipId = this.editingMember.id;
     const memberName = this.editingMember.name;
-    const role = this.roles.find((item) => item.id === this.editModel.roleId);
+    const roleNames = this.memberRoles(this.editingMember).map(role => role.roleName).join(`, `);
     const confirmed = await this.confirmation.ask({
       title: this.editModel.isActive ? 'Confirmar cambios de acceso' : 'Confirmar desactivación',
       message: this.editModel.isActive
-        ? `Se actualizarán los permisos de ${memberName}.`
+        ? `Se actualizará el perfil de ${memberName}.`
         : `${memberName} dejará de poder entrar a esta empresa.`,
-      detail: teamMemberAccessDetail(this.editModel, role?.name),
+      detail: teamMemberAccessDetail(this.editModel, roleNames),
       confirmLabel: this.editModel.isActive ? 'Guardar cambios' : 'Desactivar acceso',
       tone: this.editModel.isActive ? 'primary' : 'danger'
     });
@@ -1693,7 +1700,7 @@ export class UsersPage implements OnInit, OnDestroy {
       switchMap(() => {
         // No reenviar un conjunto leído al abrir el diálogo: podría borrar altas
         // concurrentes efectuadas desde Roles. Las adicionales usan el delta común.
-        const {additionalRoleIds: _additionalRoles, ...profile} = this.editModel;
+        const {roleId: _roleId, additionalRoleIds: _additionalRoles, ...profile} = this.editModel;
         return this.securityApi.updateMember(membershipId, profile);
       }),
       switchMap(() => this.applyOperationalTypeChange()),

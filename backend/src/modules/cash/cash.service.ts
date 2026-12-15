@@ -17,6 +17,7 @@ import * as repository from './cash.repository.js';
 import { assertBusinessDayOpen, assertCashModuleEnabled } from './cash-guards.js';
 export { assertBusinessDayOpen, assertCashModuleEnabled };
 import * as evidenceRepository from './cash-evidence.repository.js';
+import { cashHandoffRemaining, returnCustodyForSession, sessionHandoffState } from './cash-handoff.js';
 import * as cashiersRepository from './cash-cashiers.repository.js';
 import * as denominationRepository from './cash-denomination.repository.js';
 import * as limitsService from './cash-limits.service.js';
@@ -78,7 +79,7 @@ function closureFingerprint(data: ReturnType<typeof submitCashSessionSchema.pars
 }
 
 function isOwner(req: Request): boolean {
-  return authOf(req).role === 'OWNER';
+  return authOf(req).isTenantOwner === true;
 }
 
 function can(req: Request, permission: string): boolean {
@@ -597,8 +598,29 @@ export async function detail(req: Request) {
     const denominationInventory = await denominationRepository.expectedInventoryBySession(
       client, auth.tenantId, sessionId
     );
+    // El detalle expone el paso pendiente del mismo control de cierre.
+    const assignedCashier = await cashiersRepository.assignedCashierForRegister(
+      client, auth.tenantId, session.cash_register_id, String(session.operational_date).slice(0, 10));
+    let handoff = null;
+    if (['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED'].includes(session.status)) {
+      const custody = await returnCustodyForSession(client, auth.tenantId, session);
+      if (assignedCashier || custody?.status === 'CLOSED' || custody?.status === 'CANCELLED') {
+        const remaining = await cashHandoffRemaining(client, auth.tenantId,
+          String(summary.find(line => line.code === 'CASH')?.expectedAmount ?? '0'), closures[0]?.id);
+        const handoffState = await sessionHandoffState(client, auth.tenantId, sessionId);
+        handoff = {
+          amountDue: minorToMoneyNumber(remaining),
+          officerName: custody?.officer_name ?? null,
+          custodyId: custody?.id ?? null,
+          custodyOfficerUserId: custody?.officer_user_id ?? null,
+          custodyStatus: custody?.status ?? null,
+          ...handoffState
+        };
+      }
+    }
     return {
       session: publicSession(session),
+      handoff,
       summary: summary.map((line) => ({
         ...line,
         expectedAmount: money(line.expectedAmount),
@@ -1445,6 +1467,14 @@ export async function close(req: Request) {
         'Existe una entrega o devolución sin confirmar. Resuélvela antes de cerrar la caja.'
       );
     }
+    const pendingTransfer = await client.query(
+      `SELECT id FROM cash_transfers WHERE tenant_id=$1 AND cash_session_id=$2
+        AND (status IN ('REQUESTED','APPROVED','DISPATCHED')
+          OR (status='REJECTED' AND dispatched_at IS NOT NULL AND reversed_at IS NULL)) LIMIT 1`,
+      [auth.tenantId, sessionId]);
+    if (pendingTransfer.rows.length) {
+      throw controlled(409, 'CASH_SESSION_TRANSFER_PENDING', 'Completa la recepción o resuelve la transferencia pendiente antes de cerrar.');
+    }
     /*
      * La gaveta no se cierra con dinero dentro.
      *
@@ -1472,33 +1502,19 @@ export async function close(req: Request) {
       client, auth.tenantId, session.cash_register_id,
       String(session.operational_date).slice(0, 10)
     );
-    if (custodyCashier) {
+    const originalCustody = await returnCustodyForSession(client, auth.tenantId, session);
+    const originalCustodyTerminated = originalCustody && ['CLOSED', 'CANCELLED'].includes(originalCustody.status);
+    if (custodyCashier || originalCustodyTerminated) {
       const summary = await repository.sessionSummary(
         client, auth.tenantId, sessionId
       );
       const handoffClosure = await repository.currentClosureForUpdate(
         client, auth.tenantId, sessionId
       );
-      const cashLine = summary.find((line) => line.code === 'CASH');
-      const remaining = moneyToMinor(String(cashLine?.expectedAmount ?? '0'));
-      /*
-       * Solo cuenta la diferencia de efectivo que todavía no tiene su
-       * compensatorio: cuando el expediente ya se cerró, el ajuste quedó
-       * posteado en la propia jornada y el esperado ya es lo físico.
-       */
-      const pendiente = handoffClosure
-        ? await client.query(
-          `SELECT coalesce(sum(
-                    CASE WHEN difference_type = 'SHORTAGE' THEN -amount ELSE amount END
-                  ), 0)::text AS amount
-             FROM cash_reconciliation_differences
-            WHERE tenant_id = $1 AND closure_id = $2 AND method = 'CASH'
-              AND compensation_movement_id IS NULL`,
-          [auth.tenantId, handoffClosure.id]
-        )
-        : null;
-      const difference = moneyToMinor(String(pendiente?.rows[0]?.amount ?? '0'));
-      if (remaining + difference !== 0n) {
+      const remaining = await cashHandoffRemaining(client, auth.tenantId,
+        String(summary.find((line) => line.code === 'CASH')?.expectedAmount ?? '0'),
+        handoffClosure?.id);
+      if (remaining !== 0n) {
         throw controlled(
           409,
           'CASH_SESSION_HANDOFF_PENDING',
@@ -1507,7 +1523,34 @@ export async function close(req: Request) {
         );
       }
     }
-    const directOwnerClose = isOwner(req)
+    const { rows: [historic] } = await client.query<{ id: string; status: string; hasEvidence: boolean }>(
+      `SELECT t.id, t.status, EXISTS (
+         SELECT 1 FROM audit_logs a
+          WHERE a.tenant_id=t.tenant_id AND a.entity_id=t.id AND a.entity_type='cash-transfer'
+            AND a.action='ACCOUNTING_CASH_HISTORICAL_RECOVERY_REQUESTED'
+            AND a.metadata->>'sessionId'=t.cash_session_id::text
+            AND a.metadata->>'originalCustodyId'=$3::text
+            AND a.metadata->>'destinationCustodyId'=t.custody_id::text
+       ) AS "hasEvidence"
+       FROM cash_transfers t
+       WHERE t.tenant_id=$1 AND t.cash_session_id=$2 AND t.status IN ('RECEIVED','RECONCILED')
+         AND t.transfer_type='CASHIER_TO_OFFICER' AND t.is_extraordinary
+         AND t.custody_id<>$3::uuid
+       ORDER BY "hasEvidence", (t.status='RECEIVED') DESC, t.id LIMIT 1`,
+      [auth.tenantId, sessionId, originalCustodyTerminated ? originalCustody.id : null]);
+    if (historic && !historic.hasEvidence) {
+      throw controlled(409, 'CASH_HISTORICAL_RECOVERY_EVIDENCE_REQUIRED',
+        'No se encontró la constancia de origen y destino de esta recuperación.');
+    }
+    if (historic?.status === 'RECEIVED') {
+      throw controlled(409, 'CASH_HISTORICAL_RECOVERY_RECONCILE_REQUIRED',
+        'Concilia la recuperación recibida antes de finalizar la jornada.');
+    }
+    if (historic && !can(req, 'cash.sessions.approve')) {
+      throw controlled(403, 'CASH_HISTORICAL_RECOVERY_CLOSE_DENIED',
+        'Se requiere permiso de aprobación de jornadas para cerrar esta recuperación.');
+    }
+    const directOwnerClose = !historic && isOwner(req)
       && session.responsible_user_id === auth.userId
       && ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'].includes(session.status);
     if (directOwnerClose) {
@@ -1559,6 +1602,12 @@ export async function close(req: Request) {
     const finalClosure = await repository.currentClosureForUpdate(
       client, auth.tenantId, sessionId
     );
+    const checkpointDate = historic ? await repository.operationalDate(client, auth.tenantId)
+      : String(session.operational_date).slice(0, 10);
+    if (historic) {
+      await assertBusinessDayOpen(client, { tenantId: auth.tenantId, branchId: session.branch_id,
+        currency: session.currency, operationalDate: checkpointDate });
+    }
     const current = await repository.closeSession(client, {
       tenantId: auth.tenantId,
       sessionId,
@@ -1573,7 +1622,7 @@ export async function close(req: Request) {
         branchId: session.branch_id,
         currency: session.currency,
         amount: String(finalClosure.declared_total),
-        operationalDate: String(session.operational_date).slice(0, 10),
+        operationalDate: checkpointDate,
         description: 'Cierre definitivo de la jornada de caja.',
         actorId: auth.userId
       });
@@ -1581,7 +1630,8 @@ export async function close(req: Request) {
     await audit(
       client, auth.tenantId, auth.userId, 'CASH_SESSION_CLOSED',
       'cash-session', sessionId,
-      { branchId: session.branch_id, reason: data.reason }
+      { branchId: session.branch_id, reason: data.reason,
+        ...(historic ? { recoveryTransferId: historic.id, checkpointDate, originalOperationalDate: session.operational_date } : {}) }
     );
     return current;
   });
@@ -1612,13 +1662,12 @@ export async function reopen(req: Request) {
     if (['OPEN', 'REOPENED', 'CANCELLED', 'CLOSED', 'PENDING_FUNDING'].includes(session.status)) {
       throw controlled(409, 'CASH_SESSION_REOPEN_INVALID', 'Esta jornada no puede reabrirse en su estado actual.');
     }
-    const handedOff = await client.query(
-      `SELECT count(*)::int AS count FROM cash_fund_deliveries
-        WHERE tenant_id = $1 AND cash_session_id = $2
-          AND direction = 'CASHIER_TO_OFFICER' AND status = 'CONFIRMED'`,
-      [auth.tenantId, sessionId]
-    );
-    if (Number(handedOff.rows[0].count) > 0) {
+    const handoff = await sessionHandoffState(client, auth.tenantId, sessionId);
+    if (handoff.pendingDelivery || handoff.pendingTransfer) {
+      throw controlled(409, 'CASH_SESSION_HANDOFF_IN_PROGRESS',
+        'Resuelve la entrega o transferencia pendiente antes de reabrir la jornada.');
+    }
+    if (handoff.confirmedReturn) {
       throw controlled(
         409,
         'CASH_SESSION_HANDED_OFF',

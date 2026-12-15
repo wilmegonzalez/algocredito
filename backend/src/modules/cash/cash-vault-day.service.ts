@@ -13,6 +13,7 @@ import * as denominationRepository from './cash-denomination.repository.js';
 import * as differencesService from './cash-differences.service.js';
 import { vaultDayCountSchema } from './cash.schemas.js';
 import { assertCashModuleEnabled } from './cash-guards.js';
+import { assertEligibleVaultOperator } from './cash-operational-eligibility.js';
 import * as auditsService from './cash-audits.service.js';
 
 /**
@@ -37,7 +38,7 @@ function controlled(status: number, code: string, message: string, details?: unk
 }
 
 function isOwner(req: Request): boolean {
-  return authOf(req).role === 'OWNER';
+  return authOf(req).isTenantOwner === true;
 }
 
 function can(req: Request, permission: string): boolean {
@@ -130,6 +131,8 @@ export async function openVaultDay(req: Request) {
     await assertCashModuleEnabled(client, auth.tenantId);
     const vault = await lockedVault(client, req, data);
     const businessDate = await cashRepository.operationalDate(client, auth.tenantId);
+    await assertEligibleVaultOperator(client,{tenantId:auth.tenantId,userId:auth.userId,branchId:data.branchId,
+      vaultId:vault.id,operationalDate:businessDate,isTenantOwner:isOwner(req),hasManagePermission:can(req,'cash.vault.manage')});
 
     const abierto = await repository.currentVaultDay(client, auth.tenantId, vault.id, true);
     if (abierto) {
@@ -274,6 +277,9 @@ export async function closeVaultDay(req: Request) {
         'Esta bóveda no tiene un día abierto que cerrar.'
       );
     }
+
+    await assertEligibleVaultOperator(client,{tenantId:auth.tenantId,userId:auth.userId,branchId:data.branchId,
+      vaultId:vault.id,operationalDate:day.businessDate,isTenantOwner:isOwner(req),hasManagePermission:can(req,'cash.vault.manage')});
 
     /*
      * No se cierra la bóveda mientras el efectivo todavía se pueda mover.
@@ -456,7 +462,8 @@ export async function vaultDayDetail(req: Request) {
 export async function assertVaultDayOpen(
   client: PoolClient,
   tenantId: string,
-  vaultId: string
+  vaultId: string,
+  expectedBusinessDate?: string
 ): Promise<void> {
   const day = await repository.currentVaultDay(client, tenantId, vaultId);
   if (!day) {
@@ -466,5 +473,9 @@ export async function assertVaultDayOpen(
       'La bóveda no tiene el día abierto. Cuenta el efectivo de apertura antes '
         + 'de mover dinero.'
     );
+  }
+  if (expectedBusinessDate && day.businessDate !== expectedBusinessDate) {
+    throw controlled(409, 'CASH_VAULT_DAY_STALE',
+      `La bóveda sigue en el día ${day.businessDate}. Termina ese día antes de iniciar operaciones del ${expectedBusinessDate}.`);
   }
 }

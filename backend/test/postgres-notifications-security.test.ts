@@ -72,7 +72,7 @@ test('PostgreSQL: notificaciones — destinatarios, privacidad, bandeja e integr
       [adminId, `adm-${marker.toLowerCase()}`, `adm-${marker.toLowerCase()}@example.test`, portfolioUserId, `gc-${marker.toLowerCase()}`, `gc-${marker.toLowerCase()}@example.test`]);
     await setup.query(
       `INSERT INTO roles (id, tenant_id, code, name, permissions, is_system, is_owner) VALUES
-         ($1,$2,'ADMIN','Administrador',ARRAY['notifications.view','loans.view','clients.view','payments.view','branches.view']::text[],true,false),
+         ($1,$2,'ADMIN','Administrador',ARRAY['notifications.view','loans.view','clients.view','payments.view','branches.view','organization.manage']::text[],true,false),
          ($3,$2,'CUSTOM_${marker.toUpperCase()}','Gestor de cartera',ARRAY['notifications.view','loans.view','clients.view','payments.view','portfolio.assigned']::text[],false,false)`,
       [adminRole, f.tenantId, portfolioRole]);
     await setup.query(

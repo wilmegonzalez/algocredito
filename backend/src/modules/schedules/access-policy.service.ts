@@ -36,31 +36,26 @@ export interface EffectiveAccessPolicy {
 
 export function mayBypassSchedule(input: {
   isOwner: boolean;
-  roleCode: string;
   bypassScheduleRestrictions: boolean;
 }): boolean {
-  return input.isOwner
-    || (
-      input.roleCode === 'ADMIN'
-      && input.bypassScheduleRestrictions
-    );
+  return input.isOwner || input.bypassScheduleRestrictions;
 }
 
 export function mayManageMemberSchedule(input: {
   isOwner: boolean;
   actorMembershipId: string;
   targetMembershipId: string;
-  targetRoleCode: string;
+  targetIsOwner: boolean;
+  targetOwnerManagedSchedule: boolean;
 }): boolean {
-  if (input.targetRoleCode === 'OWNER') return false;
+  if (input.targetIsOwner) return false;
   if (input.isOwner) return true;
   return input.actorMembershipId !== input.targetMembershipId
-    && input.targetRoleCode !== 'ADMIN';
+    && !input.targetOwnerManagedSchedule;
 }
 
 export function resolveEffectiveSchedule(input: {
   isOwner: boolean;
-  roleCode: string;
   bypassScheduleRestrictions: boolean;
   exception?: ScheduleWindow & { id: string; name: string; };
   assignedSchedule?: ScheduleWindow;
@@ -82,10 +77,7 @@ export function resolveEffectiveSchedule(input: {
       bypassed: true
     };
   }
-  if (
-    input.roleCode === 'ADMIN'
-    && input.bypassScheduleRestrictions
-  ) {
+  if (input.bypassScheduleRestrictions) {
     return {
       window: { ...input.legacySchedule, restrictionsEnabled: false },
       source: 'ADMIN_BYPASS',
@@ -145,8 +137,7 @@ export async function resolveMembershipAccessPolicy(
        m.id AS "membershipId",
        m.preferred_session_duration_minutes AS "preferredSessionDurationMinutes",
        m.bypass_schedule_restrictions AS "bypassScheduleRestrictions",
-       r.code AS "roleCode",
-       r.is_owner AS "isOwner",
+       membership_is_owner_237(m.tenant_id,m.id) AS "isOwner",
        o.timezone,
        o.max_session_duration_minutes AS "maxSessionDurationMinutes",
        o.access_schedule_enabled AS "legacyRestrictionsEnabled",
@@ -173,9 +164,6 @@ export async function resolveMembershipAccessPolicy(
        to_char(individual.access_end_time, 'HH24:MI:SS') AS "exceptionEndTime",
        individual.access_days AS "exceptionAccessDays"
      FROM memberships m
-     JOIN roles r
-       ON r.id = m.role_id
-      AND r.tenant_id = m.tenant_id
      JOIN organizations o
        ON o.id = m.tenant_id
      LEFT JOIN access_schedules assigned
@@ -214,7 +202,6 @@ export async function resolveMembershipAccessPolicy(
   };
   const selected = resolveEffectiveSchedule({
     isOwner: row.isOwner,
-    roleCode: row.roleCode,
     bypassScheduleRestrictions: row.bypassScheduleRestrictions,
     exception: row.exceptionId
       ? {

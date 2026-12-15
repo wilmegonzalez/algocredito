@@ -58,9 +58,9 @@ test('PostgreSQL: correcciones de la auditoría contable (124)', {
   const setup = await pool.connect();
   try {
     await assertSchemaIncludes(setup, 124);
-    a = await seedCashTenant(setup, { label: 'Auditoria' });
-    c = await seedCashTenant(setup, { label: 'Sobrante' });
-    d = await seedCashTenant(setup, { label: 'Faltante' });
+    a = await seedCashTenant(setup, { label: 'Auditoria', cashFunctions: true });
+    c = await seedCashTenant(setup, { label: 'Sobrante', cashFunctions: true });
+    d = await seedCashTenant(setup, { label: 'Faltante', cashFunctions: true });
     for (const fixture of [a, c, d]) {
       await setup.query(`SELECT set_config('app.tenant_id', $1, false)`, [fixture.tenantId]);
       await setup.query(

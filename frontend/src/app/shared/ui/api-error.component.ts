@@ -91,6 +91,6 @@ export class ApiErrorComponent {
   /** Quien administra roles ve el permiso que falta; el resto, no. */
   get canSeePermissions(): boolean {
     const current = this.session.session();
-    return current?.role === 'OWNER' || this.session.hasPermission('roles.manage') || this.session.hasPermission('team.manage');
+    return current?.isTenantOwner === true || this.session.hasPermission('roles.manage') || this.session.hasPermission('team.manage');
   }
 }

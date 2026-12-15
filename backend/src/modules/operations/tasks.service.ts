@@ -71,7 +71,7 @@ export const tasksQuerySchema = z.object({
 
 function can(req: Request, permission: string): boolean {
   const auth = authOf(req);
-  return auth.role === 'OWNER' || hasPermission(auth, permission);
+  return auth.isTenantOwner === true || hasPermission(auth, permission);
 }
 
 function daysBetween(operationalDate: string, date: string | null): number | null {
@@ -252,7 +252,7 @@ export async function listTasks(req: Request, query: TasksQuery = parseTasksQuer
       if (!can(req, kind.permission)) continue;
       for (const row of await kind.load(client, inboxScope)) {
         const daysOverdue = row.daysOverdue ?? daysBetween(operationalDate, row.referenceDate);
-        const awaiting = awaitingOtherReviewer(row, auth.role === 'OWNER');
+        const awaiting = awaitingOtherReviewer(row, auth.isTenantOwner === true);
         push({
           id: `${kind.code}:${row.entityId}`,
           code: kind.code,
@@ -294,7 +294,7 @@ export async function listTasks(req: Request, query: TasksQuery = parseTasksQuer
       if (kind.kind === 'CASH_EXCEPTION' && !cashEnabled) continue;
       for (const row of await approvalLoaders[kind.kind](client, approvalScope)) {
         const daysOverdue = daysBetween(operationalDate, String(row.requestedAt));
-        const awaiting = awaitingOtherReviewer(row, auth.role === 'OWNER');
+        const awaiting = awaitingOtherReviewer(row, auth.isTenantOwner === true);
         push({
           id: `${kind.code}:${row.id}`,
           code: kind.code,

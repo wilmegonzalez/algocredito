@@ -321,7 +321,7 @@ export async function replaceAssignments(req: Request) {
       if (!membership) {
         throw error(404, 'MEMBERSHIP_NOT_FOUND', 'Usuario no encontrado.');
       }
-      if (auth.role !== 'OWNER' && membership.user_id === auth.userId) {
+      if (auth.isTenantOwner !== true && membership.user_id === auth.userId) {
         throw error(
           403,
           'SELF_BRANCH_SCOPE_CHANGE_FORBIDDEN',

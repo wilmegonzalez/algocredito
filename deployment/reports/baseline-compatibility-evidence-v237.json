@@ -1,0 +1,35 @@
+{
+  "target": {
+    "baselineVersion": 237,
+    "dataSha256": "75f19995df8f4c03c8dcc085b8b723d81f634b4ed3b23a5d6e493714e03a1d1d",
+    "schemaSha256": "517f1effbaded99e7ac78a4db628bde8eea677247d29c05121770b5449d2917a"
+  },
+  "migrationInventorySha256": "c95616c176d95b1d23517f4f003fa4b24418934afb47215b67469579e7d8d270",
+  "freshInstall": "PASS",
+  "baselineUpgrades": [
+    {
+      "source": 234,
+      "target": 237,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "idempotent": true
+    },
+    {
+      "source": 236,
+      "target": 237,
+      "kind": "baseline",
+      "status": "PASS",
+      "dataPreserved": true,
+      "runtimeNonOwner": true,
+      "rls": true,
+      "idempotent": true
+    }
+  ],
+  "logsSha256": {
+    "upgrade.log": "f9d5d1327427bc31b86d4821f1c64d77e8eca24f8a5817c2a030f92977f14abd",
+    "fresh.log": "a3d773fb0367c47089d6e5cccea21b51da476def992d67a903088b3b19450420"
+  }
+}

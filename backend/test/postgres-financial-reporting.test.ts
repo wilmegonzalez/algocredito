@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import type { Request } from 'express';
+import type { Request, RequestHandler, Response } from 'express';
 import { assertSchemaIncludes } from './helpers/schema-version.js';
 import { purgeTenant } from './helpers/purge-tenant.js';
 import { fakeRequest, seedCashTenant, withBranch, type CashFixture } from './helpers/cash-fixture.js';
@@ -27,6 +27,7 @@ const enabled = process.env.RUN_POSTGRES_TESTS === '1';
 test('PostgreSQL: estados financieros sobre el diario asentado (143)', { skip: !enabled }, async (t) => {
   const { pool, withTenant } = await import('../src/core/database/database.js');
   const reporting = await import('../src/modules/financial-reporting/financial-reporting.service.js');
+  const { governancePropose, governanceReview, mappingPreview } = await import('../src/modules/reports/report-governance.js');
   const journal = await import('../src/modules/accounting/accounting-journal.service.js');
 
   let f: CashFixture;
@@ -247,22 +248,55 @@ test('PostgreSQL: estados financieros sobre el diario asentado (143)', { skip: !
   });
 
   await t.test('10. mapeos evolucionan sin tocar códigos; la clase se respeta', async () => {
+    await q(`UPDATE roles SET permissions=permissions || ARRAY['accounting.view','accounting.period.manage','branches.view-all']
+      WHERE tenant_id=$1 AND id=(SELECT role_id FROM memberships WHERE tenant_id=$1 AND user_id=$2)`,
+    [f.tenantId, f.officerId]);
+    const execute = (handler: RequestHandler, req: Request) => call(() => new Promise<any>((resolve, reject) => {
+      const response = { set() { return this; }, status() { return this; }, json: resolve } as unknown as Response;
+      void handler(req, response, reject);
+    }));
     const created = await call(() => reporting.createReportLine(as(f.ownerId, { statement: 'BALANCE_SHEET', lineKey: 'FIXED_ASSETS_NET',
       label: 'Activo fijo neto', section: 'ASSET', sortOrder: 5 }))) as any;
-    await call(async () => reporting.mapAccount(as(f.ownerId, { statement: 'BALANCE_SHEET', accountId: await accountId('15'), reportLineId: created.id })));
-    const report = await statement('BALANCE_SHEET', { to: april.to });
+    const aprilBefore = await statement('BALANCE_SHEET', { to: april.to });
+    await rejects(call(async () => reporting.mapAccount(as(f.ownerId, { statement: 'BALANCE_SHEET',
+      accountId: await accountId('15'), reportLineId: created.id }))), 'REPORT_MAPPING_GOVERNED');
+    const future = (await q('SELECT ($1::date+1)::text AS first, ($1::date+2)::text AS second', [today])).rows[0];
+    const preview = await execute(mappingPreview, as(f.ownerId, {}, {}, { on: today }));
+    const posting = new Set((await q('SELECT id FROM accounting_chart_of_accounts WHERE tenant_id=$1 AND allows_posting',
+      [f.tenantId])).rows.map(item => item.id));
+    const entries = preview.accounts.filter((account: { id: string }) => posting.has(account.id))
+      .map((account: { id: string; code: string; before: string; accountType: string }) => ({
+        accountId: account.id,
+        lineId: ['1500', '1590'].includes(account.code) ? created.id : account.before ||
+          preview.lines.find((line: { section: string }) => line.section === account.accountType).id
+      }));
+    const propose = (effectiveOn: string, baseVersion: string | null, mapping: typeof entries) =>
+      execute(governancePropose, as(f.ownerId, { kind: 'MAP', effectiveOn, reason: 'Clasificación sintética de activos',
+        payload: { baseVersion, entries: mapping } }));
+    const approve = (id: string, actor = f.officerId) => execute(governanceReview,
+      as(actor, { status: 'APPROVED', reason: 'Revisión contable independiente' }, { kind: 'MAP', id }));
+    const asset = await accountId('1500');
+    const liability = await lineOfAccount('BALANCE_SHEET', '21');
+    await rejects(propose(future.first, preview.version, entries.map((item: { accountId: string; lineId: string }) =>
+      item.accountId === asset ? { ...item, lineId: liability.id } : item)), 'REPORT_GOVERNANCE_MAPPING_INVALID');
+    const version = await propose(future.first, preview.version, entries);
+    await rejects(approve(version.id, f.ownerId), 'REPORT_GOVERNANCE_INDEPENDENT_DECISION');
+    assert.equal((await approve(version.id)).status, 'APPROVED');
+    const report = await statement('BALANCE_SHEET', { to: future.first });
     assert.equal(row(report, 'Activo fijo neto').amounts.current, '9500.00');
     assert.equal(report.totals.current.difference, '0.00');
-    const liability = await lineOfAccount('BALANCE_SHEET', '21');
-    await rejects(call(async () => reporting.mapAccount(as(f.ownerId, { statement: 'BALANCE_SHEET', accountId: await accountId('1500'),
-      reportLineId: liability.id }))), 'ACCOUNTING_REPORT_MAPPING_INVALID');
     await rejects(q(`UPDATE accounting_report_lines SET section='LIABILITY' WHERE id=$1`, [created.id]), 'ACCOUNTING_REPORT_LINE_IMMUTABLE');
-    // Un mapeo a una subcuenta gana al de su grupo.
-    await call(async () => reporting.mapAccount(as(f.ownerId, { statement: 'BALANCE_SHEET', accountId: await accountId('1590'),
-      reportLineId: (await lineOfAccount('BALANCE_SHEET', '16')).id })));
-    const moved = await statement('BALANCE_SHEET', { to: april.to });
+    const subaccount = await accountId('1590');
+    const branchLine = await lineOfAccount('BALANCE_SHEET', '16');
+    const next = await propose(future.second, version.id, entries.map((item: { accountId: string; lineId: string }) =>
+      item.accountId === subaccount ? { ...item, lineId: branchLine.id } : item));
+    assert.equal((await approve(next.id)).status, 'APPROVED');
+    const moved = await statement('BALANCE_SHEET', { to: future.second });
     assert.equal(row(moved, 'Activo fijo neto').amounts.current, '10000.00');
     assert.equal(moved.totals.current.difference, '0.00');
+    const aprilAfter = await statement('BALANCE_SHEET', { to: april.to });
+    assert.deepEqual(aprilAfter.rows, aprilBefore.rows);
+    assert.deepEqual(aprilAfter.totals, aprilBefore.totals);
   });
 
   await t.test('11. libros, auxiliar de cartera y exportación', async () => {

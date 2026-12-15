@@ -11,6 +11,8 @@
  * nunca se filtra el texto crudo de la base.
  */
 export const DATABASE_GUARD_MESSAGES: Readonly<Record<string, string>> = {
+  ROLE_MEMBERSHIPS_REQUIRE_234: 'La migración de asignaciones necesita el esquema 234.',
+  OWNERSHIP_REVOCATION_REQUIRES_235: 'La reconciliación de propiedad necesita el esquema 235.',
   // K1: clientes empresa.
   CLIENT_COMPANY_FINANCIAL_NOT_ENABLED: 'Las operaciones financieras para clientes empresa todavía no están disponibles.',
   CLIENT_PARTY_TYPE_IMMUTABLE: 'La naturaleza del cliente (persona o empresa) no cambia después del registro.',

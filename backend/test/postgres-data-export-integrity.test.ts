@@ -183,7 +183,8 @@ test('PostgreSQL: integridad y privacidad de las exportaciones', { skip: !enable
   };
   const run = <T>(work: () => Promise<T>, branchContext = context) => withBranch({ ...f, branchContext }, work);
   const csvRows = (body: Buffer | string) => String(body).replace(/^﻿/, '').split('\n');
-  const reportPermissions = ['reports.view', 'reports.export', 'clients.view'];
+  const clientPermissions = ['clients.view', 'clients.scope.legacy', 'clients.export', 'clients.sensitive.view'];
+  const reportPermissions = ['reports.view', 'reports.export', ...clientPermissions];
 
   await t.test('1. reporte de clientes XLSX/PDF/CSV enmascara cédula y teléfono sin sensitive.export', async () => {
     for (const format of ['xlsx', 'pdf', 'csv']) {
@@ -228,8 +229,9 @@ test('PostgreSQL: integridad y privacidad de las exportaciones', { skip: !enable
     assert.equal(JSON.parse(String((await group('COMPANY')).body)).pagination.total, 0);
     await assert.rejects(csv(reportPermissions, 'unknown'), { status: 400, code: 'REPORT_COLUMNS_INVALID' });
     await assert.rejects(csv(reportPermissions, 'clientName,clientName'), { status: 400, code: 'REPORT_COLUMNS_INVALID' });
-    await assert.rejects(csv(['reports.export', 'clients.view'], 'clientName'), { status: 403 });
+    await assert.rejects(csv(['reports.export', ...clientPermissions], 'clientName'), { status: 403 });
     await assert.rejects(csv(['reports.view', 'reports.export'], 'clientName'), { status: 404 });
+    await assert.rejects(csv(reportPermissions.filter(permission => permission !== 'clients.export'), 'clientName'), { status: 403 });
   });
 
   await t.test('2. reportes de clientes ocultan archivados sin el permiso de archivo', async () => {
@@ -281,7 +283,7 @@ test('PostgreSQL: integridad y privacidad de las exportaciones', { skip: !enable
     const restricted = { ...context, mode: 'BRANCH' as const, branchId: f.branchId, canViewAll: false,
       allowedBranchIds: [f.branchId] };
     const csv = await run(() => capture(exportsController.getExport,
-      as(['clients.view', 'sensitive.export'], { code: 'CLIENTS' }, {}, { branchContext: restricted })), restricted);
+      as([...clientPermissions, 'sensitive.export'], { code: 'CLIENTS' }, {}, { branchContext: restricted })), restricted);
     const text = String(csv.body);
     assert.ok(text.includes(`${marker}VISIBLE`));
     assert.equal(text.includes(`${marker}NORTH`), false, 'otra sucursal');
@@ -448,11 +450,11 @@ test('PostgreSQL: integridad y privacidad de las exportaciones', { skip: !enable
       assert.equal(migrations.rows[0]?.loans, 1);
       const openingOnly = migrations.rows.find(row => row.currency === 'USD');
       assert.deepEqual(openingOnly, { currency: 'USD', fromBucket: 'Con atraso', toBucket: 'Sin observación',
-        loans: 1, openingCapital: '700.00', closingCapital: '0' });
+        loans: 1, openingCapital: '700.00', closingCapital: '0', capitalChange: '-700.00' });
       const later = await readPortfolioSnapshotComparison(c, f.tenantId, { ...input, from: date.to, to: date.later }, 1, 10, true);
       assert.deepEqual(later.rows.find(row => row.currency === 'USD'),
         { currency: 'USD', fromBucket: 'Sin observación', toBucket: 'Con atraso', loans: 1,
-          openingCapital: '0', closingCapital: '700.00' });
+          openingCapital: '0', closingCapital: '700.00', capitalChange: '700.00' });
       for (const currency of ['DOP', 'USD']) {
         const comparison = result.rows.find(row => row.currency === currency);
         const movements = migrations.rows.filter(row => row.currency === currency);
@@ -516,7 +518,7 @@ test('PostgreSQL: integridad y privacidad de las exportaciones', { skip: !enable
           public_jwk,refresh_family_id,current_refresh_token_hash,refresh_expires_at,dpop_nonce)
          VALUES ($1,$2,$3,$4,1,now()+interval '1 hour',repeat('c',43),'{}'::jsonb,gen_random_uuid(),
            repeat('b',64),now()+interval '1 day','nonce')`, [sessionId,f.tenantId,membership.id,f.ownerId]));
-      const auth = { tenantId: f.tenantId, userId: f.ownerId, role: 'OWNER', roleCode: 'OWNER',
+      const auth = { tenantId: f.tenantId, userId: f.ownerId, role: 'OWNER', roleCode: 'OWNER', isTenantOwner: true,
         permissions: membership.permissions, sessionId, membershipId: membership.id, authVersion: 1 } as import('../src/shared/types.js').SessionUser;
       const branch = await branchContextFor(auth, 'ALL');
       const enqueue = async (format: string, key = randomUUID(), search = bulk, signed = auth, selected = branch) => {
@@ -556,7 +558,7 @@ test('PostgreSQL: integridad y privacidad de las exportaciones', { skip: !enable
       const officer = await withTenant(f.tenantId, async c => {
         const { rows: [member] } = await c.query('SELECT id,role_id FROM memberships WHERE tenant_id=$1 AND user_id=$2',
           [f.tenantId, f.officerId]);
-        await c.query(`UPDATE roles SET permissions=permissions||ARRAY['reports.view','reports.export','clients.view','portfolio.assigned']
+        await c.query(`UPDATE roles SET permissions=permissions||ARRAY['reports.view','reports.export','clients.view','clients.export','clients.scope.portfolio','portfolio.assigned']
           WHERE id=$1`, [member.role_id]);
         const { rows: [effective] } = await c.query(`SELECT membership_effective_permissions_058($1,$2) AS permissions,
           auth_version FROM users WHERE id=$3`, [f.tenantId, member.id, f.officerId]);
@@ -564,7 +566,7 @@ test('PostgreSQL: integridad y privacidad de las exportaciones', { skip: !enable
           public_jwk,refresh_family_id,current_refresh_token_hash,refresh_expires_at,dpop_nonce)
           VALUES ($1,$2,$3,$4,$5,now()+interval '1 hour',repeat('d',43),'{}'::jsonb,gen_random_uuid(),
           repeat('e',64),now()+interval '1 day','nonce')`, [officerSessionId, f.tenantId, member.id, f.officerId, effective.auth_version]);
-        return { ...auth, role: 'CUSTOM' as const, roleCode: 'CASH_OFFICER', userId: f.officerId, membershipId: member.id,
+        return { ...auth, role: 'CUSTOM' as const, roleCode: 'CASH_OFFICER', isTenantOwner: false, userId: f.officerId, membershipId: member.id,
           sessionId: officerSessionId, authVersion: effective.auth_version, permissions: effective.permissions };
       });
       const restrictedBranch = await branchContextFor(officer, f.branchId);

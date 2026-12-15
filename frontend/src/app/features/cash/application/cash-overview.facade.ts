@@ -178,7 +178,7 @@ export class CashOverviewFacade {
   private limitExceptionRequested: ((exceptionId: string) => void) | null = null;
 
   get isOwner(): boolean {
-    return isCashOwner(this.session.session()?.role);
+    return isCashOwner(this.session.session()?.isTenantOwner);
   }
 
   get canWriteCash(): boolean {
@@ -298,8 +298,9 @@ export class CashOverviewFacade {
     const draft = this.transferRequestDraft;
     this.saving = true;
     this.modalError = '';
-    const transferScope = `transfer-request:${draft.transferType}:${draft.sourceBranchId}:${draft.destinationBranchId}`;
+    const transferScope = `transfer-request:${draft.transferType}:${draft.sourceBranchId}:${draft.destinationBranchId}:${draft.recoverySessionId ?? ''}`;
     this.cashApi.requestCashTransfer({
+      recoverySessionId: draft.recoverySessionId,
       transferType: draft.transferType,
       sourceBranchId: draft.sourceBranchId,
       destinationBranchId: draft.destinationBranchId,

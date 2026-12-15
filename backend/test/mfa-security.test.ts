@@ -89,7 +89,8 @@ test('administrative MFA reset is tenant scoped and protects self and owner', ()
     'utf8'
   );
   assert.match(source, /membershipId === auth\.membershipId/);
-  assert.match(source, /auth\.role !== 'OWNER'[\s\S]*roleCode === 'OWNER'/);
+  assert.match(source, /auth\.isTenantOwner !== true && targetResult\.rows\[0\]\.isTenantOwner/);
+  assert.match(source, /membership_is_owner_237\(m\.tenant_id,m\.id\) AS "isTenantOwner"/);
   assert.match(source, /WHERE m\.tenant_id = \$1 AND m\.id = \$2/);
   assert.match(source, /MFA_ADMINISTRATIVE_RESET/);
   assert.match(source, /const targetPermissions = await effectivePermissions/);

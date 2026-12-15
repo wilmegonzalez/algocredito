@@ -114,18 +114,15 @@ export const patchAccessSchedulesByScheduleId: RequestHandler = async (req, res,
       );
       if (!currentResult.rowCount) return null;
       const current = currentResult.rows[0];
-      if (auth.role !== 'OWNER') {
+      if (auth.isTenantOwner !== true) {
         const affectsAdministrator = await client.query(
           `SELECT 1
              FROM memberships membership
-             JOIN roles role
-               ON role.id = membership.role_id
-              AND role.tenant_id = membership.tenant_id
              JOIN organizations organization
                ON organization.id = membership.tenant_id
              WHERE membership.tenant_id = $1
                AND membership.is_active = true
-               AND role.code = 'ADMIN'
+               AND membership.owner_managed_schedule
                AND (
                  membership.access_schedule_id = $2
                  OR (
@@ -228,17 +225,14 @@ export const postAccessSchedulesByScheduleIdDefault: RequestHandler = async (req
         [auth.tenantId]
       );
       const schedule = target.rows[0];
-      if (auth.role !== 'OWNER') {
+      if (auth.isTenantOwner !== true) {
         const administratorsUsingDefault = await client.query(
           `SELECT 1
              FROM memberships membership
-             JOIN roles role
-               ON role.id = membership.role_id
-              AND role.tenant_id = membership.tenant_id
              WHERE membership.tenant_id = $1
                AND membership.is_active = true
                AND membership.access_schedule_id IS NULL
-               AND role.code = 'ADMIN'
+               AND membership.owner_managed_schedule
              LIMIT 1`,
           [auth.tenantId]
         );
@@ -308,17 +302,14 @@ export const deleteAccessSchedulesByScheduleId: RequestHandler = async (req, res
       );
       if (!current.rowCount) return { error: 'NOT_FOUND' } as const;
       if (current.rows[0].is_default) return { error: 'DEFAULT_PROTECTED' } as const;
-      if (auth.role !== 'OWNER') {
+      if (auth.isTenantOwner !== true) {
         const assignedAdministrator = await client.query(
           `SELECT 1
              FROM memberships membership
-             JOIN roles role
-               ON role.id = membership.role_id
-              AND role.tenant_id = membership.tenant_id
              WHERE membership.tenant_id = $1
                AND membership.access_schedule_id = $2
                AND membership.is_active = true
-               AND role.code = 'ADMIN'
+               AND membership.owner_managed_schedule
              LIMIT 1`,
           [auth.tenantId, scheduleId]
         );
@@ -380,17 +371,14 @@ export const postAccessSchedulesByScheduleIdActivate: RequestHandler = async (re
         [auth.tenantId, scheduleId]
       );
       if (!current.rowCount) return { error: 'NOT_FOUND' } as const;
-      if (auth.role !== 'OWNER') {
+      if (auth.isTenantOwner !== true) {
         const assignedAdministrator = await client.query(
           `SELECT 1
              FROM memberships membership
-             JOIN roles role
-               ON role.id = membership.role_id
-              AND role.tenant_id = membership.tenant_id
              WHERE membership.tenant_id = $1
                AND membership.access_schedule_id = $2
                AND membership.is_active = true
-               AND role.code = 'ADMIN'
+               AND membership.owner_managed_schedule
              LIMIT 1`,
           [auth.tenantId, scheduleId]
         );

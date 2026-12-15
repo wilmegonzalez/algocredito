@@ -95,6 +95,7 @@ test('PostgreSQL176: institución operadora representada, revisión independient
   }
  };
  const classAuthorized=(target=f)=>call(target,()=>withTenant(target.tenantId,c=>gates.classAuthorized(c,target.tenantId,'DEPOSIT_TAKING')));
+ const legalClassAuthorized=(target=f)=>call(target,()=>withTenant(target.tenantId,c=>gates.legalClassAuthorized(c,target.tenantId,'DEPOSIT_TAKING')));
  const declaration=(v:Awaited<ReturnType<typeof overview>>,documentIds:string[],extra:Record<string,unknown>={})=>({identityFingerprint:v.identityFingerprint,action:'ENABLED',expectedVersion:v.types.find(x=>x.code==='SAVINGS_DEMAND')!.version,institutionKind:'COOPERATIVE',country:'DO',legalReference:'Resolución sintética 176',authority:'Autoridad sintética',fiscalMode:'NON_REMUNERATED',validFrom:v.institution.today,validUntil:null,documentIds,termsVersion:ENABLEMENT_TERMS_VERSION,accepted:true,identityConfirmed:true,reason:'Declaración sintética 176',idempotencyKey:randomUUID(),password,...extra});
 
  let legalDoc:string,representationDoc:string,firstLink:{id:string;version:number};
@@ -104,7 +105,7 @@ test('PostgreSQL176: institución operadora representada, revisión independient
   assert.equal(v.institution.billing.taxId,'00113918205');assert.equal(v.institutionLinks.canRequest,true);
   legalDoc=(await upload(f,'LEGAL_BASIS')).id;
   await assert.rejects(call(f,()=>service.saveEnablement(req(f,declaration(v,[legalDoc]),{productType:'SAVINGS_DEMAND'}))),{code:'ACCOUNT_INSTITUTION_IDENTITY_REQUIRED'});
-  assert.equal(await classAuthorized(),false);
+  assert.equal(await legalClassAuthorized(),false);
  });
  await t.test('vinculación exige RNC válido, documento de representación y propietario',async()=>{
   await assert.rejects(call(f,()=>service.requestInstitutionLink(req(f,linkBody([legalDoc],{taxId:'123456789'})))));
@@ -123,7 +124,7 @@ test('PostgreSQL176: institución operadora representada, revisión independient
   await assert.rejects(call(f,()=>service.requestInstitutionLink(req(f,linkBody([representationDoc])))),{code:'ACCOUNT_INSTITUTION_LINK_EXISTS'});
   const v=await overview();
   assert.equal(v.institutionLinks.current?.status,'PENDING_REVIEW');assert.equal(v.institution.operator,null);
-  assert.equal(v.institution.identityStatus,'INSTITUTION_LINK_PENDING');assert.equal(await classAuthorized(),false);
+  assert.equal(v.institution.identityStatus,'INSTITUTION_LINK_PENDING');assert.equal(await legalClassAuthorized(),false);
   const {readOnboarding}=await import('../src/modules/onboarding/onboarding.repository.js');assert.equal((await call(f,()=>withTenant(f.tenantId,c=>readOnboarding(c,f.tenantId)))).operatorSetupReady,false);
  });
  await t.test('el RNC tecleado no basta: un miembro de la empresa no puede aprobar ni vía SQL',async()=>{
@@ -198,7 +199,7 @@ test('PostgreSQL176: institución operadora representada, revisión independient
   await withTenant(f.tenantId,c=>c.query(`INSERT INTO account_type_declarations(tenant_id,product_type,version,action,institution_kind,country,legal_name,tax_id,legal_reference,authority,fiscal_mode,valid_from,valid_until,document_ids,terms_version,accepted,identity_confirmed,reason,actor_id,idempotency_key,fingerprint)
    SELECT $1,'SAVINGS_DEMAND',$2,'ENABLED','COOPERATIVE','DO',e.legal_name,e.tax_id,'Resolución sintética','Autoridad sintética','NON_REMUNERATED',$3::date,NULL,$4::uuid[],$5,true,true,'Guarda SQL',$6,$7,$8 FROM account_effective_institution_176($1) e`,
    [f.tenantId,version+1,v.institution.today,[legalDoc],ENABLEMENT_TERMS_VERSION,f.ownerId,randomUUID(),randomUUID().replace(/-/g,'').repeat(2)]));
-  assert.equal(await classAuthorized(),false,'180: la declaración solicita; AlgoCrédito Admin decide');
+  assert.equal(await legalClassAuthorized(),false,'180: la declaración solicita; AlgoCrédito Admin decide');
   assert.equal((await overview()).types.find(x=>x.code==='SAVINGS_DEMAND')!.state,'PLATFORM_REVIEW_PENDING');
   await grantPlatformEligibility(f.tenantId,ownerUrl);
   assert.equal(await classAuthorized(),true);
@@ -273,7 +274,7 @@ test('PostgreSQL176: institución operadora representada, revisión independient
   const previousTerms=(await adminQ(f.tenantId,'SELECT terms_snapshot,pdf_sha256 FROM loan_contracts WHERE id=$1',[contract.body.id])).rows[0];assert.deepEqual(previousTerms,historicalContract);
   await call(f,()=>fiscal.publishTaxProfile(req(f,{effectiveFrom:today,economicActivity:'Intermediación sintética',sector:'FINANCIAL_NON_BANK',taxRegime:'ORDINARY',fiscalIssuerMode:'NONE',itbisRegistered:false,fiscalYearEndMonth:12,changeReason:'Actualización del nombre de la misma entidad'})));
   const renewedFiscal=await overview();await call(f,()=>service.saveEnablement(req(f,declaration(renewedFiscal,[legalDoc]),{productType:'SAVINGS_DEMAND'})));
-  assert.equal(await classAuthorized(),false,'180: la renovación necesita otra revisión de Admin');
+  assert.equal(await legalClassAuthorized(),false,'180: la renovación necesita otra revisión de Admin');
   await grantPlatformEligibility(f.tenantId,ownerUrl);
   assert.equal(await classAuthorized(),true);
   const loanAfter=await seedAccountsUiLoan(f.tenantId,f.ownerId,seed.clientId,'NEXT_MONTH',{disburse:false});
@@ -290,7 +291,7 @@ test('PostgreSQL176: institución operadora representada, revisión independient
   const legal=(await upload(other.f,'LEGAL_BASIS')).id;
   const saved=await call(other.f,()=>service.saveEnablement(req(other.f,declaration(v,[legal],{institutionKind:'SUPERVISED_DEPOSIT'}),{productType:'SAVINGS_DEMAND'})));
   assert.equal((await adminQ(other.f.tenantId,'SELECT institution_source FROM account_type_declarations WHERE id=$1',[saved.id])).rows[0].institution_source,'DIRECT');
-  assert.equal(await classAuthorized(other.f),false);
+  assert.equal(await legalClassAuthorized(other.f),false);
   await grantPlatformEligibility(other.f.tenantId,ownerUrl);
   assert.equal(await classAuthorized(other.f),true);
  });

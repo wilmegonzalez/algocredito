@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import pg from 'pg';
 import type { Request, RequestHandler, Response } from 'express';
+import { runWithClientActor } from '../src/core/security/client-access.js';
+import type { AuthenticatedRequest } from '../src/shared/types.js';
 import { purgeAsOwner } from './helpers/owner-cleanup.js';
 
 /**
@@ -47,7 +49,7 @@ test('PostgreSQL: puertas del financiamiento empresarial (K4-B)', { skip: !enabl
   const users = [owner, officer, viewer];
   let mainBranch = '';
   let northBranch = '';
-  const officerPermissions = ['clients.view', 'clients.create', 'clients.edit', 'clients.company.manage', 'clients.company.review',
+  const officerPermissions = ['clients.view', 'clients.scope.legacy', 'clients.create', 'clients.edit', 'clients.company.manage', 'clients.company.review',
     'clients.related.view', 'clients.compliance.view', 'clients.compliance.edit', 'clients.compliance.review', 'clients.documents.view',
     'compliance.view', 'compliance.screening.view', 'compliance.screening.run', 'compliance.screening.review',
     'compliance.pep.manage', 'compliance.policies.approve', 'loan-products.view', 'loan-products.manage', 'loans.view', 'loans.edit', 'loans.create', 'loans.contracts.view',
@@ -79,13 +81,13 @@ test('PostgreSQL: puertas del financiamiento empresarial (K4-B)', { skip: !enabl
   }
   t.after(() => purgeAsOwner(pool, [tenantId, otherTenant], users));
 
-  const ownerAuth = { tenantId, userId: owner, role: 'OWNER', roleCode: 'OWNER', permissions: ['*'] };
+  const ownerAuth = { tenantId, userId: owner, role: 'OWNER', roleCode: 'OWNER', isTenantOwner: true, permissions: ['*'] };
   const officerAuth = { tenantId, userId: officer, role: 'ADMIN', roleCode: 'K4A_OFFICER', permissions: officerPermissions };
-  type Auth = typeof ownerAuth;
+  type Auth = Omit<typeof ownerAuth, 'isTenantOwner'> & { isTenantOwner?: boolean };
   const request = (auth: Auth, body: unknown = {}, params: Record<string, string> = {},
     query: Record<string, string> = {}, headers: Record<string, string> = {}) => ({
     auth, body, params, query, headers,
-    branchContext: { branchId: mainBranch, branches: [{ id: mainBranch, isMain: true, isPrimary: true }] },
+    branchContext: { mode: 'BRANCH', branchId: mainBranch, allowedBranchIds: [mainBranch], branches: [{ id: mainBranch, isMain: true, isPrimary: true }] },
     get: (name: string) => headers[name.toLowerCase()]
   }) as unknown as Request;
   const call = (handler: RequestHandler, req: Request) => new Promise<{ status: number; body: any }>((resolve, reject) => {
@@ -96,7 +98,9 @@ test('PostgreSQL: puertas del financiamiento empresarial (K4-B)', { skip: !enabl
       set() { return res; },
       send(body: unknown) { resolve({ status, body }); return res; }
     } as unknown as Response;
-    void handler(req, res, (error?: unknown) => (error ? reject(error) : resolve({ status, body: null })));
+    const { auth, branchContext } = req as AuthenticatedRequest;
+    void runWithClientActor(auth, () => runWithBranchContext(branchContext!, () => handler(req, res,
+      (error?: unknown) => (error ? reject(error) : resolve({ status, body: null })))));
   });
   const rejects = async (work: Promise<unknown>, code: string) => {
     let caught: any;

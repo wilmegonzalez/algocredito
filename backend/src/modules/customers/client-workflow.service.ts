@@ -84,9 +84,10 @@ export function isClientEligibleForLoan(
 }
 
 export function hasAssignedPortfolioScope(
-  permissions: readonly string[]
+  permissions: readonly string[],
+  explicitlyAssigned = false
 ): boolean {
-  return permissions.includes('portfolio.assigned')
+  return explicitlyAssigned || permissions.includes('portfolio.assigned')
     || resolveClientScope(permissions) === 'own'
     || resolveClientScope(permissions) === 'portfolio';
 }

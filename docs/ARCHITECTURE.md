@@ -1,5 +1,43 @@
 # Arquitectura — índice operativo
 
+## Caja: cierre guiado (candidato en recertificación)
+
+Los endpoints existentes de detalle de jornada añaden handoff (saldo físico
+pendiente, custodia de origen, entrega y traspaso vivo, devolución confirmada).
+El detalle de custodia añade blockers por sucursal/moneda; el listado de bóvedas
+devuelve fecha/estado, elegibilidad del oficial y pendientes de cierre. El
+listado de oficiales indica estado de custodia. Angular presenta acciones
+válidas; el servidor vuelve a validar. No hay endpoints ni tablas paralelos.
+Cancelar una devolución pendiente reutiliza el endpoint de cancelación de
+entregas con autorización específica por sentido y autor.
+En 237, la elegibilidad de nuevas operaciones intersecta el nombramiento
+operativo y la asignación física, no el rol proyectado. Las APIs de
+asignaciones exponen `operationallyEligible`; las guardas del servicio
+revalidan el ámbito y los permisos efectivos.
+[ADR-016](../backend/docs/cash/adr/ADR-016-cierre-guiado-y-recepcion-de-efectivo.md).
+
+
+## Membresías y consulta inversa de permisos
+
+El horario reservado al propietario y la cartera asignada se guardan en la
+membresía. Las decisiones de propiedad usan su vínculo vigente o, en un
+expediente, la autoridad registrada al decidir. El campo de rol de presentación
+sigue en el contrato de clientes anteriores.
+
+En 235, `membership_effective_permissions_058` obtiene la unión de claves de
+`membership_roles`. 236 retira los vínculos de propietario residuales.
+`POST /api/users/role-assignments` exige `team.manage` y el esquema 237.
+Sin confirmación devuelve la diferencia efectiva de cada usuario. Con la
+confirmación autenticada vuelve a comprobar sesión, membresías, roles, sucursal
+y plan antes de registrar el lote y revocar sesiones en una sola transacción.
+
+`GET /api/roles/permissions/audit` exige `roles.view` y `team.view`.
+Pagina los resultados y devuelve roles de origen, sucursales visibles, restricciones
+de acceso y coincidencias SoD documentadas. Permite alcance institucional según
+el contexto validado de sucursal. CSV y XLSX exigen `reports.export` y
+anonimizan los nombres sin `sensitive.export`. Las decisiones de cada trámite
+siguen en el servicio y en PostgreSQL. [Contrato y límites](ROLE_MEMBERSHIP_237.md).
+
 ## R3 · Catálogo de visores de origen
 
 `GET /api/reports/catalog` puede incluir `moduleReports` con enlaces
@@ -104,6 +142,10 @@ de las tablas de metodología, ingresos y capturas incorporadas desde 214.
 ## Transferencias internas194 —2026-11-14
 
 El endpoint y motor de transferencias existentes admiten distintos titulares también entre sucursales de la misma empresa/moneda. La búsqueda exacta muestra el beneficiario enmascarado y sucursal dentro del alcance existente; cambia la elegibilidad, no las rutas ni los permisos. Se conservan revalidación, aprobación/reserva, dos movimientos/un evento y contabilización193. Sin nuevo registro de beneficiarios.
+
+En Caja, el traspaso formal admite una jornada aprobada vinculada a su
+custodia terminal. La constancia de origen y destino se guarda en la
+auditoría del traspaso, en su misma transacción. [Contrato de recuperación](../backend/docs/cash/CASH_FLOW.md#recuperación-de-una-custodia-original-terminada).
 
 ## Membresías bidireccionales de roles —2026-11-08
 
@@ -1239,6 +1281,9 @@ API `GET|POST /accounts/:id/transfers`, `/accounts/:id/transfers/{context,destin
 `/accounts/transfers/{pending,:id,:id/voucher,:id/approve|reject|cancel|reversals}` y
 `/accounts/transfer-reversals/{pending,:id,:id/voucher,:id/approve|reject|cancel}`.
 Bloqueo de ambas cuentas por UUID; completitud diferida en la base.
+La identidad del titular en el detalle es nullable cuando RLS oculta su
+expediente. Los alcances sobre las cuentas y permisos de transición se
+validan por separado.
 [Contrato](../backend/docs/accounts/CUSTOMER_ACCOUNTS_TRANSFERS_PHASE_2E.md).
 
 ## Cuentas — pagos de préstamos desde cuentas 2F (schema170)

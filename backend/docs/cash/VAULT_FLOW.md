@@ -106,9 +106,12 @@ simultáneas sobre el último efectivo se serializan y solo una cabe
 ### Cuadre y cierre
 
 - `submitCustodyClosure` (`OPEN`/`REOPENED` → `SUBMITTED`): el esperado
+  cierre de jornadas de esa sucursal y moneda y resolución de entregas y
+  traspasos pendientes son prerrequisitos; el esperado
   total es el disponible calculado; el esperado por denominación sale del
   libro del oficial (`officerInventory`); los billetes declarados son
-  obligatorios y deben sumar el total declarado. Diferencias → expediente
+  obligatorios si se declara efectivo positivo y deben sumar el total
+  declarado; el conteo explícito de cero no inventa billetes. Diferencias → expediente
   `OFFICER_CLOSURE` (`custody_kind = 'OFFICER'`).
 - `reviewCustody` (`SUBMITTED` → `UNDER_REVIEW`) y `decideCustody`
   (`SUBMITTED`/`UNDER_REVIEW` → `APPROVED`/`REJECTED`): nunca el propio

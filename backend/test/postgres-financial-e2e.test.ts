@@ -64,7 +64,7 @@ test('PostgreSQL P0-4: hechos financieros hasta informes y compensación',
     async function fixture(label: string) {
       const client = await pool.connect();
       try {
-        const f = await seedCashTenant(client, { label: `P04 ${label}` });
+        const f = await seedCashTenant(client, { label: `P04 ${label}`, cashFunctions: true });
         fixtures.push(f);
         await useCashRecognition(client, f.tenantId, f.ownerId);
         await currentTenantPolicy(client, f.tenantId);
@@ -343,6 +343,9 @@ test('PostgreSQL P0-4: hechos financieros hasta informes y compensación',
         await cashiers.createAssignment(client, { tenantId: f.tenantId, branchId: f.branchId, vaultId: vault.id,
           cashRegisterId: f.registerId, currency: 'DOP', cashierUserId: f.ownerId, actorId: f.ownerId,
           reason: 'Cajero habilitado de prueba', effectiveFrom: date, effectiveUntil: null });
+        const { assign } = await import('../src/modules/users/operational-functions.repository.js');
+        await assign(client, { tenantId: f.tenantId, userId: f.ownerId, functionCode: 'CASHIER',
+          branchId: f.branchId, effectiveFrom: date, reason: 'Nombramiento de prueba P0-4', actorId: f.ownerId });
       });
       await run(f, () => vaultService.openCustody(asOfficer({ branchId: f.branchId, currency: 'DOP',
         lines: [note(f, '200.00', 1)], idempotencyKey: randomUUID() })));

@@ -239,18 +239,18 @@ export function createCashDeclarationLines(
   }));
 }
 
-export function isCashOwner(role: string | null | undefined): boolean {
-  return role === 'OWNER';
+export function isCashOwner(tenantOwner: boolean | null | undefined): boolean {
+  return tenantOwner === true;
 }
 
 export function isOwnerResponsibleForCashDetail(
   detail: CashDetailContext | null,
-  role: string | null | undefined,
+  tenantOwner: boolean | null | undefined,
   userId: string | null | undefined
 ): boolean {
   return Boolean(
     detail
-    && isCashOwner(role)
+    && isCashOwner(tenantOwner)
     && detail.session.responsibleUserId === userId
   );
 }
@@ -290,7 +290,7 @@ export function activeCashRegisters(
 
 export function canSubmitCashDetail(
   detail: CashDetailContext | null,
-  role: string | null | undefined,
+  tenantOwner: boolean | null | undefined,
   userId: string | null | undefined,
   hasPermission: boolean
 ): boolean {
@@ -298,7 +298,7 @@ export function canSubmitCashDetail(
     detail
     && ['OPEN', 'REOPENED'].includes(detail.session.status)
     && (
-      isCashOwner(role)
+      isCashOwner(tenantOwner)
       || detail.session.responsibleUserId === userId
     )
     && hasPermission
@@ -307,40 +307,40 @@ export function canSubmitCashDetail(
 
 export function canReviewCashDetail(
   detail: CashDetailContext | null,
-  role: string | null | undefined,
+  tenantOwner: boolean | null | undefined,
   userId: string | null | undefined,
   hasPermission: boolean
 ): boolean {
   return Boolean(
     detail?.session.status === 'SUBMITTED'
-    && !isOwnerResponsibleForCashDetail(detail, role, userId)
+    && !isOwnerResponsibleForCashDetail(detail, tenantOwner, userId)
     && hasPermission
   );
 }
 
 export function canApproveCashDetail(
   detail: CashDetailContext | null,
-  role: string | null | undefined,
+  tenantOwner: boolean | null | undefined,
   userId: string | null | undefined,
   hasPermission: boolean
 ): boolean {
   return Boolean(
     detail
     && ['SUBMITTED', 'UNDER_REVIEW'].includes(detail.session.status)
-    && !isOwnerResponsibleForCashDetail(detail, role, userId)
+    && !isOwnerResponsibleForCashDetail(detail, tenantOwner, userId)
     && hasPermission
   );
 }
 
 export function canCloseCashDetail(
   detail: CashDetailContext | null,
-  role: string | null | undefined,
+  tenantOwner: boolean | null | undefined,
   userId: string | null | undefined,
   hasPermission: boolean
 ): boolean {
   const ownerResponsible = isOwnerResponsibleForCashDetail(
     detail,
-    role,
+    tenantOwner,
     userId
   );
   return Boolean(

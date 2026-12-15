@@ -53,8 +53,8 @@ test('PostgreSQL: cierre de período, conciliaciones y reporting (122)', {
   const setup = await pool.connect();
   try {
     await assertSchemaIncludes(setup, 122);
-    f = await seedCashTenant(setup, { label: 'Cierre' });
-    h = await seedCashTenant(setup, { label: 'Periodo' });
+    f = await seedCashTenant(setup, { label: 'Cierre', cashFunctions: true });
+    h = await seedCashTenant(setup, { label: 'Periodo', cashFunctions: true });
     for (const fixture of [f, h]) {
       await setup.query(`SELECT set_config('app.tenant_id', $1, false)`, [fixture.tenantId]);
       await setup.query(

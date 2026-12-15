@@ -6,6 +6,8 @@ import { strFromU8, unzipSync } from 'fflate';
 import { seedCashTenant, withBranch, type CashFixture } from './helpers/cash-fixture.js';
 import { purgeTenant } from './helpers/purge-tenant.js';
 import { insertAssignment } from '../src/modules/business-officers/business-officers.repository.js';
+import { runWithClientActor } from '../src/core/security/client-access.js';
+import type { AuthenticatedRequest } from '../src/shared/types.js';
 
 /*
  * Políticas de autorización aprobadas (auditoría 12.1), con PostgreSQL real y
@@ -34,7 +36,7 @@ function capture(handler: RequestHandler, req: Request): Promise<Sent> {
       send(body: unknown) { resolve({ status, headers, body, nextCalled: false }); return res; },
       json(body: unknown) { resolve({ status, headers, body, nextCalled: false }); return res; }
     } as unknown as Response;
-    void Promise.resolve(handler(req, res, (error?: any) => {
+    void runWithClientActor((req as AuthenticatedRequest).auth, () => handler(req, res, (error?: any) => {
       if (!error) return resolve({ status, headers, body: undefined, nextCalled: true });
       if (typeof error?.status === 'number') return resolve({ status: error.status, headers, body: error, nextCalled: false });
       reject(error);
@@ -152,8 +154,9 @@ test('PostgreSQL: políticas de autorización — reportes de clientes y nómina
   };
   const run = <T>(work: () => Promise<T>, fixture = f) => withBranch(fixture, work);
   const userA = ['reports.view', 'reports.export'];
-  const userB = [...userA, 'clients.view'];
-  const userC = [...userB, 'sensitive.export'];
+  const clientAccess = ['clients.view', 'clients.scope.legacy'];
+  const userB = [...userA, ...clientAccess, 'clients.export'];
+  const userC = [...userB, 'clients.sensitive.view', 'sensitive.export'];
   const CLIENT_REPORTS = ['CLIENTS', 'ACTIVE_CLIENTS', 'DELINQUENT_CLIENTS'];
   const names = (rows: Array<{ name?: string; clientName?: string }>) => rows.map((row) => row.name ?? row.clientName ?? '');
 
@@ -187,7 +190,7 @@ test('PostgreSQL: políticas de autorización — reportes de clientes y nómina
     }
   });
 
-  await t.test('B. reports.view + clients.view: acceso con datos enmascarados y sin archivados', async () => {
+  await t.test('B. acceso autorizado al directorio y exportación enmascarada sin archivados', async () => {
     const screen = await run(() => capture(reports.getDetailedReport,
       as(userB, { params: { reportCode: 'CLIENTS' }, query: { search: marker, pageSize: '100' } })));
     assert.equal(screen.status, 200);
@@ -220,7 +223,7 @@ test('PostgreSQL: políticas de autorización — reportes de clientes y nómina
           AND metadata->>'reportCode'='CLIENTS' AND (metadata->>'sensitiveIncluded')::boolean`, [f.tenantId]))).rows[0].n;
     assert.equal(events, 1, 'una exportación sensible, un evento');
     const csv = await run(() => capture(exportsController.getExport,
-      as(['clients.view', 'sensitive.export'], { params: { code: 'CLIENTS' } })));
+      as([...clientAccess, 'clients.export', 'clients.sensitive.view', 'sensitive.export'], { params: { code: 'CLIENTS' } })));
     assert.ok(String(csv.body).includes('40200000150'));
     const data = (await withTenant(f.tenantId, (c) => c.query(
       `SELECT metadata FROM audit_logs WHERE tenant_id=$1 AND action='DATA_EXPORTED' AND metadata->>'code'='CLIENTS'`,
@@ -239,7 +242,8 @@ test('PostgreSQL: políticas de autorización — reportes de clientes y nómina
   });
 
   await t.test('Cartera asignada: el filtro de clientes y el directorio respetan la cartera', async () => {
-    const assigned = [...userB, 'portfolio.assigned'];
+    const assigned = [...userB.filter(permission => permission !== 'clients.scope.legacy'),
+      'clients.scope.portfolio', 'portfolio.assigned'];
     const summary = await run(() => capture(reports.getReports, as(assigned)));
     const optionNames = names(summary.body.options.clients);
     assert.ok(optionNames.some((name) => name.startsWith(`${marker}MINE`)));
@@ -313,7 +317,7 @@ test('PostgreSQL: políticas de autorización — reportes de clientes y nómina
   });
 
   await t.test('Filtro de estado: valores del servidor, aplicado, validado y descrito en el archivo', async () => {
-    const viewer = ['reports.view', 'loans.view', 'reports.export'];
+    const viewer = ['reports.view', 'loans.view', 'reports.export', ...clientAccess];
     const loans = await run(() => capture(reports.getDetailedReport,
       as(viewer, { params: { reportCode: 'LOANS' }, query: { search: marker } })));
     assert.equal(loans.status, 200);
@@ -348,7 +352,7 @@ test('PostgreSQL: políticas de autorización — reportes de clientes y nómina
     // «Clientes activos» ya filtra por ACTIVE: no ofrece un estado que no cambia nada
     // y uno enviado se ignora, como el resto de filtros que el reporte no declara.
     const activeClients = await run(() => capture(reports.getDetailedReport,
-      as(['reports.view', 'clients.view'], { params: { reportCode: 'ACTIVE_CLIENTS' }, query: { status: 'INACTIVE' } })));
+      as(['reports.view', ...clientAccess], { params: { reportCode: 'ACTIVE_CLIENTS' }, query: { status: 'INACTIVE' } })));
     assert.equal(activeClients.status, 200);
     assert.equal(activeClients.body.report.supportsStatus, false);
     assert.equal(activeClients.body.report.statusFilter, undefined);

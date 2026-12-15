@@ -44,7 +44,7 @@ function presentApproval(item: ApprovalItem, isOwner: boolean) {
 
 function can(req: Request, permission: string) {
   const auth = authOf(req);
-  return auth.role === 'OWNER' || hasPermission(auth, permission);
+  return auth.isTenantOwner === true || hasPermission(auth, permission);
 }
 
 export async function listApprovals(req: Request) {
@@ -76,7 +76,7 @@ export async function listApprovals(req: Request) {
     const start = (query.page - 1) * query.limit;
     return {
       items: all.slice(start, start + query.limit)
-        .map((item) => presentApproval(item, auth.role === 'OWNER')),
+        .map((item) => presentApproval(item, auth.isTenantOwner === true)),
       pagination: {
         page: query.page,
         limit: query.limit,
@@ -109,6 +109,6 @@ export async function getApproval(req: Request) {
     const item = items.find((candidate) => candidate.id === id);
     if (!item) throw { status: 404, message: 'Operación pendiente no encontrada o fuera de tu alcance.' };
     const evidence = await repository.approvalEvidence(client, auth.tenantId, kind, id);
-    return { ...presentApproval(item, auth.role === 'OWNER'), ...evidence };
+    return { ...presentApproval(item, auth.isTenantOwner === true), ...evidence };
   });
 }

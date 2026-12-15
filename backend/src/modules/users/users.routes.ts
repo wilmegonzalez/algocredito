@@ -1,5 +1,7 @@
 import { Router } from 'express';
-import { allowAnyPermission, allowPermission, allowRoles } from '../../core/security/auth.middleware.js';
+import { allowAnyPermission, allowPermission, allowTenantOwner } from '../../core/security/auth.middleware.js';
+import { changeRoleAssignments } from './role-assignments.service.js';
+
 import * as controller from './users.controller.js';
 
 export const usersRouter = Router();
@@ -18,10 +20,12 @@ usersRouter.get(
   allowAnyPermission('team.view', 'team.manage', 'roles.view'),
   controller.getTeamMemberAccessMatrix
 );
+usersRouter.post('/users/role-assignments', allowPermission('team.manage'), changeRoleAssignments);
+
 usersRouter.post('/users', allowPermission('team.manage'), controller.postTeam);
 usersRouter.put('/users/:membershipId/roles/:roleId', allowPermission('team.manage'), controller.putMemberRole);
 usersRouter.delete('/users/:membershipId/roles/:roleId', allowPermission('team.manage'), controller.deleteMemberRole);
 usersRouter.patch('/users/:membershipId', allowPermission('team.manage'), controller.patchTeamByMembershipId);
 usersRouter.patch('/users/:membershipId/operational-function', allowPermission('team.manage'), controller.patchOperationalFunction);
 usersRouter.post('/users/:membershipId/reset-password', allowPermission('team.password.reset'), controller.postTeamByMembershipIdResetPassword);
-usersRouter.post('/users/transfer-ownership', allowRoles('OWNER'), controller.postTeamTransferOwnership);
+usersRouter.post('/users/transfer-ownership', allowTenantOwner, controller.postTeamTransferOwnership);

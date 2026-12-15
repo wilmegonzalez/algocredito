@@ -71,6 +71,7 @@ describe('jornada del cajero · pantallas', () => {
   it('apertura normal: caja, sucursal, fecha y fondo entregado, con «Abrir caja» como paso concreto', async () => {
     const fixture = await overview({
       assignedRegister: { name: 'Caja 02', code: 'CAJA-02', branchName: 'Sucursal Principal' },
+      sessions: [session({ status: 'PENDING_FUNDING' })],
       pendingDeliveries: [delivery()]
     });
     const confirm = jasmine.createSpy('confirm');
@@ -90,6 +91,7 @@ describe('jornada del cajero · pantallas', () => {
     expect(confirm).toHaveBeenCalledOnceWith('d1');
     // Sin apertura directa: la caja abre confirmando la entrega, no con un botón de abrir jornada.
     expect(text).not.toContain('Abrir jornada');
+    expect(text).not.toContain('Cerrar caja');
   });
 
   it('con caja asignada y sin entrega todavía, dice qué se espera y de quién', async () => {
@@ -139,6 +141,63 @@ describe('jornada del cajero · pantallas', () => {
   }
   const submitButton = (fixture: { nativeElement: HTMLElement }) =>
     fixture.nativeElement.querySelector('.declaration form .action-row button') as HTMLButtonElement;
+
+  it('un cierre aprobado con efectivo pendiente no permite cierre definitivo y ofrece devolución', async () => {
+    const d = detail();
+    d.session.status = 'APPROVED';
+    const fixture = await dialog({ detail: {...d, handoff: {
+      amountDue: 4000, officerName: 'Luis Gómez', custodyStatus: 'OPEN', pendingDelivery: null
+    }}, canSubmit: false, canClose: true, canReturn: true });
+    const buttons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'));
+    const close = buttons.find(b => b.textContent?.trim() === 'Cierre definitivo');
+    const handoff = buttons.find(b => b.textContent?.trim() === 'Devolver efectivo al oficial');
+    expect(close?.disabled).toBeTrue();
+    expect(handoff).toBeDefined();
+    const requested = jasmine.createSpy('return');
+    fixture.componentInstance.returnRequested.subscribe(requested);
+    handoff?.click();
+    expect(requested).toHaveBeenCalled();
+    fixture.componentRef.setInput('detail', {...d, handoff: {amountDue: 0, officerName: 'Luis Gómez', custodyStatus: 'OPEN', pendingDelivery: null}});
+    fixture.detectChanges();
+    expect(close?.disabled).toBeFalse();
+  });
+
+  it('el cajero puede pedir cancelar su devolución pendiente sin permiso general de traspaso', async () => {
+    const d = detail();
+    d.session.status = 'APPROVED';
+    const fixture = await dialog({ detail: {...d, handoff: {
+      amountDue: 4000, officerName: 'Oficial', custodyStatus: 'OPEN',
+      pendingDelivery: {id: 'return-1', direction: 'CASHIER_TO_OFFICER',
+        officerUserId: 'officer-1', cashierUserId: 'cashier-1', registeredByUserId: 'cashier-1'}
+    }}, canSubmit: false, canCancelReturn: true, canClose: true, canReopen: true });
+    const buttons = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'));
+    const cancelled = jasmine.createSpy('cancelled');
+    fixture.componentInstance.cancelPendingReturnRequested.subscribe(cancelled);
+    expect(buttons().find(b => b.textContent?.trim() === 'Cierre definitivo')?.disabled).toBeTrue();
+    expect(buttons().some(b => b.textContent?.trim() === 'Reabrir jornada')).toBeFalse();
+    buttons().find(b => b.textContent?.trim() === 'Cancelar devolución pendiente')?.click();
+    expect(cancelled).toHaveBeenCalledWith('return-1');
+    fixture.componentRef.setInput('currentUserId', 'other');
+    fixture.detectChanges();
+    expect(buttons().some(b => b.textContent?.trim() === 'Cancelar devolución pendiente')).toBeFalse();
+  });
+
+  it('la custodia original de una devolución se abre solo para revisión autorizada', async () => {
+    const d = detail();
+    d.session.status = 'APPROVED';
+    const fixture = await dialog({ detail: {...d, handoff: {
+      amountDue: 4000, officerName: 'Oficial', custodyId: 'custody-1', custodyStatus: 'SUBMITTED',
+      pendingDelivery: null
+    }}, canSubmit: false, canReviewHandoffCustody: true, canClose: true });
+    const review = jasmine.createSpy('review');
+    fixture.componentInstance.handoffCustodyRequested.subscribe(review);
+    const buttons = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'));
+    buttons().find(b => b.textContent?.trim() === 'Revisar custodia original')?.click();
+    expect(review).toHaveBeenCalledWith('custody-1');
+    fixture.componentRef.setInput('canReviewHandoffCustody', false);
+    fixture.detectChanges();
+    expect(buttons().some(b => b.textContent?.trim() === 'Revisar custodia original')).toBeFalse();
+  });
 
   it('cierre limpio: lista en orden, conteo que cuadra y envío a revisión sin aviso de diferencia', async () => {
     const fixture = await dialog({ declarationLines: [cashLine([10, 3, 1])] });

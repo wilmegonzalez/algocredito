@@ -211,9 +211,9 @@ export const getPaymentCollectors: RequestHandler = async (req, res, next) => {
          WHERE membership.tenant_id = $1
            AND membership.is_active = true
          ORDER BY
-           CASE role.code
-             WHEN 'OWNER' THEN 0
-             WHEN 'COLLECTOR' THEN 1
+           CASE
+             WHEN membership_is_owner_237(membership.tenant_id,membership.id) THEN 0
+             WHEN membership.assigned_portfolio_scope THEN 1
              ELSE 2
            END,
            user_account.name`,

@@ -184,6 +184,7 @@ test('PostgreSQL: retención y alcance de la bitácora de auditoría', { skip: !
       : { mode: 'ALL', branchId: null, canViewAll: true, allowedBranchIds: [mainBranch, northBranch], branches: [] };
     const req = { auth: { tenantId, ...auth }, query, params: {}, branchContext } as any;
     const res = {
+      setHeader() { return res; },
       status(code: number) { status = code; return res; },
       json(value: unknown) { body = value; return res; }
     } as any;
@@ -192,7 +193,7 @@ test('PostgreSQL: retención y alcance de la bitácora de auditoría', { skip: !
     if (failure) throw failure;
     return { status, body };
   }
-  const owner = { userId: ownerId, role: 'OWNER', roleCode: 'OWNER', permissions: ['*'] };
+  const owner = { userId: ownerId, role: 'OWNER', roleCode: 'OWNER', isTenantOwner: true, permissions: ['*'] };
   const globalAuditor = { userId: officerId, role: 'CUSTOM', roleCode: 'AUDITOR', permissions: ['audit.view'] };
   const portfolioAuditor = {
     userId: collectorId, role: 'CUSTOM', roleCode: 'AUDITOR_CARTERA',

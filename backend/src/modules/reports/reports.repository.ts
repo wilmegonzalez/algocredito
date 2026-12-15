@@ -328,13 +328,15 @@ export async function reportData(
               COALESCE(assigned.clients, 0)::int AS clients
        FROM memberships membership
        JOIN users user_account ON user_account.id = membership.user_id
-       JOIN roles role
-         ON role.tenant_id = membership.tenant_id
-        AND role.id = membership.role_id
        LEFT JOIN assigned ON assigned.assigned_to = user_account.id
        WHERE membership.tenant_id = $1
          AND membership.is_active = true
-         AND role.code IN ('OWNER', 'ADMIN', 'COLLECTOR')
+         AND (membership_is_owner_237(membership.tenant_id,membership.id)
+              OR assigned.assigned_to IS NOT NULL
+              OR EXISTS (SELECT FROM collected WHERE collected.user_id=user_account.id)
+              OR membership.assigned_portfolio_scope
+              OR membership_effective_permissions_058(membership.tenant_id,membership.id)
+                   && ARRAY['payments.create','portfolio.assigned'])
      )
      SELECT member.id, member.name,
             member.loans AS "assignedLoans",

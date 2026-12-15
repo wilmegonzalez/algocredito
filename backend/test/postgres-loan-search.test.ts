@@ -71,7 +71,9 @@ test('PostgreSQL: búsqueda de préstamos para cobrar', { skip: !enabled }, asyn
   async function search(fixture: CashFixture, q: string): Promise<string[]> {
     let body: any = null;
     const res = { json: (value: unknown) => { body = value; }, status() { return this; } } as unknown as Response;
-    const req = { ...(fakeRequest(fixture, fixture.ownerId, { role: 'OWNER', permissions: ['loans.view'] }) as object), query: { q, status: 'DISBURSED' } } as unknown as Request;
+    const req = { ...(fakeRequest(fixture, fixture.ownerId, { role: 'OWNER',
+      permissions: ['loans.view', 'clients.view', 'clients.scope.legacy', 'clients.sensitive.view'] }) as object),
+      query: { q, status: 'DISBURSED' } } as unknown as Request;
     await withBranch(fixture, () => loans.getLoans(req, res, ((error: unknown) => { throw error; }) as NextFunction));
     return (body?.items ?? []).map((item: any) => item.loanNumber);
   }

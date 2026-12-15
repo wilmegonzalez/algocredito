@@ -400,7 +400,7 @@ async function execute(client: PoolClient, input: {
     changeDenominationLines: []
   };
   const result = await registerPayment(client, {
-    actor: { tenantId: auth.tenantId, userId: auth.userId, role: auth.role, permissions: auth.permissions },
+    actor: { tenantId: auth.tenantId, userId: auth.userId, isTenantOwner: auth.isTenantOwner, permissions: auth.permissions },
     collectionBranchId: request.collection_branch_id, assignedOnly: input.assignedOnly, data,
     idempotencyKey: request.id,
     requestFingerprint: paymentRequestFingerprint({ actorUserId: auth.userId, collectionBranchId: request.collection_branch_id,

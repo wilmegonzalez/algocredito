@@ -100,7 +100,7 @@ export class AccessSchedulesPage implements OnInit, OnDestroy {
 
   ngOnInit(): void { this.load(); }
   get canManage(): boolean { return this.session.hasPermission('team.manage'); }
-  get isOwner(): boolean { return this.session.session()?.roleCode === 'OWNER'; }
+  get isOwner(): boolean { return this.session.session()?.isTenantOwner === true; }
   get timezone(): string { return this.session.session()?.organization?.timezone ?? 'zona horaria de la empresa'; }
   get activeSchedules(): AccessSchedule[] {
     return activeAccessSchedules(this.schedules);
@@ -335,7 +335,7 @@ export class AccessSchedulesPage implements OnInit, OnDestroy {
     const confirmed = await this.confirmation.ask({
       title: enabled ? 'Permitir acceso fuera de horario' : 'Restringir al horario asignado',
       message: enabled
-        ? `${member.name} podrá entrar fuera de cualquier horario mientras siga siendo administrador.`
+        ? `${member.name} podrá entrar fuera de su horario hasta que se retire esta excepción.`
         : `${member.name} volverá a respetar su horario efectivo.`,
       detail: 'Este permiso solo omite el horario; no agrega permisos operativos.',
       confirmLabel: enabled ? 'Permitir acceso' : 'Aplicar horario',
@@ -355,6 +355,26 @@ export class AccessSchedulesPage implements OnInit, OnDestroy {
           'No pudimos actualizar la excepción de horario.'
         ));
       }
+    });
+  }
+
+  async changeScheduleAuthority(member: TeamMember): Promise<void> {
+    const reserve = !member.ownerManagedSchedule;
+    const action = reserve ? 'Reservar horario al propietario' : 'Retirar reserva de horario';
+    if (!await this.confirmation.ask({
+      title: action,
+      message: reserve
+        ? 'Solo el propietario podrá modificar el horario de este usuario.'
+        : 'Se retirará la reserva y se aplicará el horario asignado.',
+      confirmLabel: action
+    })) return;
+    this.securityApi.setMemberScheduleBypass(member.id, false, reserve).subscribe({
+      next: result => {
+        member.ownerManagedSchedule = result.ownerManagedSchedule;
+        member.bypassScheduleRestrictions = result.bypassScheduleRestrictions;
+        this.toast.success('Política de horario actualizada.');
+      },
+      error: error => this.toast.error(accessScheduleApiErrorMessage(error, 'No pudimos actualizar la política de horario.'))
     });
   }
 

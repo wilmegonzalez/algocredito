@@ -26,6 +26,7 @@ test('PostgreSQL: rutas de cliente respetan la cartera asignada', { skip: !enabl
   const { branchesRouter } = await import('../src/modules/branches/branches.routes.js');
   const { errorHandler } = await import('../src/core/http/error.middleware.js');
   const { runWithBranchContext } = await import('../src/core/database/branch-request-context.js');
+  const { runWithClientActor } = await import('../src/core/security/client-access.js');
   const admin = process.env.SECURITY_SWEEP_ADMIN_URL
     ? new pg.Pool({ connectionString: process.env.SECURITY_SWEEP_ADMIN_URL }) : pool;
 
@@ -77,17 +78,18 @@ test('PostgreSQL: rutas de cliente respetan la cartera asignada', { skip: !enabl
   const base = ['clients.view', 'clients.compliance.view', 'clients.compliance.edit', 'clients.compliance.review',
     'clients.archive', 'clients.anonymize', 'clients.purge', 'accounts.view', 'accounts.manage', 'loans.view', 'guarantees.view'];
   const profiles: Record<string, { userId: string; role: 'OWNER' | 'CUSTOM'; permissions: string[] }> = {
-    clientOnly: { userId: f.officerId, role: 'CUSTOM', permissions: ['clients.view', 'guarantees.view', 'portfolio.assigned'] },
-    limited: { userId: f.officerId, role: 'CUSTOM', permissions: [...base.filter((key) => !['clients.archive', 'clients.anonymize', 'clients.purge'].includes(key)), 'portfolio.assigned'] },
-    limitedAdmin: { userId: f.officerId, role: 'CUSTOM', permissions: [...base, 'portfolio.assigned'] },
-    full: { userId: f.officerId, role: 'CUSTOM', permissions: base.filter((key) => !['clients.archive', 'clients.anonymize', 'clients.purge'].includes(key)) }
+    clientOnly: { userId: f.officerId, role: 'CUSTOM', permissions: ['clients.view', 'guarantees.view', 'portfolio.assigned', 'clients.scope.portfolio'] },
+    limited: { userId: f.officerId, role: 'CUSTOM', permissions: [...base.filter((key) => !['clients.archive', 'clients.anonymize', 'clients.purge'].includes(key)), 'portfolio.assigned', 'clients.scope.portfolio'] },
+    limitedAdmin: { userId: f.officerId, role: 'CUSTOM', permissions: [...base, 'portfolio.assigned', 'clients.scope.portfolio'] },
+    full: { userId: f.officerId, role: 'CUSTOM', permissions: [...base.filter((key) => !['clients.archive', 'clients.anonymize', 'clients.purge'].includes(key)), 'clients.scope.legacy'] }
   };
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
     const actor = profiles[String(req.headers['x-actor'])]!;
-    Object.assign(req, { auth: { tenantId: f.tenantId, ...actor, roleCode: actor.role, roleName: actor.role, email: 'a@example.test' }, branchContext: f.branchContext });
-    runWithBranchContext(f.branchContext, next);
+    const auth = { tenantId: f.tenantId, ...actor, roleCode: actor.role, roleName: actor.role, email: 'a@example.test' };
+    Object.assign(req, { auth, branchContext: f.branchContext });
+    runWithClientActor(auth, () => runWithBranchContext(f.branchContext, next));
   });
   app.use(accountsRouter, customersRouter, branchesRouter, guaranteesRouter);
   app.use(errorHandler);

@@ -20,6 +20,7 @@ import {
 } from '../domain/cashier-day';
 import type {
   CashActionKind,
+  CashDenominationEntry,
   CashDeclarationLineForm
 } from '../domain/cash-page.types';
 import { denominationLinesTotal } from '../domain/cash-page.types';
@@ -70,6 +71,32 @@ export class CashSessionDetailDialogComponent {
   /** Cierre recién enviado: el diálogo pasa a enseñar el resultado. */
   @Input() closureResult: ClosureOutcome | null = null;
 
+  @Input() canReturn = false;
+  @Input() canCancelReturn = false;
+  @Input() canReviewHandoffCustody = false;
+  @Input() canRequestHistoricalRecovery = false;
+  @Output() readonly historicalRecoveryRequested = new EventEmitter<void>();
+  @Output() readonly handoffCustodyRequested = new EventEmitter<string>();
+  @Output() readonly cancelPendingReturnRequested = new EventEmitter<string>();
+  @Input() showReturn = false;
+  @Input() returnEntries: CashDenominationEntry[] = [];
+  @Input() returnReason = '';
+  @Input() returnTotal = 0;
+  @Output() readonly returnRequested = new EventEmitter<void>();
+  @Output() readonly returnSubmitted = new EventEmitter<void>();
+  @Output() readonly returnCancelled = new EventEmitter<void>();
+  @Output() readonly returnReasonChange = new EventEmitter<string>();
+  @Output() readonly refreshRequested = new EventEmitter<void>();
+  get handoffBlocked(): boolean {
+    const h = this.detail.handoff;
+    return !!h && (h.amountDue !== 0 || !!h.pendingDelivery || !!h.pendingTransfer);
+  }
+  get reopenBlockedReason(): string {
+    const h = this.detail.handoff;
+    if (h?.pendingDelivery || h?.pendingTransfer) return 'Primero debes resolver la entrega o transferencia pendiente.';
+    if (h?.confirmedReturn) return 'El efectivo ya fue entregado y confirmado. Finaliza la jornada; no se puede reabrir.';
+    return '';
+  }
   @Output() readonly closed = new EventEmitter<void>();
   @Output() readonly declarationObservationsChange = new EventEmitter<string>();
   @Output() readonly declarationSubmitted = new EventEmitter<NgForm>();

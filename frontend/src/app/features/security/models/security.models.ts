@@ -15,6 +15,9 @@ export interface TeamMember {
   role: Session['role'];
   roleId: string;
   roleCode: string;
+  isTenantOwner?: boolean;
+  ownerManagedSchedule?: boolean;
+  assignedPortfolioScope?: boolean;
   roleName: string;
   permissions: string[];
   createdAt: string;

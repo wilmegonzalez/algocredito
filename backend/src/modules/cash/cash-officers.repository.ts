@@ -19,6 +19,7 @@ export async function assignments(
        branch.name AS "branchName",
        assignment.vault_id AS "vaultId",
        vault.currency,
+       custody.status AS "custodyStatus",
        assignment.officer_user_id AS "officerUserId",
        officer.name AS "officerName",
        assignment.status,
@@ -41,6 +42,13 @@ export async function assignments(
      JOIN users AS officer ON officer.id = assignment.officer_user_id
      JOIN users AS assigner ON assigner.id = assignment.assigned_by
      LEFT JOIN users AS disabler ON disabler.id = assignment.disabled_by
+     LEFT JOIN LATERAL (
+       SELECT c.status FROM cash_officer_custodies c
+        WHERE c.tenant_id=assignment.tenant_id AND c.vault_id=assignment.vault_id
+          AND c.officer_user_id=assignment.officer_user_id
+          AND c.status NOT IN ('CLOSED','CANCELLED')
+        ORDER BY c.opened_at DESC LIMIT 1
+     ) custody ON true
      WHERE assignment.tenant_id = $1
        AND ($2::uuid IS NULL OR assignment.branch_id = $2)
        AND ($3::varchar IS NULL OR assignment.status = $3)

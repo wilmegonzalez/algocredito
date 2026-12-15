@@ -93,9 +93,9 @@
                       <span class="cell-copy"><strong>{{ member.name }}</strong><small>{{ member.email }}</small></span>
                     </div>
                   </td>
-                  <td><span class="role-pill" [class.owner]="member.roleCode === 'OWNER'">{{ member.roleName }}</span></td>
+                  <td><span class="role-pill" [class.owner]="member.isTenantOwner">{{ member.roleName }}</span></td>
                   <td>
-                    @if (member.roleCode === 'OWNER') {
+                    @if (member.isTenantOwner) {
                       <span class="owner-access">Sin restricciones</span>
                     } @else if (canAssignSchedule(member)) {
                       <select class="compact-select row-select"
@@ -113,7 +113,7 @@
                     }
                   </td>
                   <td>
-                    @if (member.roleCode !== 'OWNER') {
+                    @if (!member.isTenantOwner) {
                       <button class="text-action" type="button"
                         [disabled]="!canManageExceptions(member)"
                         [title]="canManageExceptions(member) ? 'Administrar excepciones de horario' : 'No tienes permiso para administrar estas excepciones'"
@@ -123,9 +123,9 @@
                     } @else { <span class="muted">No aplica</span> }
                   </td>
                   <td>
-                    @if (member.roleCode === 'OWNER') {
+                    @if (member.isTenantOwner) {
                       <span class="bypass-pill active">SIEMPRE</span>
-                    } @else if (member.roleCode === 'ADMIN') {
+                    } @else if (member.ownerManagedSchedule) {
                       <label class="switch-control" [class.readonly]="!isOwner">
                         <input type="checkbox"
                           [attr.aria-label]="'Permitir omitir el horario a ' + member.name"
@@ -136,6 +136,11 @@
                       </label>
                     } @else {
                       <span class="bypass-pill">NO</span>
+                    }
+                    @if (isOwner && !member.isTenantOwner) {
+                      <button class="button secondary" type="button" (click)="changeScheduleAuthority(member)">
+                        {{ member.ownerManagedSchedule ? 'Retirar reserva de horario' : 'Reservar horario' }}
+                      </button>
                     }
                   </td>
                 </tr>

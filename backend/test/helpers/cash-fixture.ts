@@ -4,6 +4,7 @@ import type { PoolClient } from 'pg';
 import type { BranchContext } from '../../src/shared/types.js';
 import { runWithBranchContext } from '../../src/core/database/branch-request-context.js';
 import { seedDefaultAccounting } from '../../src/modules/accounting/accounting.repository.js';
+import { assign as assignFunction } from '../../src/modules/users/operational-functions.repository.js';
 
 /**
  * Una empresa con bóveda, caja y gente, lista para operar.
@@ -44,6 +45,7 @@ export function fakeRequest(
       tenantId: fixture.tenantId,
       userId,
       role: options.role ?? 'CUSTOM',
+      isTenantOwner: userId === fixture.ownerId && options.role === 'OWNER',
       permissions: options.permissions ?? []
     },
     branchContext: fixture.branchContext,
@@ -59,7 +61,7 @@ export function withBranch<T>(fixture: CashFixture, work: () => Promise<T>): Pro
 
 export async function seedCashTenant(
   client: PoolClient,
-  options: { label: string }
+  options: { label: string; cashFunctions?: boolean }
 ): Promise<CashFixture> {
   const suffix = randomUUID().slice(0, 8);
   const tenantId = randomUUID();
@@ -149,6 +151,12 @@ export async function seedCashTenant(
     [tenantId]
   );
   const branchId = branch.rows[0].id as string;
+  if (options.cashFunctions) {
+    for (const [userId, functionCode] of [[officerId, 'CASH_OFFICER'], [cashierId, 'CASHIER']] as const) {
+      await assignFunction(client, { tenantId, userId, functionCode, branchId,
+        effectiveFrom: '2025-01-01', reason: 'Nombramiento operativo de prueba', actorId: ownerId });
+    }
+  }
   const register = await client.query(
     `SELECT id, currency FROM cash_registers
       WHERE tenant_id=$1 AND branch_id=$2 AND code='PRINCIPAL'`,

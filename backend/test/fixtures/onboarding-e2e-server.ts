@@ -97,6 +97,8 @@ const fixtureProjects = process.env.BUSINESS_STRUCTURE_UI_E2E === '1'
   ? browserProjects.flatMap(project => [`k2-${project}`, `k3-${project}`, `k4-${project}`])
   : process.env.COMPLIANCE_SPLIT_UI_E2E === '1'
     ? browserProjects.flatMap(project => [project, ...compliancePhases.map(phase => `${phase}-${project}`)])
+    : process.env.CASH_AUDITS_UI_E2E === '1'
+      ? browserProjects.flatMap(project => [project, `cash-audit-closure-${project}`])
     : browserProjects;
 if (process.env.CAPACITY_REUSE_FIXTURES === '1') {
   assert.ok(capacityTenants > 0);
@@ -134,7 +136,7 @@ if (process.env.CAPACITY_REUSE_FIXTURES === '1') {
     }
     if (process.env.CASH158_UI_E2E === '1') {
       const { seedCash158Ui } = await import('./cash158-e2e-seed.js');
-      cash158 = await seedCash158Ui(sql, tenantId, ownerId);
+      cash158 = await seedCash158Ui(sql, tenantId, ownerId, project.startsWith('cash-audit-closure-'));
     }
     if (process.env.ACCOUNTS_UI_E2E === '1') {
       const { seedAccountsUi } = await import('./accounts-e2e-seed.js');

@@ -68,6 +68,8 @@ no se listan aquí.
 | `CASH_SESSION_CURRENCY_MISMATCH` | 422 | La moneda del pago no coincide con la jornada seleccionada. |
 | `CASH_SESSION_DELIVERY_PENDING` | 409 | Existe una entrega o devolución sin confirmar. Resuélvela antes de cerrar la caja. |
 | `CASH_SESSION_HANDED_OFF` | 409 | El efectivo de esta jornada ya fue devuelto al oficial: no se reabre. |
+| `CASH_SESSION_HANDOFF_IN_PROGRESS` | 409 | Resuelve la entrega o transferencia pendiente antes de reabrir. |
+| `CASH_SESSION_TRANSFER_PENDING` | 409 | Completa el traspaso de esta caja antes de continuar. |
 | `CASH_SESSION_HANDOFF_PENDING` | 409 | La caja todavía tiene efectivo sin entregar. Traspásalo al oficial y cierra cuando él haya confirmado el recuento. |
 | `CASH_SESSION_NOT_APPROVED` | 409 | La jornada debe estar aprobada antes del cierre definitivo. |
 | `CASH_SESSION_NOT_FOUND` | 404 | Jornada de caja no encontrada. |
@@ -94,6 +96,7 @@ no se listan aquí.
 | `CASH_CUSTODY_BRANCH_MISMATCH` | 422 | Tu custodia pertenece a otra sucursal. |
 | `CASH_CUSTODY_CASHIERS_PENDING` | 409 | Cierra o resuelve las jornadas de los cajeros antes de cerrar la custodia. |
 | `CASH_CUSTODY_CLOSURE_NOT_FOUND` | 409 | La custodia no tiene una declaración de cierre. |
+| `CASH_CUSTODY_TRANSFERS_PENDING` | 409 | Resuelve las transferencias pendientes antes de declarar o cerrar la custodia. |
 | `CASH_CUSTODY_DELIVERIES_PENDING` | 409 | Existen entregas sin confirmar. Resuélvelas antes de cerrar la custodia. |
 | `CASH_CUSTODY_DIFFERENCE_PENDING` | 409 | Existe una diferencia pendiente. Resuélvela o apruébala como excepción. |
 | `CASH_CUSTODY_EXCEPTION_DENIED` | 403 | No tienes permiso para aprobar diferencias como excepción. |
@@ -116,6 +119,8 @@ no se listan aquí.
 | `CASH_VAULT_CARRY_FORWARD_UNRESOLVED` | 409 | El cierre anterior declaró un efectivo distinto del que registra el libro. Resuelve la diferencia de ese cierre antes de abrir el día. |
 | `CASH_VAULT_DAY_DENIED` | 403 | No tienes permiso para abrir el día de la bóveda. |
 | `CASH_VAULT_DAY_NOT_OPEN` | 409 | Esta bóveda no tiene un día abierto que cerrar. |
+| `CASH_VAULT_DAY_STALE` | 409 | Termina el día y la custodia anterior antes de iniciar nuevos fondos en la fecha actual. |
+| `CASH_OPERATIONAL_ASSIGNMENT_PENDING` | 409 | Termina la asignación física en Caja antes de cambiar su función operativa en Equipo. |
 | `CASH_VAULT_DENOMINATION_INSUFFICIENT` | 422 | La bóveda no tiene suficientes unidades de una de las denominaciones indicadas. |
 | `CASH_VAULT_EMPTY` | 422 | La bóveda no tiene saldo disponible para abrir una custodia. |
 | `CASH_VAULT_INSUFFICIENT_BALANCE` | 422 | La bóveda de origen no tiene saldo suficiente para esta transferencia. |
@@ -154,6 +159,8 @@ no se listan aquí.
 | `CASH_TRANSFER_NOT_REVERSIBLE` | 409 | Otra operación ya devolvió este traspaso. |
 | `CASH_TRANSFER_RECEIPT_DENIED` | 403 | Solo quien recibe el efectivo puede confirmar esta transferencia. |
 | `CASH_TRANSFER_REGISTER_REQUIRED` | 422 | Indica la caja involucrada en la transferencia. |
+| `CASH_TRANSFER_REGISTER_SCOPE_MISMATCH` | 422 | La caja debe estar activa y corresponder a la sucursal y moneda de la transferencia. |
+| `CASH_TRANSFER_SESSION_REQUIRED` | 409 | La caja y el cajero deben tener una jornada válida para el movimiento solicitado. |
 | `CASH_TRANSFER_SELF_APPROVAL_DENIED` | 403 | No puedes aprobar una transferencia que tú mismo solicitaste. |
 
 ### Arqueos (`cash-audits.service.ts`)

@@ -219,10 +219,10 @@ describe('access schedules page validators', () => {
     expect(accessScheduleExceptionFormRequirement(exception)).toBe('');
   });
 
-  it('mantiene la jerarquía para administrar excepciones', () => {
+  it('respeta la propiedad, la política de horario y la autoedición', () => {
     const collector = buildMember({ id: 'collector', roleCode: 'COLLECTOR' });
-    const admin = buildMember({ id: 'admin', roleCode: 'ADMIN' });
-    const owner = buildMember({ id: 'owner', roleCode: 'OWNER' });
+    const admin = buildMember({ id: 'admin', roleCode: 'ROL_PERSONALIZADO', ownerManagedSchedule: true });
+    const owner = buildMember({ id: 'owner', roleCode: 'NOMBRE_HEREDADO', isTenantOwner: true });
 
     expect(canManageAccessScheduleExceptions(
       collector,
@@ -262,10 +262,10 @@ describe('access schedules page validators', () => {
     )).toBeFalse();
   });
 
-  it('mantiene la jerarquía para asignar horarios', () => {
+  it('respeta la propiedad y la política de horario al asignar', () => {
     const collector = buildMember({ roleCode: 'COLLECTOR' });
-    const admin = buildMember({ roleCode: 'ADMIN' });
-    const owner = buildMember({ roleCode: 'OWNER' });
+    const admin = buildMember({ roleCode: 'ROL_PERSONALIZADO', ownerManagedSchedule: true });
+    const owner = buildMember({ roleCode: 'NOMBRE_HEREDADO', isTenantOwner: true });
 
     expect(canAssignAccessSchedule(collector, true, false)).toBeTrue();
     expect(canAssignAccessSchedule(admin, true, false)).toBeFalse();

@@ -11,30 +11,33 @@ import { download } from '../src/modules/exports/exports.service.js';
 import { insertAssignment } from '../src/modules/business-officers/business-officers.repository.js';
 import { seedCashTenant, withBranch, type CashFixture } from './helpers/cash-fixture.js';
 import { purgeTenant } from './helpers/purge-tenant.js';
+import { runWithClientActor } from '../src/core/security/client-access.js';
+import type { AuthenticatedRequest } from '../src/shared/types.js';
 
 // PostgreSQL real; fixtures sintéticos. No se simulan las consultas ni RLS.
 const enabled = process.env.RUN_POSTGRES_TESTS === '1';
 function request(f: CashFixture, permissions = ['*'], query = {}, params = {}): Request {
   return { auth: { tenantId: f.tenantId, userId: permissions.includes('*') ? f.ownerId : f.officerId,
-    role: permissions.includes('*') ? 'OWNER' : 'CUSTOM', roleCode: 'CUSTOM', permissions },
+    role: permissions.includes('*') ? 'OWNER' : 'CUSTOM', roleCode: 'CUSTOM',
+    isTenantOwner: permissions.includes('*'), permissions },
     branchContext: f.branchContext, query, params } as unknown as Request;
 }
 async function call<T>(handler: RequestHandler, req: Request): Promise<T> {
   return new Promise((resolve, reject) => {
     const res = { json: resolve, status: () => res } as unknown as Response;
-    void handler(req, res, reject);
+    void runWithClientActor((req as AuthenticatedRequest).auth, () => handler(req, res, reject));
   });
 }
 async function responseOf(handler: RequestHandler, req: Request) {
   return new Promise<{status:number;body:unknown}>((resolve,reject)=>{
     let status=200;
     const res={status:(code:number)=>{status=code;return res;},json:(body:unknown)=>resolve({status,body})} as unknown as Response;
-    void handler(req,res,reject);
+    void runWithClientActor((req as AuthenticatedRequest).auth, () => handler(req,res,reject));
   });
 }
 type Page = { items: { id: string; loanCount: number; activeCreditByCurrency: { amount: number }[] }[];
   pagination: { total: number; totalPages: number } };
-const assigned = ['clients.view', 'clients.create', 'loans.view', 'portfolio.assigned'];
+const assigned = ['clients.view', 'clients.create', 'loans.view', 'portfolio.assigned', 'clients.scope.portfolio'];
 
 test('expediente crediticio: búsqueda, privacidad y duplicados en PostgreSQL', { skip: !enabled }, async (t) => {
   const pool = new pg.Pool({ connectionString: process.env.APP_TEST_DATABASE_URL ?? process.env.DATABASE_URL });
@@ -99,7 +102,7 @@ test('expediente crediticio: búsqueda, privacidad y duplicados en PostgreSQL', 
     });
     const lookup = (permissions: string[], doc: string, country?: string, excludeClientId?: string) => withBranch(f,
       () => call<{ available: boolean; existing: { id: string } | null }>(getClientDocumentAvailability,
-        request(f,permissions,{documentType: country ? 'PASSPORT' : 'CEDULA', documentNumber:doc, issuingCountry:country, excludeClientId})));
+        request(f,[...permissions, 'clients.sensitive.view'],{documentType: country ? 'PASSPORT' : 'CEDULA', documentNumber:doc, issuingCountry:country, excludeClientId})));
     await t.test('duplicado fuera de cartera bloquea sin revelar identidad', async () => {
       const result = await lookup(assigned,'402-0000000-2');
       assert.equal(result.available,false); assert.equal(result.existing,null);
@@ -139,7 +142,8 @@ test('expediente crediticio: búsqueda, privacidad y duplicados en PostgreSQL', 
     await t.test('export CLIENTS respeta cartera asignada y conserva enmascarado', async () => {
       let csv = '';
       const res = {setHeader:()=>{},send:(value:string)=>{csv=value;}} as unknown as Response;
-      await withBranch(f, () => download(request(f,assigned,{}, {code:'CLIENTS'}),res));
+      const req = request(f,[...assigned,'clients.export'],{}, {code:'CLIENTS'}) as AuthenticatedRequest;
+      await withBranch(f, () => runWithClientActor(req.auth, () => download(req,res)));
       assert.match(csv,/CLI-CREDIT-001/); assert.doesNotMatch(csv,/CLI-HIDDEN-002/);
       assert.doesNotMatch(csv,/40200000001|synthetic@example.test/);
     });
@@ -158,7 +162,8 @@ test('expediente crediticio: búsqueda, privacidad y duplicados en PostgreSQL', 
     });
     await t.test('clients.view no habilita exportación de clientes archivados', async () => {
       let csv=''; const res={setHeader:()=>{},send:(value:string)=>{csv=value;}} as unknown as Response;
-      await withBranch(f,()=>download(request(f,assigned,{}, {code:'CLIENTS'}),res));
+      const req = request(f,[...assigned,'clients.export'],{}, {code:'CLIENTS'}) as AuthenticatedRequest;
+      await withBranch(f, () => runWithClientActor(req.auth, () => download(req,res)));
       assert.doesNotMatch(csv,/CLI-PASSPORT/);
     });
     await t.test('duplicado archivado conserva bloqueo sin revelar expediente restringido', async () => {

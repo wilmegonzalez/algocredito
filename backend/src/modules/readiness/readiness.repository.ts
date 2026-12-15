@@ -47,7 +47,7 @@ export async function tenantState(client: PoolClient, tenantId: string) {
        ) AS "activeMainBranches",
        (
          SELECT count(*)::int FROM memberships
-         WHERE tenant_id = organization.id AND role = 'OWNER' AND is_active = true
+         WHERE tenant_id = organization.id AND membership_is_owner_237(memberships.tenant_id,memberships.id) AND is_active = true
        ) AS "activeOwners",
        (
          SELECT count(*)::int FROM memberships
@@ -57,7 +57,7 @@ export async function tenantState(client: PoolClient, tenantId: string) {
          SELECT count(*)::int FROM memberships
          WHERE tenant_id = organization.id
            AND is_active = true
-           AND role = 'OWNER'
+           AND membership_is_owner_237(memberships.tenant_id,memberships.id)
            AND mfa_enabled = true
        ) AS "ownersWithMfa",
        (

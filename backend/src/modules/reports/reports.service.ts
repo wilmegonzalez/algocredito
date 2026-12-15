@@ -43,7 +43,7 @@ import { loadCustodiedReportLogo } from '../companies/report-logo.service.js';
 import { canReadArchivedClients } from '../customers/client-lifecycle.rules.js';
 import { maskSensitive } from '../exports/export-catalog.js';
 
-export type ReportActor = Pick<SessionUser, 'tenantId' | 'userId' | 'role' | 'roleCode' | 'permissions'>;
+export type ReportActor = Pick<SessionUser, 'tenantId' | 'userId' | 'permissions' | 'isTenantOwner' | 'assignedPortfolioScope'>;
 const SNAPSHOT_REPORTS = new Set(['OPERATIONAL_SUMMARY', 'SAVINGS_INTEREST_ACTIVITY', 'SAVINGS_CONCENTRATION', 'SAVINGS_GROUP_CONCENTRATION', 'SAVINGS_INSURED_COVERAGE', 'CROSS_LOAN_RECOVERY', 'BRANCH_INSTITUTIONAL_GOALS']);
 
 const DATE_BASIS = [
@@ -75,7 +75,7 @@ export function reportIsAvailable(
   return (report.category !== 'CLIENTS' || canSeeClients(auth))
     && (!report.requiredPermission || grantsPermission(auth.permissions, report.requiredPermission))
     && (!report.additionalReadPermission || grantsPermission(auth.permissions, report.additionalReadPermission))
-    && (!report.excludesAssignedPortfolio || !hasAssignedPortfolioScope(auth.permissions))
+    && (!report.excludesAssignedPortfolio || !hasAssignedPortfolioScope(auth.permissions, auth.assignedPortfolioScope))
     && (report.code !== 'ECONOMIC_GROUP_EXPOSURE' || (grantsPermission(auth.permissions, 'clients.view')
       && grantsPermission(auth.permissions, 'branches.view-all')))
     && (report.code !== 'SAVINGS_GROUP_CONCENTRATION' || (grantsPermission(auth.permissions, 'clients.view')
@@ -119,7 +119,7 @@ export function canExportReport(
  * archivados se aplican aparte.
  */
 function canSeeClients(auth: ReportActor): boolean {
-  return grantsPermission(auth.permissions, 'clients.view') && resolveClientScope(auth.permissions) !== 'none';
+  return grantsPermission(auth.permissions, 'clients.view') && resolveClientScope(auth.permissions, auth.assignedPortfolioScope) !== 'none';
 }
 
 export function canReadArchived(auth: ReportActor): boolean {
@@ -293,7 +293,7 @@ function detailedFilters(
     sortBy: query.sortBy,
     sortDirection: query.sortDirection,
     operationalDate,
-    assignedOnly: hasAssignedPortfolioScope(auth.permissions),
+    assignedOnly: hasAssignedPortfolioScope(auth.permissions, auth.assignedPortfolioScope),
     currentUserId: auth.userId,
     readArchivedClients: canReadArchived(auth)
   };

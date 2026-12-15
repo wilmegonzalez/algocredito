@@ -168,7 +168,7 @@ export class CashPage implements OnInit {
       },
       {
         id: 'cash', label: 'Efectivo', description: 'Bóveda, custodia y transferencias', icon: Vault,
-        visible: this.vault.canManageVault || this.vault.canOpenCustody
+        visible: this.vault.canManageVault || this.vault.canOpenCustody || this.vault.canReviewCustody || this.overview.canOperateSessions
           || this.overview.canRequestTransfers || this.overview.canApproveTransfers
           || this.vault.pendingToConfirm.length > 0 || this.vault.pendingSent.length > 0
       },
@@ -487,6 +487,7 @@ export class CashPage implements OnInit {
       this.vault.modalError = 'Completa el motivo y el detalle de denominaciones.';
       return;
     }
+    this.vault.syncDeliveryAmount();
     this.vault.saveDelivery();
   }
 
@@ -495,7 +496,12 @@ export class CashPage implements OnInit {
       form.control.markAllAsTouched();
       return;
     }
-    this.vault.submitConfirmation();
+    this.vault.syncConfirmAmount();
+    this.vault.submitConfirmation(() => {
+      this.workflow.reloadDetail();
+      if (this.activeSection === 'operation') this.overview.refresh();
+      if (this.activeSection === 'sessions') this.overview.loadSessionHistory();
+    });
   }
 
   executeCustodyAction(form: NgForm): void {
@@ -530,6 +536,47 @@ export class CashPage implements OnInit {
   /** «Abrir caja» / «Confirmar entrega» desde la apertura o la lista previa al cierre. */
   confirmDeliveryById(deliveryId: string): void {
     this.vault.beginConfirmDelivery({ id: deliveryId } as CashFundDeliveryDetail);
+  }
+
+  get canReviewHandoffCustody(): boolean {
+    const h = this.workflow.detail?.handoff;
+    return !!h?.custodyId && (this.vault.canReviewCustody
+      || (this.vault.canOpenCustody && h.custodyOfficerUserId === this.vault.currentUserId));
+  }
+
+  openHandoffCustody(id: string): void {
+    if (!this.canReviewHandoffCustody || this.workflow.detail?.handoff?.custodyId !== id) return;
+    this.workflow.closeDetail();
+    this.selectSection('cash');
+    this.vault.loadCustodyDetail(id);
+  }
+
+  get canRequestHistoricalRecovery(): boolean {
+    const detail = this.workflow.detail;
+    const handoff = detail?.handoff;
+    return detail?.session.status === 'APPROVED' && !!handoff && handoff.amountDue > 0
+      && ['CLOSED', 'CANCELLED'].includes(handoff.custodyStatus ?? '')
+      && !handoff.pendingDelivery && !handoff.pendingTransfer
+      && this.overview.canRequestTransfers && this.overview.canAuthorizeExtraordinaryTransfers;
+  }
+
+  openHistoricalRecovery(): void {
+    const detail = this.workflow.detail;
+    if (!detail?.handoff || !this.canRequestHistoricalRecovery) return;
+    const session = detail.session;
+    this.workflow.closeDetail();
+    this.openTransferWorkspace();
+    this.overview.openTransferRequest();
+    Object.assign(this.overview.transferRequestDraft, {
+      recoverySessionId: session.id, transferType: 'CASHIER_TO_OFFICER',
+      sourceBranchId: session.branchId, destinationBranchId: session.branchId,
+      senderUserId: session.responsibleUserId, cashRegisterId: session.cashRegisterId,
+      amount: detail.handoff.amountDue, isExtraordinary: true
+    });
+  }
+
+  cancelReturnById(id: string): void {
+    void this.vault.cancelDelivery({ id }, () => this.workflow.reloadDetail());
   }
 
   /** «Revisar diferencia» desde la lista previa al cierre. */

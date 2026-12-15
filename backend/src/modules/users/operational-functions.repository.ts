@@ -139,6 +139,29 @@ export async function transition(client: PoolClient, input: AssignmentInput) {
     return { assignment: current, previousFunction: current.functionCode, idempotent: true };
   }
 
+  // Cambiar una función desde Equipo no puede abandonar una caja o bóveda
+  // física. Sus procedimientos propios terminan la custodia y retiran o
+  // trasladan primero la asignación, manteniendo su auditoría.
+  const incompatible = await client.query(
+    `SELECT 1 FROM (
+       SELECT branch_id, effective_from, effective_until, 'CASHIER'::text AS function_code
+         FROM cash_register_assignments WHERE tenant_id=$1 AND cashier_user_id=$2 AND status='ACTIVE'
+       UNION ALL
+       SELECT branch_id, effective_from, effective_until, 'CASH_OFFICER'::text AS function_code
+         FROM cash_officer_assignments WHERE tenant_id=$1 AND officer_user_id=$2 AND status='ACTIVE'
+     ) a
+     WHERE a.function_code<>$3 OR a.branch_id IS DISTINCT FROM $4::uuid
+        OR a.effective_from<$5::date
+        OR ($6::date IS NOT NULL AND (a.effective_until IS NULL OR a.effective_until>$6::date))
+     LIMIT 1`,
+    [input.tenantId,input.userId,input.functionCode,input.branchId ?? null,
+      input.effectiveFrom,input.effectiveUntil ?? null]
+  );
+  if (incompatible.rowCount) {
+    throw new OperationalFunctionError('CASH_OPERATIONAL_ASSIGNMENT_PENDING',
+      'Termina las jornadas y custodias pendientes y retira o traslada su asignación desde Caja antes de cambiar la función operativa.',409);
+  }
+
   if (current) {
     await client.query(
       `UPDATE operational_function_assignments

@@ -60,11 +60,13 @@ describe('roles page domain', () => {
 
   it('los filtros separan roles base, personalizados y con usuarios', () => {
     expect(ROLE_FILTERS.map((item) => item.value))
-      .toEqual(['', 'SYSTEM', 'CUSTOM', 'ASSIGNED']);
+      .toEqual(['', 'SYSTEM', 'CUSTOM', 'ASSIGNED', 'UNASSIGNED']);
     expect(matchesRoleFilter(rol({ isSystem: true }), 'SYSTEM')).toBeTrue();
     expect(matchesRoleFilter(rol({ isSystem: true }), 'CUSTOM')).toBeFalse();
     expect(matchesRoleFilter(rol({ userCount: 0 }), 'ASSIGNED')).toBeFalse();
     expect(matchesRoleFilter(rol({ userCount: 2 }), 'ASSIGNED')).toBeTrue();
+    expect(matchesRoleFilter(rol({ userCount: 0 }), 'UNASSIGNED')).toBeTrue();
+    expect(matchesRoleFilter(rol({ userCount: 2 }), 'UNASSIGNED')).toBeFalse();
   });
 
   /*

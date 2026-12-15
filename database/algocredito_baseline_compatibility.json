@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
   "target": {
-    "baselineVersion": 234,
-    "schemaSha256": "cc6a79bce0ee115ff7b963948baf769dad32e89b60bd1fcd357cb97edbd00a3d",
-    "dataSha256": "c04c46d53a60712ba3b469a3d4e121ca0b29b1027ea235b101f46629deb2fd8a"
+    "baselineVersion": 238,
+    "dataSha256": "f5dbf4a31465bc34038b598fa09b9e224fcaa20f64723221ffe4ccafe0e6d5cd",
+    "schemaSha256": "60b6149109195c2e17cf1a15d6d3afa81c38d93984513b8a0af70d0d59ce8bc1"
   },
-  "assessedAt": "2026-12-08",
+  "assessedAt": "2026-12-14",
   "validationCandidates": [
     140,
     141,
@@ -81,599 +81,618 @@
     215,
     216,
     217,
-    233
+    233,
+    234,
+    236,
+    237,
+    238
   ],
   "baselines": {
     "91": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "92": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "93": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "94": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "95": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "96": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "103": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "104": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "105": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "106": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "107": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "108": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "109": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "110": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "111": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "112": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "116": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "117": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "118": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "119": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "120": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "121": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "122": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "123": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "124": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "125": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "126": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "127": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "128": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "129": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "130": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "131": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "132": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "133": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "134": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "135": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "136": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "137": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "140": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "141": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "142": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "143": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "144": {
       "reconstruction": "PASS",
-      "upgrade": "PASS",
-      "reason": "Upgrade oficial validado con PostgreSQL desechable para 234."
+      "upgrade": "NOT VERIFIED",
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "145": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "146": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "147": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "148": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "149": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "150": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "151": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "152": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "153": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "154": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "155": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "156": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "157": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "158": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "159": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "160": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "161": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "162": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "163": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "164": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "165": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "166": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "167": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "168": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "169": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "170": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "171": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "172": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "173": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "174": {
       "reconstruction": "NOT VERIFIED",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "175": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "176": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "177": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "178": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "179": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "180": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "181": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "182": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "183": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "184": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "185": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "186": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "187": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "188": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "189": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "190": {
       "reconstruction": "PASS",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "191": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "192": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "193": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "194": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "195": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "196": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "197": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "198": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "199": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "200": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "202": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "203": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "204": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "207": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "208": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "209": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "210": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "211": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "212": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "213": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "214": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "215": {
       "reconstruction": "REPRODUCIBLE",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "216": {
       "reconstruction": "REQUIRES ORIGINAL ARTIFACT",
       "upgrade": "NOT VERIFIED",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "217": {
       "reconstruction": "REPRODUCIBLE",
-      "upgrade": "PASS",
-      "reason": "Upgrade oficial validado con PostgreSQL desechable para 234."
+      "upgrade": "NOT VERIFIED",
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "231": {
       "upgrade": "NOT VERIFIED",
       "reconstruction": "REPRODUCIBLE",
-      "reason": "Sin prueba de upgrade hacia 234 en este expediente."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "233": {
-      "upgrade": "PASS",
+      "upgrade": "NOT VERIFIED",
       "reconstruction": "REPRODUCIBLE",
-      "reason": "Upgrade oficial validado con PostgreSQL desechable para 234."
+      "reason": "Ruta histórica conservada. Falta ensayo directo hacia 238."
     },
     "234": {
       "upgrade": "PASS",
       "reconstruction": "REPRODUCIBLE",
-      "reason": "Instalación limpia y segunda ejecución sin cambios verificadas."
+      "reason": "Ruta validada con el migrador oficial hacia el candidato 238."
+    },
+    "236": {
+      "upgrade": "PASS",
+      "reconstruction": "REPRODUCIBLE",
+      "reason": "Ruta validada con el migrador oficial hacia el candidato 238."
+    },
+    "237": {
+      "upgrade": "PASS",
+      "reconstruction": "REPRODUCIBLE",
+      "reason": "Ruta validada con el migrador oficial hacia el candidato 238."
+    },
+    "238": {
+      "upgrade": "PASS",
+      "reconstruction": "REPRODUCIBLE",
+      "reason": "Instalación limpia y segunda ejecución verificadas."
     }
   },
   "historyRoutes": {},
   "freshInstall": "PASS",
-  "evidence": "deployment/reports/baseline-compatibility-evidence-v234.json",
-  "migrationInventorySha256": "ae31a482a75bc26b758cc3602cd6aa65accbb5021499e991919f0fca194c5b08",
+  "evidence": "deployment/reports/baseline-compatibility-evidence-v238.json",
+  "migrationInventorySha256": "c85e6d01f7066103349a1724e0dd19f72f01d52724418e62ab6657f6e8618b19",
   "evidenceTests": [
     "build-baseline-from-history.sh",
     "build-clean-install-backup.sh",
     "baseline-compatibility.test.sh",
     "migrate-empty-database.test.sh"
   ],
-  "priorTargetEvidence": "deployment/reports/baseline-compatibility-evidence-v233.json"
+  "priorTargetEvidence": "deployment/reports/baseline-compatibility-evidence-v237.json"
 }

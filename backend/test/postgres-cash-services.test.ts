@@ -53,6 +53,9 @@ test('PostgreSQL: Caja por los servicios, con contabilidad real', {
   const vaultDayService = await import('../src/modules/cash/cash-vault-day.service.js');
   const cashService = await import('../src/modules/cash/cash.service.js');
   const deliveryService = await import('../src/modules/cash/cash-fund-delivery.service.js');
+  const deliveryRepository = await import('../src/modules/cash/cash-fund-delivery.repository.js');
+  const ledger = await import('../src/modules/accounting/accounting-ledger.service.js');
+  const accounting = await import('../src/modules/accounting/accounting.service.js');
   const transfersService = await import('../src/modules/cash/cash-transfers.service.js');
   const differencesService = await import('../src/modules/cash/cash-differences.service.js');
   const auditsService = await import('../src/modules/cash/cash-audits.service.js');
@@ -66,17 +69,24 @@ test('PostgreSQL: Caja por los servicios, con contabilidad real', {
   const OWNER_PASSWORD = 'Prueba-Caja-2026!';
   let f: CashFixture;
   let g: CashFixture;
+  let h: CashFixture;
+  const legacyFixtures: CashFixture[] = [];
+  const additionalUsers: string[] = [];
   let loanForPayments: string;
   let loanForDisbursement: string;
 
   const setup = await pool.connect();
   try {
     await assertSchemaIncludes(setup, 119);
-    f = await seedCashTenant(setup, { label: 'Servicios' });
-    g = await seedCashTenant(setup, { label: 'Traspasos' });
+    f = await seedCashTenant(setup, { label: 'Servicios', cashFunctions: true });
+    g = await seedCashTenant(setup, { label: 'Traspasos', cashFunctions: true });
+    h = await seedCashTenant(setup, { label: 'Reapertura', cashFunctions: true });
+    for (const label of ['Recuperación período abierto', 'Recuperación período cerrado']) {
+      legacyFixtures.push(await seedCashTenant(setup, { label, cashFunctions: true }));
+    }
     // El reparto del cobro contra la caja, en base de efectivo (140).
-    for (const fixture of [f, g]) await useCashRecognition(setup, fixture.tenantId, fixture.ownerId);
-    for (const fixture of [f, g]) {
+    for (const fixture of [f, g, h, ...legacyFixtures]) await useCashRecognition(setup, fixture.tenantId, fixture.ownerId);
+    for (const fixture of [f, g, h]) {
       await setup.query(`SELECT set_config('app.tenant_id', $1, false)`, [fixture.tenantId]);
       await setup.query(
         `UPDATE organizations
@@ -153,15 +163,18 @@ test('PostgreSQL: Caja por los servicios, con contabilidad real', {
   }
 
   t.after(async () => {
-    const cleanup = await pool.connect();
+    const ownerUrl = process.env.SECURITY_SWEEP_OWNER_URL;
+    const cleanupPool = ownerUrl ? new (await import('pg')).Pool({ connectionString: ownerUrl }) : pool;
+    const cleanup = await cleanupPool.connect();
     try {
-      for (const fixture of [f, g]) await purgeTenant(cleanup, fixture.tenantId);
+      for (const fixture of [f, g, h, ...legacyFixtures]) await purgeTenant(cleanup, fixture.tenantId);
       await cleanup.query(
         'DELETE FROM users WHERE id = ANY($1::uuid[])',
-        [[f, g].flatMap((fixture) => [fixture.ownerId, fixture.officerId, fixture.cashierId])]
+        [[...additionalUsers, ...[f, g, h, ...legacyFixtures].flatMap((fixture) => [fixture.ownerId, fixture.officerId, fixture.cashierId])]]
       );
     } finally {
       cleanup.release();
+      if (cleanupPool !== pool) await cleanupPool.end();
       await pool.end();
     }
   });
@@ -360,10 +373,15 @@ test('PostgreSQL: Caja por los servicios, con contabilidad real', {
   // =========================================================================
   let sessionId: string;
   await t.test('2. la entrega se confirma por el servicio y abre la jornada', async () => {
-    const delivery = await withBranch(f, () => deliveryService.registerDelivery(officer(f, {
+    const payload = {
       cashierUserId: f.cashierId, cashRegisterId: f.registerId, deliveryType: 'OPENING',
       amount: 200000, lines: [note(f, '2000.00', 100)], reason: 'Fondo inicial', idempotencyKey: randomUUID()
-    })));
+    };
+    const delivery = await withBranch(f, () => deliveryService.registerDelivery(officer(f, payload)));
+    assert.equal((await withBranch(f, () => deliveryService.registerDelivery(officer(f, payload)))).id, delivery.id);
+    await rejects(withBranch(f, () => deliveryService.registerDelivery(officer(f, {
+      ...payload, amount: 202000, lines: [note(f, '2000.00', 101)]
+    }))), 'IDEMPOTENCY_CONFLICT');
     const confirmed = await withBranch(f, () => deliveryService.confirmDelivery(cashier(f, {
       confirmedAmount: 200000, lines: [note(f, '2000.00', 100)]
     }, { deliveryId: delivery.id })));
@@ -646,10 +664,42 @@ test('PostgreSQL: Caja por los servicios, con contabilidad real', {
       withBranch(f, () => cashService.close(owner(f, { reason: 'Cierre' }, { sessionId }))),
       'CASH_SESSION_HANDOFF_PENDING'
     );
+    const blockedCustody = await withBranch(f, () => vaultService.custodyDetail(owner(f, {}, { custodyId })));
+    assert.ok(blockedCustody.blockers.sessions.some((row: any) => row.id === sessionId));
+    await rejects(withBranch(f, () => vaultService.submitCustodyClosure(officer(f, {
+      declaredTotal: 400000, denominationLines: [note(f, '2000.00', 200)]
+    }, { custodyId }))), 'CASH_CUSTODY_CASHIERS_PENDING');
+    const handoff = await withBranch(f, () => cashService.detail(cashier(f, {}, { sessionId })));
+    assert.equal(handoff.handoff?.amountDue, 208000);
+    // Un error de digitación antes de entregar no debe exigir que el cajero
+    // tenga poderes generales de traspaso ni que se altere el efectivo.
+    const wrongReturn = {
+      cashSessionId: sessionId, amount: 2000, lines: [note(f, '2000.00', 1)],
+      reason: 'Registro de prueba a corregir', idempotencyKey: randomUUID()
+    };
+    const pending = await withBranch(f, () => deliveryService.registerReturn(cashier(f, wrongReturn)));
+    const replay = await withBranch(f, () => deliveryService.registerReturn(cashier(f, wrongReturn)));
+    assert.equal(replay.id, pending.id);
+    await rejects(withBranch(f, () => deliveryService.registerReturn(cashier(f, {
+      ...wrongReturn, reason: 'La misma clave no autoriza otro registro'
+    }))), 'IDEMPOTENCY_CONFLICT');
+    await rejects(withBranch(f, () => cashService.reopen(owner(f, {reason: 'Intento durante entrega'}, {sessionId}))),
+      'CASH_SESSION_HANDOFF_IN_PROGRESS');
+    await rejects(withBranch(f, () => deliveryService.cancelDelivery(officer(f, {reason: 'No es mi solicitud'}, {deliveryId: pending.id}))),
+      'CASH_DELIVERY_CANCEL_DENIED');
+    await withBranch(f, () => deliveryService.cancelDelivery(cashier(f, {reason: 'Corregir antes de entregar'}, {deliveryId: pending.id})));
+    const cancellationAudits = (await q(f, `SELECT count(*)::int AS n FROM audit_logs
+      WHERE tenant_id=$1 AND entity_id=$2 AND action='CASH_FUND_DELIVERY_CANCELLED'`,
+    [f.tenantId, pending.id])).rows[0].n;
+    assert.equal(cancellationAudits, 1);
+    assert.equal(await expectedCash(f, sessionId), '208000.00');
+    assert.equal(await cashierQuantity(f, sessionId, '2000.00'), 104);
     const devolucion = await withBranch(f, () => deliveryService.registerReturn(cashier(f, {
       cashSessionId: sessionId, amount: 208000, lines: [note(f, '2000.00', 104)], reason: 'Devolución', idempotencyKey: randomUUID()
     })));
     await withBranch(f, () => deliveryService.confirmDelivery(officer(f, { confirmedAmount: 208000, lines: [note(f, '2000.00', 104)] }, { deliveryId: devolucion.id })));
+    await rejects(withBranch(f, () => deliveryService.cancelDelivery(cashier(f,
+      {reason: 'Ya fue contada y recibida'}, {deliveryId: devolucion.id}))), 'CASH_DELIVERY_NOT_PENDING');
     assert.equal(await expectedCash(f, sessionId), '0.00');
     assert.equal(await officerQuantity(f, custodyId, '2000.00'), 304);
     assert.deepEqual(
@@ -969,29 +1019,358 @@ test('PostgreSQL: Caja por los servicios, con contabilidad real', {
   // 13. Reabrir una custodia exige la fecha viva (VAULT-INV-010, ADR-007)
   // =========================================================================
   await t.test('13. la custodia enviada no se reabre sobre una fecha cerrada, y sí cuando la fecha vuelve a abrirse', async () => {
-    const custody = (await q(g, `SELECT id, operational_date::text AS "operationalDate" FROM cash_officer_custodies WHERE tenant_id=$1 AND status IN ('OPEN','REOPENED')`, [g.tenantId])).rows[0];
-    assert.ok(custody, 'La custodia del oficial de la prueba 9 sigue viva.');
-    const quantity = await officerQuantity(g, custody.id, '2000.00');
-    const submitted = await withBranch(g, () => vaultService.submitCustodyClosure(officer(g, {
-      declaredTotal: quantity * 2000, denominationLines: [note(g, '2000.00', quantity)]
+    // La custodia de g todavía tiene jornadas abiertas: no puede enviarse.
+    const busyCustody = (await q(g, `SELECT id FROM cash_officer_custodies WHERE tenant_id=$1 AND status IN ('OPEN','REOPENED')`, [g.tenantId])).rows[0];
+    assert.ok(busyCustody);
+    const busyQuantity = await officerQuantity(g, busyCustody.id, '2000.00');
+    await rejects(withBranch(g, () => vaultService.submitCustodyClosure(officer(g, {
+      declaredTotal: busyQuantity * 2000, denominationLines: [note(g, '2000.00', busyQuantity)]
+    }, { custodyId: busyCustody.id }))), 'CASH_CUSTODY_CASHIERS_PENDING');
+
+    // La prueba de reapertura usa una empresa aislada sin jornadas pendientes.
+    await withBranch(h, () => vaultDayService.openVaultDay(owner(h, {
+      branchId: h.branchId, currency: h.currency, lines: [], notes: 'Apertura', idempotencyKey: randomUUID()
+    })));
+    await withBranch(h, () => vaultService.fundVault(owner(h, {
+      branchId: h.branchId, currency: h.currency, amount: 20000,
+      lines: [note(h, '2000.00', 10)], reason: 'Fondeo de prueba', idempotencyKey: randomUUID()
+    })));
+    const hVault = await vaultOf(h);
+    await withTenant(h.tenantId, (client) => officers.createAssignment(client, {
+      tenantId: h.tenantId, branchId: h.branchId, vaultId: hVault.id, officerUserId: h.officerId,
+      reason: 'Oficial de prueba', actorId: h.ownerId, effectiveFrom: '2026-01-01', effectiveUntil: null
+    }));
+    await withBranch(h, () => vaultService.openCustody(officer(h, {
+      branchId: h.branchId, currency: h.currency, lines: [note(h, '2000.00', 6)], idempotencyKey: randomUUID()
+    })));
+    const custody = (await q(h, `SELECT id, operational_date::text AS "operationalDate" FROM cash_officer_custodies WHERE tenant_id=$1 AND status IN ('OPEN','REOPENED')`, [h.tenantId])).rows[0];
+    assert.ok(custody);
+    const quantity = await officerQuantity(h, custody.id, '2000.00');
+    const submitted = await withBranch(h, () => vaultService.submitCustodyClosure(officer(h, {
+      declaredTotal: quantity * 2000, denominationLines: [note(h, '2000.00', quantity)]
     }, { custodyId: custody.id })));
     assert.equal(submitted.differenceTotal, 0);
-    assert.equal((await q(g, `SELECT status FROM cash_officer_custodies WHERE id=$1`, [custody.id])).rows[0].status, 'SUBMITTED');
+    assert.equal((await q(h, `SELECT status FROM cash_officer_custodies WHERE id=$1`, [custody.id])).rows[0].status, 'SUBMITTED');
 
     // Corte operativo (067) cerrado sobre la fecha de la custodia.
-    await q(g, `INSERT INTO operational_day_closures (tenant_id, operational_date, closed_by, summary) VALUES ($1, $2::date, $3, '{}'::jsonb)`, [g.tenantId, custody.operationalDate, g.ownerId]);
+    await q(h, `INSERT INTO operational_day_closures (tenant_id, operational_date, closed_by, summary) VALUES ($1, $2::date, $3, '{}'::jsonb)`, [h.tenantId, custody.operationalDate, h.ownerId]);
     await rejects(
-      withBranch(g, () => vaultService.reopenCustody(owner(g, { reason: 'Reabrir sobre fecha cerrada' }, { custodyId: custody.id }))),
+      withBranch(h, () => vaultService.reopenCustody(owner(h, { reason: 'Reabrir sobre fecha cerrada' }, { custodyId: custody.id }))),
       'CASH_OPERATIONAL_DAY_CLOSED'
     );
-    assert.equal((await q(g, `SELECT status FROM cash_officer_custodies WHERE id=$1`, [custody.id])).rows[0].status, 'SUBMITTED', 'La negativa no deja rastro en la custodia.');
+    assert.equal((await q(h, `SELECT status FROM cash_officer_custodies WHERE id=$1`, [custody.id])).rows[0].status, 'SUBMITTED', 'La negativa no deja rastro en la custodia.');
 
     // Con la fecha reabierta la reapertura desde SUBMITTED sigue siendo válida:
     // la guarda 119 solo cierra la salida de CLOSED.
-    await q(g, `UPDATE operational_day_closures SET status = 'REOPENED', reopened_by = $3, reopened_at = CURRENT_TIMESTAMP, reopen_reason = 'Reapertura para la prueba' WHERE tenant_id=$1 AND operational_date = $2::date`, [g.tenantId, custody.operationalDate, g.ownerId]);
-    const reopened = await withBranch(g, () => vaultService.reopenCustody(owner(g, { reason: 'Corregir el cuadre enviado' }, { custodyId: custody.id })));
+    await q(h, `UPDATE operational_day_closures SET status = 'REOPENED', reopened_by = $3, reopened_at = CURRENT_TIMESTAMP, reopen_reason = 'Reapertura para la prueba' WHERE tenant_id=$1 AND operational_date = $2::date`, [h.tenantId, custody.operationalDate, h.ownerId]);
+    const reopened = await withBranch(h, () => vaultService.reopenCustody(owner(h, { reason: 'Corregir el cuadre enviado' }, { custodyId: custody.id })));
     assert.equal(reopened.status, 'REOPENED');
-    assert.equal((await q(g, `SELECT status FROM cash_officer_custody_closures WHERE id=$1`, [submitted.id])).rows[0].status, 'SUPERSEDED');
-    assert.equal(await officerQuantity(g, custody.id, '2000.00'), quantity, 'Reabrir desde SUBMITTED no mueve billetes: nada había vuelto a la bóveda.');
+    assert.equal((await q(h, `SELECT status FROM cash_officer_custody_closures WHERE id=$1`, [submitted.id])).rows[0].status, 'SUPERSEDED');
+    assert.equal(await officerQuantity(h, custody.id, '2000.00'), quantity, 'Reabrir desde SUBMITTED no mueve billetes: nada había vuelto a la bóveda.');
   });
+
+  // PG-C03/C10/C11: dos personas con nombramiento operativo, sin depender del
+  // rol proyectado, y dos cierres independientes en la misma custodia.
+  await t.test('14. dos cajeros independientes, carrera de devolución y cierre real sin efectivo', async () => {
+    const custody = (await q(h, `SELECT id, vault_id AS "vaultId", operational_date::text AS d FROM cash_officer_custodies
+      WHERE tenant_id=$1 AND status='REOPENED'`, [h.tenantId])).rows[0];
+    assert.ok(custody);
+    const second = randomUUID(), register = randomUUID(), roleId = randomUUID();
+    additionalUsers.push(second);
+    const { assign } = await import('../src/modules/users/operational-functions.repository.js');
+    const { isEligibleCashParticipant } = await import('../src/modules/cash/cash-operational-eligibility.js');
+    const permissions = await withTenant(h.tenantId, async client => {
+      await client.query(`INSERT INTO users(id,name,username,email,password_hash) VALUES ($1,'Segundo cajero',$2,$3,'synthetic')`,
+        [second, `cash-${second}`, `${second}@example.test`]);
+      await client.query(`INSERT INTO roles(id,tenant_id,code,name,permissions) VALUES
+        ($1,$2,'LOCAL_237','Nombre ajeno a Caja',ARRAY['cash.view','cash.sessions.operate']::text[])`, [roleId,h.tenantId]);
+      const member = (await client.query(`INSERT INTO memberships(tenant_id,user_id,role,role_id)
+        VALUES($1,$2,'CUSTOM',$3) RETURNING id`, [h.tenantId,second,roleId])).rows[0];
+      await client.query(`UPDATE membership_roles SET is_primary=false WHERE tenant_id=$1 AND membership_id=$2`, [h.tenantId,member.id]);
+      assert.equal(await isEligibleCashParticipant(client,h.tenantId,custody.d,'CASHIER',second,h.branchId),false);
+      await assign(client,{tenantId:h.tenantId,userId:second,functionCode:'CASHIER',branchId:h.branchId,
+        effectiveFrom:custody.d,actorId:h.ownerId,reason:'Nombramiento independiente'});
+      assert.equal(await isEligibleCashParticipant(client,h.tenantId,custody.d,'CASHIER',second,h.branchId),true);
+      await client.query(`INSERT INTO cash_registers(id,tenant_id,branch_id,code,name,currency,created_by)
+        VALUES($1,$2,$3,'CAJA-02','Caja dos',$4,$5)`,[register,h.tenantId,h.branchId,h.currency,h.ownerId]);
+      for (const [id, box] of [[h.cashierId,h.registerId],[second,register]]) {
+        await cashiers.createAssignment(client,{tenantId:h.tenantId,branchId:h.branchId,vaultId:custody.vaultId,
+          cashRegisterId:box,cashierUserId:id,currency:h.currency,actorId:h.ownerId,
+          reason:'Caja de prueba 237',effectiveFrom:custody.d,effectiveUntil:null});
+      }
+      return (await client.query(`SELECT membership_effective_permissions_058($1,$2) AS p`,[h.tenantId,member.id])).rows[0].p as string[];
+    });
+    assert.ok(permissions.includes('cash.sessions.operate'));
+    assert.ok(!permissions.includes('cash.transfers.request'));
+    // Una jornada abierta en otra sucursal de la misma empresa no bloquea
+    // la custodia ni el cierre de la bóveda principal.
+    const northId = await withTenant(h.tenantId, async client => {
+      const { rows: [north] } = await client.query<{ id: string }>(
+        `INSERT INTO branches (tenant_id,code,name,currency,timezone,is_main,status)
+          SELECT tenant_id,'NORTE-CIERRE','Norte de recertificación',currency,timezone,false,'ACTIVE'
+            FROM branches WHERE tenant_id=$1 AND id=$2 RETURNING id`, [h.tenantId,h.branchId]);
+      assert.ok(north);
+      return north.id;
+    });
+    const north: CashFixture = {
+      ...h, branchId: northId, branchContext: {
+        ...h.branchContext, mode: 'BRANCH', branchId: northId, canViewAll: false, allowedBranchIds: [northId],
+        branches: [{ id: northId, code: 'NORTE-CIERRE', name: 'Norte de recertificación', isMain: false, isPrimary: true }]
+      }
+    };
+    await withBranch(north,()=>vaultDayService.openVaultDay(owner(north,{
+      branchId:northId,currency:h.currency,lines:[],idempotencyKey:randomUUID()
+    })));
+    const northSession = await withBranch(north,()=>cashService.openSession(owner(north,{
+      branchId:northId,idempotencyKey:randomUUID()
+    })));
+    const actor = (id: string, body: unknown, params: Record<string,string> = {}) =>
+      id === h.cashierId ? cashier(h,body,params) : fakeRequest(h,second,{permissions,body,params});
+    const open = async (id:string, box:string) => {
+      const delivery = await withBranch(h,()=>deliveryService.registerDelivery(officer(h,{
+        cashierUserId:id,cashRegisterId:box,deliveryType:'OPENING',amount:2000,lines:[note(h,'2000.00',1)],
+        reason:'Fondo inicial',idempotencyKey:randomUUID()
+      })));
+      await withBranch(h,()=>deliveryService.confirmDelivery(actor(id,{confirmedAmount:2000,lines:[note(h,'2000.00',1)]},{deliveryId:delivery.id})));
+      return delivery.cashSessionId as string;
+    };
+    const [one,two] = await Promise.all([open(h.cashierId,h.registerId),open(second,register)]);
+    const submit = async (id:string,sessionId:string,amount:number) => {
+      await withBranch(h,()=>cashService.submit(actor(id,{
+        declarations:[{method:'CASH',declaredAmount:amount,evidenceUrls:[],denominationLines:amount ? [note(h,'2000.00',1)] : []}],
+        idempotencyKey:randomUUID()
+      },{sessionId})));
+      await withBranch(h,()=>cashService.decide(owner(h,{decision:'APPROVE',reason:'Aprobado'},{sessionId})));
+    };
+    const returnPayload = (cashSessionId:string) => ({cashSessionId,amount:2000,lines:[note(h,'2000.00',1)],
+      reason:'Devolución',idempotencyKey:randomUUID()});
+    await submit(h.cashierId,one,2000);
+    const race = await Promise.allSettled([
+      withBranch(h,()=>deliveryService.registerReturn(actor(h.cashierId,returnPayload(one)))),
+      withBranch(h,()=>transfersService.requestTransfer(owner(h,{
+        transferType:'CASHIER_TO_OFFICER',sourceBranchId:h.branchId,destinationBranchId:h.branchId,
+        senderUserId:h.cashierId,receiverUserId:h.officerId,cashRegisterId:h.registerId,
+        amount:2000,reason:'Devolución concurrente',evidenceUrls:[],idempotencyKey:randomUUID()
+      })))
+    ]);
+    assert.equal(race.filter(r=>r.status==='fulfilled').length,1);
+    let firstDelivery;
+    if(race[0]?.status==='fulfilled') firstDelivery=race[0].value;
+    else {
+      assert.ok(race[1]?.status==='fulfilled');
+      await withBranch(h,()=>transfersService.cancelTransfer(owner(h,{}, {transferId:(race[1] as PromiseFulfilledResult<any>).value.id})));
+      firstDelivery=await withBranch(h,()=>deliveryService.registerReturn(actor(h.cashierId,returnPayload(one))));
+    }
+    await assert.rejects(withBranch(north,()=>deliveryService.cancelDelivery(owner(north,
+      {reason:'No pertenece a esta sucursal'},{deliveryId:firstDelivery.id}))),
+    (error: {status?:number}) => error.status === 403 || error.status === 404);
+    await withBranch(h,()=>deliveryService.cancelDelivery(actor(h.cashierId,
+      {reason:'Corregir devolución antes del recuento'},{deliveryId:firstDelivery.id})));
+    const [reopen, replacement] = await Promise.allSettled([
+      withBranch(h,()=>cashService.reopen(owner(h,{reason:'Revisar jornada concurrente'},{sessionId:one}))),
+      withBranch(h,()=>deliveryService.registerReturn(actor(h.cashierId,returnPayload(one))))
+    ]);
+    assert.equal(replacement.status,'fulfilled');
+    firstDelivery = replacement.value;
+    if (reopen.status === 'fulfilled') {
+      // Si la reapertura se confirmó primero, la devolución durante una
+      // jornada reabierta sigue siendo válida. Se vuelve a presentar el cuadre.
+      await withBranch(h,()=>deliveryService.cancelDelivery(actor(h.cashierId,
+        {reason:'Volver a declarar el cuadre'},{deliveryId:firstDelivery.id})));
+      await submit(h.cashierId,one,2000);
+      firstDelivery=await withBranch(h,()=>deliveryService.registerReturn(actor(h.cashierId,returnPayload(one))));
+    } else {
+      assert.equal(reopen.reason?.code,'CASH_SESSION_HANDOFF_IN_PROGRESS');
+    }
+    assert.equal(await expectedCash(h,one),'2000.00');
+    await withBranch(h,()=>deliveryService.confirmDelivery(officer(h,{confirmedAmount:2000,lines:[note(h,'2000.00',1)]},{deliveryId:firstDelivery.id})));
+    await assert.rejects(withBranch(h,()=>cashService.reopen(owner(h,
+      {reason:'No se reabre tras entregar'},{sessionId:one}))),{code:'CASH_SESSION_HANDED_OFF'});
+    await withBranch(h,()=>cashService.close(owner(h,{reason:'Cierre'},{sessionId:one})));
+    assert.equal(await expectedCash(h,one),'0.00');
+    const detail=await withBranch(h,()=>vaultService.custodyDetail(owner(h,{}, {custodyId:custody.id})));
+    assert.deepEqual(detail.blockers.sessions.map((row:any)=>row.id),[two]);
+    // Segunda gaveta devuelve su fondo durante la jornada y declara cero al cerrar.
+    const secondDelivery=await withBranch(h,()=>deliveryService.registerReturn(actor(second,returnPayload(two))));
+    await withBranch(h,()=>deliveryService.confirmDelivery(officer(h,{confirmedAmount:2000,lines:[note(h,'2000.00',1)]},{deliveryId:secondDelivery.id})));
+    await submit(second,two,0);
+    await withBranch(h,()=>cashService.close(owner(h,{reason:'Cierre sin efectivo'},{sessionId:two})));
+    assert.equal(await expectedCash(h,two),'0.00');
+    assert.equal(await officerQuantity(h,custody.id,'2000.00'),6);
+    const closure=await withBranch(h,()=>vaultService.submitCustodyClosure(officer(h,{
+      declaredTotal:12000,denominationLines:[note(h,'2000.00',6)]
+    }, {custodyId:custody.id})));
+    assert.equal(closure.differenceTotal,0);
+    await withBranch(h,()=>vaultService.decideCustody(owner(h,{decision:'APPROVE',reason:'Cuadre revisado'},{custodyId:custody.id})));
+    await withBranch(h,()=>vaultService.closeCustody(owner(h,{reason:'Cierre de prueba'},{custodyId:custody.id})));
+    assert.equal(await vaultBalance(h),'20000.00');
+    assert.equal(await officerQuantity(h,custody.id,'2000.00'),0);
+    assert.equal((await balances(h))['1105'],'0.00');
+    assert.equal((await balances(h))['1108'],'0.00');
+    const day=await withBranch(h,()=>vaultDayService.closeVaultDay(owner(h,{
+      branchId:h.branchId,currency:h.currency,lines:[{denominationId:h.denominations.get('2000.00'),declaredQuantity:10}],
+      notes:'Cierre final',idempotencyKey:randomUUID()
+    })));
+    assert.equal(day.balanced,true);
+    assert.equal((await withBranch(north,()=>cashService.detail(owner(north,{}, {sessionId:northSession.id})))).session.status,'OPEN');
+  });
+
+  async function recoverPreviousSession(r: CashFixture, periodStatus: 'OPEN' | 'CLOSED') {
+    const scope = { branchId: r.branchId, currency: r.currency };
+    const lines = [note(r, '2000.00', 1)];
+    const vault = await vaultOf(r);
+    const date = await withTenant(r.tenantId, client => cashRepository.operationalDate(client, r.tenantId));
+    const priorDate = (await q(r, `SELECT (date_trunc('month',$1::date)-interval '1 day')::date::text AS date`, [date])).rows[0].date as string;
+    assert.ok(priorDate < date);
+    await withTenant(r.tenantId, async client => {
+      await officers.createAssignment(client, { ...scope, tenantId: r.tenantId, vaultId: vault.id,
+        officerUserId: r.officerId, reason: 'Oficial de recuperación', actorId: r.ownerId, effectiveFrom: date, effectiveUntil: null });
+      await cashiers.createAssignment(client, { ...scope, tenantId: r.tenantId, vaultId: vault.id,
+        cashRegisterId: r.registerId, cashierUserId: r.cashierId, actorId: r.ownerId,
+        effectiveFrom: date, effectiveUntil: null, reason: 'Gaveta de recuperación' });
+    });
+    await withBranch(r, () => vaultDayService.openVaultDay(owner(r, { ...scope, lines: [], idempotencyKey: randomUUID() })));
+    const custody = () => withBranch(r, () => vaultService.openCustody(officer(r, { ...scope, lines, idempotencyKey: randomUUID() })));
+
+    // Sembrar hechos anteriores en sus fechas originales por los repositorios,
+    // con libros de bóveda, billetes, contrapartida y contabilidad reconciliados.
+    const { original, opening } = await withBranch(r, () => withTenant(r.tenantId, async client => {
+      const scopeAtOrigin = { tenantId: r.tenantId, ...scope, vaultId: vault.id, operationalDate: priorDate };
+      const funds = { ...scopeAtOrigin, amount: '2000.00', lines, reason: 'Fondo sintético de la fecha de origen' };
+      const funding = await vaultRepository.createVaultMovement(client, { ...funds, movementType: 'FUND_IN',
+        direction: 'INFLOW', sourceType: 'VAULT_FUNDING', actorId: r.ownerId, idempotencyKey: randomUUID() });
+      await ledger.recordAccountingEvent(client, { ...funds, operationType: 'VAULT_FUNDING', sourceType: 'cash_vault_movement',
+        sourceId: funding.id, description: funds.reason, actorId: r.ownerId });
+      const custodyPolicy = await vaultRepository.currentCustodyPolicy(client, r.tenantId);
+      const original = await vaultRepository.createCustody(client, { ...scopeAtOrigin, officerUserId: r.officerId,
+        custodyCode: 'CUS-ORIGEN', policyVersionId: custodyPolicy.id, vaultBalanceAtOpen: funds.amount,
+        allocationPercent: 100, allocatedAmount: funds.amount, openedBy: r.officerId, idempotencyKey: randomUUID() });
+      const allocation = await vaultRepository.createVaultMovement(client, { ...funds, movementType: 'ALLOCATE_TO_OFFICER',
+        direction: 'OUTFLOW', sourceType: 'OFFICER_ALLOCATION', sourceId: original.id, relatedCustodyId: original.id,
+        actorId: r.officerId, idempotencyKey: randomUUID() });
+      await denominationRepository.recordOfficerDenominationMovements(client, { ...scopeAtOrigin, lines,
+        officerUserId: r.officerId, custodyId: original.id, direction: 'IN', sourceType: 'OFFICER_ALLOCATION',
+        sourceId: original.id, actorId: r.officerId });
+      await ledger.recordAccountingEvent(client, { ...funds, operationType: 'OFFICER_FUNDING', sourceType: 'cash_vault_movement',
+        sourceId: allocation.id, description: funds.reason, actorId: r.officerId });
+      const session = await cashRepository.openSession(client, { ...scopeAtOrigin, registerId: r.registerId,
+        actorId: r.officerId, responsibleUserId: r.cashierId, openingAmount: 0, status: 'PENDING_FUNDING',
+        sessionCode: 'CAJ-ORIGEN', idempotencyKey: randomUUID() });
+      const opening = await deliveryRepository.createDelivery(client, { ...funds,
+        lines: lines.map(line => ({ ...line, currency: r.currency, subtotal: funds.amount })),
+        custodyId: original.id, cashSessionId: session.id, cashRegisterId: r.registerId,
+        officerUserId: r.officerId, cashierUserId: r.cashierId, deliveryType: 'OPENING',
+        direction: 'OFFICER_TO_CASHIER', deliveryCode: 'ENT-ORIGEN', registeredBy: r.officerId, idempotencyKey: randomUUID() });
+      return { original, opening };
+    }));
+    const sessionId = opening.cashSessionId as string;
+    await withBranch(r, () => deliveryService.confirmDelivery(cashier(r, {confirmedAmount: 2000, lines}, { deliveryId: opening.id })));
+    await withBranch(r, () => cashService.submit(cashier(r, { declarations: [
+      { method: 'CASH', declaredAmount: 2000, evidenceUrls: [], denominationLines: lines }
+    ], idempotencyKey: randomUUID() }, { sessionId })));
+    await withBranch(r, () => cashService.decide(owner(r, { decision: 'APPROVE', reason: 'Cuadre histórico aprobado' }, { sessionId })));
+    // Simula el estado legado: el oficial ya había entregado todos sus billetes
+    // y terminó la custodia antes de que se exigiera concluir la jornada.
+    assert.equal(await officerQuantity(r, original.id, '2000.00'), 0);
+    await q(r, "UPDATE cash_officer_custodies SET status='CLOSED', closed_at=now() WHERE id=$1", [original.id]);
+    const snapshot = (await q(r, 'SELECT * FROM cash_officer_custodies WHERE id=$1', [original.id])).rows[0];
+    const period = (await q(r, 'SELECT period_id AS id FROM accounting_period_for_date_124($1,$2::date)',
+      [r.tenantId, priorDate])).rows[0].id;
+    if (periodStatus === 'CLOSED') {
+      const closure = await withBranch(r, () => accounting.closePeriod(owner(r,
+        { reason: 'Cierre formal del mes de origen' }, { periodId: period })));
+      assert.equal(closure.status, 'CLOSED');
+    }
+    const originalPeriod = (await q(r, 'SELECT * FROM accounting_periods WHERE id=$1', [period])).rows[0];
+    assert.equal(originalPeriod.status, periodStatus);
+    const originalJournal = () => q(r, `SELECT to_jsonb(e) AS entry FROM accounting_journal_entries e
+      WHERE e.tenant_id=$1 AND e.period_id=$2 ORDER BY e.id`, [r.tenantId, period]);
+    const oldEntries = (await originalJournal()).rows;
+    assert.ok(oldEntries.some(row => row.entry.source_id === opening.id));
+    await withBranch(r, () => vaultService.fundVault(owner(r, { ...scope, amount: 10000, lines: [note(r, '2000.00', 5)],
+      reason: 'Fondo físico de la fecha de recuperación', idempotencyKey: randomUUID() })));
+    const destination = await custody();
+    assert.notEqual(destination.id, original.id);
+    const originalEntry = await journal(r, 'cash_fund_delivery', opening.id);
+    const payload = {
+      transferType: 'CASHIER_TO_OFFICER', sourceBranchId: r.branchId, destinationBranchId: r.branchId,
+      cashRegisterId: r.registerId, senderUserId: r.cashierId, receiverUserId: r.officerId, amount: 2000,
+      reason: 'Devolución de fondos históricos', evidenceUrls: [], idempotencyKey: randomUUID()
+    };
+    const requestor = (body: unknown) => fakeRequest(r, r.cashierId, {
+      body, permissions: ['cash.transfers.request', 'cash.transfers.extraordinary', 'cash.sessions.operate']
+    });
+    const request = (body: unknown) => withBranch(r, () => transfersService.requestTransfer(requestor(body)));
+    await rejects(request(payload), 'CASH_HISTORICAL_RECOVERY_REQUIRED');
+    const recovery = { ...payload, recoverySessionId: sessionId, isExtraordinary: true,
+      extraordinaryReason: 'La custodia que entregó el efectivo terminó' };
+    await assert.rejects(withBranch(g, () => transfersService.requestTransfer(owner(g, recovery))),
+      (error: {status?:number}) => error.status === 403 || error.status === 404);
+    await rejects(request({ ...recovery, amount: 1000 }), 'CASH_HISTORICAL_RECOVERY_AMOUNT');
+    const transfer = await request(recovery);
+    assert.equal(transfer.status, 'REQUESTED');
+    assert.equal((await request(recovery)).id, transfer.id);
+    // En el clúster desechable, envejece la constancia para comprobar
+    // que el purgado de bitácora no deja el traspaso sin su origen.
+    await q(r, `UPDATE audit_logs SET created_at=now()-interval '25 months'
+      WHERE tenant_id=$1 AND entity_id=$2 AND action='ACCOUNTING_CASH_HISTORICAL_RECOVERY_REQUESTED'`,
+    [r.tenantId, transfer.id]);
+    await q(r, 'SELECT audit_purge_expired_147($1)', [r.tenantId]);
+    await rejects(request({ ...recovery, idempotencyKey: randomUUID() }), 'CASH_SESSION_TRANSFER_PENDING');
+    const transferId = transfer.id;
+    await rejects(withBranch(r, () => transfersService.dispatchTransfer(cashier(r, { lines }, { transferId }))),
+      'CASH_TRANSFER_APPROVAL_REQUIRED');
+    await rejects(withBranch(r, () => transfersService.approveTransfer(officer(r,
+      { decision: 'APPROVE', reason: 'Revisión por quien recibe' }, { transferId }))), 'CASH_HISTORICAL_RECOVERY_INDEPENDENT_REVIEW');
+    await withBranch(r, () => transfersService.approveTransfer(owner(r,
+      { decision: 'APPROVE', reason: 'Evidencia comprobada por un tercero' }, { transferId })));
+    await rejects(withBranch(r, () => transfersService.dispatchTransfer(owner(r, { lines }, { transferId }))),
+      'CASH_TRANSFER_DISPATCH_DENIED');
+    await withBranch(r, () => transfersService.dispatchTransfer(cashier(r, { lines }, { transferId })));
+    assert.equal((await balances(r))['1110'], '2000.00');
+    const mismatch = await withBranch(r, () => transfersService.receiveTransfer(officer(r,
+      { lines: [note(r, '1000.00', 2)] }, { transferId })));
+    assert.equal(mismatch.accepted, false);
+    assert.equal((await balances(r))['1110'], '2000.00');
+    assert.equal(await officerQuantity(r, destination.id, '2000.00'), 1);
+    await rejects(withBranch(r, () => transfersService.receiveTransfer(owner(r, { lines }, { transferId }))),
+      'CASH_TRANSFER_RECEIPT_DENIED');
+    assert.equal((await withBranch(r, () => transfersService.receiveTransfer(officer(r, { lines }, { transferId })))).accepted, true);
+    await rejects(withBranch(r, () => cashService.close(owner(r, {reason: 'Sin conciliación'}, {sessionId}))),
+      'CASH_HISTORICAL_RECOVERY_RECONCILE_REQUIRED');
+    await withBranch(r, () => transfersService.reconcileTransfer(owner(r, {}, { transferId })));
+    await withBranch(r, () => cashService.close(owner(r, {reason: 'Recuperación conciliada'}, {sessionId})));
+    assert.equal(await expectedCash(r, sessionId), '0.00');
+    assert.equal(await officerQuantity(r, destination.id, '2000.00'), 2);
+    const finalBalances = await balances(r);
+    assert.equal(finalBalances['1110'], '0.00');
+    assert.equal(finalBalances['1105'], '0.00');
+    assert.equal(finalBalances['1108'], '4000.00');
+    assert.deepEqual((await q(r, 'SELECT * FROM cash_officer_custodies WHERE id=$1', [original.id])).rows[0], snapshot);
+    assert.deepEqual(await journal(r, 'cash_fund_delivery', opening.id), originalEntry);
+    const checkpoints = (await q(r, `SELECT e.operational_date::text AS date, p.status
+      FROM accounting_journal_entries e
+      JOIN accounting_periods p ON p.id=e.period_id AND p.tenant_id=e.tenant_id
+      JOIN cash_session_closures c ON c.id=e.source_id AND c.tenant_id=e.tenant_id
+      WHERE e.tenant_id=$1 AND c.cash_session_id=$2
+        AND e.operation_type='CASHIER_CLOSURE' AND e.entry_kind='CHECKPOINT'`,
+    [r.tenantId, sessionId])).rows;
+    assert.ok(checkpoints.length > 0, 'la recuperación conserva constancia contable de cierre');
+    assert.ok(checkpoints.every(row => row.date === date && row.status === 'OPEN'));
+    assert.deepEqual((await originalJournal()).rows, oldEntries);
+    assert.deepEqual((await q(r, 'SELECT * FROM accounting_periods WHERE id=$1', [period])).rows[0], originalPeriod);
+    const events = (await q(r, `SELECT action FROM audit_logs WHERE tenant_id=$1 AND entity_id=$2
+      ORDER BY created_at, id`, [r.tenantId, transferId])).rows.map(row => row.action);
+    for (const action of ['ACCOUNTING_CASH_HISTORICAL_RECOVERY_REQUESTED','CASH_TRANSFER_APPROVED','CASH_TRANSFER_DISPATCHED',
+      'CASH_HISTORICAL_RECOVERY_COUNT_MISMATCH','CASH_TRANSFER_RECEIVED','CASH_TRANSFER_RECONCILED']) {
+      assert.equal(events.filter(value => value === action).length, 1, action);
+    }
+    assert.equal((await q(r, 'SELECT status FROM cash_sessions WHERE id=$1', [sessionId])).rows[0].status, 'CLOSED');
+  }
+
+  await t.test('15a. recupera una jornada del mes anterior en período abierto', () =>
+    recoverPreviousSession(legacyFixtures[0]!, 'OPEN'));
+  await t.test('15b. recupera una jornada del mes anterior en período cerrado', () =>
+    recoverPreviousSession(legacyFixtures[1]!, 'CLOSED'));
+
 });

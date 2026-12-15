@@ -17,7 +17,7 @@
 
   @if (canManageVault || canOpenCustody) {
     <div class="vault-list">
-      @if (canManageVault) {
+      @if (canManageVault && isOwner && !vaults.length) {
         <div class="vault-bootstrap">
           <button class="button secondary" type="button" [disabled]="saving" (click)="vaultBootstrapRequested.emit()">Fondear bóveda</button>
         </div>
@@ -27,24 +27,35 @@
           <div class="vault-info">
             <lucide-icon [img]="icons.Landmark" [size]="18" />
             <span class="vault-branch">{{ vault.branchName }}</span>
+            @if (vault.dayStatus) {
+              <span><strong>{{ vault.dayStatus === 'OPEN' ? 'Día abierto' : vault.dayStatus === 'CLOSED' ? 'Día cerrado' : 'Pendiente de apertura' }}</strong> · {{ vault.dayDate }}</span>
+            }
             <div class="vault-balance"><small>Saldo registrado</small><strong>{{ money(vault.balance, vault.currency) }}</strong></div>
           </div>
           <div class="vault-actions">
-            @if (canManageVault) {
+            @if (canManageVault && vault.canOpenCustodyForActor !== false) {
               <!--
                 El día se abre contando y se cierra contando. Mientras no esté
                 abierto, la bóveda no admite movimientos: el saldo de apertura
                 tiene que ser algo que alguien declaró haber visto.
               -->
-              <button class="button secondary" type="button" [disabled]="saving" (click)="vaultDayRequested.emit({ vault, mode: 'OPEN' })">Abrir día</button>
-              <button class="button danger secondary" type="button" [disabled]="saving" (click)="vaultDayRequested.emit({ vault, mode: 'CLOSE' })">Cerrar día</button>
-              <button class="button secondary" type="button" [disabled]="saving" (click)="vaultFundRequested.emit({ vault, mode: 'FUND' })">Fondear</button>
-              <button class="button secondary" type="button" [disabled]="saving" (click)="vaultFundRequested.emit({ vault, mode: 'WITHDRAW' })">Retirar</button>
+              <button class="button secondary" type="button" [disabled]="saving || vault.dayStatus === 'OPEN' || vault.dayStatus === 'CLOSED'" (click)="vaultDayRequested.emit({ vault, mode: 'OPEN' })">Abrir día</button>
+              <button class="button danger secondary" type="button" [disabled]="saving || vault.dayStatus !== 'OPEN' || vaultBlocked(vault)" (click)="vaultDayRequested.emit({ vault, mode: 'CLOSE' })">Cerrar día</button>
+              <button class="button secondary" type="button" [disabled]="saving || !canStartNewCashWork(vault)" (click)="vaultFundRequested.emit({ vault, mode: 'FUND' })">Fondear</button>
+              <button class="button secondary" type="button" [disabled]="saving || !canStartNewCashWork(vault)" (click)="vaultFundRequested.emit({ vault, mode: 'WITHDRAW' })">Retirar</button>
             }
-            @if (canOpenCustody && !vault.activeCustodyId) {
+            @if (canOpenFor(vault)) {
               <button class="button primary" type="button" [disabled]="saving" (click)="openCustodyRequested.emit(vault)">Abrir mi custodia</button>
             }
           </div>
+          @if (vault.dayStatus === 'OPEN' && vault.dayDate && operationalDate && vault.dayDate !== operationalDate) {
+            <p class="form-note">Está pendiente el día {{ vault.dayDate }}. Termina sus cajas y custodia antes de comenzar las operaciones de {{ operationalDate }}.</p>
+          }
+          @if (vault.closingBlockers; as b) {
+            @if (vaultBlocked(vault)) {
+              <p class="form-note">Para cerrar: {{ b.openSessions }} jornadas · {{ b.openCustodies }} custodias · {{ b.pendingDeliveries }} entregas · {{ b.pendingTransfers }} transferencias · {{ b.openDifferences }} diferencias pendientes.</p>
+            }
+          }
         </div>
       }
       @if (!vaults.length) {
@@ -59,35 +70,79 @@
     </div>
   }
 
+  @if (selectableCustodies.length > 1) {
+    <label>Custodia a revisar
+      <select [ngModel]="myCustodyDetail?.custody?.id" (ngModelChange)="custodySelected.emit($event)">
+        @for (item of selectableCustodies; track item.id) {
+          <option [value]="item.id">{{ item.officerName }} · {{ item.branchName }} · {{ item.currency }} · {{ item.custodyCode }}</option>
+        }
+      </select>
+    </label>
+  }
   @if (myCustodyDetail) {
     <div class="custody-card">
       <header>
-        <h3><lucide-icon [img]="icons.Banknote" [size]="18" /> Mi custodia {{ myCustodyDetail.custody.custodyCode }}</h3>
+        <h3><lucide-icon [img]="icons.Banknote" [size]="18" /> Custodia {{ myCustodyDetail.custody.custodyCode }} · {{ myCustodyDetail.custody.officerName }}</h3>
         <app-status-badge [value]="myCustodyDetail.custody.status" />
       </header>
       <dl class="custody-figures">
-        <div class="highlight"><dt>Fondo bajo mi custodia</dt><dd>{{ money(myCustodyDetail.available.remainingCash, myCustodyDetail.custody.currency) }}</dd></div>
+        <div class="highlight"><dt>Efectivo bajo esta custodia</dt><dd>{{ money(myCustodyDetail.available.remainingCash, myCustodyDetail.custody.currency) }}</dd></div>
         <div><dt>Asignado ({{ myCustodyDetail.custody.allocationPercent }}%)</dt><dd>{{ money(myCustodyDetail.custody.allocatedAmount, myCustodyDetail.custody.currency) }}</dd></div>
         <div><dt>Entregado/pendiente a cajeros</dt><dd>{{ money(myCustodyDetail.available.deliveredOrPending, myCustodyDetail.custody.currency) }}</dd></div>
         <div><dt>Pendiente de confirmación</dt><dd>{{ money(myCustodyDetail.available.pendingConfirmation, myCustodyDetail.custody.currency) }}</dd></div>
         <div><dt>Devuelto por cajeros</dt><dd>{{ money(myCustodyDetail.available.returnedByCashiers, myCustodyDetail.custody.currency) }}</dd></div>
       </dl>
+      @if (custodyCashiers.length && !['CLOSED', 'CANCELLED'].includes(myCustodyDetail.custody.status)) {
+        <h4>Cajas bajo esta custodia</h4>
+        @for (item of custodyCashiers; track item.id) {
+          <div class="delivery-row">
+            <span>{{ item.cashRegisterName }} · {{ item.cashierName }}
+              @if (item.latestSession; as session) { <app-status-badge [value]="session.status" /> }
+              @else { <small>Sin jornada</small> }
+            </span>
+            @if (canFundAssignment(item)) {
+              <button class="button secondary small" type="button" [disabled]="saving"
+                (click)="fundRequested.emit({assignment: item, deliveryType: fundKind(item)})">{{ fundKind(item) === 'OPENING' ? 'Entregar fondo inicial' : 'Fondo adicional' }}</button>
+            }
+          </div>
+        }
+      }
+      @if (['CLOSED', 'CANCELLED'].includes(myCustodyDetail.custody.status)) {
+        <p class="form-note">Custodia histórica. No admite nuevas operaciones ni reapertura.</p>
+      } @else if (myCustodyDetail.blockers; as b) {
+        <h4>Antes de terminar la custodia</h4>
+        @for (item of b.sessions; track item.id) {
+          <div class="delivery-row">
+            <span>{{ item.registerName }} · {{ item.cashierName }} · {{ item.operationalDate }} <app-status-badge [value]="item.status" /></span>
+            <button class="button secondary small" type="button" (click)="sessionSelected.emit(item.id)">Ver jornada</button>
+          </div>
+        }
+        @if (custodyBlocked) {
+          <p class="form-note">Jornadas pendientes: {{ b.openSessions }} · Entregas por confirmar: {{ b.pendingDeliveries }} · Transferencias pendientes: {{ b.pendingTransfers }}. Termina estos pasos antes de declarar el cuadre de custodia.</p>
+        } @else {
+          <p>Sin jornadas ni entregas pendientes. Ya puedes declarar el efectivo de custodia.</p>
+        }
+      }
       <div class="custody-actions">
-        @if (myCustodyDetail.custody.status === 'OPEN' || myCustodyDetail.custody.status === 'REOPENED') {
-          <button class="button primary" type="button" [disabled]="saving" (click)="custodyActionRequested.emit('SUBMIT')">Declarar cuadre</button>
+        @if (canOpenCustody && (myCustodyDetail.custody.officerUserId === currentUserId || isOwner)
+          && (myCustodyDetail.custody.status === 'OPEN' || myCustodyDetail.custody.status === 'REOPENED')) {
+          <button class="button primary" type="button" [disabled]="saving || custodyBlocked" (click)="custodyActionRequested.emit('SUBMIT')">Declarar cuadre</button>
         }
-        @if (myCustodyDetail.custody.status === 'SUBMITTED') {
-          <button class="button secondary" type="button" [disabled]="saving" (click)="custodyActionRequested.emit('REVIEW')">Poner en revisión</button>
+        @if (canReviewCustody && myCustodyDetail.custody.officerUserId !== currentUserId && myCustodyDetail.custody.status === 'SUBMITTED') {
+          <button class="button secondary" type="button" [disabled]="saving || custodyBlocked" (click)="custodyActionRequested.emit('REVIEW')">Poner en revisión</button>
         }
-        @if (myCustodyDetail.custody.status === 'UNDER_REVIEW') {
-          <button class="button primary" type="button" [disabled]="saving" (click)="custodyActionRequested.emit('APPROVE')">Aprobar</button>
-          <button class="button danger" type="button" [disabled]="saving" (click)="custodyActionRequested.emit('REJECT')">Rechazar</button>
+        @if (canApproveCustody && myCustodyDetail.custody.officerUserId !== currentUserId
+          && (myCustodyDetail.custody.status === 'SUBMITTED' || myCustodyDetail.custody.status === 'UNDER_REVIEW')) {
+          <button class="button primary" type="button" [disabled]="saving || custodyBlocked" (click)="custodyActionRequested.emit('APPROVE')">Aprobar cuadre</button>
+          <button class="button secondary" type="button" [disabled]="saving" (click)="custodyActionRequested.emit('REJECT')">Rechazar</button>
         }
-        @if (myCustodyDetail.custody.status === 'APPROVED') {
-          <button class="button primary" type="button" [disabled]="saving" (click)="custodyActionRequested.emit('CLOSE')">Cerrar custodia</button>
+        @if (canApproveCustody && (myCustodyDetail.custody.status === 'APPROVED'
+          || (isOwner && myCustodyDetail.custody.officerUserId === currentUserId
+            && (myCustodyDetail.custody.status === 'SUBMITTED' || myCustodyDetail.custody.status === 'UNDER_REVIEW')))) {
+          <button class="button primary" type="button" [disabled]="saving || custodyBlocked" (click)="custodyActionRequested.emit('CLOSE')">Cerrar custodia</button>
         }
-        @if (myCustodyDetail.custody.status === 'CLOSED') {
-          <button class="button ghost" type="button" [disabled]="saving" (click)="custodyActionRequested.emit('REOPEN')">Reabrir</button>
+        @if (canReopenCustody && ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED'].includes(myCustodyDetail.custody.status)) {
+          <button class="button secondary" type="button" [disabled]="saving" (click)="custodyActionRequested.emit('REOPEN')">Reabrir custodia para completar pendientes</button>
         }
       </div>
     </div>
@@ -95,10 +150,10 @@
 
   @if (pendingToConfirm.length) {
     <div class="deliveries-list">
-      <h3>Fondos por confirmar</h3>
+      <h3>Efectivo por recibir y contar</h3>
       @for (delivery of pendingToConfirm; track delivery.id) {
         <div class="delivery-row">
-          <span>{{ delivery.deliveryCode }} · {{ money(delivery.amount, delivery.currency) }} · de {{ delivery.officerName }}</span>
+          <span>{{ delivery.deliveryCode }} · {{ money(delivery.amount, delivery.currency) }} · de {{ delivery.direction === 'CASHIER_TO_OFFICER' ? delivery.cashierName : delivery.officerName }}</span>
           <button class="button primary" type="button" [disabled]="saving" (click)="confirmDeliveryRequested.emit(delivery)">Confirmar recepción</button>
         </div>
       }
@@ -107,11 +162,11 @@
 
   @if (pendingSent.length) {
     <div class="deliveries-list">
-      <h3>Entregas pendientes de confirmación del cajero</h3>
+      <h3>Entregas enviadas pendientes de confirmación</h3>
       @for (delivery of pendingSent; track delivery.id) {
         <div class="delivery-row">
-          <span>{{ delivery.deliveryCode }} · {{ money(delivery.amount, delivery.currency) }} · para {{ delivery.cashierName }}</span>
-          <button class="button ghost" type="button" [disabled]="saving" (click)="cancelDeliveryRequested.emit(delivery)">Cancelar</button>
+          <span>{{ delivery.deliveryCode }} · {{ money(delivery.amount, delivery.currency) }} · para {{ delivery.direction === 'CASHIER_TO_OFFICER' ? delivery.officerName : delivery.cashierName }}</span>
+          @if ((delivery.direction === 'OFFICER_TO_CASHIER' && canFund) || (delivery.direction === 'CASHIER_TO_OFFICER' && canCancelReturn)) { <button class="button ghost" type="button" [disabled]="saving" (click)="cancelDeliveryRequested.emit(delivery)">Cancelar</button> }
         </div>
       }
     </div>

@@ -40,11 +40,13 @@ export const SCHEDULABLE_REPORTS: ReadonlySet<ReportCode> = new Set([
 export async function scheduledBranchIdentities(client: PoolClient, tenantId: string, userId: string,
   membership: string, branchIds: readonly string[], report: ReportCode, checkHours: boolean) {
   if (!SCHEDULABLE_REPORTS.has(report)) throw scheduleDenied();
-  const { rows: [identity] } = await client.query<ReportActor & { authVersion: number; roleId: string }>(
-    `SELECT m.user_id AS "userId", m.tenant_id AS "tenantId", m.role, r.code AS "roleCode",
-       r.id AS "roleId", u.auth_version AS "authVersion",
+  const { rows: [identity] } = await client.query<ReportActor & { authVersion: number }>(
+    `SELECT m.user_id AS "userId", m.tenant_id AS "tenantId",
+       u.auth_version AS "authVersion",
+       m.assigned_portfolio_scope AS "assignedPortfolioScope",
+       membership_is_owner_237(m.tenant_id,m.id) AS "isTenantOwner",
        membership_effective_permissions_058(m.tenant_id,m.id) AS permissions
-     FROM memberships m JOIN roles r ON r.tenant_id=m.tenant_id AND r.id=m.role_id
+     FROM memberships m
      JOIN users u ON u.id=m.user_id JOIN organizations o ON o.id=m.tenant_id
      WHERE m.tenant_id=$1 AND m.user_id=$2 AND m.id=$3
        AND m.is_active AND u.is_active AND o.is_active AND NOT u.must_change_password`,
@@ -67,7 +69,7 @@ export async function scheduledBranchIdentities(client: PoolClient, tenantId: st
     const branch: BranchContext = { mode: 'BRANCH', branchId, canViewAll: false,
       allowedBranchIds: [branchId], branches: [selected] };
     const scope = createHash('sha256').update(JSON.stringify([membership, branchId, identity.authVersion,
-      identity.roleId, identity.role, identity.roleCode, permissions])).digest('hex');
+      identity.assignedPortfolioScope, identity.isTenantOwner, permissions])).digest('hex');
     return { identity, definition, branch, scope };
   });
 }
@@ -81,7 +83,7 @@ export async function scheduledIdentity(client: PoolClient, tenantId: string, us
 export function assertScheduleDistribution(owner: ReportActor, recipient: ReportActor) {
   if (owner.userId === recipient.userId) return;
   if (!grantsPermission(owner.permissions, 'users.view')
-      || hasAssignedPortfolioScope(owner.permissions)
+      || hasAssignedPortfolioScope(owner.permissions, owner.assignedPortfolioScope)
       || recipient.permissions.some(permission => !grantsPermission(owner.permissions, permission))) throw scheduleDenied();
 }
 

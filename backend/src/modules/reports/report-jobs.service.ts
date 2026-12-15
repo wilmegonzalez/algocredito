@@ -65,7 +65,8 @@ function hash(parts: unknown): string {
 }
 
 function scope(identity: Identity, branch: BranchContext): string {
-  return hash([identity.authVersion, identity.role, identity.roleCode, branch.mode, branch.canViewAll, branch.branchId,
+  return hash([identity.authVersion, identity.isTenantOwner === true,
+    identity.assignedPortfolioScope === true, branch.mode, branch.canViewAll, branch.branchId,
     [...identity.permissions].sort(), [...branch.allowedBranchIds].sort()]);
 }
 
@@ -83,12 +84,13 @@ async function checkedContext(client: PoolClient, tenantId: string, userId: stri
       payload.report, payload.scope, payload.delivery, jobId, payload.filters);
   }
   const session = await client.query<Identity & { issuedAt: Date }>(
-    `SELECT m.user_id AS "userId", m.tenant_id AS "tenantId", m.role, r.code AS "roleCode",
+    `SELECT m.user_id AS "userId", m.tenant_id AS "tenantId",
+              m.assigned_portfolio_scope AS "assignedPortfolioScope",
+              membership_is_owner_237(m.tenant_id,m.id) AS "isTenantOwner",
             u.auth_version AS "authVersion", s.issued_at AS "issuedAt",
             membership_effective_permissions_058(m.tenant_id,m.id) AS permissions
        FROM auth_sessions s
        JOIN memberships m ON m.tenant_id=s.tenant_id AND m.id=s.membership_id AND m.user_id=s.user_id
-       JOIN roles r ON r.tenant_id=m.tenant_id AND r.id=m.role_id
        JOIN users u ON u.id=m.user_id
        JOIN organizations o ON o.id=m.tenant_id
       WHERE s.tenant_id=$1 AND s.user_id=$2 AND s.membership_id=$3 AND s.id=$4

@@ -1,5 +1,24 @@
 # Decisiones arquitectónicas vigentes
 
+## Autoridad por membresía y restricciones individuales (237)
+
+La unión de permisos se obtiene de las membresías de roles. La política de
+horario y la restricción de cartera pertenecen a la membresía de la persona.
+La autorización de tareas financieras combina estos datos con relaciones
+vigentes y restricciones de quien inicia o confirma. Las proyecciones antiguas
+del rol permanecen en los contratos de presentación y escritura compatible.
+[Contrato y resultados](ROLE_MEMBERSHIP_237.md).
+
+
+## Caja — cierre guiado (2026-12-13)
+
+La devolución ordinaria pertenece al detalle de la jornada y reutiliza
+entregas con doble conteo; la custodia original permanece abierta hasta terminar
+los pendientes. Se preservan los traspasos generales para otros fines.
+[ADR-016](../backend/docs/cash/adr/ADR-016-cierre-guiado-y-recepcion-de-efectivo.md),
+pendiente de recertificación.
+
+
 ## Candidato 230 · Cierre de metas y mapeos
 
 Se reutilizan los hechos, permisos y reservas de acceso de Cobranza, Ahorros,

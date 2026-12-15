@@ -117,19 +117,19 @@ describe('cash page domain', () => {
   it('mantiene las reglas de propietario y responsable para enviar el cierre', () => {
     const open = detail('OPEN', 'responsible-1');
 
-    expect(isCashOwner('OWNER')).toBeTrue();
-    expect(isCashOwner('ADMIN')).toBeFalse();
-    expect(isOwnerResponsibleForCashDetail(open, 'OWNER', 'responsible-1'))
+    expect(isCashOwner(true)).toBeTrue();
+    expect(isCashOwner(false)).toBeFalse();
+    expect(isOwnerResponsibleForCashDetail(open, true, 'responsible-1'))
       .toBeTrue();
-    expect(isOwnerResponsibleForCashDetail(open, 'ADMIN', 'responsible-1'))
+    expect(isOwnerResponsibleForCashDetail(open, false, 'responsible-1'))
       .toBeFalse();
-    expect(isOwnerResponsibleForCashDetail(null, 'OWNER', undefined))
+    expect(isOwnerResponsibleForCashDetail(null, true, undefined))
       .toBeFalse();
-    expect(canSubmitCashDetail(open, 'OWNER', 'owner-1', true)).toBeTrue();
-    expect(canSubmitCashDetail(open, 'ADMIN', 'responsible-1', true)).toBeTrue();
-    expect(canSubmitCashDetail(open, 'ADMIN', 'other-1', true)).toBeFalse();
-    expect(canSubmitCashDetail(open, 'OWNER', 'owner-1', false)).toBeFalse();
-    expect(canSubmitCashDetail(detail('CLOSED'), 'OWNER', 'owner-1', true))
+    expect(canSubmitCashDetail(open, true, 'owner-1', true)).toBeTrue();
+    expect(canSubmitCashDetail(open, false, 'responsible-1', true)).toBeTrue();
+    expect(canSubmitCashDetail(open, false, 'other-1', true)).toBeFalse();
+    expect(canSubmitCashDetail(open, true, 'owner-1', false)).toBeFalse();
+    expect(canSubmitCashDetail(detail('CLOSED'), true, 'owner-1', true))
       .toBeFalse();
   });
 
@@ -137,19 +137,19 @@ describe('cash page domain', () => {
     const submitted = detail('SUBMITTED', 'owner-1');
     const underReview = detail('UNDER_REVIEW', 'owner-1');
 
-    expect(canReviewCashDetail(submitted, 'ADMIN', 'reviewer-1', true))
+    expect(canReviewCashDetail(submitted, false, 'reviewer-1', true))
       .toBeTrue();
-    expect(canReviewCashDetail(submitted, 'OWNER', 'owner-1', true))
+    expect(canReviewCashDetail(submitted, true, 'owner-1', true))
       .toBeFalse();
-    expect(canApproveCashDetail(underReview, 'ADMIN', 'approver-1', true))
+    expect(canApproveCashDetail(underReview, false, 'approver-1', true))
       .toBeTrue();
-    expect(canApproveCashDetail(underReview, 'OWNER', 'owner-1', true))
+    expect(canApproveCashDetail(underReview, true, 'owner-1', true))
       .toBeFalse();
-    expect(canCloseCashDetail(submitted, 'OWNER', 'owner-1', true))
+    expect(canCloseCashDetail(submitted, true, 'owner-1', true))
       .toBeTrue();
-    expect(canCloseCashDetail(submitted, 'ADMIN', 'owner-1', true))
+    expect(canCloseCashDetail(submitted, false, 'owner-1', true))
       .toBeFalse();
-    expect(canCloseCashDetail(detail('APPROVED'), 'ADMIN', 'approver-1', true))
+    expect(canCloseCashDetail(detail('APPROVED'), false, 'approver-1', true))
       .toBeTrue();
   });
 

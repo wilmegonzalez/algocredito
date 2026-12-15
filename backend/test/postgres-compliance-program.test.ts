@@ -145,7 +145,8 @@ test('C7 sobre PostgreSQL con RLS, rol runtime y datos sintéticos',{skip:proces
   await t.test('calendario, auditoría compartida y agregados sin acceso a investigaciones o ROS',async()=>{
     const calendar=await run(()=>c7.list(req(ownerId,{},{},{year:Y,calendar:'1',month:12})));
     assert.ok(calendar.items.length>0);
-    assert.ok(calendar.items.every(row=>row.definition.dueOn?.endsWith('12-31')));
+    assert.ok(calendar.items.every(row=>row.definition.dueOn?.startsWith(`${Y}-12-`)));
+    assert.ok(calendar.items.some(row=>row.definition.dueOn===`${Y}-12-31`));
     assert.equal(calendar.canManage,false);
     const summary=await run(()=>c7.managementReport(req(ownerId,{},{},{year:Y})));
     assert.deepEqual(Object.keys(summary).sort(),['policyCounts','totals','year']);

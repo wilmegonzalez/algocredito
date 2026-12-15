@@ -59,7 +59,7 @@ function readVisibleLogs(client: PoolClient, req: Request, query: z.infer<typeof
   return findAuditLogs(
     client, auth.tenantId, query, forcedActorId, branch?.branchId ?? '',
     visibleAuditSections(auth.permissions ?? []),
-    hasAssignedPortfolioScope(auth.permissions ?? []) ? auth.userId : null,
+    hasAssignedPortfolioScope(auth.permissions ?? [], auth.assignedPortfolioScope) ? auth.userId : null,
     branch?.canViewAll !== true
   );
 }

@@ -11,6 +11,7 @@ import * as repository from './cash-officers.repository.js';
 import * as vaultRepository from './cash-vault.repository.js';
 import * as operationalFunctions from '../users/operational-functions.repository.js';
 import { hasPermission } from '../../core/security/auth.middleware.js';
+import { eligibleCashParticipants, participantKey } from './cash-operational-eligibility.js';
 import {
   assignOfficerSchema,
   officerAssignmentListSchema,
@@ -22,7 +23,7 @@ function controlled(status: number, code: string, message: string) {
 }
 
 function isOwner(req: Request): boolean {
-  return authOf(req).role === 'OWNER';
+  return authOf(req).isTenantOwner === true;
 }
 
 function can(req: Request, permission: string): boolean {
@@ -37,9 +38,11 @@ function publicAssignment(row: any) {
     branchName: row.branchName,
     vaultId: row.vaultId,
     currency: row.currency,
+    custodyStatus: row.custodyStatus ?? null,
     officerUserId: row.officerUserId,
     officerName: row.officerName,
     status: row.status,
+    operationallyEligible: row.operationallyEligible,
     reason: row.reason,
     effectiveFrom: row.effectiveFrom,
     effectiveUntil: row.effectiveUntil,
@@ -60,12 +63,19 @@ export async function listAssignments(req: Request) {
   const context = branchContextOf(req);
   const rows = await repository.cashOfficersRepository.withTenant(
     auth.tenantId,
-    (client) => repository.assignments(client, {
-      tenantId: auth.tenantId,
-      branchId: data.branchId ?? context.branchId ?? null,
-      status: data.status,
-      officerUserId: data.officerUserId
-    })
+    async (client) => {
+      const rows = await repository.assignments(client, {
+        tenantId: auth.tenantId,
+        branchId: data.branchId ?? context.branchId ?? null,
+        status: data.status,
+        officerUserId: data.officerUserId
+      });
+      const date = await cashRepository.operationalDate(client, auth.tenantId);
+      const eligible = await eligibleCashParticipants(client, auth.tenantId, date, 'CASH_OFFICER',
+        rows.map(row => ({userId: row.officerUserId, branchId: row.branchId})));
+      return rows.map(row => ({...row, operationallyEligible:
+        eligible.has(participantKey(row.officerUserId, row.branchId))}));
+    }
   );
   return rows.map(publicAssignment);
 }

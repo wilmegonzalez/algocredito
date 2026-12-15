@@ -245,7 +245,7 @@ export class LoanDetailPage implements OnInit {
   get reviewRestriction(): LoanReviewRestriction | null {
     if (this.loan?.reviewRestriction !== undefined) return this.loan.reviewRestriction;
     const current = this.session.session();
-    return selfReviewBlocked(this.loan?.createdById, { role: current?.role, userId: current?.user.id })
+    return selfReviewBlocked(this.loan?.createdById, { isTenantOwner: current?.isTenantOwner, userId: current?.user.id })
       ? 'CREATOR' : null;
   }
   /** Lo que se explica en lugar de ofrecer Aprobar. */

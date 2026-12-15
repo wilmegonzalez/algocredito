@@ -86,7 +86,7 @@ async function montar(items: AuditLog[] = [evento()]) {
       {
         provide: SessionService,
         useValue: {
-          session: () => ({ role: 'OWNER' }),
+          session: () => ({ role: 'OWNER', isTenantOwner: true }),
           hasPermission: (permiso: string) => permisos.includes(permiso)
         }
       }

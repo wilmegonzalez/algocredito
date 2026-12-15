@@ -809,6 +809,7 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
     const { accountsRouter } = await import('../src/modules/accounts/accounts.routes.js');
     const { errorHandler } = await import('../src/core/http/error.middleware.js');
     const { runWithBranchContext } = await import('../src/core/database/branch-request-context.js');
+    const { runWithClientActor } = await import('../src/core/security/client-access.js');
     const { insertAssignment } = await import('../src/modules/business-officers/business-officers.repository.js');
     const first = async (query: string, values: unknown[]) => (await sql(f, query, values)).rows[0]?.id as string | undefined;
     const account = accountA.id;
@@ -829,17 +830,20 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
     };
     for (const key of ['movementId', 'depositId', 'withdrawalId', 'transferId', 'loanPaymentId', 'statementId']) assert.ok(real[key], `el recorrido dejó ${key}`);
     // accounts.manage: la preparación del cierre (187) es una lectura que exige gestionar la cuenta.
-    const reads = ['accounts.view', 'clients.view', 'accounts.manage', 'accounts.deposits.create', 'accounts.withdrawals.request', 'accounts.transfers.create'];
+    const reads = ['accounts.view', 'clients.view', 'accounts.manage', 'accounts.deposits.create',
+      'accounts.withdrawals.request', 'accounts.transfers.create', 'accounts.interest.manage'];
     const reportReads = [...reads, 'reports.view', 'reports.export'];
     const actors: Record<string, string[]> = {
-      limited: [...reportReads, 'portfolio.assigned'], full: reportReads, noReport: reads
+      limited: [...reportReads, 'portfolio.assigned', 'clients.scope.portfolio'],
+      full: [...reportReads, 'clients.scope.legacy'], noReport: [...reads, 'clients.scope.legacy']
     };
     const officer = f.officerId;
     const app = express();
     app.use((request, _response, next) => {
       const permissions = actors[String(request.headers['x-actor'])]!;
-      Object.assign(request, { auth: { tenantId: f.tenantId, userId: officer, role: 'CUSTOM', roleCode: 'CUSTOM', permissions }, branchContext: f.branchContext });
-      runWithBranchContext(f.branchContext, next);
+      const auth = { tenantId: f.tenantId, userId: officer, role: 'CUSTOM', roleCode: 'CUSTOM', permissions };
+      Object.assign(request, { auth, branchContext: f.branchContext });
+      runWithClientActor(auth, () => runWithBranchContext(f.branchContext, next));
     });
     app.use(accountsRouter);
     app.use(errorHandler);
@@ -855,8 +859,10 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
     const stack = (accountsRouter as unknown as { stack: Array<{ route?: { path: string; methods: Record<string, boolean>; stack: Array<{ name: string }> } }> }).stack;
     const routes = stack.filter((layer) => layer.route?.methods.get && scoped.test(layer.route.path)).map((layer) => layer.route!);
     assert.ok(routes.length >= 30, `rutas: ${routes.length}`);
+    const resourceId = (path: string, name: string) =>
+      path.includes('/interest/external-') && name !== 'accountId' ? undefined : real[name];
     const url = (path: string) => {
-      const filled = path.replace(/:([A-Za-z]+)/g, (_m, name: string) => real[name] ?? randomUUID());
+      const filled = path.replace(/:([A-Za-z]+)/g, (_m, name: string) => resourceId(path, name) ?? randomUUID());
       if (path.endsWith('/statement')) return `${filled}?from=2026-01-01&to=2026-12-31`;
       if (path === '/accounts/statements/:statementId/export') return `${filled}?format=csv`;
       if (path.endsWith('/destination')) return `${filled}?accountNumber=${accountB.number}`;
@@ -872,7 +878,8 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
         assert.equal(denied.status, 404, `${route.path}: ${denied.text.slice(0, 120)}`);
         assert.doesNotMatch(denied.text, new RegExp(accountA.number), route.path);
       }
-      const exists = (path: string) => !/:(?:[A-Za-z]+)/.test(path.replace(/:([A-Za-z]+)/g, (m, name: string) => (real[name] ? '' : m)));
+      const exists = (path: string) => !/:(?:[A-Za-z]+)/.test(path.replace(/:([A-Za-z]+)/g,
+        (m, name: string) => (resourceId(path, name) ? '' : m)));
       for (const route of routes.filter((item) => exists(item.path))) {
         assert.notEqual((await get('full', url(route.path))).status, 404, `sin limitación: ${route.path}`);
       }
@@ -903,6 +910,7 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
     const { accountsRouter } = await import('../src/modules/accounts/accounts.routes.js');
     const { errorHandler } = await import('../src/core/http/error.middleware.js');
     const { runWithBranchContext } = await import('../src/core/database/branch-request-context.js');
+    const { runWithClientActor } = await import('../src/core/security/client-access.js');
     const first = async (query: string, values: unknown[]) => (await sql(f, query, values)).rows[0]?.id as string | undefined;
     const account = accountA.id;
     const real: Record<string, string | undefined> = {
@@ -919,15 +927,18 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
       'accounts.deposits.create', 'accounts.deposits.approve', 'accounts.deposits.execute', 'accounts.withdrawals.request', 'accounts.withdrawals.approve',
       'accounts.withdrawals.reject', 'accounts.withdrawals.execute', 'accounts.transfers.create', 'accounts.transfers.approve', 'accounts.reversals.request',
       'accounts.reversals.approve', 'accounts.reversals.execute', 'accounts.loan-payments.create', 'accounts.loan-payments.approve', 'payments.create',
-      'accounts.interest.manage', 'accounts.interest.approve', 'accounts.interest.reverse', 'accounts.fees.manage', 'accounts.fees.approve'];
-    const actors: Record<string, string[]> = { limited: [...writes, 'portfolio.assigned'], full: writes };
+      'accounts.interest.manage', 'accounts.interest.approve', 'accounts.interest.reverse', 'accounts.fees.manage', 'accounts.fees.approve',
+      'cash.movements.create', 'cash.sessions.operate', 'cash.movements.reverse', 'accounting.journal.post'];
+    const actors: Record<string, string[]> = { limited: [...writes, 'portfolio.assigned', 'clients.scope.portfolio'],
+      full: [...writes, 'clients.scope.legacy'] };
     const officer = f.officerId;
     const app = express();
     app.use(express.json());
     app.use((request, _response, next) => {
       const permissions = actors[String(request.headers['x-actor'])]!;
-      Object.assign(request, { auth: { tenantId: f.tenantId, userId: officer, role: 'CUSTOM', roleCode: 'CUSTOM', permissions }, branchContext: f.branchContext });
-      runWithBranchContext(f.branchContext, next);
+      const auth = { tenantId: f.tenantId, userId: officer, role: 'CUSTOM', roleCode: 'CUSTOM', permissions };
+      Object.assign(request, { auth, branchContext: f.branchContext });
+      runWithClientActor(auth, () => runWithBranchContext(f.branchContext, next));
     });
     app.use(accountsRouter);
     app.use(errorHandler);
@@ -986,7 +997,13 @@ test('PostgreSQL 2H: recorrido integral presencial de Cuentas con Préstamos, Ca
       // El dinero de una transferencia sale del origen; el de su reverso, del destino.
       await setAssigned(accountB.clientId, officer);
       const transferPath = `/accounts/transfers/${real.transferId}/approve`, reversalPath = `/accounts/transfer-reversals/${real.reversalId}/approve`;
-      assert.notEqual((await get('limited', `/accounts/transfers/${real.transferId}`)).status, 404, 'ver sí, por el destino');
+      const fromDestination = await get('limited', `/accounts/transfers/${real.transferId}`);
+      assert.equal(fromDestination.status, 200, 'la persona puede ver el traspaso desde la cuenta de destino');
+      const visibleTransfer = JSON.parse(fromDestination.text);
+      assert.equal(visibleTransfer.destinationClientId, accountB.clientId);
+      assert.equal(visibleTransfer.originClientId, null);
+      assert.equal(visibleTransfer.originHolderFirstName, null);
+      assert.equal(visibleTransfer.originHolderLastName, null);
       assert.equal((await post('limited', transferPath)).status, 404, 'con solo el destino en cartera no se aprueba la salida del origen');
       assert.notEqual((await post('limited', reversalPath)).status, 404, 'el reverso sale de la cuenta de destino');
       await setAssigned(accountB.clientId, null);

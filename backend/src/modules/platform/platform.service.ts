@@ -155,12 +155,11 @@ export const getDeploymentConfig: RequestHandler = async (_req, res, next) => {
           `SELECT EXISTS (
              SELECT 1
              FROM memberships m
-             JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
              JOIN users u ON u.id = m.user_id
              WHERE m.tenant_id = $1
                AND m.is_active = true
                AND u.is_active = true
-               AND r.is_owner = true
+               AND membership_is_owner_237(m.tenant_id,m.id)
            ) AS "ownerExists"`,
           [config.DEPLOYMENT.singleTenantId]
         )

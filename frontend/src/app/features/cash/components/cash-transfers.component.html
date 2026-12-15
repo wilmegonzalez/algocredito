@@ -60,7 +60,9 @@
                 @if (transfer.sequenceCode) {
                   <small class="cell-subtle">{{ transfer.sequenceCode }}</small>
                 }
-                @if (transfer.isExtraordinary) {
+                @if (transfer.historicalRecovery) {
+                  <small class="extraordinary-flag">Recuperación histórica</small>
+                } @else if (transfer.isExtraordinary) {
                   <small class="extraordinary-flag">Extraordinaria autorizada</small>
                 }
               </td>
@@ -77,7 +79,7 @@
               </td>
               <td>{{ transfer.operationalDate }}</td>
               <td>
-                <app-status-badge [value]="transfer.status" />
+                <app-status-badge [value]="transfer.status" [label]="transfer.status === 'RECONCILED' ? 'Conciliada' : ''" />
                 @if (waiting(transfer); as note) {
                   <small class="in-transit-note">{{ note }}</small>
                 }

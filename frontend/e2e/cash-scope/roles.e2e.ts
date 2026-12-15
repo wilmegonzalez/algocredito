@@ -33,13 +33,31 @@ async function login(page: Page, actor: string) {
     await page.waitForURL(/\/inicio/);
     return session.user.id;
 }
+
+async function fixtureUser(actor: 'desktop' | 'tablet') {
+    const account = ready.accounts[actor];
+    return withDb(account.tenantId, async sql => {
+        const result = await sql.query('SELECT id FROM users WHERE username=$1', [account.username]);
+        expect(result.rowCount).toBe(1);
+        return result.rows[0].id as string;
+    });
+}
 /** El rol real del sistema, con sus permisos reales. */
-async function becomeRole(tenantId: string, userId: string, code: string) {
+async function becomeRole(tenantId: string, userId: string, code: 'CASHIER' | 'COLLECTOR') {
     await withDb(tenantId, async (sql) => {
         const role = await sql.query('SELECT id FROM roles WHERE tenant_id=$1 AND code=$2', [tenantId, code]);
         expect(role.rowCount).toBe(1);
-        await sql.query('UPDATE memberships SET role=$3, role_id=$4 WHERE tenant_id=$1 AND user_id=$2', [tenantId, userId, code === 'COLLECTOR' ? 'COLLECTOR' : 'CUSTOM', role.rows[0].id]);
-        await sql.query('DELETE FROM membership_roles WHERE tenant_id=$1 AND membership_id IN (SELECT id FROM memberships WHERE tenant_id=$1 AND user_id=$2)', [tenantId, userId]);
+        const membership = await sql.query('UPDATE memberships SET role=$3, role_id=$4 WHERE tenant_id=$1 AND user_id=$2 RETURNING id',
+            [tenantId, userId, code === 'COLLECTOR' ? 'COLLECTOR' : 'CUSTOM', role.rows[0].id]);
+        await sql.query('DELETE FROM membership_roles WHERE tenant_id=$1 AND membership_id=$2', [tenantId, membership.rows[0].id]);
+        await sql.query(`INSERT INTO membership_roles(tenant_id,membership_id,user_id,role_id)
+            VALUES($1,$2,$3,$4)`, [tenantId, membership.rows[0].id, userId, role.rows[0].id]);
+        if (code === 'CASHIER') {
+            await sql.query(`INSERT INTO operational_function_assignments
+                (tenant_id,user_id,function_code,branch_id,effective_from,reason,assigned_by)
+                SELECT $1,$2,'CASHIER',id,(CURRENT_TIMESTAMP AT TIME ZONE timezone)::date,
+                    'Nombramiento sintético de Caja',$2 FROM branches WHERE tenant_id=$1 AND is_main`, [tenantId, userId]);
+        }
     });
 }
 async function seedLoan(tenantId: string, ownerId: string, label: string, assignedTo: string | null) {
@@ -64,9 +82,10 @@ function failures(page: Page) {
 
 test('cajero: atiende clientes y préstamos de cualquier cartera, sin ver Cuentas', async ({ page }) => {
     const tenantId = ready.accounts.desktop.tenantId;
-    const userId = await login(page, 'desktop');
+    const userId = await fixtureUser('desktop');
     const noOwner = await seedLoan(tenantId, userId, 'SinGestor', null);
     await becomeRole(tenantId, userId, 'CASHIER');
+    expect(await login(page, 'desktop')).toBe(userId);
     const broken = failures(page);
     await page.goto(ready.uiOrigin + '/prestamos');
     await expect(page.locator('main')).toContainText(noOwner.number);
@@ -83,9 +102,10 @@ test('cajero: atiende clientes y préstamos de cualquier cartera, sin ver Cuenta
 
 test('cobrador: solo ve su cartera; al asignarle el préstamo aparece, y al quitárselo desaparece', async ({ page }) => {
     const tenantId = ready.accounts.tablet.tenantId;
-    const userId = await login(page, 'tablet');
+    const userId = await fixtureUser('tablet');
     const loan = await seedLoan(tenantId, userId, 'Ajeno', null);
     await becomeRole(tenantId, userId, 'COLLECTOR');
+    expect(await login(page, 'tablet')).toBe(userId);
     const broken = failures(page);
     await page.goto(ready.uiOrigin + '/prestamos');
     await expect(page.locator('main h1').first()).toBeVisible();

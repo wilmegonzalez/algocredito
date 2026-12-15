@@ -149,6 +149,7 @@ function reviewRequest(f: Fixture, userId: string, owner: boolean, loanId: strin
       userId, tenantId: f.tenantId, membershipId: randomUUID(), sessionId: randomUUID(),
       role: owner ? 'OWNER' : 'CUSTOM', roleId: randomUUID(),
       roleCode: owner ? 'OWNER' : 'LOAN_MANAGER', roleName: owner ? 'Propietario' : 'Gestor de crédito',
+      isTenantOwner: owner && userId === f.ownerId,
       permissions: owner ? ['*'] : ['loans.view', 'loans.create', 'loans.approve', 'loans.view.all'],
       authVersion: 1, requiresPasswordChange: false, email: 'actor@example.test',
       sessionDurationMinutes: 240, cnf: { jkt: 'integration-test' }

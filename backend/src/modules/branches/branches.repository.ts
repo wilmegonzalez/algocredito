@@ -251,7 +251,7 @@ export async function usersDependingExclusivelyOnBranch(
      FROM memberships AS membership
      WHERE membership.tenant_id = $1
        AND membership.is_active = true
-       AND membership.role <> 'OWNER'
+       AND NOT membership_is_owner_237(membership.tenant_id,membership.id)
        AND EXISTS (
          SELECT 1
          FROM user_branch_assignments AS assignment

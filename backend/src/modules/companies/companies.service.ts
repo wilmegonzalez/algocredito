@@ -213,17 +213,14 @@ export const patchOrganizationSettings: RequestHandler = async (req, res, next) 
           || JSON.stringify(previousPolicy.accessDays) !== JSON.stringify(data.accessDays)
         )
       );
-      if (auth.role !== 'OWNER' && accessScheduleChanged) {
+      if (auth.isTenantOwner !== true && accessScheduleChanged) {
         const administratorsUsingDefault = await client.query(
           `SELECT 1
              FROM memberships membership
-             JOIN roles role
-               ON role.id = membership.role_id
-              AND role.tenant_id = membership.tenant_id
              WHERE membership.tenant_id = $1
                AND membership.is_active = true
                AND membership.access_schedule_id IS NULL
-               AND role.code = 'ADMIN'
+               AND membership.owner_managed_schedule
              LIMIT 1`,
           [auth.tenantId]
         );

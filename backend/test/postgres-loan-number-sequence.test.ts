@@ -130,7 +130,7 @@ test('PostgreSQL: número comercial consecutivo de préstamos', { skip: !enabled
   const ownerAuth = (fixture: Fixture) => ({
     userId: fixture.ownerId, tenantId: fixture.tenantId, membershipId: randomUUID(),
     sessionId: randomUUID(), role: 'OWNER', roleId: randomUUID(), roleCode: 'OWNER',
-    roleName: 'Propietario', permissions: ['*'], authVersion: 1, requiresPasswordChange: false,
+    roleName: 'Propietario', isTenantOwner: true, permissions: ['*'], authVersion: 1, requiresPasswordChange: false,
     email: 'owner@example.test', sessionDurationMinutes: 240, cnf: { jkt: 'integration-test' }
   });
   const branchesOf = (fixture: Fixture) => [
@@ -481,7 +481,7 @@ test('PostgreSQL: número comercial consecutivo de préstamos', { skip: !enabled
     assert.deepEqual(branchSearch.body.items, []);
     // Otra cartera: un cobrador sin asignación no ve el préstamo por número ni por UUID.
     const collector = {
-      ...ownerAuth(a), userId: randomUUID(), role: 'CUSTOM', roleCode: 'COLLECTOR',
+      ...ownerAuth(a), userId: randomUUID(), role: 'CUSTOM', roleCode: 'COLLECTOR', isTenantOwner: false,
       roleName: 'Cobrador', permissions: ['loans.view', 'portfolio.assigned']
     };
     const crossPortfolio = await call(loans.getLoansById as never, {

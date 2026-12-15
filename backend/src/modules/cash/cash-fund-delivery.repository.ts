@@ -10,10 +10,11 @@ export async function activeSessionForRegister(
 ) {
   const result = await client.query(
     `SELECT id, responsible_user_id AS "responsibleUserId", status,
-            opening_amount::text AS "openingAmount"
+            operational_date::text AS "operationalDate", opening_amount::text AS "openingAmount"
      FROM cash_sessions
      WHERE tenant_id = $1 AND cash_register_id = $2
-       AND status IN ('PENDING_FUNDING', 'OPEN', 'REOPENED')`,
+       AND status NOT IN ('CLOSED', 'CANCELLED')
+     ORDER BY opened_at DESC LIMIT 1 FOR UPDATE`,
     [tenantId, registerId]
   );
   return result.rows[0];

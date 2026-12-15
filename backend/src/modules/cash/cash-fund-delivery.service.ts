@@ -8,14 +8,18 @@ import { authOf, uuid } from '../../shared/http/request-helpers.js';
 import { minorToMoneyNumber, minorToMoneyText, moneyToMinor } from '../../shared/money.js';
 import { audit, referenceNumber } from '../../shared/utils.js';
 import * as repository from './cash-fund-delivery.repository.js';
+import { returnCustodyForSession, sessionHandoffState } from './cash-handoff.js';
+import { isEligibleCashParticipant } from './cash-operational-eligibility.js';
 import * as vaultRepository from './cash-vault.repository.js';
 import * as denominationRepository from './cash-denomination.repository.js';
 import * as cashRepository from './cash.repository.js';
 import * as cashiersRepository from './cash-cashiers.repository.js';
+import { activeOfficerForVault } from './cash-officers.repository.js';
 import * as limitsService from './cash-limits.service.js';
 import * as auditsService from './cash-audits.service.js';
 import * as differencesService from './cash-differences.service.js';
 import { assertCashModuleEnabled } from './cash-guards.js';
+import { assertVaultDayOpen } from './cash-vault-day.service.js';
 import { recordAccountingEvent } from '../accounting/accounting-ledger.service.js';
 import {
   cancelDeliverySchema,
@@ -30,7 +34,7 @@ function controlled(status: number, code: string, message: string) {
 }
 
 function isOwner(req: Request): boolean {
-  return authOf(req).role === 'OWNER';
+  return authOf(req).isTenantOwner === true;
 }
 
 function can(req: Request, permission: string): boolean {
@@ -112,9 +116,15 @@ export async function registerDelivery(req: Request) {
     const assignedCashierId = await cashiersRepository.assignedCashierForRegister(
       client, auth.tenantId, register.id, operationalDate
     );
-    if (!assignedCashierId || assignedCashierId !== data.cashierUserId) {
+    if (!assignedCashierId || assignedCashierId !== data.cashierUserId
+      || !await isEligibleCashParticipant(client, auth.tenantId, operationalDate, 'CASHIER', data.cashierUserId, register.branch_id)) {
       throw controlled(422, 'CASH_CASHIER_NOT_ASSIGNED', 'El cajero indicado no está habilitado en esta caja.');
     }
+    // Misma secuencia de bloqueo que los traspasos y devoluciones: jornada
+    // antes de custodia. Impide fondear mientras se envía el cuadre.
+    const existingActive = await repository.activeSessionForRegister(
+      client, auth.tenantId, register.id
+    );
     // La custodia se bloquea antes de leer su disponibilidad: dos entregas
     // simultáneas sobre el último efectivo pasan por aquí una tras otra, y la
     // segunda ya ve la primera.
@@ -127,12 +137,28 @@ export async function registerDelivery(req: Request) {
     if (custody.branch_id !== register.branch_id) {
       throw controlled(422, 'CASH_CUSTODY_BRANCH_MISMATCH', 'Tu custodia pertenece a otra sucursal.');
     }
+    if (!isOwner(req) && (!(await activeOfficerForVault(client,auth.tenantId,custody.vault_id,operationalDate)).includes(auth.userId)
+      || !await isEligibleCashParticipant(client, auth.tenantId, operationalDate,
+        'CASH_OFFICER', auth.userId, register.branch_id))) {
+      throw controlled(403, 'CASH_OFFICER_VAULT_ASSIGNMENT_REQUIRED', 'Tu función operativa no permite entregar fondos en esta sucursal.');
+    }
     // Reintento con la misma clave: la entrega ya existe y se devuelve.
     const previa = await repository.deliveryByIdempotencyKey(
       client, auth.tenantId, custody.id, data.idempotencyKey
     );
     if (previa) {
+      const previousLines = await repository.deliveryLines(client, auth.tenantId, previa.id);
+      if (previa.direction !== 'OFFICER_TO_CASHIER' || previa.cashRegisterId !== register.id
+        || previa.cashierUserId !== data.cashierUserId || previa.officerUserId !== auth.userId
+        || previa.deliveryType !== data.deliveryType || moneyToMinor(previa.amount) !== moneyToMinor(data.amount)
+        || previa.reason !== data.reason || !linesMatch(previousLines, data.lines)) {
+        throw controlled(409, 'IDEMPOTENCY_CONFLICT', 'La clave ya corresponde a otra entrega.');
+      }
       return { ...previa, amount: money(previa.amount), idempotentReplay: true };
+    }
+    await assertVaultDayOpen(client, auth.tenantId, custody.vault_id, operationalDate);
+    if (String(custody.operational_date).slice(0, 10) !== operationalDate) {
+      throw controlled(409, 'CASH_VAULT_DAY_STALE', 'Termina la custodia de la fecha anterior antes de entregar fondos nuevos.');
     }
     const available = await vaultRepository.custodyAvailableCash(client, auth.tenantId, custody.id);
     if (moneyToMinor(available.remainingCash) < moneyToMinor(String(data.amount))) {
@@ -147,9 +173,10 @@ export async function registerDelivery(req: Request) {
       client, auth.tenantId, custody.id, lines
     );
 
-    const existingActive = await repository.activeSessionForRegister(
-      client, auth.tenantId, register.id
-    );
+    if (existingActive && (existingActive.operationalDate !== operationalDate
+      || existingActive.responsibleUserId !== data.cashierUserId)) {
+      throw controlled(409, 'CASH_REGISTER_HAS_ACTIVE_SESSION', 'Termina primero la jornada pendiente de esa caja.');
+    }
     let sessionId: string;
     if (data.deliveryType === 'OPENING') {
       if (existingActive && existingActive.status !== 'PENDING_FUNDING') {
@@ -174,7 +201,7 @@ export async function registerDelivery(req: Request) {
         sessionId = created.id;
       }
     } else {
-      if (!existingActive || existingActive.status === 'PENDING_FUNDING') {
+      if (!existingActive || !['OPEN', 'REOPENED'].includes(existingActive.status)) {
         throw controlled(
           409,
           'CASH_SESSION_NOT_OPEN',
@@ -191,9 +218,12 @@ export async function registerDelivery(req: Request) {
       sessionId = existingActive.id;
     }
 
-    const pendingDelivery = await repository.pendingDeliveryForSession(client, auth.tenantId, sessionId);
-    if (pendingDelivery) {
+    const handoff = await sessionHandoffState(client, auth.tenantId, sessionId);
+    if (handoff.pendingDelivery) {
       throw controlled(409, 'CASH_DELIVERY_ALREADY_PENDING', 'Ya existe una entrega pendiente de confirmación para esta caja.');
+    }
+    if (handoff.pendingTransfer) {
+      throw controlled(409, 'CASH_SESSION_TRANSFER_PENDING', 'Resuelve el traspaso pendiente antes de registrar otra entrega.');
     }
     await auditsService.assertNoOpenAudit(client, {
       tenantId: auth.tenantId,
@@ -271,23 +301,22 @@ export async function registerReturn(req: Request) {
     if (['CLOSED', 'CANCELLED', 'PENDING_FUNDING'].includes(session.status)) {
       throw controlled(409, 'CASH_SESSION_NOT_OPERABLE', 'Esta jornada no admite devoluciones en su estado actual.');
     }
-    const custody = await vaultRepository.activeCustodyForOfficer(
-      client, auth.tenantId, session.opened_by, session.currency
-    );
-    const custodyForBranch = custody && custody.branch_id === session.branch_id
-      ? await vaultRepository.custodyById(client, auth.tenantId, custody.id, true)
-      : await (async () => {
-          const result = await client.query(
-            `SELECT * FROM cash_officer_custodies
-             WHERE tenant_id = $1 AND branch_id = $2 AND currency = $3
-               AND status IN ('OPEN', 'REOPENED')
-             FOR UPDATE`,
-            [auth.tenantId, session.branch_id, session.currency]
-          );
-          return result.rows[0];
-        })();
-    if (!custodyForBranch) {
-      throw controlled(409, 'CASH_CUSTODY_NOT_OPEN', 'No hay una custodia de oficial activa en esta sucursal para recibir la devolución.');
+    const custodyForBranch = await returnCustodyForSession(client, auth.tenantId, session, true);
+    if (custodyForBranch) {
+      const previous = await repository.deliveryByIdempotencyKey(client, auth.tenantId, custodyForBranch.id, data.idempotencyKey);
+      if (previous) {
+        const previousLines = await repository.deliveryLines(client, auth.tenantId, previous.id);
+        if (previous.cashSessionId !== session.id || previous.direction !== 'CASHIER_TO_OFFICER'
+          || previous.cashierUserId !== auth.userId || moneyToMinor(previous.amount) !== moneyToMinor(data.amount)
+          || previous.reason !== data.reason || !linesMatch(previousLines, data.lines)) {
+          throw controlled(409, 'IDEMPOTENCY_CONFLICT', 'La clave ya corresponde a otra entrega.');
+        }
+        return { ...previous, amount: money(previous.amount), idempotentReplay: true };
+      }
+    }
+    if (!custodyForBranch || !['OPEN', 'REOPENED'].includes(custodyForBranch.status)) {
+      throw controlled(409, 'CASH_CUSTODY_NOT_OPEN',
+        'La custodia que debe recibir esta devolución no está abierta. El responsable autorizado debe revisar su estado antes de devolver el efectivo.');
     }
     const { lines, totalMinor } = await resolveDenominationLines(client, session.currency, data.lines);
     if (totalMinor !== moneyToMinor(String(data.amount))) {
@@ -305,9 +334,12 @@ export async function registerReturn(req: Request) {
         );
       }
     }
-    const pendingDelivery = await repository.pendingDeliveryForSession(client, auth.tenantId, session.id);
-    if (pendingDelivery) {
+    const handoff = await sessionHandoffState(client, auth.tenantId, session.id);
+    if (handoff.pendingDelivery) {
       throw controlled(409, 'CASH_DELIVERY_ALREADY_PENDING', 'Ya existe una entrega pendiente de confirmación para esta caja.');
+    }
+    if (handoff.pendingTransfer) {
+      throw controlled(409, 'CASH_SESSION_TRANSFER_PENDING', 'Resuelve el traspaso pendiente antes de registrar otra salida de efectivo.');
     }
     const operationalDate = session.operational_date;
     const { approvedExceptionId } = await limitsService.assertWithinLimits(client, {
@@ -382,7 +414,10 @@ export async function confirmDelivery(req: Request) {
     assertDeliveryVisible(req, delivery);
     // La custodia queda bloqueada mientras se confirma: su disponibilidad y
     // su libro de billetes cambian aquí.
-    await vaultRepository.custodyById(client, auth.tenantId, delivery.custody_id, true);
+    const custody = await vaultRepository.custodyById(client, auth.tenantId, delivery.custody_id, true);
+    if (!custody || !['OPEN', 'REOPENED'].includes(custody.status)) {
+      throw controlled(409, 'CASH_CUSTODY_NOT_OPEN', 'La custodia de esta entrega no está abierta.');
+    }
     if (delivery.status !== 'PENDING_CONFIRMATION') {
       throw controlled(409, 'CASH_DELIVERY_NOT_PENDING', 'Esta entrega ya fue confirmada, rechazada o cancelada.');
     }
@@ -575,11 +610,17 @@ export async function confirmDelivery(req: Request) {
 export async function cancelDelivery(req: Request) {
   const auth = authOf(req);
   const deliveryId = uuid.parse(req.params.deliveryId);
-  cancelDeliverySchema.parse(req.body);
+  const data = cancelDeliverySchema.parse(req.body);
   return repository.cashFundDeliveryRepository.withTenant(auth.tenantId, async (client) => {
     await assertCashModuleEnabled(client, auth.tenantId);
     const delivery = await repository.deliveryById(client, auth.tenantId, deliveryId, true);
     assertDeliveryVisible(req, delivery);
+    const isReturn = delivery.direction === 'CASHIER_TO_OFFICER';
+    const permission = isReturn ? 'cash.sessions.operate' : 'cash.sessions.fund';
+    if (!can(req, permission) || (!isOwner(req) && (isReturn
+      ? delivery.cashier_user_id !== auth.userId : delivery.officer_user_id !== auth.userId))) {
+      throw controlled(403, 'CASH_DELIVERY_CANCEL_DENIED', 'No tienes permiso para cancelar esta entrega.');
+    }
     if (delivery.registered_by !== auth.userId && !isOwner(req)) {
       throw controlled(403, 'CASH_DELIVERY_CANCEL_DENIED', 'Solo quien registró la entrega puede cancelarla.');
     }
@@ -591,7 +632,7 @@ export async function cancelDelivery(req: Request) {
     });
     await audit(
       client, auth.tenantId, auth.userId, 'CASH_FUND_DELIVERY_CANCELLED',
-      'cash-fund-delivery', deliveryId, { branchId: delivery.branch_id }
+      'cash-fund-delivery', deliveryId, { branchId: delivery.branch_id, reason: data.reason }
     );
     return current;
   });

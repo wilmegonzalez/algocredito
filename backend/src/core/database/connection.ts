@@ -244,7 +244,7 @@ export async function runTenantTransaction<T>(
         branchContext?.mode === 'ALL' ? 'true' : 'false',
         selectedBranchIds.join(','),
         currentRequestContext()?.mobileWrite ? 'true' : 'false',
-        actor ? (actor.tenantId === tenantId ? resolveClientScope(actor.permissions) : 'none') : '',
+        actor ? (actor.tenantId === tenantId ? resolveClientScope(actor.permissions, actor.assignedPortfolioScope) : 'none') : '',
         actor?.userId ?? '',
         branchContext?.allowedBranchIds.join(',') ?? '',
         actor && !canReadClientPersonalData(actor.permissions) ? 'false' : 'true'

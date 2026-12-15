@@ -58,7 +58,7 @@ export class AccountingOverviewFacade {
   modalError = '';
 
   get isOwner(): boolean {
-    return this.session.session()?.role === 'OWNER';
+    return this.session.session()?.isTenantOwner === true;
   }
 
   get canWriteAccounting(): boolean {

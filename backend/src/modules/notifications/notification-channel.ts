@@ -49,7 +49,7 @@ const RESOURCE_PERMISSION: Readonly<Record<string, string>> = {
  * - el permiso del dominio (el mismo que exige abrir el aviso);
  * - la sucursal del recurso (propietario o `branches.view-all`, o asignación
  *   vigente a esa sucursal);
- * - la cartera asignada (`portfolio.assigned` o rol COLLECTOR: solo lo suyo).
+ * - la cartera asignada por política individual o por permiso efectivo.
  * Los avisos de la propia cuenta (perfil) no dependen de un recurso.
  */
 async function recipientsWhoCanSee(
@@ -117,7 +117,6 @@ async function recipientsWhoCanSee(
   const visible = await client.query<{ userId: string }>(
     `SELECT membership.user_id AS "userId"
        FROM memberships membership
-       JOIN roles role ON role.tenant_id = membership.tenant_id AND role.id = membership.role_id
        CROSS JOIN LATERAL (
          SELECT membership_effective_permissions_058(membership.tenant_id, membership.id) AS permissions
        ) effective
@@ -126,7 +125,7 @@ async function recipientsWhoCanSee(
         AND membership.is_active = true
         AND ('*' = ANY(effective.permissions) OR $3 = ANY(effective.permissions))
         AND ($4::uuid IS NULL
-          OR membership.role = 'OWNER'
+          OR membership_is_owner_237(membership.tenant_id,membership.id)
           OR '*' = ANY(effective.permissions)
           OR 'branches.view-all' = ANY(effective.permissions)
           OR EXISTS (
@@ -139,7 +138,7 @@ async function recipientsWhoCanSee(
                AND assignment.revoked_at IS NULL
                AND branch.status = 'ACTIVE' AND branch.archived_at IS NULL))
         AND (membership.user_id = $7::uuid
-          OR NOT (role.code = 'COLLECTOR' OR 'portfolio.assigned' = ANY(effective.permissions))
+          OR NOT (membership.assigned_portfolio_scope OR 'portfolio.assigned' = ANY(effective.permissions))
           OR membership.user_id = $5::uuid
           OR ($6::uuid IS NOT NULL AND EXISTS (
             SELECT 1 FROM loans assigned_loan
@@ -171,13 +170,11 @@ export class InAppNotificationChannel implements NotificationChannel {
   ): Promise<number> {
     const memberships = await client.query(
       `SELECT membership.user_id AS "userId",
-              membership.role_id AS "roleId",
-              role.code AS "roleCode",
-              role.is_owner AS "isOwner"
+              ARRAY(SELECT link.role_id FROM membership_roles link
+                WHERE (link.tenant_id,link.membership_id)=(membership.tenant_id,membership.id)) AS "roleIds",
+              ('organization.manage'=ANY(membership_effective_permissions_058(membership.tenant_id,membership.id))) AS "adminAudience",
+              membership_is_owner_237(membership.tenant_id,membership.id) AS "isOwner"
        FROM memberships membership
-       JOIN roles role
-         ON role.tenant_id = membership.tenant_id
-        AND role.id = membership.role_id
        JOIN users user_account ON user_account.id = membership.user_id
        WHERE membership.tenant_id = $1
          AND membership.is_active = true
@@ -189,7 +186,7 @@ export class InAppNotificationChannel implements NotificationChannel {
       for (const audience of audiences) {
         if (
           (audience.type === 'OWNER' && membership.isOwner)
-          || (audience.type === 'ADMIN' && membership.roleCode === 'ADMIN')
+          || (audience.type === 'ADMIN' && membership.adminAudience)
           || (
             audience.type === 'ASSIGNED_COLLECTOR'
             && event.assigned_user_id === membership.userId
@@ -199,7 +196,7 @@ export class InAppNotificationChannel implements NotificationChannel {
             && event.affected_user_id === membership.userId
           )
           || (audience.type === 'ACTOR' && event.actor_user_id === membership.userId)
-          || (audience.type === 'ROLE' && audience.roleId === membership.roleId)
+          || (audience.type === 'ROLE' && membership.roleIds.includes(audience.roleId))
           || (audience.type === 'USER' && audience.userId === membership.userId)
         ) {
           recipients.add(membership.userId);

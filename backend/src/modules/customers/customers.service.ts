@@ -465,7 +465,7 @@ export const postClients: RequestHandler = async (req, res, next) => {
        * El cupo de la prueba se comprueba antes de trabajar: valida, resuelve
        * la política y genera el código para nada si no cabe uno más.
        */
-      const clientScope = resolveClientScope(auth.permissions);
+      const clientScope = resolveClientScope(auth.permissions, auth.assignedPortfolioScope);
       await client.query("SELECT set_config('app.client_scope', 'legacy', true)");
       const cupo = await evaluatePlanResource(client, auth.tenantId, 'CLIENTS');
       await client.query("SELECT set_config('app.client_scope', $1, true)", [clientScope]);
@@ -1258,6 +1258,15 @@ export const getClientDocumentAvailability: RequestHandler = async (req, res, ne
     const query = clientDocumentLookupSchema.parse(req.query);
     const assignedOnly = assignedPortfolioOnly(req);
     const found = await repository.withTenant(auth.tenantId, async (client) => {
+      const documentMatch = `c.tenant_id = $1
+        AND c.document_type = $2
+        AND c.normalized_document_number = NULLIF(
+          upper(regexp_replace(btrim($3), '[^A-Za-z0-9]', '', 'g')), ''
+        )
+        AND ($4::uuid IS NULL OR c.id <> $4)
+        AND ($2 <> 'PASSPORT' OR $5::text IS NULL OR c.issuing_country = $5)`;
+      const documentParams = [auth.tenantId, query.documentType, query.documentNumber,
+        query.excludeClientId ?? null, query.issuingCountry ?? null];
       const result = await client.query<{
         id: string; name: string; status: string; isArchived: boolean; canRead: boolean;
       }>(
@@ -1270,35 +1279,27 @@ export const getClientDocumentAvailability: RequestHandler = async (req, res, ne
                   WHERE l.tenant_id = c.tenant_id AND l.client_id = c.id AND l.assigned_to = $7
                 )) AND ($8::boolean OR (is_archived = false AND is_anonymized = false)) AS "canRead"
            FROM clients c
-          WHERE c.tenant_id = $1
-            AND document_type = $2
-            AND normalized_document_number = NULLIF(
-              upper(regexp_replace(btrim($3), '[^A-Za-z0-9]', '', 'g')), ''
-            )
-            AND ($4::uuid IS NULL OR c.id <> $4)
-            AND ($2 <> 'PASSPORT' OR $5::text IS NULL OR issuing_country = $5)
+          WHERE ${documentMatch}
           LIMIT 1`,
-        [
-          auth.tenantId,
-          query.documentType,
-          query.documentNumber,
-          query.excludeClientId ?? null,
-          query.issuingCountry ?? null,
-          assignedOnly,
-          auth.userId,
-          canReadArchivedClients(auth.permissions)
-        ]
+        [...documentParams, assignedOnly, auth.userId, canReadArchivedClients(auth.permissions)]
       );
-      return result.rows[0] ?? null;
+      if (result.rows[0]) return { duplicate: true, visible: result.rows[0] };
+      // La coincidencia en una sucursal autorizada impide sugerir otro alta,
+      // pero el alcance de búsqueda no da acceso al expediente de otra cartera.
+      await client.query("SELECT set_config('app.client_scope', 'lookup', true)");
+      const { rows: [availability] } = await client.query<{ duplicate: boolean }>(
+        `SELECT EXISTS(SELECT 1 FROM clients c WHERE ${documentMatch}) AS duplicate`, documentParams
+      );
+      return { duplicate: availability?.duplicate !== false, visible: null };
     });
     res.json({
-      available: !found,
-      existing: found?.canRead && canReadClientPersonalData(auth.permissions)
+      available: !found.duplicate,
+      existing: found.visible?.canRead && canReadClientPersonalData(auth.permissions)
         ? {
-            id: found.id,
-            name: found.name,
-            status: found.status,
-            isArchived: found.isArchived
+            id: found.visible.id,
+            name: found.visible.name,
+            status: found.visible.status,
+            isArchived: found.visible.isArchived
           }
         : null
     });

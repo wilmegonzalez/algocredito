@@ -42,6 +42,26 @@ const SIEMBRA = `
 async function conCluster(
   prueba: (pool: pg.Pool) => Promise<void>
 ): Promise<void> {
+  const isolatedUrl = process.env.APP_TEST_DATABASE_URL;
+  if (isolatedUrl && process.env.APP_TEST_DISPOSABLE_DATABASE === '1') {
+    const url = new URL(isolatedUrl);
+    assert.equal(url.hostname, '127.0.0.1');
+    assert.equal(url.pathname, '/algocredito_test');
+    assert.ok(url.port && url.port !== '5432');
+    assert.equal(url.search, '');
+    const schema = `aging_race_${randomUUID().replaceAll('-', '')}`;
+    const admin = new pg.Pool({ connectionString: isolatedUrl });
+    const pool = new pg.Pool({ connectionString: isolatedUrl, options: `-c search_path=${schema}`, max: 6 });
+    try {
+      await admin.query(`CREATE SCHEMA ${schema}`);
+      await runAgingFixture(pool, prueba);
+    } finally {
+      await pool.end();
+      try { await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); }
+      finally { await admin.end(); }
+    }
+    return;
+  }
   const { execFileSync, spawnSync } = await import('node:child_process');
   const { mkdtempSync, rmSync, mkdirSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
@@ -62,7 +82,18 @@ async function conCluster(
 
     const pool = new pg.Pool({ host: socket, port: puerto, user: 'postgres', database: 'postgres', max: 6 });
     try {
-      await pool.query(`
+      await runAgingFixture(pool, prueba);
+    } finally {
+      await pool.end();
+    }
+  } finally {
+    spawnSync('pg_ctl', ['-D', cluster, '-m', 'immediate', 'stop'], { stdio: 'ignore' });
+    rmSync(raiz, { recursive: true, force: true });
+  }
+}
+
+async function runAgingFixture(pool: pg.Pool, prueba: (pool: pg.Pool) => Promise<void>) {
+  await pool.query(`
         CREATE TABLE organizations (id uuid PRIMARY KEY);
         CREATE TABLE portfolio_aging_buckets (
           id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -73,14 +104,7 @@ async function conCluster(
           UNIQUE (tenant_id, sort_order)
         );
       `);
-      await prueba(pool);
-    } finally {
-      await pool.end();
-    }
-  } finally {
-    spawnSync('pg_ctl', ['-D', cluster, '-m', 'immediate', 'stop'], { stdio: 'ignore' });
-    rmSync(raiz, { recursive: true, force: true });
-  }
+  await prueba(pool);
 }
 
 /**

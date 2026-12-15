@@ -1,5 +1,32 @@
 # Invariantes — no romper
 
+## Refuerzo de cierre de Caja (2026-12-13, pendiente de recertificación)
+
+El cierre guiado no sustituye el doble recuento ni modifica las partidas
+contables. No se declara/cierra custodia con jornadas, entregas o traspasos
+vivos en su alcance. No se reabre jornada con entrega pendiente o devolución
+confirmada; se cancela solo el pendiente con autorización y auditoría. No se
+fabrican fondos para resolver custodias terminales. Con 237 la elegibilidad
+operativa y la autorización efectiva son independientes: no se inicia
+fondo con una función incompatible, ni se abandona una asignación física
+mediante un cambio de función en Equipo. Guardas de servicio según
+[ADR-016](../backend/docs/cash/adr/ADR-016-cierre-guiado-y-recepcion-de-efectivo.md).
+
+La recuperación de una custodia terminal exige el traspaso de los billetes
+pendientes, aprobación independiente, recepción exacta y contabilización
+en un período abierto. El cierre se registra en la fecha vigente y conserva
+la jornada original, su custodia y sus hechos históricos.
+
+
+## Membresías de roles · esquema 237
+
+Los permisos efectivos se resuelven con la relación tenant–membresía–rol.
+Horario y cartera asignada conservan sus restricciones individuales aunque
+se cambien los roles. La función operativa aporta designación y elegibilidad.
+La propiedad conserva su trámite exclusivo y se verifica por el vínculo
+vigente. Los expedientes conservan la autoridad existente cuando se decidió.
+
+
 ## Candidato 230 · Cierre de metas y mapeos
 
 El mapeo aprobado se resuelve por fecha de cada columna. Solo cambia la

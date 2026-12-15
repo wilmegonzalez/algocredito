@@ -629,7 +629,7 @@ export class AppShellComponent implements OnInit {
       if (!this.session.cashModuleEnabled()) return false;
       const group = item.query?.['grupo'];
       if (!group || group === 'caja') return true;
-      const owner = this.session.session()?.role === 'OWNER';
+      const owner = this.session.session()?.isTenantOwner === true;
       const canWriteCash = this.session.canWriteModule('cash');
       if (group === 'boveda') {
         return canWriteCash && (owner || [

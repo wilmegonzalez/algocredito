@@ -22,7 +22,7 @@ function controlled(status: number, code: string, message: string) {
 
 function can(req: Request, permission: string): boolean {
   const auth = authOf(req);
-  return auth.role === 'OWNER' || hasPermission(auth, permission);
+  return auth.isTenantOwner === true || hasPermission(auth, permission);
 }
 
 /**

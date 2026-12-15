@@ -18,6 +18,7 @@ import {
   assertVaultLinesMatchAmount,
   resolveVaultTotal
 } from './cash-vault-denominations.service.js';
+import * as vaultDays from './cash-vault-day.repository.js';
 import { assertVaultDayOpen } from './cash-vault-day.service.js';
 import * as auditsService from './cash-audits.service.js';
 import {
@@ -38,13 +39,14 @@ import {
 } from './cash.schemas.js';
 import { z } from 'zod';
 import { assertBusinessDayOpen, assertCashModuleEnabled } from './cash-guards.js';
+import { assertEligibleVaultOperator, isEligibleCashParticipant } from './cash-operational-eligibility.js';
 
 function controlled(status: number, code: string, message: string, details?: Record<string, unknown>) {
   return { status, code, message, ...(details ? { details } : {}) };
 }
 
 function isOwner(req: Request): boolean {
-  return authOf(req).role === 'OWNER';
+  return authOf(req).isTenantOwner === true;
 }
 
 function can(req: Request, permission: string): boolean {
@@ -109,11 +111,21 @@ export async function listVaults(req: Request) {
   return repository.cashVaultRepository.withTenant(auth.tenantId, async (client) => {
     const vaults = await repository.vaultsForBranch(client, auth.tenantId, context.branchId);
     const results = [];
+    const date = await cashRepository.operationalDate(client, auth.tenantId);
     for (const vault of vaults) {
       const balance = await repository.vaultBalance(client, auth.tenantId, vault.id);
       const custody = await repository.activeCustodyForVault(client, auth.tenantId, vault.id);
+      const openDay = await vaultDays.currentVaultDay(client, auth.tenantId, vault.id);
+      const closedToday = !openDay && await vaultDays.vaultDayByDate(client, auth.tenantId, vault.id, date);
+      const closingBlockers = openDay ? await vaultDays.closingBlockers(client, auth.tenantId, vault.branchId, vault.id) : null;
+      const actorAssigned = isOwner(req) || ((await officersRepository.activeOfficerForVault(client, auth.tenantId, vault.id, date)).includes(auth.userId)
+        && await isEligibleCashParticipant(client, auth.tenantId, date, 'CASH_OFFICER', auth.userId, vault.branchId));
       results.push({
         ...vault,
+        canOpenCustodyForActor: actorAssigned,
+        dayStatus: openDay ? 'OPEN' : closedToday ? 'CLOSED' : 'NOT_OPEN',
+        dayDate: openDay?.businessDate ?? date,
+        closingBlockers,
         balance: money(balance),
         activeCustodyId: custody?.id ?? null
       });
@@ -135,7 +147,10 @@ export async function fundVault(req: Request) {
       actorId: auth.userId
     });
     await repository.vaultById(client, auth.tenantId, vault.id, true);
-    await assertVaultDayOpen(client, auth.tenantId, vault.id);
+    const workDate = await cashRepository.operationalDate(client, auth.tenantId);
+    await assertEligibleVaultOperator(client,{tenantId:auth.tenantId,userId:auth.userId,branchId:data.branchId,
+      vaultId:vault.id,operationalDate:workDate,isTenantOwner:isOwner(req),hasManagePermission:can(req,'cash.vault.manage')});
+    await assertVaultDayOpen(client, auth.tenantId, vault.id, workDate);
     await auditsService.assertNoOpenAudit(client, {
       tenantId: auth.tenantId, vaultId: vault.id
     });
@@ -214,7 +229,10 @@ export async function withdrawVault(req: Request) {
       actorId: auth.userId
     });
     await repository.vaultById(client, auth.tenantId, vault.id, true);
-    await assertVaultDayOpen(client, auth.tenantId, vault.id);
+    const workDate = await cashRepository.operationalDate(client, auth.tenantId);
+    await assertEligibleVaultOperator(client,{tenantId:auth.tenantId,userId:auth.userId,branchId:data.branchId,
+      vaultId:vault.id,operationalDate:workDate,isTenantOwner:isOwner(req),hasManagePermission:can(req,'cash.vault.manage')});
+    await assertVaultDayOpen(client, auth.tenantId, vault.id, workDate);
     await auditsService.assertNoOpenAudit(client, {
       tenantId: auth.tenantId, vaultId: vault.id
     });
@@ -327,7 +345,7 @@ export async function openCustody(req: Request) {
       actorId: auth.userId
     });
     await repository.vaultById(client, auth.tenantId, vault.id, true);
-    await assertVaultDayOpen(client, auth.tenantId, vault.id);
+    await assertVaultDayOpen(client, auth.tenantId, vault.id, await cashRepository.operationalDate(client, auth.tenantId));
     await auditsService.assertNoOpenAudit(client, {
       tenantId: auth.tenantId, vaultId: vault.id, custodianUserId: auth.userId
     });
@@ -339,7 +357,7 @@ export async function openCustody(req: Request) {
       const eligibleOfficers = await officersRepository.activeOfficerForVault(
         client, auth.tenantId, vault.id, operationalDate
       );
-      if (!eligibleOfficers.includes(auth.userId)) {
+      if (!eligibleOfficers.includes(auth.userId) || !await isEligibleCashParticipant(client, auth.tenantId, operationalDate, 'CASH_OFFICER', auth.userId, data.branchId)) {
         throw controlled(
           403,
           'CASH_OFFICER_VAULT_ASSIGNMENT_REQUIRED',
@@ -356,6 +374,15 @@ export async function openCustody(req: Request) {
     );
     if (existingForOfficer) {
       throw controlled(409, 'CASH_CUSTODY_OFFICER_ALREADY_OPEN', 'Ya tienes una custodia activa en esta moneda.');
+    }
+    const unfinished = await client.query(
+      `SELECT id FROM cash_officer_custodies
+        WHERE tenant_id=$1 AND (vault_id=$2 OR (officer_user_id=$3 AND currency=$4))
+          AND status NOT IN ('CLOSED','CANCELLED') LIMIT 1`,
+      [auth.tenantId, vault.id, auth.userId, data.currency]);
+    if (unfinished.rows.length) {
+      throw controlled(409, 'CASH_CUSTODY_ALREADY_OPEN',
+        'Existe una custodia pendiente de terminar. Revísala o reábrela antes de abrir otra.');
     }
     const policy = await repository.currentCustodyPolicy(client, auth.tenantId);
     if (!policy) {
@@ -541,6 +568,45 @@ function assertCustodyVisible(req: Request, custody: any) {
   }
 }
 
+async function custodyCloseBlockers(client: any, tenantId: string, custody: any) {
+  const sessions = await client.query(
+    `SELECT s.id, s.status, s.operational_date::text AS "operationalDate",
+            r.name AS "registerName", u.name AS "cashierName"
+       FROM cash_sessions s
+       JOIN cash_registers r ON r.tenant_id=s.tenant_id AND r.id=s.cash_register_id
+       JOIN users u ON u.id=s.responsible_user_id
+      WHERE s.tenant_id=$1 AND r.branch_id=$2 AND s.currency=$3
+        AND s.status NOT IN ('CLOSED','CANCELLED')
+        AND (
+          EXISTS (SELECT 1 FROM cash_fund_deliveries d
+            WHERE d.tenant_id=s.tenant_id AND d.cash_session_id=s.id AND d.custody_id=$4)
+          OR EXISTS (SELECT 1 FROM cash_register_assignments a
+            WHERE a.tenant_id=s.tenant_id AND a.cash_register_id=s.cash_register_id
+              AND a.cashier_user_id=s.responsible_user_id AND a.vault_id=$5
+              AND a.effective_from<=s.operational_date
+              AND (a.effective_until IS NULL OR a.effective_until>=s.operational_date))
+        )
+      ORDER BY s.operational_date, r.name`, [tenantId, custody.branch_id, custody.currency, custody.id, custody.vault_id]);
+  const deliveries = await client.query(
+    `SELECT count(*)::int AS count FROM cash_fund_deliveries
+      WHERE tenant_id=$1 AND custody_id=$2 AND status='PENDING_CONFIRMATION'`, [tenantId, custody.id]);
+  const transfers = await client.query(
+    `SELECT count(*)::int AS count FROM cash_transfers WHERE tenant_id=$1 AND custody_id=$2
+        AND (status IN ('REQUESTED','APPROVED','DISPATCHED')
+          OR (status='REJECTED' AND dispatched_at IS NOT NULL AND reversed_at IS NULL))`, [tenantId, custody.id]);
+  return { sessions: sessions.rows, openSessions: sessions.rows.length,
+    pendingDeliveries: Number(deliveries.rows[0].count), pendingTransfers: Number(transfers.rows[0].count) };
+}
+
+function assertCustodyCloseReady(blockers: Awaited<ReturnType<typeof custodyCloseBlockers>>) {
+  if (blockers.openSessions) throw controlled(409, 'CASH_CUSTODY_CASHIERS_PENDING',
+    'Primero termina las jornadas de caja y confirma sus devoluciones. La custodia debe permanecer abierta.', blockers);
+  if (blockers.pendingDeliveries) throw controlled(409, 'CASH_CUSTODY_DELIVERIES_PENDING',
+    'Confirma o resuelve las entregas pendientes antes de declarar la custodia.', blockers);
+  if (blockers.pendingTransfers) throw controlled(409, 'CASH_CUSTODY_TRANSFERS_PENDING',
+    'Resuelve las transferencias pendientes antes de declarar la custodia.', blockers);
+}
+
 export async function custodyDetail(req: Request) {
   const auth = authOf(req);
   const custodyId = uuid.parse(req.params.custodyId);
@@ -549,7 +615,9 @@ export async function custodyDetail(req: Request) {
     assertCustodyVisible(req, custody);
     const available = await repository.custodyAvailableCash(client, auth.tenantId, custodyId);
     const closures = await repository.custodyClosureDetail(client, auth.tenantId, custodyId);
+    const blockers = await custodyCloseBlockers(client, auth.tenantId, custody);
     return {
+      blockers,
       custody: publicCustody(custody),
       available: {
         allocatedAmount: money(available.allocatedAmount),
@@ -586,6 +654,7 @@ export async function submitCustodyClosure(req: Request) {
       tenantId: auth.tenantId, closure: 'CUSTODY', branchId: custody.branch_id,
       currency: custody.currency, vaultId: custody.vault_id, officerUserId: custody.officer_user_id
     });
+    assertCustodyCloseReady(await custodyCloseBlockers(client, auth.tenantId, custody));
     const available = await repository.custodyAvailableCash(client, auth.tenantId, custodyId);
     const expectedTotal = available.remainingCash;
     const declaredTotal = minorToMoneyText(moneyToMinor(String(data.declaredTotal)));
@@ -599,7 +668,7 @@ export async function submitCustodyClosure(req: Request) {
      * aparece aunque la omita, y el desglose declarado tiene que sumar el
      * total declarado.
      */
-    if (!data.denominationLines.length) {
+    if (!data.denominationLines.length && moneyToMinor(declaredTotal) !== 0n) {
       throw controlled(422, 'CASH_DENOMINATION_REQUIRED', 'Declara las denominaciones físicas del efectivo bajo tu custodia.');
     }
     const inventory = await denominationRepository.officerInventory(client, auth.tenantId, custodyId);
@@ -764,34 +833,7 @@ export async function closeCustody(req: Request) {
       currency: custody.currency, vaultId: custody.vault_id, officerUserId: custody.officer_user_id
     });
 
-    const openCashiers = await client.query(
-      `SELECT count(*)::int AS count FROM cash_sessions
-       WHERE tenant_id = $1
-         AND cash_register_id IN (
-           SELECT id FROM cash_registers WHERE tenant_id = $1 AND branch_id = $2
-         )
-         AND status NOT IN ('CLOSED', 'CANCELLED')`,
-      [auth.tenantId, custody.branch_id]
-    );
-    const pendingDeliveries = await client.query(
-      `SELECT count(*)::int AS count FROM cash_fund_deliveries
-       WHERE tenant_id = $1 AND custody_id = $2 AND status = 'PENDING_CONFIRMATION'`,
-      [auth.tenantId, custodyId]
-    );
-    /*
-     * Se cuentan ambos pendientes antes de rechazar: la pantalla enseña la
-     * lista completa de lo que falta, no un obstáculo cada vez.
-     */
-    const blockers = {
-      openSessions: Number(openCashiers.rows[0].count),
-      pendingDeliveries: Number(pendingDeliveries.rows[0].count)
-    };
-    if (blockers.openSessions > 0) {
-      throw controlled(409, 'CASH_CUSTODY_CASHIERS_PENDING', 'Cierra o resuelve las jornadas de los cajeros antes de cerrar la custodia.', blockers);
-    }
-    if (blockers.pendingDeliveries > 0) {
-      throw controlled(409, 'CASH_CUSTODY_DELIVERIES_PENDING', 'Existen entregas sin confirmar. Resuélvelas antes de cerrar la custodia.', blockers);
-    }
+    assertCustodyCloseReady(await custodyCloseBlockers(client, auth.tenantId, custody));
 
     const directOwnerClose = isOwner(req)
       && custody.officer_user_id === auth.userId
@@ -935,6 +977,15 @@ export async function reopenCustody(req: Request) {
       currency: custody.currency,
       operationalDate: String(custody.operational_date).slice(0, 10)
     });
+    // La recuperación no debe crear una segunda custodia operable sobre la
+    // misma bóveda u oficial. El índice histórico sigue siendo la última guarda.
+    await repository.vaultById(client, auth.tenantId, custody.vault_id, true);
+    const otherForVault = await repository.activeCustodyForVault(client, auth.tenantId, custody.vault_id);
+    const otherForOfficer = await repository.activeCustodyForOfficer(client, auth.tenantId, custody.officer_user_id, custody.currency);
+    if (otherForVault || otherForOfficer) {
+      throw controlled(409, 'CASH_CUSTODY_ALREADY_OPEN',
+        'Ya existe otra custodia operable en esta bóveda o para este oficial. Revisa ambas custodias con el supervisor antes de reabrir.');
+    }
     const current = await repository.reopenCustody(client, {
       tenantId: auth.tenantId, custodyId, actorId: auth.userId, reason: data.reason
     });

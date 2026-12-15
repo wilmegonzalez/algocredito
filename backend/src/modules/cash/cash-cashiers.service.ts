@@ -13,6 +13,7 @@ import { currentRequestContext } from '../../core/http/request-context.js';
 import * as vaultRepository from './cash-vault.repository.js';
 import * as operationalFunctions from '../users/operational-functions.repository.js';
 import { hasPermission } from '../../core/security/auth.middleware.js';
+import { eligibleCashParticipants, participantKey } from './cash-operational-eligibility.js';
 import {
   assignCashierSchema,
   transferCashierSchema,
@@ -31,7 +32,7 @@ function controlled(
 }
 
 function isOwner(req: Request): boolean {
-  return authOf(req).role === 'OWNER';
+  return authOf(req).isTenantOwner === true;
 }
 
 function can(req: Request, permission: string): boolean {
@@ -63,6 +64,7 @@ function publicAssignment(row: any) {
     cashierUserId: row.cashierUserId,
     cashierName: row.cashierName,
     status: row.status,
+    operationallyEligible: row.operationallyEligible,
     reason: row.reason,
     effectiveFrom: row.effectiveFrom,
     effectiveUntil: row.effectiveUntil,
@@ -90,14 +92,21 @@ export async function listAssignments(req: Request) {
   const context = branchContextOf(req);
   const rows = await repository.cashCashiersRepository.withTenant(
     auth.tenantId,
-    (client) => repository.assignments(client, {
-      tenantId: auth.tenantId,
-      branchId: data.branchId ?? context.branchId ?? null,
-      // El listado operativo nunca mezcla historia. El historial se pide
-      // explícitamente con status=INACTIVE.
-      status: data.status ?? 'ACTIVE',
-      cashierUserId: data.cashierUserId
-    })
+    async (client) => {
+      const rows = await repository.assignments(client, {
+        tenantId: auth.tenantId,
+        branchId: data.branchId ?? context.branchId ?? null,
+        // El listado operativo nunca mezcla historia. El historial se pide
+        // explícitamente con status=INACTIVE.
+        status: data.status ?? 'ACTIVE',
+        cashierUserId: data.cashierUserId
+      });
+      const date = await cashRepository.operationalDate(client, auth.tenantId);
+      const eligible = await eligibleCashParticipants(client, auth.tenantId, date, 'CASHIER',
+        rows.map(row => ({userId: row.cashierUserId, branchId: row.branchId})));
+      return rows.map(row => ({...row, operationallyEligible:
+        eligible.has(participantKey(row.cashierUserId, row.branchId))}));
+    }
   );
   return rows.map(publicAssignment);
 }

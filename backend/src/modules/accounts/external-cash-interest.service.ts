@@ -149,9 +149,10 @@ export function externalCashInterest(action: Action, mode: 'CASH' | 'BANK_TRANSF
           throw failure(409,'EXTERNAL_INTEREST_SCHEMA_REQUIRED','La liquidación bancaria requiere el candidato 227.');
         }
         await db.query("SELECT set_config('app.external_interest_actor',$1,true)", [userId]);
-        if (action === 'rules') return { available: true, actorId: userId, rows: (await db.query(`SELECT *,
-          effective_from::text,effective_until::text FROM external_interest_cash_rules_226
-          WHERE (tenant_id,product_id,mode)=($1,$2,$3) ORDER BY effective_from DESC,proposed_at DESC LIMIT 100`,[tenantId,subject,mode])).rows };
+        if (action === 'rules') return { available: true, actorId: userId, rows: (await db.query(`SELECT rule.*,
+          rule.effective_from::text,rule.effective_until::text FROM external_interest_cash_rules_226 rule
+          WHERE (rule.tenant_id,rule.product_id,rule.mode)=($1,$2,$3)
+          ORDER BY rule.effective_from DESC,rule.proposed_at DESC LIMIT 100`,[tenantId,subject,mode])).rows };
         if (action === 'propose') {
           const body = ruleSchema.parse(req.body);
           await db.query(`INSERT INTO external_interest_cash_rules_226

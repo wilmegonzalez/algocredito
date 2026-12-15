@@ -39,3 +39,7 @@ Complementa ADR-002/004/006; sin nuevas tablas ni cambios de reglas financieras.
 jornada custodia sus billetes, también sin cajero asignado. Sustituye solo
 la excepción de ADR-002 punto5. No cambia cadena de custodia, denominaciones,
 Accounting, métodos bancarios, snapshots ni migraciones.
+
+## Adición de cierre guiado (2026-12-13)
+
+[ADR-016](ADR-016-cierre-guiado-y-recepcion-de-efectivo.md): en recertificación.

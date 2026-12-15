@@ -99,7 +99,7 @@ test('KYC: el catálogo cerrado conserva la revisión independiente', { skip: !e
     const queue = await loadQueue(other);
     assert.deepEqual(queue.items, []);
     assert.equal(queue.selfReviewPolicy.available, false);
-    await assert.rejects(decision(other.ownerId, approved, other), { status: 404, code: 'CLIENT_COMPLIANCE_NOT_FOUND' });
+    await assert.rejects(decision(other.ownerId, approved, other), { status: 404, code: 'CLIENT_NOT_FOUND' });
     assert.equal((await sql(other, 'SELECT id FROM client_compliance_profiles WHERE id=$1', [profileId])).rowCount, 0);
   });
 

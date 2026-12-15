@@ -68,7 +68,7 @@ test('PostgreSQL180: elegibilidad de ahorro exclusiva de AlgoCrédito Admin',{sk
    validFrom:v.institution.today,validUntil:null,documentIds:[doc.id],termsVersion:ENABLEMENT_TERMS_VERSION,accepted:true,identityConfirmed:true,
    reason:'Synthetic legal declaration 180',idempotencyKey:randomUUID(),password,...extra},{productType:'SAVINGS_DEMAND'})));
  }
- const authorized=(x:Fx)=>x.call(()=>withTenant(x.f.tenantId,c=>gates.classAuthorized(c,x.f.tenantId,'DEPOSIT_TAKING')));
+ const authorized=(x:Fx)=>x.call(()=>withTenant(x.f.tenantId,c=>gates.legalClassAuthorized(c,x.f.tenantId,'DEPOSIT_TAKING')));
  const stateOf=async(x:Fx)=>(await x.call(()=>service.enablementOverview(x.req()))).types.find(y=>y.code==='SAVINGS_DEMAND')!;
  async function asAdmin<T>(tenantId:string,work:(c:typeof admin)=>Promise<T>,roles='["SUPERADMIN"]',actor:string=randomUUID()){
   await admin.query('BEGIN');
@@ -97,7 +97,9 @@ test('PostgreSQL180: elegibilidad de ahorro exclusiva de AlgoCrédito Admin',{sk
   assert.equal(await authorized(a),false);
   const type=await stateOf(a);assert.equal(type.state,'PLATFORM_REVIEW_PENDING');assert.equal(type.eligibility?.state,'PENDING_REVIEW');
   assert.equal(type.eligibility?.legalBasisValid,true);
-  await assert.rejects(a.call(()=>accounts.createProduct(a.req({code:'AHO-180',productType:'SAVINGS_DEMAND',version:{name:'Ahorro',changeReason:'Sin elegibilidad'}}))),{code:'ACCOUNT_PLATFORM_ELIGIBILITY_REQUIRED'});
+  assert.equal(await a.call(()=>withTenant(a.f.tenantId,c=>gates.interestClassAuthorized(c,a.f.tenantId,'DEPOSIT_TAKING'))),false);
+  const unremunerated=await a.call(()=>accounts.createProduct(a.req({code:'AHO-SUSCRIPCION',productType:'SAVINGS_DEMAND',version:{name:'Ahorro sin intereses',changeReason:'Admisión por suscripción'}})));
+  assert.ok(unremunerated.id);
  });
 
  await t.test('4: no hay campo de API que conceda elegibilidad',async()=>{
@@ -166,14 +168,14 @@ test('PostgreSQL180: elegibilidad de ahorro exclusiva de AlgoCrédito Admin',{sk
   await decide(a.f.tenantId,'SUSPENDED',{sequence:1});
   assert.equal(await authorized(a),false);assert.equal((await stateOf(a)).state,'PLATFORM_SUSPENDED');
   assert.deepEqual(await ledger(),before,'la suspensión no toca movimientos ni saldo');
-  await assert.rejects(a.call(()=>accounts.requestAccount(a.req({productId:product.id,clientId:a.seed.clientId,idempotencyKey:randomUUID()}))),{code:'ACCOUNT_PLATFORM_ELIGIBILITY_REQUIRED'});
+  await assert.rejects(a.call(()=>accounts.requestAccount(a.req({productId:product.id,clientId:a.seed.clientId,idempotencyKey:randomUUID()}))),{code:'ACCOUNT_AUTHORIZATION_REQUIRED'});
   await assert.rejects(a.call(()=>createDeposit(a.req({amount:'100.00',depositorClientId:a.seed.clientId,receivedLines:[{denominationId:note,quantity:1}],idempotencyKey:randomUUID()},{accountId:account.id}))));
   // Intereses, transferencias, pagos desde cuentas y débitos automáticos comparten la admisión SQL.
   assert.equal((await admin.query("SELECT account_interest_authorized_174($1,'DEPOSIT_TAKING') AS ok",[a.f.tenantId])).rows[0].ok,false);
   for(const fn of ['account_interest_authorized_174','customer_account_transfer_actor_check_169','customer_account_loan_payment_actor_check_170',
    'customer_account_autodebit_account_operable_171','customer_account_deposit_guard_163']){
    const def=(await admin.query(`SELECT string_agg(pg_get_functiondef(oid),'') AS d FROM pg_proc WHERE proname=$1`,[fn])).rows[0].d;
-   assert.match(def??'',/account_class_authorized_161/,fn);
+   assert.match(def??'',fn==='account_interest_authorized_174' ? /account_class_authorized_161/ : /account_operational_class_authorized_234/,fn);
   }
   assert.equal(await a.call(()=>withTenant(a.f.tenantId,c=>gates.accountReturnAllowed(c,a.f.tenantId,account.id,'DEPOSIT_TAKING'))),true);
   await a.call(()=>createWithdrawal(a.req({amount:'100.00',holderClientId:a.seed.clientId,deliveredLines:[{denominationId:note,quantity:1}],idempotencyKey:randomUUID()},{accountId:account.id})));
@@ -203,7 +205,7 @@ test('PostgreSQL180: elegibilidad de ahorro exclusiva de AlgoCrédito Admin',{sk
   assert.deepEqual(history,['GRANTED','SUSPENDED','GRANTED','GRANTED','REVOKED','GRANTED']);
  });
 
- await t.test('vencimiento de la elegibilidad: deja de admitir sin borrar la decisión',async()=>{
+ await t.test('vencimiento de la elegibilidad documental sin borrar la decisión',async()=>{
   const expiry=await fixture('Expiry independent legal chronology');
   await admin.query("UPDATE organizations SET timezone='Etc/GMT+12' WHERE id=$1",[expiry.f.tenantId]);
   await declare(expiry);

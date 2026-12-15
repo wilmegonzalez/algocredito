@@ -180,7 +180,14 @@ pendientes solo aprobando como excepción con
 
 Con la jornada en cualquier estado salvo `CLOSED`, `CANCELLED` o
 `PENDING_FUNDING` (normalmente ya enviada), el cajero declara la devolución (`registerReturn`, `POST /cash/fund-deliveries/returns`)
-y el oficial la confirma contando. Al confirmarse: billetes salen de la
+y el oficial la confirma contando. En el cierre aprobado, el detalle de jornada
+expone el paso pendiente y usa ese mismo endpoint sin permiso general de
+traspasos. Se conserva la custodia de la entrega inicial confirmada; para
+jornadas sin ese origen histórico, se consulta la custodia operable de la
+sucursal y moneda. Si hay una entrega o traspaso vivo se resuelve primero.
+El autor de una devolución pendiente puede cancelarla con el permiso de
+operar caja y motivo auditado; las entregas del oficial conservan su permiso
+de fondeo. No se cancela una entrega confirmada. Al confirmarse: billetes salen de la
 caja (`FUND_DELIVERY` OUT) y entran al oficial (`FUND_RETURN` IN); asiento
 `CASHIER_FUND_RETURN` (Dr 1108 / Cr 1105).
 
@@ -188,11 +195,31 @@ caja (`FUND_DELIVERY` OUT) y entran al oficial (`FUND_RETURN` IN); asiento
 
 `close` (`POST /cash/sessions/:id/close`): sin entregas pendientes
 (`CASH_SESSION_DELIVERY_PENDING`); en cajas con cajero, el efectivo
-esperado menos las diferencias con compensatorio ya registrado debe ser
-cero, es decir, todo devuelto (`CASH_SESSION_HANDOFF_PENDING`); estado
+esperado más la diferencia firmada aún sin compensatorio (faltante
+negativo, sobrante positivo) debe ser cero, es decir, todo devuelto (`CASH_SESSION_HANDOFF_PENDING`); estado
 `APPROVED` (`CASH_SESSION_NOT_APPROVED`), salvo el propietario que cierra
 directo desde `SUBMITTED`/`UNDER_REVIEW`/`APPROVED`. Deja un checkpoint
 contable `CASHIER_CLOSURE` (sin líneas).
+
+### Recuperación de una custodia original terminada
+
+Desde el detalle de una jornada aprobada, un usuario con permiso para
+solicitar traspasos extraordinarios puede iniciar la recuperación. El
+contrato de `POST /cash/transfers` admite `recoverySessionId` para
+`CASHIER_TO_OFFICER` con justificación extraordinaria. El servidor vincula
+la jornada a la entrega inicial confirmada, exige que su custodia original
+sea terminal y bloquea solicitudes simultáneas bajo el bloqueo de la jornada.
+El importe debe coincidir con todo el efectivo pendiente del cuadre.
+
+Una persona distinta del solicitante, del cajero y del receptor aprueba.
+El cajero habilitado despacha los billetes reales y el oficial habilitado
+los recuenta en una custodia abierta de la misma sucursal y moneda. Cada
+movimiento debe quedar contabilizado. Si las cantidades difieren, el intento
+queda en auditoría y el efectivo sigue en tránsito. Solo la recepción exacta
+y la conciliación permiten el cierre definitivo. El checkpoint de cierre
+de la jornada se registra en la fecha operativa vigente. La constancia del
+traspaso, la jornada y las dos custodias usa la retención contable vigente.
+La custodia terminal, el libro histórico y los períodos cerrados se preservan.
 
 ### Compensación de una diferencia de cajero
 
@@ -212,7 +239,7 @@ pendiente.
 `cash.sessions.reopen`; solo desde `SUBMITTED`, `UNDER_REVIEW`, `APPROVED` o
 `REJECTED` (`CASH_SESSION_REOPEN_INVALID` para `OPEN`, `REOPENED`, `CLOSED`,
 `CANCELLED`, `PENDING_FUNDING`); nunca si ya hay una devolución
-`CASHIER_TO_OFFICER` confirmada (`CASH_SESSION_HANDED_OFF`: el efectivo ya
+`CASHIER_TO_OFFICER` confirmada o un traspaso de devolución recibido/conciliado (`CASH_SESSION_HANDED_OFF`: el efectivo ya
 no está en la gaveta); la fecha de la jornada debe seguir abierta en bóveda
 y en el corte operativo (`assertBusinessDayOpen`). La revisión de cierre
 vigente pasa a `SUPERSEDED` si estaba `SUBMITTED`/`UNDER_REVIEW`/`REJECTED`.

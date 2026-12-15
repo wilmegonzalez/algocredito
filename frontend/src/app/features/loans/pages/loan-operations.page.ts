@@ -140,7 +140,7 @@ export class LoanOperationsPage implements OnInit {
   /** Quien solicitó el workout no lo revisa (salvo el propietario); el backend lo exige. */
   workoutSelfReviewBlocked(item: LoanWorkout): boolean {
     const current = this.session.session();
-    return selfReviewBlocked(item.requestedById, { role: current?.role, userId: current?.user.id });
+    return selfReviewBlocked(item.requestedById, { isTenantOwner: current?.isTenantOwner, userId: current?.user.id });
   }
   get canApplyWorkout(): boolean { return this.session.hasPermission('workouts.apply'); }
   get canReverseDisbursement(): boolean { return this.session.hasPermission('financial.disbursements.reverse'); }

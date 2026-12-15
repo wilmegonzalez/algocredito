@@ -279,13 +279,13 @@ describe('team page validators', () => {
       .map((item) => item.id)).toEqual(['collector']);
     expect(assignableTeamRoles(roles, () => false, true)
       .map((item) => item.id)).toEqual(['collector', 'admin']);
-    expect(isTeamOwner('OWNER')).toBeTrue();
-    expect(isTeamOwner('ADMIN')).toBeFalse();
+    expect(isTeamOwner(true)).toBeTrue();
+    expect(isTeamOwner(false)).toBeFalse();
   });
 
   it('filtra candidatos activos y horarios habilitados', () => {
     const members = [
-      member({ id: 'owner', roleCode: 'OWNER' }),
+      member({ id: 'owner', roleCode: 'OWNER', isTenantOwner: true }),
       member({ id: 'inactive', isActive: false }),
       member({ id: 'candidate' })
     ];
@@ -300,7 +300,7 @@ describe('team page validators', () => {
   it('impide editar al owner, al propio miembro o sin gestión', () => {
     expect(canEditTeamMember(member(), true, 'current-member')).toBeTrue();
     expect(canEditTeamMember(
-      member({ roleCode: 'OWNER' }),
+      member({ roleCode: 'OWNER', isTenantOwner: true }),
       true,
       'current-member'
     )).toBeFalse();
@@ -346,7 +346,7 @@ describe('team page validators', () => {
 
   it('valida reinicios MFA incluyendo la excepción exclusiva del owner', () => {
     const allowed = (permission: string) => permission === 'users.mfa.reset';
-    const owner = member({ id: 'owner', roleCode: 'OWNER' });
+    const owner = member({ id: 'owner', roleCode: 'OWNER', isTenantOwner: true });
 
     expect(canResetTeamMemberMfa(
       member(),

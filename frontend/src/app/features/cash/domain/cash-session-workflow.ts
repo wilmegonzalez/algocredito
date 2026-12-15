@@ -77,7 +77,7 @@ export function cashSessionWorkflow(
     case 'APPROVED':
       return {
         tone: 'INFO', reason: '', waiting: '', approveBlockedReason,
-        nextStep: 'Cierre aprobado. Falta el cierre definitivo de la jornada por el oficial.'
+        nextStep: 'Cuadre aprobado. Devuelve el efectivo desde esta jornada si queda saldo pendiente. El oficial confirma la recepción y realiza el cierre definitivo.'
       };
     case 'REJECTED':
       return {

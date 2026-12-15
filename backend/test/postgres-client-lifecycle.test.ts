@@ -201,7 +201,7 @@ test('PostgreSQL real enforces rejected client lifecycle and tenant isolation', 
       [tenantB, policyB]
     );
 
-    const foreign = await invoke(
+    await assert.rejects(invoke(
       getClientLifecycle,
       requestFor({
         tenantId: tenantB,
@@ -210,8 +210,7 @@ test('PostgreSQL real enforces rejected client lifecycle and tenant isolation', 
         roleId: roleB,
         clientId: archiveClient
       })
-    );
-    assert.equal(foreign.status, 404);
+    ), { status: 404, code: 'CLIENT_NOT_FOUND' });
 
     const archived = await invoke(
       postClientArchive,

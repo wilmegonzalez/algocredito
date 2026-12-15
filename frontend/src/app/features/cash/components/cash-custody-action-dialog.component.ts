@@ -1,3 +1,5 @@
+import { CashDenominationGridComponent } from './cash-denomination-grid.component';
+import type { CashDenominationEntry } from '../domain/cash-page.types';
 import { DecimalPipe } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
@@ -19,13 +21,14 @@ const TITLES: Record<CashCustodyActionKind, string> = {
 @Component({
   selector: 'app-cash-custody-action-dialog',
   standalone: true,
-  imports: [FormsModule, IconComponent, AccessibleDialogDirective, DecimalPipe],
+  imports: [CashDenominationGridComponent, FormsModule, IconComponent, AccessibleDialogDirective, DecimalPipe],
   templateUrl: './cash-custody-action-dialog.component.html',
   styleUrl: './cash-form-dialogs.scss'
 })
 export class CashCustodyActionDialogComponent {
   @Input({ required: true }) kind!: CashCustodyActionKind;
   @Input({ required: true }) reason = '';
+  @Input() countLines: CashDenominationEntry[] = [];
   @Input({ required: true }) declaredTotal = 0;
   @Input({ required: true }) expectedTotal = 0;
   @Input({ required: true }) currency = '';
@@ -37,6 +40,7 @@ export class CashCustodyActionDialogComponent {
   @Output() readonly allowDifferenceExceptionChange = new EventEmitter<boolean>();
   @Output() readonly closed = new EventEmitter<void>();
   @Output() readonly submitted = new EventEmitter<NgForm>();
+  zeroCashConfirmed = false;
   readonly icons = { X };
 
   get title(): string {

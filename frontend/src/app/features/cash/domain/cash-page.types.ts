@@ -293,6 +293,7 @@ export function nonZeroDenominationLines(
  * resuelve bóvedas, moneda y quién puede participar.
  */
 export interface CashTransferRequestForm {
+  recoverySessionId?: string;
   transferType: CashTransferType;
   sourceBranchId: string;
   destinationBranchId: string;

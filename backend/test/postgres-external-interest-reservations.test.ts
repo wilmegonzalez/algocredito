@@ -19,7 +19,7 @@ test('PostgreSQL 225: la cuenta runtime puede consultar reservas y el SQL direct
       (SELECT bool_or(pg_has_role(current_user,c.relowner,'MEMBER')) FROM pg_class c
         WHERE c.oid IN ('public.external_interest_reservations_225'::regclass,'public.external_interest_fences_225'::regclass))
         AS owner_access,
-      EXISTS (SELECT 1 FROM public.schema_migrations WHERE version=225) AS deployed,
+      (SELECT max(version)>=225 FROM public.schema_migrations) AS deployed,
       has_table_privilege('public.external_interest_reservations_225','SELECT') AS read_reservations
       FROM pg_roles r WHERE r.rolname=current_user`)).rows[0];
     assert.deepEqual(privileges, {

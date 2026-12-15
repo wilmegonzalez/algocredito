@@ -1,5 +1,115 @@
 # Estado actual — AlgoCrédito
 
+## Esquema local 238 · integración y regresiones de PostgreSQL
+
+**GO técnico local.** PostgreSQL 17 completó 1903/1903 pruebas, con cero
+fallos, omisiones y cancelaciones. Financial Core se recertificó localmente
+sobre este candidato. Las regresiones P0 focales pasaron 113/113, incluidas
+las 31 pruebas de Financial E2E. El alcance de esta validación es local.
+
+La prueba de recuperación de Caja pasa con una jornada del mes anterior en
+períodos abierto y cerrado por el procedimiento oficial. El expediente
+conserva custodia, período y asientos históricos y registra sus dos tramos
+en la fecha vigente. Los navegadores verificaron el flujo guiado en 237 y 238.
+
+La corrección del esquema 237 requiere el upgrade incremental 238 por
+referencias SQL defectuosas en la liquidación externa de intereses. La
+instalación limpia se reconstruyó desde la historia en PostgreSQL 17 y se
+restauró desde el [baseline candidato](../database/staged/external-interest-238/algocredito_baseline.json).
+El baseline activo y la versión esperada de la aplicación son 238. La
+[evidencia vigente](../deployment/reports/baseline-compatibility-evidence-v238.json)
+certifica instalación limpia y rutas 234, 236 y 237 hacia 238.
+`database/migrate-local.sh` aplicó solo 238 a la base local tras verificar
+el SHA-256 del respaldo y ensayar su restauración. Coincidieron las huellas
+de 382 tablas de datos, las 479 políticas RLS, los indicadores de 348
+tablas con FORCE RLS y las 237 entradas previas del historial.
+El verificador de conexión confirmó principal 238/Admin004 en PostgreSQL
+local. WebApp reportó HTTP 200 y esquema 238.
+El dictamen se registra en el [expediente de Caja](../backend/docs/cash/CASH_INTEGRAL_CERTIFICATION_2026-12-13.md).
+
+## Caja y custodia · integración con autorización 237 (2026-12-14)
+
+**PENDING RECERTIFICATION / NO GO.** Se integraron los nombramientos
+operativos, membresías activas, permisos efectivos y propiedad comprobada
+con el circuito de Caja. Selección por custodia, guardas de fecha, fondos
+idempotentes, transferencias locales y entre bóvedas, y transición de función
+sin abandonar cajas asignadas. La devolución y los cierres conservan el
+doble control y el libro. Se preparó una prueba de dos cajeros, concurrencia
+y cierre sin saldo. Sin cambios del baseline 237 ni la base persistente.
+
+La recuperación de una custodia terminal ya pasa de extremo a extremo en
+PostgreSQL 17, Chromium y WebKit. Conserva el flujo guiado y exige revisión
+independiente, recepción exacta, contabilización y conciliación. Karma
+general pasó 2064/2064 y los perfiles focales de backend y Financial E2E
+pasaron. El barrido integral se cerró con el candidato 238 documentado arriba.
+[Expediente §10](../backend/docs/cash/CASH_INTEGRAL_CERTIFICATION_2026-12-13.md#10-recuperación-de-custodia-terminal--2026-12-14).
+
+## Caja y custodia · corrección de flujo (2026-12-13)
+
+**PENDING RECERTIFICATION / NO GO para el candidato de Caja.** Autorización
+expresa del propietario: corregir devolución, cierres, selección de personal
+y simplificar apertura a cierre. La jornada expone importe pendiente y custodia
+original, el cajero declara devolución con permiso de operar caja, el oficial
+recuenta y el cierre final espera la entrega. Se anticipan pendientes de Bóveda
+y Custodia, se permite cancelar la devolución no confirmada con motivo y se
+protege la reapertura. Sin cambios de saldos, asientos, historia ni migraciones.
+No se aplicó a base persistente.
+
+Prueba focal: 49 PASS / 0 FAIL. Suite backend sin PostgreSQL: 1323 PASS,
+285 SKIP y 1 FAIL por restricción del entorno (socket Unix de Evidence:
+listen EPERM). Typechecks backend, plantillas Angular y tipos de pruebas pasan.
+PostgreSQL completo bloqueado en initdb (shmget: No space left on device),
+Docker sin acceso al socket y Chromium no inicia (MachPort permission denied).
+Falta ejecutar PostgreSQL completo/P0 y pruebas de navegador en un entorno
+autorizado. La prueba de integración de Caja incluye cancelación sin cambios
+monetarios, bloqueo por jornadas pendientes y reapertura de custodia aislada.
+No se genera release ni se certifica producción.
+
+[Certificación integral y pendientes](../backend/docs/cash/CASH_INTEGRAL_CERTIFICATION_2026-12-13.md) ·
+[ADR-016](../backend/docs/cash/adr/ADR-016-cierre-guiado-y-recepcion-de-efectivo.md) ·
+[Manual operativo §7](../backend/docs/MANUAL_OPERATIVO.md#7-caja-bóveda-y-cierre-diario).
+
+
+## Autorización por membresías · esquema candidato 237
+
+Horarios y cartera usan restricciones de la membresía. Las guardas de
+Crédito, Caja, sucursales y Cumplimiento consumen propiedad comprobada,
+permisos efectivos, asignaciones y elegibilidad operativa. Se retiró del
+lote atómico el bloqueo transitorio por cambio de la proyección del rol.
+
+El baseline canónico 237 se reconstruyó y validó con instalación limpia y
+upgrades desde 234 y 236. La base local `algocredito` pasó de 234 a 237 mediante
+`database/migrate-local.sh` tras respaldar y ensayar la restauración de la
+copia real. Pasaron los tres preflights y verificadores. El historial 1–234 se
+conservó byte a byte en el cotejo y se verificaron las tres nuevas huellas.
+Las huellas de 12 tablas de datos coincidieron, excluyendo la columna nueva
+de evidencia de aprobación. API local lista con esquema actual y esperado 237.
+
+En la base actualizada pasaron usuarios, función operativa especializada,
+membresías, permisos efectivos, consulta inversa y rechazo entre empresas. Las
+rutas protegidas devolvieron 401 sin sesión. El verificador de conexiones
+confirmó Admin004/principal237 con el puente segregado. Se reutilizó la
+evidencia de Mobile de este candidato. Respaldo y registros locales en
+`artifacts/local-db-backups/upgrade-234-to-237.GriAHC/`.
+[Contrato y evidencia focalizada](ROLE_MEMBERSHIP_237.md).
+
+## Usuarios y accesos · candidato local 236
+
+235 consolida los permisos efectivos en `membership_roles`. 236 retira
+asignaciones obsoletas de propiedad, invalida sesiones afectadas y deja
+auditoría. WebApp y Mobile consultan la vista previa del mismo lote atómico.
+WebApp ofrece consulta institucional, orígenes, restricciones, SoD y dos
+formatos de exportación. Roles conserva la duplicación de un rol administrable
+sin asignar usuarios y la búsqueda por permiso. Admin004 acepta principal 236
+en pruebas locales.
+
+El baseline 236 quedó en `database/staged/roles-236`. El baseline activo del
+repositorio sigue en 234. Las rutas de lote requieren 236 y cierran la operación
+cuando la proyección heredada cambiaría guardas de horario o cartera. El
+candidato sigue en **NO-GO** para declarar eliminada la dependencia de todos
+los consumidores heredados. La base persistente queda fuera de esta intervención.
+[Matriz y evidencias](ROLE_MEMBERSHIP_236.md).
+
 ## Ahorro a la vista por suscripción · Candidato 234
 
 El plan vigente que incluye Cuentas permite configurar Ahorro a la vista y
@@ -3626,7 +3736,7 @@ certifica registro externo contra AlgoBack ni invitaciones por correo (se reutil
 el alta existente de Usuarios). Validación productiva pendiente. Se preservaron
 los cambios previos de la tarea de Billing en el working tree.
 
-**Última actualización: 2026-12-08**
+**Última actualización: 2026-12-14**
 
 ## Renovación, gracia y cancelación SaaS — validación local
 
@@ -4464,7 +4574,7 @@ es READY FOR PRODUCTION. [Informe y límites](../backend/docs/DASHBOARD_OPERATIO
   OCL-01/ 02/ 03/ 04 corregidos con autorización explícita, sin P0/P1 demostrado
   abierto de cierres. No significa READY FOR PRODUCTION ni backend global PASS.
 
-- Producto / objetivo estable: **1.6.4**.
+- Producto / objetivo estable: **1.6.5**.
 - PostgreSQL schema del repositorio: **153**. Base local: **153** (149–151
   aplicadas el 2026-10-09, 152 el 2026-10-10 y 153 el 2026-10-11, con
   preflight, verify y checksum sellado).

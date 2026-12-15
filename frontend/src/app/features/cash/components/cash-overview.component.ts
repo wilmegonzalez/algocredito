@@ -151,6 +151,11 @@ export class CashOverviewComponent implements OnChanges {
     ) ?? null;
   }
 
+  get myClosingSession(): CashSession | null {
+    return this.sessions.find(s => s.responsibleUserId === this.currentUserId
+      && ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED'].includes(s.status)) ?? null;
+  }
+
   get attentionCount(): number {
     return (this.summary?.currencies ?? []).reduce(
       (total, currency) => total

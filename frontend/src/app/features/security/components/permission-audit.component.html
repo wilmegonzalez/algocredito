@@ -1,0 +1,73 @@
+<section class="surface audit-panel" aria-labelledby="permission-audit-title">
+  <h2 id="permission-audit-title">Permisos y sus asignaciones</h2>
+  <p>Consulta los roles que conceden un permiso y las personas visibles en el contexto de sucursal seleccionado.</p>
+  <div class="controls">
+    <label>Módulo
+      <select [(ngModel)]="module" (ngModelChange)="changeModule()">
+        <option value="">Todos los módulos</option>
+        @for (group of catalog; track group.group) { <option [value]="group.group">{{ group.group }}</option> }
+      </select>
+    </label>
+    <label>Buscar permiso
+      <input type="search" [(ngModel)]="permissionSearch" placeholder="Nombre o identificador">
+    </label>
+    <label>Permiso
+      <select [(ngModel)]="permission" (ngModelChange)="run()">
+        <option value="">Selecciona un permiso</option>
+        @for (item of permissions; track item.key) { <option [value]="item.key">{{ item.label }} · {{ item.key }}</option> }
+      </select>
+    </label>
+    <label>Buscar persona
+      <input type="search" [(ngModel)]="search" (keydown.enter)="run()" placeholder="Nombre o usuario">
+    </label>
+    <button type="button" class="button secondary" [disabled]="!permission || loading" (click)="run()">Buscar</button>
+  </div>
+  @if (loading) { <p role="status">Consultando accesos…</p> }
+  @if (error) { <p role="alert">{{ error }}</p><button type="button" class="button secondary" (click)="run(page)">Reintentar</button> }
+  @if (result; as audit) {
+    <div class="result">
+      <h3>Roles que conceden el permiso</h3>
+      <div class="role-list">
+        @for (role of audit.roles; track role.id) {
+          <button type="button" class="button secondary" (click)="roleSelected.emit(role.id)">{{ role.name }}</button>
+        } @empty { <p>Ningún rol concede este permiso.</p> }
+      </div>
+      <h3>Usuarios con el permiso</h3>
+      @if (audit.canExport && audit.users.length) {
+        <div class="controls">
+          <button type="button" class="button secondary" [disabled]="exporting" (click)="exportMatrix('xlsx')">Exportar Excel</button>
+          <button type="button" class="button secondary" [disabled]="exporting" (click)="exportMatrix('csv')">Exportar CSV</button>
+        </div>
+      }
+      <p>Los horarios, la autenticación y las restricciones del módulo pueden limitar el uso de un permiso concedido.</p>
+      @if (audit.users.length) {
+        <div class="table-wrapper"><table class="data-table">
+          <caption class="visually-hidden">Usuarios y roles que conceden el permiso seleccionado</caption>
+          <thead><tr><th scope="col">Usuario</th><th scope="col">Estado</th><th scope="col">Origen</th><th scope="col">Alcance efectivo</th><th scope="col">Segregación de funciones</th></tr></thead>
+          <tbody>@for (user of audit.users; track user.id) {
+            <tr>
+              <td><a [routerLink]="['/usuarios']" [queryParams]="{member: user.userId}">{{ user.name }}</a><span class="status">{{ user.username }}</span></td>
+              <td>{{ user.active ? 'Activo' : 'Inactivo' }}
+                @if (user.requiresPasswordChange) { <span class="status">Debe cambiar contraseña</span> }
+                @if (user.mfaEnrollmentPending) { <span class="status">Segundo factor pendiente</span> }
+                @for (restriction of user.restrictions; track restriction) { <span class="status">{{ restriction }}</span> }
+                @if (user.schedule) { <span class="status">{{ user.schedule }}</span> }
+              </td>
+              <td>@for (role of user.roles; track role.id) { <button class="button secondary" type="button" (click)="roleSelected.emit(role.id)">{{ role.name }}</button> }</td>
+              <td><strong>{{ user.scope }}</strong>@for (branch of user.branches; track branch.id) { <span class="status">{{ branch.name }}</span> } @empty { <span>Sin asignación visible</span> }</td>
+              <td>@for (conflict of user.conflicts; track conflict.code) {
+                <span class="status">Potencial · {{ conflict.label }}</span>
+                @if (conflict.restriction) { <small class="status">Control del expediente · {{ conflict.restriction }}</small> }
+              } @empty { <span>Sin coincidencias para este permiso</span> }</td>
+            </tr>
+          }</tbody>
+        </table></div>
+        <div class="controls">
+          <button class="button secondary" type="button" [disabled]="page <= 1 || loading" (click)="run(page - 1)">Anterior</button>
+          <span>Página {{ page }}</span>
+          <button class="button secondary" type="button" [disabled]="!audit.hasMore || loading" (click)="run(page + 1)">Siguiente</button>
+        </div>
+      } @else { <p>No hay usuarios visibles con este permiso.</p> }
+    </div>
+  }
+</section>

@@ -328,7 +328,7 @@ test('PostgreSQL: importes por cuotas exigibles = preview = cobro real', { skip:
       (error: any) => error?.status === 404);
     const collector = authRequest(fixture, {}, { loanId }) as any;
     collector.auth = { ...collector.auth, role: 'CUSTOM', roleCode: 'COLLECTOR', permissions: ['payments.create'],
-      userId: randomUUID() };
+      assignedPortfolioScope: true, userId: randomUUID() };
     await assert.rejects(paymentDueContext(collector), (error: any) => error?.status === 404);
   });
 });

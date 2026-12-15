@@ -86,7 +86,11 @@ async function registeredOwnerFor(
   if (!user?.is_active || user.username.trim().toLowerCase() !== data.username) return null;
   if (!await bcrypt.compare(data.password, user.password_hash)) return null;
   for (const organization of await organizationOptions(user.id)) {
-    if (organization.role !== 'OWNER') continue;
+    const ownership = await repository.withTenant(organization.id, db => db.query(
+      'SELECT membership_is_owner_237($1,$2) AS owner',
+      [organization.id, organization.membershipId]
+    ));
+    if (!ownership.rows[0]?.owner) continue;
     const same = await repository.query(
       `SELECT 1 FROM organizations
         WHERE id = $1 AND identity_declared_at IS NOT NULL
@@ -225,12 +229,15 @@ export const postRegister: RequestHandler = async (req, res, next) => {
       );
       userId = userResult.rows[0].id;
 
-      await client.query(
+      const ownerMembership = await client.query(
         `INSERT INTO memberships (tenant_id, user_id, role, role_id)
-         SELECT $1, $2, 'OWNER', id
-         FROM roles WHERE tenant_id = $1 AND code = 'OWNER'`,
-        [tenantId, userId]
+         SELECT $1, $2, 'OWNER', id FROM roles WHERE tenant_id=$1 AND is_owner
+         RETURNING id,role_id`,
+        [tenantId,userId]
       );
+      await client.query(`INSERT INTO membership_roles(tenant_id,membership_id,user_id,role_id)
+        VALUES ($1,$2,$3,$4) ON CONFLICT (tenant_id,membership_id,role_id) DO NOTHING`,
+        [tenantId,ownerMembership.rows[0].id,userId,ownerMembership.rows[0].role_id]);
       await createDefaultLoanProduct(client, tenantId, userId);
       await seedDefaultAccounting(client, tenantId, userId);
       const defaultSchedule = await client.query(

@@ -3,6 +3,9 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import pg from 'pg';
 import type { Request, RequestHandler, Response } from 'express';
+import { runWithBranchContext } from '../src/core/database/branch-request-context.js';
+import { runWithClientActor } from '../src/core/security/client-access.js';
+import type { AuthenticatedRequest } from '../src/shared/types.js';
 import { purgeAsOwner } from './helpers/owner-cleanup.js';
 
 /**
@@ -55,15 +58,18 @@ test('PostgreSQL: estructura societaria y beneficiarios finales (K2)', { skip: !
   }
   t.after(() => purgeAsOwner(pool, [tenantId, otherTenant], users));
 
-  const ownerAuth = { tenantId, userId: owner, role: 'OWNER', roleCode: 'OWNER', permissions: ['*'] };
+  const ownerAuth = { tenantId, userId: owner, role: 'OWNER', roleCode: 'OWNER', isTenantOwner: true, permissions: ['*'] };
   const officerAuth = { tenantId, userId: officer, role: 'ADMIN', roleCode: 'K2_OFFICER',
-    permissions: ['clients.view', 'clients.create', 'clients.edit', 'clients.company.manage', 'clients.company.review', 'clients.related.view'] };
-  const viewerAuth = { tenantId, userId: viewer, role: 'ADMIN', roleCode: 'K2_VIEWER', permissions: ['clients.view'] };
+    isTenantOwner: false, permissions: ['clients.view', 'clients.scope.legacy', 'clients.create', 'clients.edit',
+      'clients.company.manage', 'clients.company.review', 'clients.related.view'] };
+  const viewerAuth = { tenantId, userId: viewer, role: 'ADMIN', roleCode: 'K2_VIEWER',
+    isTenantOwner: false, permissions: ['clients.view', 'clients.scope.legacy'] };
   type Auth = typeof ownerAuth;
   const request = (auth: Auth, body: unknown = {}, params: Record<string, string> = {},
     query: Record<string, string> = {}, headers: Record<string, string> = {}) => ({
     auth, body, params, query, headers,
-    branchContext: { branchId, branches: [{ id: branchId, isMain: true, isPrimary: true }] },
+    branchContext: { mode: 'BRANCH', branchId, allowedBranchIds: [branchId],
+      branches: [{ id: branchId, isMain: true, isPrimary: true }] },
     get: (name: string) => headers[name.toLowerCase()]
   }) as unknown as Request;
   const call = (handler: RequestHandler, req: Request) => new Promise<{ status: number; body: any }>((resolve, reject) => {
@@ -74,7 +80,9 @@ test('PostgreSQL: estructura societaria y beneficiarios finales (K2)', { skip: !
       set() { return res; },
       send(body: unknown) { resolve({ status, body }); return res; }
     } as unknown as Response;
-    void handler(req, res, (error?: unknown) => (error ? reject(error) : resolve({ status, body: null })));
+    const { auth, branchContext } = req as AuthenticatedRequest;
+    void runWithClientActor(auth, () => runWithBranchContext(branchContext!, () => handler(req, res,
+      (error?: unknown) => (error ? reject(error) : resolve({ status, body: null })))));
   });
   const rejects = async (work: Promise<unknown>, code: string, status?: number) => {
     let caught: any;

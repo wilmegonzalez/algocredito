@@ -1,3 +1,4 @@
+import { PermissionAuditComponent } from '../components/permission-audit.component';
 import { RowActionsMenuComponent, type RowAction } from '../../../shared/ui/row-actions-menu.component';
 import { RoleMembershipsComponent, type MembershipSnapshot } from '../components/role-memberships.component';
 import { CommonModule } from '@angular/common';
@@ -48,7 +49,7 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   standalone: true,
-  imports: [PageHeaderComponent, CommonModule, FormsModule, IconComponent, AccessibleDialogDirective, RoleMembershipsComponent, RowActionsMenuComponent],
+  imports: [PermissionAuditComponent, PageHeaderComponent, CommonModule, FormsModule, IconComponent, AccessibleDialogDirective, RoleMembershipsComponent, RowActionsMenuComponent],
   templateUrl: './roles.page.html',
   styleUrl: './roles.page.scss'
 })
@@ -68,6 +69,15 @@ export class RolesPage implements OnInit {
   > = { CARDS: LayoutGrid, TABLE: Table2, COMPACT: Rows3 };
   readonly filters = ROLE_FILTERS;
   readonly permissionScopes = PERMISSION_SCOPES;
+
+  showPermissionAudit = false;
+  get canAuditPermissions(): boolean {
+    return this.session.hasPermission('roles.view') && this.session.hasPermission('team.view');
+  }
+  viewPermissionRole(roleId: string): void {
+    const role = this.roles.find(item => item.id === roleId);
+    if (role) this.openDetail(role, 'permissions');
+  }
 
   listView: RoleListView = 'CARDS';
   roleFilter: RoleFilter = '';
@@ -114,6 +124,9 @@ export class RolesPage implements OnInit {
     const actions: RowAction[] = [{id: 'members', label: 'Ver usuarios', icon: Users},
       {id: 'permissions', label: 'Ver permisos', icon: ShieldCheck}];
     if (this.canManage && !role.isOwner) {
+      actions.push({id: 'duplicate', label: 'Duplicar rol', icon: Plus,
+        disabled: !this.canManageRole(role) || !role.permissions.every(permission => this.canGrantPermission(permission)),
+        disabledReason: 'Tu acceso no permite conceder todos los permisos de este rol.'});
       actions.push({id: 'edit', label: 'Editar permisos', icon: Pencil, disabled: !this.canManageRole(role),
         disabledReason: 'No puedes administrar permisos superiores a los tuyos.'});
       if (!role.isSystem) actions.push({id: 'delete', label: 'Eliminar rol', icon: Trash2, danger: true,
@@ -125,6 +138,7 @@ export class RolesPage implements OnInit {
   roleAction(action: string, role: RoleDefinition): void {
     if (action === 'members') this.openDetail(role);
     else if (action === 'permissions') this.openDetail(role, 'permissions');
+    else if (action === 'duplicate') this.duplicateRole(role);
     else if (action === 'edit') this.openEdit(role);
     else if (action === 'delete') void this.deleteRole(role);
   }
@@ -265,7 +279,7 @@ export class RolesPage implements OnInit {
   }
 
   get isOwner(): boolean {
-    return this.session.session()?.roleCode === 'OWNER';
+    return this.session.session()?.isTenantOwner === true;
   }
 
   canAssignRole(role: RoleDefinition): boolean {
@@ -335,6 +349,16 @@ export class RolesPage implements OnInit {
     // con un rol nuevo enseñaría una lista vacía sin decir por qué.
     this.clearPermissionSearch();
     this.showForm = true;
+  }
+
+  duplicateRole(role: RoleDefinition): void {
+    if (!this.canManageRole(role) || !role.permissions.every(permission => this.canGrantPermission(permission))) return;
+    this.openCreate();
+    this.model = {
+      name: `Copia de ${role.name}`.slice(0, 80),
+      description: role.description ?? '',
+      permissions: [...role.permissions]
+    };
   }
 
   openEdit(role: RoleDefinition): void {
@@ -455,12 +479,21 @@ export class RolesPage implements OnInit {
     if (!(await this.addRequiredPermissions(selected))) return;
     this.model.permissions = [...selected];
     const isEditing = Boolean(this.editingRole);
+    const previous = new Set(this.editingRole?.permissions ?? []);
+    const next = new Set(this.model.permissions);
+    const added = [...next].filter(permission => !previous.has(permission));
+    const removed = [...previous].filter(permission => !next.has(permission));
     const confirmed = await this.confirmation.ask({
       title: isEditing ? 'Confirmar cambios del rol' : 'Confirmar nuevo rol',
       message: isEditing
         ? `Los permisos de ${this.model.name} cambiarán para todos sus usuarios.`
         : `Se creará el rol ${this.model.name} en esta empresa.`,
       detail: `${this.model.permissions.length} permisos seleccionados`,
+      ...(this.editingRole ? { summary: [
+        { label: 'Usuarios asignados', value: String(this.editingRole.userCount) },
+        { label: 'Permisos agregados', value: added.map(key => this.permissionLabel(key)).join(', ') || 'Ninguno' },
+        { label: 'Permisos retirados', value: removed.map(key => this.permissionLabel(key)).join(', ') || 'Ninguno' }
+      ] } : {}),
       confirmLabel: isEditing ? 'Guardar cambios' : 'Crear rol'
     });
     if (!confirmed) return;

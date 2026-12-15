@@ -21,7 +21,7 @@ function controlled(status: number, code: string, message: string) {
 export interface PaymentCashInput {
   tenantId: string;
   actorUserId: string;
-  roleCode: string;
+  isTenantOwner?: boolean;
   permissions: string[];
   collectionBranchId: string;
   currency: string;
@@ -114,7 +114,7 @@ export async function resolvePaymentCashContext(
     // El efectivo queda bajo la custodia del responsable, que responde por él en
     // su arqueo: nadie lo registra por él, tampoco OWNER ni un revisor (D-6).
     const privileged = input.method !== 'CASH' && (
-      input.roleCode === 'OWNER'
+      input.isTenantOwner === true
       || grantsPermission(input.permissions, 'cash.reconciliation.bypass')
       || grantsPermission(input.permissions, 'cash.sessions.review')
     );
@@ -173,7 +173,7 @@ export async function resolvePaymentCashContext(
       'Un cobro en efectivo entra por una jornada de caja abierta: ábrela o selecciónala antes de cobrar.'
     );
   }
-  if (input.roleCode === 'OWNER') {
+  if (input.isTenantOwner === true) {
     return {
       cashSessionId: null,
       cashRegisterId: null,

@@ -43,7 +43,7 @@ export class OnboardingPage implements OnInit {
     return { ...this.returnParams, ...(sections[item.key] ? { vista: sections[item.key] } : {}), ...(item.key==='company.operator'?{seccion:'habilitacion'}:{}) };
   }
   canOpenItem(item: ReadinessItem) {
-    return Boolean(item.action) && (item.key !== 'security.ownerMfa' || this.session.session()?.role === 'OWNER') && this.canOpen(item.action!);
+    return Boolean(item.action) && (item.key !== 'security.ownerMfa' || this.session.session()?.isTenantOwner === true) && this.canOpen(item.action!);
   }
   itemLabel(item: ReadinessItem) { return item.key === 'security.ownerMfa' ? 'Verificación de acceso del propietario' : item.label; }
   itemDetail(item: ReadinessItem) {

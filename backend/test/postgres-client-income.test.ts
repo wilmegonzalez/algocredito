@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 import express from 'express';
 import { seedCashTenant } from './helpers/cash-fixture.js';
+import { withRestrictedRuntime } from './helpers/restricted-runtime.js';
 
 test('Sueldo del perfil, alcance, versiones y evaluación histórica en PostgreSQL', {
   skip: process.env.LOCAL_UI_CLIENT_INCOME !== '1' || process.env.RUN_POSTGRES_TESTS !== '1'
@@ -13,6 +14,7 @@ test('Sueldo del perfil, alcance, versiones y evaluación histórica en PostgreS
   const { pool, withTenant } = await import('../src/core/database/database.js');
   t.after(() => pool.end());
   const { runWithBranchContext } = await import('../src/core/database/branch-request-context.js');
+  const { runWithClientActor } = await import('../src/core/security/client-access.js');
   const { customersRouter } = await import('../src/modules/customers/customers.routes.js');
   const { loansRouter } = await import('../src/modules/loans/loans.routes.js');
   const { errorHandler } = await import('../src/core/http/error.middleware.js');
@@ -53,13 +55,15 @@ test('Sueldo del perfil, alcance, versiones y evaluación histórica en PostgreS
     const branchContext = actor === 'branch'
       ? { mode: 'BRANCH' as const, branchId: otherBranchId, canViewAll: false, allowedBranchIds: [otherBranchId], branches: [] }
       : company.branchContext;
-    const permissions = actor === 'owner' ? editor : actor === 'hidden' ? ['clients.view', 'loans.view']
-      : actor === 'assigned' ? [...reader, 'portfolio.assigned'] : reader;
-    Object.assign(req, { auth: {
+    const permissions = actor === 'owner' ? [...editor, 'clients.scope.legacy']
+      : actor === 'hidden' ? ['clients.view', 'clients.scope.legacy', 'loans.view']
+      : actor === 'assigned' ? [...reader, 'clients.scope.portfolio', 'portfolio.assigned'] : [...reader, 'clients.scope.legacy'];
+    const auth = {
       tenantId: company.tenantId, userId: actor === 'assigned' ? fixture.officerId : company.ownerId,
       role: 'CUSTOM', permissions
-    }, branchContext });
-    runWithBranchContext(branchContext, next);
+    };
+    Object.assign(req, { auth, branchContext });
+    runWithClientActor(auth, () => runWithBranchContext(branchContext, next));
   });
   app.use(customersRouter, loansRouter, errorHandler);
   const server = app.listen(0, '127.0.0.1');
@@ -132,9 +136,9 @@ test('Sueldo del perfil, alcance, versiones y evaluación histórica en PostgreS
     await t.test('runtime no puede editar ni borrar versiones activas y elimina el sueldo al anonimizar', async () => {
       assert.equal((await call('owner', `/clients/${erasableId}/income`, first)).status, 201);
       await runWithBranchContext(fixture.branchContext, async () => {
-        await assert.rejects(withTenant(fixture.tenantId, db => db.query(
+        await assert.rejects(withRestrictedRuntime(fixture.tenantId, db => db.query(
           'UPDATE client_income_versions SET amount=100 WHERE client_id=$1', [erasableId])), /permission denied/);
-        await withTenant(fixture.tenantId, async db => {
+        await withRestrictedRuntime(fixture.tenantId, async db => {
           assert.equal((await db.query('DELETE FROM client_income_versions WHERE client_id=$1', [erasableId])).rowCount, 0);
           await db.query(`UPDATE clients SET is_anonymized=true, anonymized_at=now(), anonymized_by=$2,
              is_archived=true, archived_at=now(), archived_by=$2, archive_reason='Anonimización sintética',

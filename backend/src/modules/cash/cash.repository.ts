@@ -1584,15 +1584,11 @@ export async function activeMember(
   const result = await client.query(
     `SELECT
        membership.user_id AS id,
-       account.name,
-       role.code AS "roleCode"
+       account.name
      FROM memberships AS membership
      JOIN users AS account
        ON account.id = membership.user_id
       AND account.is_active = true
-     JOIN roles AS role
-       ON role.tenant_id = membership.tenant_id
-      AND role.id = membership.role_id
      WHERE membership.tenant_id = $1
        AND membership.user_id = $2
        AND membership.is_active = true`,

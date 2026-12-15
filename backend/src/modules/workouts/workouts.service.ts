@@ -608,7 +608,7 @@ export const postWorkoutReview: RequestHandler = async (req, res, next) => {
       }
       if (
         current.rows[0].requestedById === auth.userId
-        && auth.roleCode !== 'OWNER'
+        && auth.isTenantOwner !== true
       ) {
         return { error: 'SELF_REVIEW' } as const;
       }

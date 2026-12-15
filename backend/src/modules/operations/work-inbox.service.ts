@@ -86,7 +86,7 @@ const GROUPS: {
 ];
 
 function can(req: Request, permission: string): boolean {
-  return authOf(req).role === 'OWNER' || hasPermission(authOf(req), permission);
+  return authOf(req).isTenantOwner === true || hasPermission(authOf(req), permission);
 }
 
 export async function workInbox(req: Request) {

@@ -58,17 +58,21 @@ export function projectRows(sections: ReportSection[]) {
 
 async function validateSession(db: PoolClient, req: Request) {
   const auth = authOf(req);
-  const result = (await db.query<{ permissions: string[] }>(
-    `SELECT membership_effective_permissions_058(m.tenant_id,m.id) AS permissions
+  const result = (await db.query<{ permissions: string[]; isTenantOwner: boolean; assignedPortfolioScope: boolean }>(
+    `SELECT membership_effective_permissions_058(m.tenant_id,m.id) AS permissions,
+      membership_is_owner_237(m.tenant_id,m.id) AS "isTenantOwner",
+      m.assigned_portfolio_scope AS "assignedPortfolioScope"
        FROM memberships m JOIN users u ON u.id=m.user_id JOIN organizations o ON o.id=m.tenant_id
        JOIN auth_sessions s ON (s.tenant_id,s.membership_id,s.user_id)=(m.tenant_id,m.id,m.user_id)
       WHERE (m.tenant_id,m.id,m.user_id,s.id)=($1,$2,$3,$4)
-        AND m.is_active AND u.is_active AND o.is_active AND m.role=$5
-        AND s.auth_version=u.auth_version AND u.auth_version=$6 AND NOT u.must_change_password
+        AND m.is_active AND u.is_active AND o.is_active
+        AND s.auth_version=u.auth_version AND u.auth_version=$5 AND NOT u.must_change_password
         AND s.revoked_at IS NULL AND s.expires_at>statement_timestamp()
         AND (NOT (m.mfa_enabled OR o.require_mfa_for_all_users) OR s.mfa_verified_at IS NOT NULL)`,
-    [auth.tenantId, auth.membershipId, auth.userId, auth.sessionId, auth.role, auth.authVersion])).rows[0];
-  if (!result || JSON.stringify([...new Set(result.permissions)].sort()) !==
+    [auth.tenantId, auth.membershipId, auth.userId, auth.sessionId, auth.authVersion])).rows[0];
+  if (!result || result.isTenantOwner !== (auth.isTenantOwner === true)
+      || result.assignedPortfolioScope !== (auth.assignedPortfolioScope === true)
+      || JSON.stringify([...new Set(result.permissions)].sort()) !==
       JSON.stringify([...new Set(auth.permissions)].sort())) {
     fail(403, 'COMPLIANCE_FILE_SCOPE', 'La autorización de la sesión cambió. Actualiza la vista.');
   }

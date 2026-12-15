@@ -79,7 +79,7 @@ describe('facades de caja', () => {
           provide: SessionService,
           useValue: {
             session: () => ({
-              role: 'OWNER', user: { id: 'owner-1' },
+              role: 'OWNER', isTenantOwner: true, user: { id: 'owner-1' },
               organization: { currency: 'DOP' }
             }),
             hasPermission: () => true,

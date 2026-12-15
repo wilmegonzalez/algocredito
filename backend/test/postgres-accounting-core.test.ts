@@ -56,8 +56,8 @@ test('PostgreSQL: núcleo contable por reparto, hechos durables y guardas', {
   const setup = await pool.connect();
   try {
     await assertSchemaIncludes(setup, 120);
-    f = await seedCashTenant(setup, { label: 'Contable' });
-    m = await seedCashTenant(setup, { label: 'Manual' });
+    f = await seedCashTenant(setup, { label: 'Contable', cashFunctions: true });
+    m = await seedCashTenant(setup, { label: 'Manual', cashFunctions: true });
     // Estas pruebas especifican el reparto de un cobro en base de efectivo.
     for (const fixture of [f, m]) await useCashRecognition(setup, fixture.tenantId, fixture.ownerId);
     for (const fixture of [f, m]) {
@@ -159,6 +159,7 @@ test('PostgreSQL: núcleo contable por reparto, hechos durables y guardas', {
       userId, tenantId: fixture.tenantId, membershipId: randomUUID(),
       sessionId: randomUUID(), role: 'OWNER', roleId: randomUUID(),
       roleCode: 'OWNER', roleName: 'Propietario', permissions: ['*'],
+      isTenantOwner: userId === fixture.ownerId,
       authVersion: 1, requiresPasswordChange: false, email: 'owner@example.test',
       sessionDurationMinutes: 240, cnf: { jkt: 'integration-test' }
     },

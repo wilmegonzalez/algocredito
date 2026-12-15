@@ -55,7 +55,7 @@ function allowed(req: Request, lookup: Lookup): boolean {
   const lookupPermission = hasPermission(auth, permission);
   if (!lookupPermission || !PERMISSIONS[lookup.purpose].every(permission => hasPermission(auth, permission))) return false;
   if (lookup.purpose === 'FIND') return true;
-  return resolveClientScope(auth.permissions) !== 'none'
+  return resolveClientScope(auth.permissions, auth.assignedPortfolioScope) !== 'none'
     && (lookup.purpose !== 'CREATE_LOAN' || !assignedPortfolioOnly(req));
 }
 

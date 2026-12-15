@@ -25,7 +25,7 @@
     <div class="schedule-summary">
       <span class="summary-label">HORARIO DE ACCESO</span>
       @if (profile.scheduleBypassed) {
-        <strong>Sin restricciones · {{ profile.roleCode === 'OWNER' ? 'Propietario' : 'Bypass autorizado' }}</strong>
+        <strong>Sin restricciones · {{ profile.accessPolicySource === 'OWNER_BYPASS' ? 'Propietario' : 'Bypass autorizado' }}</strong>
         <small>Esta excepción omite solamente el horario; no modifica tus demás permisos.</small>
       } @else if (profile.accessScheduleEnabled) {
         @if (profile.accessExceptionName) {

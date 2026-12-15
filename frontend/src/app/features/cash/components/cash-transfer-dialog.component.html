@@ -2,7 +2,7 @@
   <section class="modal compact" role="dialog" aria-modal="true" aria-labelledby="transfer-title">
     <div class="modal-header">
       <div>
-        <h2 id="transfer-title">Nueva transferencia de efectivo</h2>
+        <h2 id="transfer-title">{{ draft.recoverySessionId ? 'Recuperación de efectivo' : 'Nueva transferencia de efectivo' }}</h2>
         <p>
           Queda solicitada y sigue el circuito de control: aprobación cuando corresponde,
           despacho con denominaciones y confirmación de recepción antes de estar disponible.
@@ -16,6 +16,7 @@
       <div class="modal-body form-grid">
         <label class="full">Flujo *
           <select name="transferType" [(ngModel)]="draft.transferType" required
+            [disabled]="!!draft.recoverySessionId"
             (ngModelChange)="onTypeChange()">
             @for (type of transferTypes; track type) {
               <option [value]="type">{{ typeLabel(type) }}</option>
@@ -25,6 +26,7 @@
 
         <label>Sucursal de origen *
           <select name="sourceBranchId" [(ngModel)]="draft.sourceBranchId" required
+            [disabled]="!!draft.recoverySessionId"
             (ngModelChange)="onSourceBranchChange()">
             <option value="">Selecciona una sucursal</option>
             @for (branch of branchContext?.branches ?? []; track branch.id) {
@@ -46,36 +48,52 @@
           }
         </label>
 
+        <ng-template #senderField>
         @if (needsSender) {
-          <div class="full member-picker-field">
-            <span class="field-label" aria-hidden="true">Quién entrega *</span>
-            <app-member-picker name="senderUserId" label="Quién entrega" placeholder="Selecciona una persona" [showRole]="false"
-              [(ngModel)]="draft.senderUserId" required />
-          </div>
+          <label class="full">Quién entrega *
+            <select name="senderUserId" [(ngModel)]="draft.senderUserId" (ngModelChange)="syncRegister()" [disabled]="!!draft.recoverySessionId" required>
+              <option value="">Selecciona personal de caja asignado</option>
+              @for (person of senderOptions; track person.id) { <option [value]="person.id">{{ person.name }}</option> }
+            </select>
+            @if (!loadingParticipants && !senderOptions.length) { <small>No hay personal elegible en la sucursal.</small> }
+          </label>
         }
-
+        </ng-template>
+        <ng-template #receiverField>
         @if (needsReceiver) {
-          <div class="full member-picker-field">
-            <span class="field-label" aria-hidden="true">Quién recibe *</span>
-            <app-member-picker name="receiverUserId" label="Quién recibe" placeholder="Selecciona una persona" [showRole]="false"
-              [(ngModel)]="draft.receiverUserId" required />
-          </div>
+          <label class="full">Quién recibe *
+            <select name="receiverUserId" [(ngModel)]="draft.receiverUserId" (ngModelChange)="syncRegister()" required>
+              <option value="">Selecciona personal de caja asignado</option>
+              @for (person of receiverOptions; track person.id) { <option [value]="person.id">{{ person.name }}</option> }
+            </select>
+            @if (!loadingParticipants && !receiverOptions.length) { <small>No hay personal elegible en la sucursal.</small> }
+          </label>
         }
-
+        </ng-template>
+        @if (draft.transferType === 'CASHIER_TO_OFFICER') {
+          <ng-container *ngTemplateOutlet="receiverField" />
+          <ng-container *ngTemplateOutlet="senderField" />
+        } @else {
+          <ng-container *ngTemplateOutlet="senderField" />
+          <ng-container *ngTemplateOutlet="receiverField" />
+        }
         @if (needsRegister) {
           <label class="full">Caja involucrada *
-            <select name="cashRegisterId" [(ngModel)]="draft.cashRegisterId" required>
-              <option value="">Selecciona una caja</option>
-              @for (register of registers; track register.id) {
-                <option [value]="register.id">{{ register.name }} ({{ register.currency }})</option>
+            <select name="cashRegisterId" [(ngModel)]="draft.cashRegisterId" [disabled]="!!draft.recoverySessionId" required>
+              <option value="">Selecciona al cajero primero</option>
+              @for (assignment of eligibleRegisters; track assignment.id) {
+                <option [value]="assignment.cashRegisterId">{{ assignment.cashRegisterName }} ({{ assignment.currency }})</option>
               }
             </select>
           </label>
+          @if (draft.transferType === 'CASHIER_TO_OFFICER' && !draft.recoverySessionId) {
+            <p class="full form-note">Para finalizar una jornada utiliza «Devolver efectivo al oficial» desde su detalle. No hace falta crear una transferencia manual de cierre.</p>
+          }
         }
 
         <label>Monto *
           <input type="number" name="amount" [(ngModel)]="draft.amount" required
-            min="0.01" step="0.01">
+            [readOnly]="!!draft.recoverySessionId" min="0.01" step="0.01">
         </label>
 
         <label class="full">Motivo *
@@ -85,10 +103,12 @@
         </label>
 
         @if (canAuthorizeExtraordinary) {
+          @if (!draft.recoverySessionId) {
           <label class="full check-row">
             <input type="checkbox" name="isExtraordinary" [(ngModel)]="draft.isExtraordinary">
             <span>Transferencia extraordinaria autorizada</span>
           </label>
+          }
           @if (draft.isExtraordinary) {
             <p class="full form-warning">
               Una transferencia extraordinaria rompe el circuito habitual (por ejemplo entre

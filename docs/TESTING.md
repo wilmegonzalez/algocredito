@@ -1,5 +1,31 @@
 # Testing — validación proporcional
 
+## Caja · certificación integral de cierre guiado
+
+El [expediente de certificación](../backend/docs/cash/CASH_INTEGRAL_CERTIFICATION_2026-12-13.md)
+contiene resultados focales, el procedimiento reproducible en PostgreSQL
+desechable, P0/Financial E2E, Karma y perfiles Chromium/WebKit, además
+de los casos de integración y navegador que requieren cobertura nueva.
+El dictamen vigente se mantiene en [PROJECT_STATE](PROJECT_STATE.md).
+La integración 237 se registra en §8; incorpora el escenario de dos cajeros
+y las nuevas guardas de elegibilidad. Los comandos se mantienen, pero
+requieren PostgreSQL y navegadores utilizables.
+
+El cierre del candidato 238 está en §11. El runner completo se ejecutó
+en PostgreSQL 17 desechable con UTF-8 y los perfiles de runtime, intereses,
+reportes, membresías y SoD activos. Registró 1903/1903, cero fallos,
+omisiones y cancelaciones. La restauración limpia se probó por separado.
+
+## Membresías de roles · esquema 237
+
+`bash deployment/tests/permission-audit-local.test.sh` restaura 234 en
+PostgreSQL desechable, siembra una asignación incompleta y otra con un vínculo
+de propiedad obsoleto, ejecuta dos veces 235–237 y prueba la API con un rol
+sin BYPASSRLS. `PERMISSION_AUDIT_USE_DOCKER=1` permite correr el mismo ensayo
+con PostgreSQL 17 en un contenedor local. La evidencia de WebApp, Mobile y
+Admin004 se registra en [el cierre de la intervención](ROLE_MEMBERSHIP_237.md).
+
+
 ## Integración final de los reportes · Candidato 230
 
 En el checkout principal aprobaron 94 pruebas focalizadas, los tipos y los

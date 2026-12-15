@@ -21,7 +21,6 @@ import * as cashiers from '../src/modules/cash/cash-cashiers.repository.js';
 import * as cashierService from '../src/modules/cash/cash-cashiers.service.js';
 import * as denomination from '../src/modules/cash/cash-denomination.repository.js';
 import * as numbering from '../src/modules/numbering/numbering.service.js';
-import * as functions from '../src/modules/users/operational-functions.repository.js';
 import { receiptForAuthorizedPayment } from '../src/shared/http/request-helpers.js';
 import { buildReceiptDocument } from '../src/modules/receipts/receipt-document.js';
 
@@ -67,7 +66,7 @@ test('PostgreSQL 158: identidad de cajeros y series CJ/EG de la empresa',
     async function fixture(label: string) {
       const client = await pool.connect();
       try {
-        const f = await seedCashTenant(client, { label: `S158 ${label}` });
+        const f = await seedCashTenant(client, { label: `S158 ${label}`, cashFunctions: true });
         fixtures.push(f);
         await useCashRecognition(client, f.tenantId, f.ownerId);
         await currentTenantPolicy(client, f.tenantId);
@@ -129,6 +128,9 @@ test('PostgreSQL 158: identidad de cajeros y series CJ/EG de la empresa',
         await cashiers.createAssignment(client, { tenantId: f.tenantId, branchId: f.branchId, vaultId: vault.id,
           cashRegisterId: secondRegister, currency: 'DOP', cashierUserId: f.cashierId, actorId: f.ownerId,
           reason: 'Cajero de prueba en caja dos', effectiveFrom: date, effectiveUntil: null });
+        const { assign } = await import('../src/modules/users/operational-functions.repository.js');
+        await assign(client, { tenantId: f.tenantId, userId: f.ownerId, functionCode: 'CASHIER',
+          branchId: f.branchId, effectiveFrom: date, reason: 'Nombramiento de prueba 158', actorId: f.ownerId });
         // Identidad de las dos personas: el código no depende de la caja.
         await client.query('SELECT ensure_cashier_identity_158($1,$2)', [f.tenantId, f.ownerId]);
         await client.query('SELECT ensure_cashier_identity_158($1,$2)', [f.tenantId, f.cashierId]);
@@ -209,23 +211,26 @@ test('PostgreSQL 158: identidad de cajeros y series CJ/EG de la empresa',
       const receipt = (await receiptForAuthorizedPayment(req(f), payment.body.id))!;
       const cashierCode = (await q(f, 'SELECT cashier_code AS c FROM cashier_identities_132 WHERE tenant_id=$1 AND user_id=$2',
         [f.tenantId, f.cashierId])).rows[0].c;
-      assert.equal(cashierCode, 'CAJ0002', 'código predeterminado CAJ, sin colisiones dentro de la empresa');
-      assert.deepEqual(receipt.cashier, { name: 'Cajero', code: 'CAJ0002' });
+      const ownerCode = (await q(f, 'SELECT cashier_code AS c FROM cashier_identities_132 WHERE tenant_id=$1 AND user_id=$2',
+        [f.tenantId, f.ownerId])).rows[0].c;
+      // El nombramiento del fixture emite el primer código antes de asignar las gavetas.
+      assert.deepEqual([cashierCode, ownerCode], ['CAJ0001', 'CAJ0002']);
+      assert.deepEqual(receipt.cashier, { name: 'Cajero', code: cashierCode });
       assert.deepEqual(receipt.register, { name: 'Caja dos', code: 'CAJA-02' });
       assert.deepEqual(receipt.cashInfo, { incomeOperationCode: 'CJ-000005' });
       const document = buildReceiptDocument(receipt);
       const info = Object.fromEntries(document.sections.find(s => s.title === 'Información de caja')!.rows
         .map(row => [row.label, row.value]));
-      assert.deepEqual(info, { 'Cajero': 'Cajero', 'Código de cajero': 'CAJ0002', 'Sucursal': f.branchContext.branches[0]!.name,
+      assert.deepEqual(info, { 'Cajero': 'Cajero', 'Código de cajero': cashierCode, 'Sucursal': f.branchContext.branches[0]!.name,
         'Caja': 'CAJA-02 · Caja dos', 'Operación de ingreso': 'CJ-000005' });
       assert.equal(document.header.receiptNumber, paid.receipt);
 
       // --- Cambio posterior del código: el recibo emitido no cambia. --------
       const changed = await run(f, () => cashierService.updateCashierCode(req(f,
         { code: 'caj-maria', reason: 'Código personalizado de la cajera' }, { cashierUserId: f.cashierId })));
-      assert.deepEqual(changed, { cashierUserId: f.cashierId, cashierCode: 'CAJ-MARIA', previousCode: 'CAJ0002', changed: true });
+      assert.deepEqual(changed, { cashierUserId: f.cashierId, cashierCode: 'CAJ-MARIA', previousCode: cashierCode, changed: true });
       const reprint = (await receiptForAuthorizedPayment(req(f), payment.body.id))!;
-      assert.deepEqual(reprint.cashier, { name: 'Cajero', code: 'CAJ0002' }, 'el recibo conserva el código de su emisión');
+      assert.deepEqual(reprint.cashier, { name: 'Cajero', code: cashierCode }, 'el recibo conserva el código de su emisión');
       assert.deepEqual(reprint.cashInfo, { incomeOperationCode: 'CJ-000005' });
     });
 
@@ -233,8 +238,6 @@ test('PostgreSQL 158: identidad de cajeros y series CJ/EG de la empresa',
       const f = await fixture('Codigo');
       const other = await fixture('Codigo otra');
       await run(f, () => withTenant(f.tenantId, async client => {
-        await functions.assign(client, { tenantId: f.tenantId, userId: f.cashierId, functionCode: 'CASHIER',
-          branchId: f.branchId, effectiveFrom: await today(f), reason: 'Alta de cajero 158', actorId: f.ownerId });
         await client.query('SELECT ensure_cashier_identity_158($1,$2)', [f.tenantId, f.ownerId]);
       }));
       await run(other, () => withTenant(other.tenantId, async client => {

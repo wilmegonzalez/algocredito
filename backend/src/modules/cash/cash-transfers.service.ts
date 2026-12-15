@@ -14,6 +14,9 @@ import * as cashRepository from './cash.repository.js';
 import * as vaultRepository from './cash-vault.repository.js';
 import * as differencesService from './cash-differences.service.js';
 import * as denominationRepository from './cash-denomination.repository.js';
+import {
+  cashHandoffRemaining, historicalCashRecovery, returnCustodyForSession, sessionHandoffState
+} from './cash-handoff.js';
 import * as cashiersRepository from './cash-cashiers.repository.js';
 import * as officersRepository from './cash-officers.repository.js';
 import * as auditsService from './cash-audits.service.js';
@@ -28,7 +31,8 @@ import {
   cashTransferRequestSchema,
   cashTransferReversalSchema
 } from './cash.schemas.js';
-import { assertCashModuleEnabled } from './cash-guards.js';
+import { assertBusinessDayOpen, assertCashModuleEnabled } from './cash-guards.js';
+import { isEligibleCashParticipant } from './cash-operational-eligibility.js';
 import { assertVaultDayOpen } from './cash-vault-day.service.js';
 
 function controlled(
@@ -41,7 +45,7 @@ function controlled(
 }
 
 function isOwner(req: Request): boolean {
-  return authOf(req).role === 'OWNER';
+  return authOf(req).isTenantOwner === true;
 }
 
 function can(req: Request, permission: string): boolean {
@@ -57,6 +61,46 @@ function can(req: Request, permission: string): boolean {
 const APPROVAL_REQUIRED: CashTransferType[] = [
   'VAULT_TO_OFFICER', 'OFFICER_TO_VAULT', 'VAULT_TO_VAULT', 'EXTRAORDINARY'
 ];
+
+type RecoveryTransfer = {
+  id: string; transfer_type: string; is_extraordinary: boolean;
+  cash_session_id: string | null;
+  custody_id: string; receiver_user_id: string; destination_branch_id: string;
+  currency: string; operational_date: string | Date;
+};
+
+async function recoveryForTransfer(client: PoolClient, tenantId: string, transfer: RecoveryTransfer) {
+  if (transfer.transfer_type !== 'CASHIER_TO_OFFICER' || !transfer.cash_session_id || !transfer.is_extraordinary) return;
+  const record = await historicalCashRecovery(client, tenantId, transfer.id);
+  const session = await cashRepository.sessionById(client, tenantId, transfer.cash_session_id);
+  const origin = session && await returnCustodyForSession(client, tenantId, session);
+  if (record && origin && ['CLOSED', 'CANCELLED'].includes(origin.status)
+    && record.sessionId === transfer.cash_session_id && record.originalCustodyId === origin.id
+    && record.destinationCustodyId === transfer.custody_id && origin.id !== transfer.custody_id) return record;
+  if (record || (origin && ['CLOSED', 'CANCELLED'].includes(origin.status))) {
+    throw controlled(409, 'CASH_HISTORICAL_RECOVERY_EVIDENCE_REQUIRED',
+      'No se encontró la constancia de origen y destino de esta recuperación.');
+  }
+}
+
+async function assertRecoveryDestinationOpen(client: PoolClient, tenantId: string, transfer: RecoveryTransfer) {
+  const currentDate = await cashRepository.operationalDate(client, tenantId);
+  const originalDate = String(transfer.operational_date).slice(0, 10);
+  const custody = await vaultRepository.custodyById(client, tenantId, transfer.custody_id, true);
+  if (!custody || !['OPEN', 'REOPENED'].includes(custody.status) || custody.branch_id !== transfer.destination_branch_id
+    || custody.currency !== transfer.currency || custody.officer_user_id !== transfer.receiver_user_id
+    || String(custody.operational_date).slice(0, 10) !== originalDate) {
+    throw controlled(409, 'CASH_CUSTODY_NOT_OPEN', 'La custodia de destino ya no admite esta recuperación.');
+  }
+  const assigned = await officersRepository.activeOfficerForVault(client, tenantId, custody.vault_id, currentDate);
+  if (!assigned.includes(custody.officer_user_id) || !await isEligibleCashParticipant(client, tenantId, currentDate,
+    'CASH_OFFICER', custody.officer_user_id, custody.branch_id)) {
+    throw controlled(409, 'CASH_OFFICER_NOT_ASSIGNED', 'El oficial receptor ya no está autorizado en la bóveda.');
+  }
+  await assertBusinessDayOpen(client, { tenantId, branchId: custody.branch_id, currency: transfer.currency,
+    operationalDate: originalDate });
+  await assertVaultDayOpen(client, tenantId, custody.vault_id, originalDate);
+}
 
 async function resolveDenominationLines(
   client: PoolClient,
@@ -171,6 +215,8 @@ export async function requestTransfer(req: Request) {
         [`cash-transfer:${auth.tenantId}:${auth.userId}:${data.idempotencyKey}`]);
       const previous = await repository.transferByIdempotencyKey(client, auth.tenantId, auth.userId, data.idempotencyKey);
       if (previous) {
+        const recovery = previous.isExtraordinary && previous.transferType === 'CASHIER_TO_OFFICER'
+          ? await historicalCashRecovery(client, auth.tenantId, previous.id) : undefined;
         const registerType = ['OFFICER_TO_CASHIER', 'CASHIER_TO_OFFICER'].includes(data.transferType);
         if (previous.transferType !== data.transferType
           || previous.sourceBranchId !== data.sourceBranchId || previous.destinationBranchId !== data.destinationBranchId
@@ -178,7 +224,8 @@ export async function requestTransfer(req: Request) {
           || previous.senderUserId !== (data.transferType === 'VAULT_TO_OFFICER' ? null : data.senderUserId ?? null)
           || previous.receiverUserId !== (data.receiverUserId ?? null)
           || previous.cashRegisterId !== (registerType ? data.cashRegisterId ?? null : null)
-          || previous.reason !== data.reason || previous.isExtraordinary !== data.isExtraordinary
+          || previous.reason !== data.reason || previous.isExtraordinary !== (data.isExtraordinary ?? false)
+          || recovery?.sessionId !== data.recoverySessionId
           || previous.extraordinaryReason !== (data.extraordinaryReason ?? null)
           || JSON.stringify([...previous.evidenceUrls].sort()) !== JSON.stringify([...data.evidenceUrls].sort())) {
           throw controlled(409, 'IDEMPOTENCY_CONFLICT', 'La clave de transferencia ya pertenece a una operación distinta.');
@@ -190,7 +237,7 @@ export async function requestTransfer(req: Request) {
       // La moneda la define la sucursal de origen; nadie la elige suelta.
       const branches = await client.query(
         `SELECT id, currency FROM branches
-         WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+         WHERE tenant_id = $1 AND status = 'ACTIVE' AND id = ANY($2::uuid[])`,
         [auth.tenantId, [data.sourceBranchId, data.destinationBranchId]]
       );
       const sourceBranch = branches.rows.find((row: any) => row.id === data.sourceBranchId);
@@ -215,6 +262,7 @@ export async function requestTransfer(req: Request) {
       const receiverUserId: string | null = data.receiverUserId ?? null;
       let cashRegisterId: string | null = null;
       let cashSessionId: string | null = null;
+      let originalCustodyId: string | null = null;
 
       /*
        * Una extraordinaria sale y entra por bóveda igual que un traspaso entre
@@ -255,6 +303,11 @@ export async function requestTransfer(req: Request) {
         if (!register) {
           throw controlled(404, 'CASH_REGISTER_NOT_FOUND', 'Caja no encontrada.');
         }
+        if (register.branch_id !== data.sourceBranchId || register.branch_id !== data.destinationBranchId
+          || register.currency !== currency || register.status !== 'ACTIVE') {
+          throw controlled(422, 'CASH_TRANSFER_REGISTER_SCOPE_MISMATCH',
+            'Selecciona una caja activa de la sucursal y moneda de esta transferencia.');
+        }
         cashRegisterId = register.id;
         // Solo un cajero con asignación activa y vigente participa.
         const assignedCashier = await cashiersRepository.assignedCashierForRegister(
@@ -270,7 +323,8 @@ export async function requestTransfer(req: Request) {
         const expectedCashier = data.transferType === 'OFFICER_TO_CASHIER'
           ? receiverUserId
           : senderUserId;
-        if (expectedCashier !== assignedCashier) {
+        if (expectedCashier !== assignedCashier
+          || !await isEligibleCashParticipant(client, auth.tenantId, operationalDate, 'CASHIER', assignedCashier, register.branch_id)) {
           throw controlled(
             422,
             'CASH_CASHIER_NOT_ASSIGNED',
@@ -287,23 +341,56 @@ export async function requestTransfer(req: Request) {
          * también la jornada ya enviada o aprobada, que es justo la ventana
          * en la que el dinero todavía está en la gaveta y ya está declarado.
          * Una entrega hacia el cajero, en cambio, sigue exigiendo jornada
-         * abierta: nadie repone una caja que ya cuadró.
+         * abierta: nadie repone una caja que ya cuadró. Tampoco se fondea
+         * una jornada atrasada. La devolución formal conserva el circuito
+         * existente para resolver efectivo de una jornada pendiente de otra
+         * fecha, con sus comprobaciones de despacho/recepción y de la base.
          */
         const devolucion = data.transferType === 'CASHIER_TO_OFFICER';
         const activeSession = await client.query(
           `SELECT id FROM cash_sessions
            WHERE tenant_id = $1 AND cash_register_id = $2
+             AND responsible_user_id = $4 AND ($3::boolean OR operational_date = $5::date)
+             AND ($6::uuid IS NULL OR id=$6::uuid)
              AND (
-               status IN ('OPEN','REOPENED','PENDING_FUNDING')
+               status IN ('OPEN','REOPENED')
                OR (
                  $3::boolean
                  AND status IN ('SUBMITTED','UNDER_REVIEW','APPROVED')
                )
              )
-           ORDER BY opened_at DESC LIMIT 1`,
-          [auth.tenantId, register.id, devolucion]
+           ORDER BY opened_at DESC LIMIT 1 FOR UPDATE`,
+          [auth.tenantId, register.id, devolucion, assignedCashier, operationalDate, data.recoverySessionId ?? null]
         );
         cashSessionId = activeSession.rows[0]?.id ?? null;
+        if (!cashSessionId) {
+          throw controlled(409, 'CASH_TRANSFER_SESSION_REQUIRED',
+            'La caja no tiene una jornada apta para esta transferencia. Para iniciar una jornada, entrega el fondo inicial desde la custodia.');
+        }
+        if (devolucion) {
+          const session = await cashRepository.sessionById(client, auth.tenantId, cashSessionId);
+          const original = await returnCustodyForSession(client, auth.tenantId, session, Boolean(data.recoverySessionId));
+          const terminal = original && ['CLOSED', 'CANCELLED'].includes(original.status);
+          if (terminal && !data.recoverySessionId) {
+            throw controlled(409, 'CASH_HISTORICAL_RECOVERY_REQUIRED',
+              'La custodia original terminó. Usa la recuperación desde el detalle de la jornada.');
+          }
+          if (data.recoverySessionId) {
+            if (!terminal || session.status !== 'APPROVED' || senderUserId === receiverUserId) {
+              throw controlled(409, 'CASH_HISTORICAL_RECOVERY_INELIGIBLE',
+                'La recuperación exige una jornada aprobada, su custodia original terminada y un receptor distinto.');
+            }
+            const closure = await cashRepository.currentClosureForUpdate(client, auth.tenantId, cashSessionId);
+            const summary = await cashRepository.sessionSummary(client, auth.tenantId, cashSessionId);
+            const remaining = await cashHandoffRemaining(client, auth.tenantId,
+              String(summary.find(line => line.code === 'CASH')?.expectedAmount ?? '0'), closure?.id);
+            if (!closure || remaining <= 0n || remaining !== moneyToMinor(data.amount)) {
+              throw controlled(409, 'CASH_HISTORICAL_RECOVERY_AMOUNT',
+                'El importe debe coincidir con todo el efectivo pendiente del cuadre aprobado.');
+            }
+            originalCustodyId = original.id;
+          }
+        }
       }
       if (data.transferType === 'VAULT_TO_OFFICER') {
         senderUserId = null;
@@ -317,7 +404,7 @@ export async function requestTransfer(req: Request) {
           : data.transferType === 'CASHIER_TO_OFFICER'
             ? receiverUserId
             : null;
-      if (officerToCheck && !data.isExtraordinary) {
+      if (officerToCheck) {
         const vaultId = sourceVaultId ?? destinationVaultId
           ?? (await vaultRepository.ensureVault(client, {
             tenantId: auth.tenantId,
@@ -330,7 +417,7 @@ export async function requestTransfer(req: Request) {
         const eligible = await officersRepository.activeOfficerForVault(
           client, auth.tenantId, vaultId, operationalDate
         );
-        if (!eligible.includes(officerToCheck)) {
+        if (!eligible.includes(officerToCheck) || !await isEligibleCashParticipant(client, auth.tenantId, operationalDate, 'CASH_OFFICER', officerToCheck, data.sourceBranchId)) {
           throw controlled(
             422,
             'CASH_OFFICER_NOT_ASSIGNED',
@@ -353,6 +440,7 @@ export async function requestTransfer(req: Request) {
        * solicitudes sobre el mismo efectivo se vean entre sí.
        */
       let custodyId: string | null = null;
+      let destinationCustodyVaultId: string | null = null;
       const officerSends = ['OFFICER_TO_CASHIER', 'OFFICER_TO_VAULT'].includes(data.transferType);
       const officerReceives = ['VAULT_TO_OFFICER', 'CASHIER_TO_OFFICER'].includes(data.transferType);
       if (officerSends && senderUserId) {
@@ -394,7 +482,27 @@ export async function requestTransfer(req: Request) {
         if (custody.branch_id !== data.destinationBranchId) {
           throw controlled(422, 'CASH_CUSTODY_BRANCH_MISMATCH', 'La custodia del oficial pertenece a otra sucursal.');
         }
+        if (originalCustodyId && String(custody.operational_date).slice(0, 10) !== operationalDate) {
+          throw controlled(409, 'CASH_CUSTODY_NOT_OPEN', 'Selecciona una custodia abierta en la fecha operativa de la recuperación.');
+        }
         custodyId = custody.id;
+        destinationCustodyVaultId = custody.vault_id;
+      }
+
+      if (originalCustodyId && destinationCustodyVaultId) {
+        await assertBusinessDayOpen(client, { tenantId: auth.tenantId, branchId: data.destinationBranchId,
+          currency, operationalDate });
+        await assertVaultDayOpen(client, auth.tenantId, destinationCustodyVaultId, operationalDate);
+      }
+
+      if (cashSessionId) {
+        const handoff = await sessionHandoffState(client, auth.tenantId, cashSessionId);
+        if (handoff.pendingDelivery) {
+          throw controlled(409, 'CASH_DELIVERY_ALREADY_PENDING', 'Completa la entrega de efectivo pendiente antes de solicitar otro traspaso.');
+        }
+        if (handoff.pendingTransfer) {
+          throw controlled(409, 'CASH_SESSION_TRANSFER_PENDING', 'Completa el traspaso pendiente de esta caja antes de solicitar otro.');
+        }
       }
 
       const created = await repository.createTransfer(client, {
@@ -438,6 +546,14 @@ export async function requestTransfer(req: Request) {
           reason: data.reason
         }
       );
+      if (originalCustodyId && data.recoverySessionId) {
+        await audit(client, auth.tenantId, auth.userId, 'ACCOUNTING_CASH_HISTORICAL_RECOVERY_REQUESTED',
+          'cash-transfer', created.id, {
+            branchId: data.sourceBranchId, sessionId: data.recoverySessionId, originalCustodyId,
+            destinationCustodyId: custodyId, senderUserId, receiverUserId, amount: amountText,
+            currency, operationalDate, reason: data.extraordinaryReason
+          });
+      }
       return created;
     }
   );
@@ -487,6 +603,13 @@ export async function approveTransfer(req: Request) {
           { branchId: transfer.source_branch_id, reason: data.reason }
         );
         return rejected;
+      }
+      if (await recoveryForTransfer(client, auth.tenantId, transfer)) {
+        if (!can(req, 'cash.transfers.approve') || auth.userId === transfer.sender_user_id || auth.userId === transfer.receiver_user_id) {
+          throw controlled(403, 'CASH_HISTORICAL_RECOVERY_INDEPENDENT_REVIEW',
+            'La recuperación debe aprobarla una persona autorizada, distinta de quien entrega y de quien recibe.');
+        }
+        await assertRecoveryDestinationOpen(client, auth.tenantId, transfer);
       }
       const approved = await repository.approveTransfer(client, {
         tenantId: auth.tenantId, transferId, actorId: auth.userId,
@@ -552,7 +675,7 @@ async function recordTransferDispatch(
   const custodies = TRANSFER_CUSTODIES[transfer.transfer_type];
   if (!custodies) return;
   const amount = String(transfer.amount);
-  await accountingLedger.recordAllocatedAccountingEvent(client, {
+  return accountingLedger.recordAllocatedAccountingEvent(client, {
     tenantId: input.tenantId,
     operationType: 'CASH_TRANSFER_DISPATCH',
     controlRole: null,
@@ -607,6 +730,16 @@ export async function dispatchTransfer(req: Request) {
           'CASH_TRANSFER_DISPATCH_DENIED',
           'Solo quien entrega el efectivo puede despachar esta transferencia.'
         );
+      }
+      const recovery = await recoveryForTransfer(client, auth.tenantId, transfer);
+      if (recovery) {
+        const date = await cashRepository.operationalDate(client, auth.tenantId);
+        if (transfer.sender_user_id !== auth.userId || !can(req, 'cash.sessions.operate')
+          || !await isEligibleCashParticipant(client, auth.tenantId, date, 'CASHIER', auth.userId, transfer.source_branch_id)
+          || await cashiersRepository.assignedCashierForRegister(client, auth.tenantId, transfer.cash_register_id, date) !== auth.userId) {
+          throw controlled(403, 'CASH_TRANSFER_DISPATCH_DENIED', 'Solo el cajero responsable y habilitado puede despachar la recuperación.');
+        }
+        await assertRecoveryDestinationOpen(client, auth.tenantId, transfer);
       }
       await auditsService.assertNoOpenAudit(client, {
         tenantId: auth.tenantId,
@@ -765,9 +898,13 @@ export async function dispatchTransfer(req: Request) {
       }
       // 128: el efectivo ya salió de su custodia; el mayor lo dice ahora, no
       // al recibirse. Hasta la recepción vive en la cuenta de tránsito.
-      await recordTransferDispatch(client, transfer, {
+      const accounting = await recordTransferDispatch(client, transfer, {
         tenantId: auth.tenantId, actorId: auth.userId
       });
+      if (recovery && !accounting?.posted) {
+        throw controlled(409, 'CASH_HISTORICAL_RECOVERY_ACCOUNTING_REQUIRED',
+          'No se pudo contabilizar el despacho. Revisa el período y las cuentas de tránsito antes de entregar el efectivo.');
+      }
       await audit(
         client, auth.tenantId, auth.userId, 'CASH_TRANSFER_DISPATCHED',
         'cash-transfer', transferId,
@@ -818,20 +955,19 @@ export async function receiveTransfer(req: Request) {
           'Solo quien recibe el efectivo puede confirmar esta transferencia.'
         );
       }
+      const recovery = await recoveryForTransfer(client, auth.tenantId, transfer);
+      if (recovery) {
+        if (transfer.receiver_user_id !== auth.userId || !can(req, 'cash.custody.open')) {
+          throw controlled(403, 'CASH_TRANSFER_RECEIPT_DENIED', 'Solo el oficial receptor puede confirmar el recuento.');
+        }
+        await assertRecoveryDestinationOpen(client, auth.tenantId, transfer);
+      }
       const confirmedMinor = await resolveDenominationLines(
         client, transfer.currency, data.lines
       );
       const dispatchedLines = await repository.lines(
         client, auth.tenantId, transferId, 'DISPATCHED'
       );
-      await repository.insertLines(client, {
-        tenantId: auth.tenantId,
-        transferId,
-        lineType: 'CONFIRMED',
-        currency: transfer.currency,
-        lines: data.lines
-      });
-
       const exact = confirmedMinor === moneyToMinor(String(transfer.amount))
         && linesMatch(
           dispatchedLines.map((line: any) => ({
@@ -839,6 +975,18 @@ export async function receiveTransfer(req: Request) {
           })),
           data.lines
         );
+      if (recovery && !exact) {
+        await audit(client, auth.tenantId, auth.userId, 'CASH_HISTORICAL_RECOVERY_COUNT_MISMATCH',
+          'cash-transfer', transferId, {
+            branchId: transfer.destination_branch_id, sessionId: recovery.sessionId,
+            dispatchedAmount: String(transfer.amount), confirmedAmount: minorToMoneyText(confirmedMinor)
+          });
+        return { accepted: false, code: 'CASH_HISTORICAL_RECOVERY_COUNT_MISMATCH',
+          message: 'El recuento no coincide. El efectivo permanece en tránsito hasta confirmar un recuento exacto.' };
+      }
+      await repository.insertLines(client, {
+        tenantId: auth.tenantId, transferId, lineType: 'CONFIRMED', currency: transfer.currency, lines: data.lines
+      });
       if (!exact) {
         // Sin coincidencia exacta no hay recepción: la transferencia queda
         // rechazada y el efectivo sigue siendo responsabilidad de quien la
@@ -1001,7 +1149,7 @@ export async function receiveTransfer(req: Request) {
         );
       }
       const receivedAmount = String(transfer.amount);
-      await accountingLedger.recordAllocatedAccountingEvent(client, {
+      const accounting = await accountingLedger.recordAllocatedAccountingEvent(client, {
         tenantId: auth.tenantId,
         operationType: 'CASH_TRANSFER_RECEIPT',
         controlRole: null,
@@ -1018,6 +1166,10 @@ export async function receiveTransfer(req: Request) {
           { component: 'TRANSIT_CASH_OUT', amount: receivedAmount, branchId: transfer.source_branch_id }
         ]
       });
+      if (recovery && !accounting.posted) {
+        throw controlled(409, 'CASH_HISTORICAL_RECOVERY_ACCOUNTING_REQUIRED',
+          'No se pudo contabilizar la recepción. El efectivo sigue en tránsito.');
+      }
       await audit(
         client, auth.tenantId, auth.userId, 'CASH_TRANSFER_RECEIVED',
         'cash-transfer', transferId,
@@ -1130,6 +1282,10 @@ export async function reverseTransfer(req: Request) {
         throw controlled(404, 'CASH_TRANSFER_NOT_FOUND', 'Transferencia no encontrada.');
       }
       assertAuthorizedBranch(req, transfer.source_branch_id);
+      if (await recoveryForTransfer(client, auth.tenantId, transfer)) {
+        throw controlled(409, 'CASH_HISTORICAL_RECOVERY_NOT_REVERSIBLE',
+          'La recuperación histórica conserva sus hechos de origen y destino. Si el efectivo sigue en tránsito, completa su recuento.');
+      }
       /*
        * Un traspaso rechazado al recibirse ya salió de su origen y nadie lo
        * recibió: el efectivo está en tránsito hacia ninguna parte. Aquí

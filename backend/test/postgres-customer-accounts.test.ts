@@ -115,7 +115,9 @@ test('PostgreSQL 160: Cuentas de Clientes, infraestructura sin dinero', { skip: 
       sequence: state.sequence + 1, previousAuthorizationId: state.last });
     const id = await importVerifiedAuthorization({ tenantId: f.tenantId, verified: verifyEnvelope(signEnvelope(document, signer)),
       via: 'PLATFORM_API', importedBy: 'platform:test', url: process.env.DATABASE_URL });
-    await grantPlatformEligibility(f.tenantId, process.env.DATABASE_URL, { regulatoryClass });
+    if (action === 'GRANTED' || action === 'REINSTATED') {
+      await grantPlatformEligibility(f.tenantId, process.env.DATABASE_URL, { regulatoryClass });
+    }
     chain.set(key, { sequence: state.sequence + 1, last: String(document.authorizationId) });
     return id;
   }
@@ -160,13 +162,14 @@ test('PostgreSQL 160: Cuentas de Clientes, infraestructura sin dinero', { skip: 
     const availability = await call(plain, () => accounts.availability(req(plain, plain.ownerId))) as any;
     assert.notEqual(availability.commercial.reason, 'PROVIDER_CONTRACT_PENDING');
     assert.equal(availability.monetaryOperations, 'CASH_DEPOSITS_WITHDRAWALS_TRANSFERS_AND_LOAN_PAYMENTS');
-    await rejects(product(plain, 'AHO-BASE'), availability.commercial.available ? 'ACCOUNT_AUTHORIZATION_REQUIRED' : 'ACCOUNTS_MODULE_UNAVAILABLE', availability.commercial.available ? 409 : 403);
+    assert.equal(availability.commercial.available, false);
+    await rejects(product(plain, 'AHO-BASE'), 'ACCOUNTS_MODULE_UNAVAILABLE', 403);
     const simulated = await fixture('simulada');
     const ok = await call(simulated, () => accounts.availability(req(simulated, simulated.ownerId))) as any;
     assert.equal(ok.commercial.available, true);
     const savings = ok.types.find((type: any) => type.code === 'SAVINGS_DEMAND');
-    assert.equal(savings.authorized, false, 'la capacidad técnica no implica autorización');
-    assert.equal(savings.canConfigure, false);
+    assert.equal(savings.authorized, true, 'Ahorro ordinario queda disponible por suscripción desde 234');
+    assert.equal(savings.canConfigure, true);
   });
 
   const f = await fixture('principal');
@@ -174,13 +177,12 @@ test('PostgreSQL 160: Cuentas de Clientes, infraestructura sin dinero', { skip: 
   const preparer = await member(f, 'preparador');
   for (const actor of [f.ownerId, approver, preparer]) await declare(f, actor);
 
-  await t.test('autorización legal: solo la plataforma la registra; sin ella no hay producto ni apertura', async () => {
-    await rejects(product(f, 'AHO-SIN'), 'ACCOUNT_AUTHORIZATION_REQUIRED', 409);
-    // La base también la exige: una inserción directa de versión falla.
-    const direct = await sql(f, `INSERT INTO account_products(tenant_id,code,product_type,created_by)
-      VALUES($1,'AHO-DIRECTO','SAVINGS_DEMAND',$2) RETURNING id`, [f.tenantId, f.ownerId]);
-    await assert.rejects(sql(f, `INSERT INTO account_product_versions(tenant_id,product_id,version,name,currency,change_reason,created_by)
-      VALUES($1,$2,1,'Directo','DOP','Prueba directa',$3)`, [f.tenantId, direct.rows[0].id, f.ownerId]), /ACCOUNT_AUTHORIZATION_REQUIRED/);
+  await t.test('autorización legal: solo la plataforma la registra; el ahorro ordinario sigue el contrato de 234', async () => {
+    assert.ok(await product(f, 'AHO-SIN'));
+    assert.equal((await sql(f, `SELECT
+      account_class_authorized_161($1,'DEPOSIT_TAKING') AS legal,
+      account_operational_class_authorized_234($1,'DEPOSIT_TAKING') AS operational`,
+    [f.tenantId])).rows[0].legal, false);
     await rejects(authorize(f, 'REINSTATED'), 'ACCOUNT_AUTHORIZATION_NOT_GRANTED');
     const granted = await authorize(f, 'GRANTED');
     assert.match(granted, /^[0-9a-f-]{36}$/);
@@ -465,6 +467,10 @@ test('PostgreSQL 160: Cuentas de Clientes, infraestructura sin dinero', { skip: 
     await authorize(f, 'SUSPENDED');
     await rejects(decide(f, 'approveAccount', pending.id, approver, pending.version), 'ACCOUNT_AUTHORIZATION_REQUIRED', 409);
     await rejects(open(f, savings.id, holder, preparer), 'ACCOUNT_AUTHORIZATION_REQUIRED', 409);
+    const direct = await sql(f, `INSERT INTO account_products(tenant_id,code,product_type,created_by)
+      VALUES($1,'AHO-DIRECTO','SAVINGS_DEMAND',$2) RETURNING id`, [f.tenantId, f.ownerId]);
+    await assert.rejects(sql(f, `INSERT INTO account_product_versions(tenant_id,product_id,version,name,currency,change_reason,created_by)
+      VALUES($1,$2,1,'Directo','DOP','Prueba directa',$3)`, [f.tenantId, direct.rows[0].id, f.ownerId]), /ACCOUNT_AUTHORIZATION_REQUIRED/);
     const list = await call(f, () => accounts.listAccounts(req(f, f.ownerId))) as any;
     assert.ok(list.total > 0);
     await authorize(f, 'REINSTATED');

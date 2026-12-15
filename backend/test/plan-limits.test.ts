@@ -370,10 +370,10 @@ test('el cupo se comprueba fuera de la prueba, no solo durante ella', () => {
   );
   assert.doesNotMatch(
     fuente,
-    /if \(subscription\?\.status === 'TRIALING' && account\.role !== 'OWNER'\)/,
+    /if \(subscription\?\.status === 'TRIALING' && account\.isTenantOwner !== true\)/,
     'el cupo volvió a mirar solo la prueba'
   );
-  assert.match(fuente, /if \(subscription && account\.role !== 'OWNER'\)/);
+  assert.match(fuente, /if \(subscription && account\.isTenantOwner !== true\)/);
   // El cupo sale del acceso efectivo ya resuelto. Así conserva prueba/plan
   // local y, bajo AlgoBack, usa el snapshot confirmado en vez del plan legado.
   assert.match(
@@ -384,6 +384,6 @@ test('el cupo se comprueba fuera de la prueba, no solo durante ella', () => {
   // delante, para que entren las mismas personas todos los días.
   assert.match(
     fuente,
-    /ORDER BY \(m\.role = 'OWNER'\) DESC, m\.created_at, m\.id/
+    /ORDER BY membership_is_owner_237\(m\.tenant_id,m\.id\) DESC, m\.created_at, m\.id/
   );
 });

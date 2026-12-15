@@ -46,7 +46,7 @@ type Report = {
 
 async function access(db: PoolClient, req:Request, permission = view) {
   const auth = authOf(req);
-  if (auth.role==='OWNER' || !auth.permissions.includes(view) || !auth.permissions.includes(permission) ||
+  if (auth.isTenantOwner === true || !auth.permissions.includes(view) || !auth.permissions.includes(permission) ||
       branchContextOf(req)?.mode!=='ALL' || assignedPortfolioOnly(req)) {
     fail(403,'C6_SCOPE','El área requiere autorización específica y el contexto de Todas las sucursales.');
   }

@@ -55,7 +55,7 @@ const EQUIPO: TeamMember[] = [
   persona({
     id: 'membresia-3', userId: 'usuario-3', name: 'Rosa Díaz',
     username: 'rosa.diaz', email: 'rosa@empresa.test',
-    roleCode: 'OWNER', roleName: 'Propietario',
+    roleCode: 'OWNER', roleName: 'Propietario', isTenantOwner: true,
     primaryBranchName: 'Sucursal Principal', mustChangePassword: true
   })
 ];
@@ -345,16 +345,15 @@ describe('usuarios', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    const roleText = [...element.querySelectorAll<HTMLSelectElement>('select[name="roleId"] option')]
+    const roleText = [...element.querySelectorAll('fieldset.role-options label span')]
       .map((option) => option.textContent?.trim());
     expect(roleText).toEqual([
-      'Administrador · Sistema',
-      'Supervisor de caja · Personalizado'
+      'Administrador',
+      'Supervisor de caja'
     ]);
     expect(element.querySelector('select[name="primaryBranchId"]')?.textContent)
       .toContain('Sucursal principal');
-    expect(texto(fixture)).toContain('Roles adicionales');
-    expect(texto(fixture)).toContain('Rol personalizado');
+    expect(texto(fixture)).toContain('Los permisos se combinan entre los roles seleccionados.');
   });
 
   it('muestra todo rol del tenant y bloquea solo el que produciría escalación', async () => {
@@ -368,10 +367,10 @@ describe('usuarios', () => {
     fixture.detectChanges();
 
     const options = [...(fixture.nativeElement as HTMLElement)
-      .querySelectorAll<HTMLOptionElement>('select[name="roleId"] option')];
-    expect(options.map((option) => option.textContent?.trim())).toEqual([
-      'Administrador · Sistema',
-      'Supervisor de caja · Personalizado · Requiere permisos superiores'
+      .querySelectorAll<HTMLInputElement>('fieldset.role-options input[type="checkbox"]')];
+    expect(options.map(option => option.closest('label')?.textContent?.trim())).toEqual([
+      'Administrador',
+      'Supervisor de caja'
     ]);
     expect(options[0].disabled).toBeFalse();
     expect(options[1].disabled).toBeTrue();

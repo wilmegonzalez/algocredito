@@ -51,7 +51,7 @@ test('PostgreSQL174: owner declarations, immutable evidence, admission and exist
  await t.test('missing declaration and missing evidence are rejected',async()=>{
   await assert.rejects(call(()=>service.saveEnablement(req({...body,accepted:false},{productType:'SAVINGS_DEMAND'}))));
   await assert.rejects(call(()=>service.saveEnablement(req(body,{productType:'SAVINGS_DEMAND'}))));
-  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.classAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),false);
+  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.legalClassAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),false);
  });
  let docId:string;
  await t.test('secure evidence upload is idempotent and content/MIME are validated',async()=>{
@@ -66,10 +66,10 @@ test('PostgreSQL174: owner declarations, immutable evidence, admission and exist
   assert.equal((await call(()=>service.saveEnablement(req(body,{productType:'SAVINGS_DEMAND'})))).id,result.id);
   assert.equal((await admin.query('SELECT count(*)::int AS n FROM account_signed_authorizations WHERE tenant_id=$1',[f.tenantId])).rows[0].n,0);
   // 180: la declaración es una solicitud; sin la decisión de AlgoCrédito Admin no habilita.
-  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.classAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),false);
+  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.legalClassAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),false);
   assert.equal((await overview()).types.find(x=>x.code==='SAVINGS_DEMAND')?.state,'PLATFORM_REVIEW_PENDING');
   await grantPlatformEligibility(f.tenantId,ownerUrl);
-  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.classAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),true);
+  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.legalClassAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),true);
  });
  await t.test('reserved current/term/internal products never become available',async()=>{
   for(const type of ['CURRENT_ACCOUNT','TERM_DEPOSIT','INTERNAL_ACCOUNT','CUSTOMER_BALANCE'])await assert.rejects(call(()=>service.saveEnablement(req({...body,expectedVersion:0,idempotencyKey:randomUUID()},{productType:type}))));
@@ -99,7 +99,7 @@ test('PostgreSQL174: owner declarations, immutable evidence, admission and exist
   const note=(await admin.query("SELECT id FROM currency_denominations WHERE currency='DOP' AND face_value=100")).rows[0].id;
   await call(()=>createDeposit(req({amount:'100.00',depositorClientId:seed.clientId,receivedLines:[{denominationId:note,quantity:1}],idempotencyKey:randomUUID()},{accountId:account.id})));
   await call(()=>service.saveEnablement(req({...body,action:'SUSPENDED',accepted:false,expectedVersion:1,idempotencyKey:randomUUID(),reason:'Voluntary suspension'},{productType:'SAVINGS_DEMAND'})));
-  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.classAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),false);
+  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.legalClassAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),false);
   assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.accountReturnAllowed(c,f.tenantId,account.id,'DEPOSIT_TAKING'))),true);
   await assert.rejects(call(()=>accounts.requestAccount(req({productId:product.id,clientId:seed.clientId,idempotencyKey:randomUUID()}))));
   await assert.rejects(call(()=>createDeposit(req({amount:'100.00',depositorClientId:seed.clientId,receivedLines:[{denominationId:note,quantity:1}],idempotencyKey:randomUUID()},{accountId:account.id}))));
@@ -107,14 +107,16 @@ test('PostgreSQL174: owner declarations, immutable evidence, admission and exist
   await call(()=>createWithdrawal(req({amount:'100.00',holderClientId:seed.clientId,deliveredLines:[{denominationId:note,quantity:1}],idempotencyKey:randomUUID()},{accountId:account.id})));
   const {depositsReconciliation}=await import('../src/modules/accounts/account-deposit-reconciliation.js');const r=await call(()=>withTenant(f.tenantId,c=>depositsReconciliation(c,f.tenantId)));assert.ok(r.lines.every(x=>x.status!=='DIFFERENCE'));assert.equal(r.unlinkedWithdrawals,0);
  });
- await t.test('expiration blocks admission while conserving accounts, evidence and return eligibility',async()=>{
+ await t.test('expiration blocks the legal and fiscal authorization while preserving regular savings and returns',async()=>{
   // Civil-day transition uses two real IANA zones; no financial clock override.
   await admin.query("UPDATE organizations SET timezone='Etc/GMT+12' WHERE id=$1",[f.tenantId]);
   const day=(await admin.query("SELECT (now() AT TIME ZONE timezone)::date::text AS d FROM organizations WHERE id=$1",[f.tenantId])).rows[0].d;
   await call(()=>service.saveEnablement(req({...body,expectedVersion:2,validFrom:day,validUntil:day,idempotencyKey:randomUUID(),reason:'Synthetic time-limited renewal'},{productType:'SAVINGS_DEMAND'})));
+  await grantPlatformEligibility(f.tenantId,ownerUrl);
   await admin.query("UPDATE organizations SET timezone='Etc/GMT-14' WHERE id=$1",[f.tenantId]);
   assert.equal((await overview()).types.find(x=>x.code==='SAVINGS_DEMAND')?.state,'EXPIRED');
-  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.classAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),false);
+  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.classAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),true);
+  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.legalClassAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),false);
   assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.accountReturnAllowed(c,f.tenantId,account.id,'DEPOSIT_TAKING'))),true);
   await admin.query("UPDATE organizations SET timezone='America/Santo_Domingo' WHERE id=$1",[f.tenantId]);
  });

@@ -143,6 +143,25 @@ describe('roles y permisos', () => {
   beforeEach(() => localStorage.removeItem(ROLE_LIST_VIEW_STORAGE_KEY));
   afterAll(() => localStorage.removeItem(ROLE_LIST_VIEW_STORAGE_KEY));
 
+  it('encuentra roles por el identificador exacto de un permiso', async () => {
+    const fixture = await montar();
+    const page = fixture.componentInstance;
+    page.roleSearch = 'payments.void';
+    expect(page.visibleRoles.map(role => role.id)).toEqual(['rol-1']);
+  });
+
+  it('duplica un rol administrable sin alterar sus permisos ni asignar usuarios', async () => {
+    const fixture = await montar();
+    const page = fixture.componentInstance;
+    page.duplicateRole(ROLES[2]);
+    expect(page.showForm).toBeTrue();
+    expect(page.editingRole).toBeNull();
+    expect(page.model.name).toBe('Copia de Supervisor de cobros');
+    expect(page.model.permissions).toEqual(['payments.view']);
+    page.model.permissions.push('clients.view');
+    expect(ROLES[2].permissions).toEqual(['payments.view']);
+  });
+
   it('ofrece las mismas tres vistas que la cartera de préstamos', async () => {
     const fixture = await montar();
     const vistas = [...(fixture.nativeElement as HTMLElement)

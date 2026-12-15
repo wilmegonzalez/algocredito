@@ -121,7 +121,7 @@ test('PostgreSQL 161: identidad, conflictos de interés y autorizaciones firmada
     if (options.platformGrant !== false) await grantPlatformEligibility(f.tenantId);
     return id;
   }
-  const authorized = (f: Fixture) => withTenant(f.tenantId, c => gates.classAuthorized(c, f.tenantId, 'DEPOSIT_TAKING'));
+  const authorized = (f: Fixture) => withTenant(f.tenantId, c => gates.legalClassAuthorized(c, f.tenantId, 'DEPOSIT_TAKING'));
   const dbAuthorized = async (f: Fixture) => (await sql(f, `SELECT account_class_authorized_161($1,'DEPOSIT_TAKING') AS ok`, [f.tenantId])).rows[0].ok;
 
   await t.test('autorización antigua sin firma: se conserva como evidencia y no habilita', async () => {
@@ -133,10 +133,9 @@ test('PostgreSQL 161: identidad, conflictos de interés y autorizaciones firmada
     assert.equal(await authorized(f), false);
     const availability = await call(f, () => accounts.availability(req(f, f.ownerId))) as any;
     const deposit = availability.classes.find((item: any) => item.code === 'DEPOSIT_TAKING');
-    assert.equal(deposit.authorized, false);
+    assert.equal(deposit.authorized, true, 'la admisión operativa depende de la suscripción y de bloqueos explícitos');
     assert.equal(deposit.legacyUnsignedRecords, 1);
-    await rejects(call(f, () => accounts.createProduct(req(f, f.ownerId, { code: 'AHO-LEG', productType: 'SAVINGS_DEMAND',
-      version: { name: 'Ahorro', changeReason: 'Prueba legado' } }))), 'ACCOUNT_AUTHORIZATION_REQUIRED', 409);
+    assert.equal(await withTenant(f.tenantId,c=>gates.interestClassAuthorized(c,f.tenantId,'DEPOSIT_TAKING')),false);
   });
 
   await t.test('firma válida habilita; una fila escrita sin pasar por la verificación no', async () => {
@@ -163,8 +162,7 @@ test('PostgreSQL 161: identidad, conflictos de interés y autorizaciones firmada
       keyA.keyId, randomUUID(), 'A'.repeat(86)]);
     assert.equal(await dbAuthorized(f), true, 'la base sola confiaría en la última fila');
     assert.equal(await authorized(f), false, 'el backend no confía en una fila sin firma válida');
-    await rejects(call(f, () => accounts.createProduct(req(f, f.ownerId, { code: 'AHO-FALSA', productType: 'SAVINGS_DEMAND',
-      version: { name: 'Ahorro', changeReason: 'Prueba firma falsa' } }))), 'ACCOUNT_AUTHORIZATION_REQUIRED', 409);
+    assert.equal(await withTenant(f.tenantId,c=>gates.interestClassAuthorized(c,f.tenantId,'DEPOSIT_TAKING')),false);
   });
 
   await t.test('documentos rechazados: tenant, instalación, identidad legal, vigencia, revisión y reutilización', async () => {

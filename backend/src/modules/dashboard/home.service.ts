@@ -51,7 +51,7 @@ export interface HomePending {
 
 function can(req: Request, permission: string): boolean {
   const auth = authOf(req);
-  return auth.role === 'OWNER' || hasPermission(auth, permission);
+  return auth.isTenantOwner === true || hasPermission(auth, permission);
 }
 
 function plural(count: number, singular: string, pluralForm: string): string {

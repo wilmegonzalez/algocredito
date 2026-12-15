@@ -51,7 +51,9 @@ test('K5-A: esquema 210, preparación, segregación, poderes, RLS y guardas exis
     const id = randomUUID();
     const permissions=['accounts.view','accounts.approve','clients.view','clients.compliance.view','clients.company.review'];
     await host.query(`INSERT INTO roles(id,tenant_id,code,name,permissions) VALUES($1,$2,'K5_REVIEW','Revisión K5',$3)`,[id,a.tenantId,permissions]);
-    await host.query('UPDATE memberships SET role_id=$3 WHERE tenant_id=$1 AND user_id=$2',[a.tenantId,a.officerId,id]);
+    await host.query(`INSERT INTO membership_roles(tenant_id,membership_id,user_id,role_id,is_primary)
+      SELECT tenant_id,id,user_id,$3,false FROM memberships WHERE tenant_id=$1 AND user_id=$2`,
+    [a.tenantId,a.officerId,id]);
     for (const [index,power] of [first,second,expired].entries()) {
       const person = randomUUID(), link = randomUUID();
       await host.query(`INSERT INTO client_related_persons(id,tenant_id,full_name,document_type,document_country,document_number,

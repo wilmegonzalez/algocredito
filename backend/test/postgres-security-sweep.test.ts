@@ -9,6 +9,7 @@ import pg from 'pg';
 import { seedCashTenant, type CashFixture } from './helpers/cash-fixture.js';
 import { purgeTenant } from './helpers/purge-tenant.js';
 import { insertAssignment } from '../src/modules/business-officers/business-officers.repository.js';
+import { runWithClientActor } from '../src/core/security/client-access.js';
 
 /*
  * Barrido de autorización sobre TODAS las rutas reales de la API (se leen de la
@@ -36,7 +37,8 @@ function collect(router: any, out: Route[] = []): Route[] {
   return out;
 }
 
-export type Actor = { tenantId: string; userId: string; role: 'OWNER' | 'CUSTOM'; permissions: string[]; membershipId: string };
+export type Actor = { tenantId: string; userId: string; role: 'OWNER' | 'CUSTOM'; permissions: string[];
+  membershipId: string; assignedPortfolioScope?: boolean };
 
 test('PostgreSQL: barrido de autorización sobre todas las rutas', { skip: !enabled }, async (t) => {
   const { pool } = await import('../src/core/database/database.js');
@@ -86,7 +88,10 @@ test('PostgreSQL: barrido de autorización sobre todas las rutas', { skip: !enab
     await seedLoan('North', null, north);
     actors.none = { tenantId: a.tenantId, userId: a.officerId, role: 'CUSTOM', permissions: [], membershipId: memberships.get(a.officerId)! };
     actors.portfolio = { tenantId: a.tenantId, userId: a.officerId, role: 'CUSTOM', membershipId: memberships.get(a.officerId)!,
-      permissions: [...PERMISSION_KEYS].filter((key) => !['branches.view-all', 'audit.view'].includes(key) && !key.endsWith('.view-all') && !key.includes('.all')).concat('portfolio.assigned') };
+      assignedPortfolioScope: true,
+      permissions: [...PERMISSION_KEYS].filter((key) => !['branches.view-all', 'audit.view'].includes(key)
+        && !key.endsWith('.view-all') && !key.includes('.all') && !key.startsWith('clients.scope.'))
+        .concat('portfolio.assigned', 'clients.scope.portfolio') };
     const bMember = (await setup.query(`SELECT set_config('app.tenant_id', $1, false)`, [b.tenantId]), (await setup.query(
       'SELECT id FROM memberships WHERE tenant_id = $1 AND user_id = $2', [b.tenantId, b.ownerId])).rows[0].id);
     actors.otherTenant = { tenantId: b.tenantId, userId: b.ownerId, role: 'OWNER', permissions: [...PERMISSION_KEYS], membershipId: bMember };
@@ -98,12 +103,14 @@ test('PostgreSQL: barrido de autorización sobre todas las rutas', { skip: !enab
   app.use(express.json({ limit: '100kb' }));
   app.use(async (req: Request, res: Response, next: NextFunction) => {
     const actor = actors[String(req.headers['x-sweep-actor'])]!;
-    Object.assign(req, { auth: { ...actor, sessionId: randomUUID(), authVersion: 1, roleCode: actor.role, roleName: actor.role, roleId: randomUUID(),
-      email: 'sweep@example.test', requiresPasswordChange: false, sessionDurationMinutes: 60, cnf: { jkt: 'x' } } });
+    const auth = { ...actor, sessionId: randomUUID(), authVersion: 1, roleCode: actor.role, roleName: actor.role, roleId: randomUUID(),
+      isTenantOwner: actor.role === 'OWNER', email: 'sweep@example.test', requiresPasswordChange: false,
+      sessionDurationMinutes: 60, cnf: { jkt: 'x' } };
+    Object.assign(req, { auth });
     res.locals.authorizedBranches = await withTenant(actor.tenantId, (client) => activeAuthorizedBranchContext(client, {
       tenantId: actor.tenantId, userId: actor.userId, viewAll: actor.role === 'OWNER' || actor.permissions.includes('branches.view-all')
     }));
-    next();
+    runWithClientActor(auth, next);
   });
   for (const layer of (apiRouter as any).stack) {
     if (layer.handle?.name === 'requireAuth') continue;

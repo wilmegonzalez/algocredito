@@ -82,7 +82,7 @@ describe('ReadinessPage', () => {
         {
           provide: SessionService,
           useValue: {
-            session: () => ({ role: 'OWNER' }),
+            session: () => ({ role: 'OWNER', isTenantOwner: true }),
             hasPermission: () => true
           }
         },

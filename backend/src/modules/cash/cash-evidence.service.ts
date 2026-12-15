@@ -43,14 +43,14 @@ const uploadQuerySchema = z.object({
 
 function canOperateDirect(req: Request) {
   const auth = authOf(req);
-  return auth.role === 'OWNER'
+  return auth.isTenantOwner === true
     || hasPermission(auth, 'cash.reconciliation.bypass');
 }
 
 export async function upload(req: Request) {
   const auth = authOf(req);
   const query = uploadQuerySchema.parse(req.query);
-  const allowed = auth.role === 'OWNER' || ({
+  const allowed = auth.isTenantOwner === true || ({
     PAYMENT: hasPermission(auth, 'payments.create'),
     CLOSURE: hasPermission(auth, 'cash.sessions.operate')
       || hasPermission(auth, 'cash.sessions.review'),
@@ -87,7 +87,7 @@ export async function upload(req: Request) {
       throw { status: 409, code: 'CASH_SESSION_NOT_OPEN', message: 'Esta jornada ya no acepta nuevas evidencias.' };
     }
     if (
-      auth.role !== 'OWNER'
+      auth.isTenantOwner !== true
       && session.responsible_user_id !== auth.userId
       && !hasPermission(auth, 'cash.sessions.review')
     ) {

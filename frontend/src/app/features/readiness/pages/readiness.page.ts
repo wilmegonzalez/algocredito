@@ -66,7 +66,7 @@ export class ReadinessPage implements OnInit {
   }
 
   get canManage(): boolean {
-    return this.session.session()?.role === 'OWNER'
+    return this.session.session()?.isTenantOwner === true
       || this.session.hasPermission('organization.manage');
   }
 
@@ -79,7 +79,7 @@ export class ReadinessPage implements OnInit {
    * marcha de nadie más.
    */
   get canViewInfrastructure(): boolean {
-    return this.session.session()?.role === 'OWNER';
+    return this.session.session()?.isTenantOwner === true;
   }
 
   ngOnInit(): void {
@@ -147,7 +147,7 @@ export class ReadinessPage implements OnInit {
   canConfigure(item: ReadinessItem): boolean {
     if (!item.action) return false;
     if (item.key === 'company.operator') return this.session.hasPermission('accounts.view') && (this.session.hasPermission('organization.manage') || this.session.hasPermission('audit.view'));
-    if (item.key === 'security.ownerMfa' && this.session.session()?.role !== 'OWNER') return false;
+    if (item.key === 'security.ownerMfa' && this.session.session()?.isTenantOwner !== true) return false;
     if (item.action === '/caja' && !this.setup?.cashModuleEnabled) return false;
     const permissions: Record<string, string> = {
       '/configuracion/empresa': 'organization.view', '/configuracion/sucursales': 'branches.view',

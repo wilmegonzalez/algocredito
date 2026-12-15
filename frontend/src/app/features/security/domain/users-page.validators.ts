@@ -9,8 +9,8 @@ import type {
   TeamPermissionCheck
 } from './users-page.types';
 
-export function isTeamOwner(roleCode: string | null | undefined): boolean {
-  return roleCode === 'OWNER';
+export function isTeamOwner(isTenantOwner: boolean | null | undefined): boolean {
+  return isTenantOwner === true;
 }
 
 export function assignableTeamRoles(
@@ -28,7 +28,7 @@ export function teamTransferCandidates(
   members: readonly TeamMember[]
 ): TeamMember[] {
   return members.filter((member) =>
-    member.isActive && member.roleCode !== 'OWNER'
+    member.isActive && !member.isTenantOwner
   );
 }
 
@@ -44,7 +44,7 @@ export function canEditTeamMember(
   currentMembershipId: string | undefined
 ): boolean {
   return canManage
-    && member.roleCode !== 'OWNER'
+    && !member.isTenantOwner
     && member.id !== currentMembershipId;
 }
 
@@ -55,7 +55,7 @@ export function canResetTeamMemberPassword(
   hasRolePermission: TeamPermissionCheck = hasPermission
 ): boolean {
   return hasPermission('team.password.reset')
-    && member.roleCode !== 'OWNER'
+    && !member.isTenantOwner
     && member.id !== currentMembershipId
     && member.isActive
     && (member.effectivePermissions ?? member.permissions).every(hasRolePermission);
@@ -70,7 +70,7 @@ export function canResetTeamMemberMfa(
   return member.mfaEnabled
     && hasPermission('users.mfa.reset')
     && member.id !== currentMembershipId
-    && (owner || member.roleCode !== 'OWNER');
+    && (owner || !member.isTenantOwner);
 }
 
 export function canSaveTeamMemberBranches(

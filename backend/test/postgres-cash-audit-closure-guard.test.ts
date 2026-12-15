@@ -45,8 +45,8 @@ test('PostgreSQL: cierres de Caja bloqueados por arqueos activos', { skip: !enab
   const setup = await pool.connect();
   try {
     await assertSchemaIncludes(setup, 195);
-    f = await seedCashTenant(setup, { label: 'CierreArqueo' });
-    other = await seedCashTenant(setup, { label: 'CierreArqueoOtra' });
+    f = await seedCashTenant(setup, { label: 'CierreArqueo', cashFunctions: true });
+    other = await seedCashTenant(setup, { label: 'CierreArqueoOtra', cashFunctions: true });
     supervisorId = randomUUID();
     const suffix = supervisorId.slice(0, 8);
     await setup.query(`SELECT set_config('app.tenant_id', $1, false)`, [f.tenantId]);

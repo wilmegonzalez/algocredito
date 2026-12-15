@@ -54,7 +54,7 @@ export function governanceActor(req:Parameters<RequestHandler>[0],kind:Kind,acti
   const needed=[kind==='MAP'?'accounting.view':'branches.reports.view',
     ...(action==='review' ? ['accounting.period.manage'] : action==='propose' ?
       [kind==='MAP'?'accounting.mappings.manage':'collection-goals.manage'] : [])];
-  if (!branch.canViewAll || branch.mode!=='ALL' || hasAssignedPortfolioScope(auth.permissions)
+  if (!branch.canViewAll || branch.mode!=='ALL' || hasAssignedPortfolioScope(auth.permissions, auth.assignedPortfolioScope)
     || !needed.every(permission=>grantsPermission(auth.permissions,permission))) {
     throw problem(403,'REPORT_GOVERNANCE_FORBIDDEN','Se requiere el alcance institucional y los permisos de esta operación.');
   }
@@ -101,7 +101,7 @@ export const branchGoalOptions = route(async req=>{
   const auth=governanceActor(req,'GOAL','propose');
   return reportsRepository.withTenant(auth.tenantId,async db=>{
     if (!await reportGovernanceAvailable(db)) return {users:[],branches:[]};
-    const users=(await db.query(`SELECT u.id,u.name,(m.role='OWNER' OR 'branches.view-all'=ANY(membership_effective_permissions_058(m.tenant_id,m.id))) AS "allBranches",
+    const users=(await db.query(`SELECT u.id,u.name,(membership_is_owner_237(m.tenant_id,m.id) OR 'branches.view-all'=ANY(membership_effective_permissions_058(m.tenant_id,m.id))) AS "allBranches",
       ARRAY(SELECT a.branch_id FROM user_branch_assignments a
         WHERE (a.tenant_id,a.user_id)=(m.tenant_id,m.user_id) AND a.revoked_at IS NULL) AS branches
       FROM memberships m JOIN users u ON u.id=m.user_id

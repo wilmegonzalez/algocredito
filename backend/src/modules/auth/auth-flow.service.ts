@@ -449,6 +449,10 @@ export async function createSession(
     const result = await client.query(
       `SELECT u.id, u.name, u.username, u.email, m.id AS "membershipId", m.role,
               r.id AS "roleId", r.code AS "roleCode", r.name AS "roleName",
+                ARRAY(SELECT link.role_id FROM membership_roles link
+                  WHERE (link.tenant_id,link.membership_id)=(m.tenant_id,m.id) ORDER BY link.role_id) AS "roleIds",
+                membership_is_owner_237(m.tenant_id,m.id) AS "isTenantOwner",
+                m.assigned_portfolio_scope AS "assignedPortfolioScope",
               membership_effective_permissions_058(m.tenant_id, m.id) AS permissions,
               u.auth_version AS "authVersion",
               u.must_change_password AS "requiresPasswordChange",
@@ -523,7 +527,7 @@ export async function createSession(
      * caminos que abren sesión: acceso normal, MFA, selección y cambio de
      * empresa, y renovación.
      */
-    if (subscription && account.role !== 'OWNER') {
+    if (subscription && account.isTenantOwner !== true) {
       const cupo = await client.query<{
         puesto: number | null;
         hayDuenno: boolean;
@@ -543,7 +547,7 @@ export async function createSession(
         `WITH activos AS (
            SELECT m.user_id,
                   ROW_NUMBER() OVER (
-                    ORDER BY (m.role = 'OWNER') DESC, m.created_at, m.id
+                    ORDER BY membership_is_owner_237(m.tenant_id,m.id) DESC, m.created_at, m.id
                   ) AS puesto
              FROM memberships m
             WHERE m.tenant_id = $1 AND m.is_active = true
@@ -552,7 +556,7 @@ export async function createSession(
                 EXISTS (
                   SELECT 1 FROM memberships duenno
                    WHERE duenno.tenant_id = $1
-                     AND duenno.role = 'OWNER'
+                     AND membership_is_owner_237(duenno.tenant_id,duenno.id)
                      AND duenno.is_active = true
                 ) AS "hayDuenno"
           `,
@@ -714,6 +718,9 @@ export async function createSession(
       roleId: account.roleId,
       roleCode: account.roleCode,
       roleName: account.roleName,
+      roleIds: account.roleIds,
+      isTenantOwner: account.isTenantOwner === true,
+      assignedPortfolioScope: account.assignedPortfolioScope === true,
       permissions: account.permissions,
       authVersion: account.authVersion,
       requiresPasswordChange: account.requiresPasswordChange,
@@ -797,6 +804,9 @@ export async function createSession(
       roleId: account.roleId,
       roleCode: account.roleCode,
       roleName: account.roleName,
+      roleIds: account.roleIds,
+      isTenantOwner: account.isTenantOwner === true,
+      assignedPortfolioScope: account.assignedPortfolioScope === true,
       permissions: account.permissions,
       authVersion: account.authVersion,
       requiresPasswordChange: account.requiresPasswordChange,

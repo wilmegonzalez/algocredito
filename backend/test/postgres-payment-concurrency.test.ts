@@ -41,7 +41,10 @@ async function p0Fixture(label: string, run: (client: PoolClient, fixture: Fixtu
     fixture = await createFixture(client, label);
     await run(client, fixture);
   } finally {
-    if (fixture) await purgeTenant(client, fixture.tenantId);
+    if (fixture) {
+      await purgeTenant(client, fixture.tenantId);
+      if (fixture.reviewerId) await client.query('DELETE FROM users WHERE id=$1', [fixture.reviewerId]);
+    }
     client.release();
     await pool.end();
   }
@@ -75,8 +78,19 @@ async function readyWorkout(client: PoolClient, f: Fixture, principal = 200) {
     document_type,title,version,signature_status,integrity_sha256,uploaded_by)
     VALUES ($1,$2,$3,$4,'ADDENDUM','Adenda firmada',1,'SIGNED',repeat('a',64),$5)`,
   [documentId, f.tenantId, f.loanId, fileId, f.userId]);
-  const review = authRequest(f, { action: 'APPROVE', reason: 'Aprobación con adenda firmada',
+  const reviewerId = randomUUID();
+  f.reviewerId = reviewerId;
+  const reviewerRole = randomUUID();
+  await client.query(`INSERT INTO users (id,name,username,email,password_hash)
+    VALUES ($1,'Revisión independiente',$2,$3,'synthetic')`, [reviewerId, reviewerId, `${reviewerId}@example.test`]);
+  await client.query(`INSERT INTO roles (id,tenant_id,code,name,permissions)
+    VALUES($1,$2,'WORKOUT_REVIEW','Revisión independiente',ARRAY['workouts.approve','portfolio.all'])`, [reviewerRole,f.tenantId]);
+  const { rows: [reviewer] } = await client.query(`INSERT INTO memberships (tenant_id,user_id,role,role_id)
+    VALUES($1,$2,'CUSTOM',$3) RETURNING id`, [f.tenantId,reviewerId,reviewerRole]);
+  const review = authRequest({...f,userId:reviewerId}, { action: 'APPROVE', reason: 'Aprobación con adenda firmada',
     signedDocumentId: documentId });
+  Object.assign(review.auth!, { membershipId:reviewer.id, role:'CUSTOM', roleId:reviewerRole,
+    roleCode:'WORKOUT_REVIEW', permissions:['workouts.approve','portfolio.all'] });
   review.params = { id: requested.body.id };
   const reviewed = await invokeCore(postWorkoutReview, review);
   assert.equal(reviewed.status, 200, JSON.stringify(reviewed.body));
@@ -492,6 +506,7 @@ async function setTenant(client: PoolClient, tenantId: string): Promise<void> {
 }
 
 interface Fixture {
+  reviewerId?: string;
   tenantId: string;
   userId: string;
   clientId: string;

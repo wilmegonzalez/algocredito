@@ -102,7 +102,8 @@ test('PostgreSQL 173: intereses de ahorro (cálculo, devengo, acreditación y re
   const identity = await import('../src/modules/identity/identity.service.js');
   const { getTeam: getUsers } = await import('../src/modules/users/users.controller.js');
   const { getRoles } = await import('../src/modules/roles/roles.service.js');
-  const { INTEREST_EXECUTOR_ID } = await import('../src/shared/system-actors.js');
+  const { INTEREST_EXECUTOR_ID, ensureInterestExecutor, ensureInterestExecutorMembership } =
+    await import('../src/shared/system-actors.js');
   const { OWNER_ONLY_GRANT_PERMISSIONS } = await import('../src/core/security/permissions.js');
   const { verifyEnvelope } = await import('../src/modules/accounts/regulatory-authorization.js');
   const { importVerifiedAuthorization, closeRegulatoryPool } = await import('../src/modules/accounts/regulatory-import.repository.js');
@@ -1098,7 +1099,6 @@ test('PostgreSQL 173: intereses de ahorro (cálculo, devengo, acreditación y re
   }, async () => {
     const { externalCashInterest } = await import('../src/modules/accounts/external-cash-interest.service.js');
     const { externalInterestPreparation } = await import('../src/modules/accounts/external-interest-preparation.js');
-    const { INTEREST_EXECUTOR_ID } = await import('../src/shared/system-actors.js');
     const fixture = await world('EFECTIVO 226');
     const x = fixture.f;
     const productId = fixture.products.monthly.id as string;
@@ -1118,6 +1118,8 @@ test('PostgreSQL 173: intereses de ahorro (cálculo, devengo, acreditación y re
     const cmd = (action: Parameters<typeof externalCashInterest>[0],actor: string,body: object,params: Record<string,string>) =>
       invoke(externalCashInterest(action),actor,body,params);
     const accrued = await call(x,() => withTenant(x.tenantId,async client => {
+      await ensureInterestExecutor(client);
+      await ensureInterestExecutorMembership(client,x.tenantId);
       await interest.lockAccountingDate(client,x.tenantId,end);
       const account = await interest.interestAccount(client,x.tenantId,a.id,'UPDATE');
       const roles = await interest.interestRoles(client,x.tenantId,x.branchId,'DOP');
@@ -1196,7 +1198,6 @@ test('PostgreSQL 173: intereses de ahorro (cálculo, devengo, acreditación y re
     const { bankInterest } = await import('../src/modules/accounts/interest-bank.service.js');
     const { externalCashInterest } = await import('../src/modules/accounts/external-cash-interest.service.js');
     const { externalInterestPreparation } = await import('../src/modules/accounts/external-interest-preparation.js');
-    const { INTEREST_EXECUTOR_ID } = await import('../src/shared/system-actors.js');
     const fixture = await world('BANCO 227');
     const x = fixture.f;
     const productId = fixture.products.monthly.id as string;
@@ -1216,6 +1217,8 @@ test('PostgreSQL 173: intereses de ahorro (cálculo, devengo, acreditación y re
     const cmd = (action: Parameters<typeof bankInterest>[0],actor: string,body: object,params: Record<string,string>) =>
       invoke(bankInterest(action),actor,body,params);
     const accrued = await call(x,() => withTenant(x.tenantId,async client => {
+      await ensureInterestExecutor(client);
+      await ensureInterestExecutorMembership(client,x.tenantId);
       await interest.lockAccountingDate(client,x.tenantId,end);
       const account = await interest.interestAccount(client,x.tenantId,a.id,'UPDATE');
       const roles = await interest.interestRoles(client,x.tenantId,x.branchId,'DOP');

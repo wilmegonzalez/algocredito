@@ -24,8 +24,8 @@ test('R2.4-D conserva la evidencia sin asientos y serializa reintentos, duplicad
     const { rows } = await c.query(`
       INSERT INTO accounting_bank_accounts(tenant_id,branch_id,name,currency,gl_account_id,created_by)
       SELECT $1,$2,'Banco sintético 221','DOP',id,$3
-      FROM accounting_chart_of_accounts WHERE tenant_id=$1 AND account_type='ASSET'
-        AND allows_posting AND is_active ORDER BY code LIMIT 1 RETURNING id`,
+      FROM accounting_chart_of_accounts WHERE tenant_id=$1 AND code='1102'
+        AND allows_posting AND is_active RETURNING id`,
     [tenant, sameTenant.branchId, sameTenant.ownerId]);
     assert.ok(rows[0]);
     return rows[0].id as string;

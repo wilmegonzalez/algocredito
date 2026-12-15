@@ -132,7 +132,7 @@ function atomicLedgerGuard(source:string,version:number):boolean {
 
  // psql also supports a ledger-guarded transaction. Match both meta-command
  // boundaries and the final ledger insert, while rejecting any unguarded tail.
- const conditional=/^BEGIN;\s*SELECT NOT EXISTS\s*\(SELECT 1 FROM public\.schema_migrations WHERE version\s*=\s*(\d+)\) AS (\w+)[ \t]+\\gset\s*\\if :\2[ \t]*\n([\s\S]*?)\n\\endif\s*COMMIT;$/i.exec(sql);
+ const conditional=/^BEGIN;\s*SELECT NOT EXISTS\s*\(SELECT\s+(?:1\s+)?FROM public\.schema_migrations WHERE version\s*=\s*(\d+)\) AS (\w+)[ \t]+\\gset\s*\\if :\2[ \t]*\n([\s\S]*?)\n\\endif\s*COMMIT;$/i.exec(sql);
  if(conditional) {
    const body=conditional[3]!;
    const ledger=/INSERT INTO public\.schema_migrations\s*\(version,\s*name\)\s*VALUES\s*\((\d+),\s*'[^']+'\);\s*$/i.exec(body);
@@ -177,6 +177,7 @@ INSERT INTO public.schema_migrations(version,name) VALUES(999,'example');
 \endif
 COMMIT;`;
  assert.equal(atomicLedgerGuard(valid,999),true);
+ assert.equal(atomicLedgerGuard(valid.replace('SELECT 1 FROM', 'SELECT FROM'),999),true);
  const functionWithCase = 'CREATE FUNCTION example_state() RETURNS text LANGUAGE plpgsql AS $fn$ BEGIN\n'
    + "RETURN CASE WHEN true THEN 'OPEN'\nEND;\nEND $fn$;";
  assert.equal(atomicLedgerGuard(valid.replace('CREATE TABLE example(id int);',functionWithCase),999),true);

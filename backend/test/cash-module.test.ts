@@ -148,7 +148,7 @@ test('payments resolve session, branch, currency and direct-owner operation in b
   );
   assert.match(link, /session\.branch_id !== input\.collectionBranchId/);
   assert.match(link, /session\.currency !== input\.currency/);
-  assert.match(link, /input\.roleCode === 'OWNER'/);
+  assert.match(link, /input\.isTenantOwner === true/);
   assert.match(link, /cashLinkStatus: 'DIRECT_OWNER'/);
   assert.match(link, /cashLinkStatus: 'LATE_ADJUSTMENT'/);
   assert.match(registration, /resolvePaymentCashContext/);
@@ -567,7 +567,7 @@ test('a user can hold several roles at once, always separate from the operationa
   assert.match(usersService, /additionalRoleIds/);
   assert.match(usersService, /ROLE_ESCALATION/);
   assert.match(usersRepository, /export async function replaceAdditionalRoles/);
-  assert.match(usersRepository, /is_primary = false/);
+  assert.match(usersRepository, /AND role_id <> \$4/);
 
   // El censo muestra funciones operativas, roles, sucursales y estado en
   // Caja en columnas distintas, y la función nunca se deduce del rol.
@@ -991,9 +991,12 @@ test('una jornada con cajero asignado no cierra con efectivo en la gaveta', () =
   assert.match(body, /CASH_SESSION_HANDOFF_PENDING/);
   // Lo que queda debe compensar exactamente la diferencia ya declarada: un
   // faltante reconocido no puede convertir la jornada en incerrable.
-  assert.match(body, /remaining \+ difference !== 0n/);
+  assert.match(body, /cashHandoffRemaining/);
+  assert.match(body, /remaining !== 0n/);
+  const handoff = source('src/modules/cash/cash-handoff.ts');
+  assert.match(handoff, /moneyToMinor\(expected\) \+ moneyToMinor/);
   // Solo cuenta la diferencia que aún no tiene compensatorio en la jornada.
-  assert.match(body, /compensation_movement_id IS NULL/);
+  assert.match(handoff, /compensation_movement_id IS NULL/);
 });
 
 /**

@@ -34,6 +34,7 @@ import {
 } from '../domain/cash-page.types';
 import type {
   CashActionKind,
+  CashDenominationEntry,
   CashDeclarationLineForm,
   CashMovementForm
 } from '../domain/cash-page.types';
@@ -81,6 +82,60 @@ export class CashSessionWorkflowFacade {
   allowDifferenceException = false;
   private denominationsByCurrency: Record<string, CashDenomination[]> = {};
 
+  returnEntries: CashDenominationEntry[] = [];
+  showReturn = false;
+  returnReason = 'Devolución de efectivo por cierre de jornada';
+  get canReturnDetail(): boolean {
+    const h = this.detail?.handoff;
+    return this.session.canWriteModule('cash') && this.isResponsibleDetail
+      && this.session.hasPermission('cash.sessions.operate') && !!h
+      && this.detail?.session.status === 'APPROVED' && h.amountDue > 0
+      && ['OPEN', 'REOPENED'].includes(h.custodyStatus ?? '') && !h.pendingDelivery && !h.pendingTransfer;
+  }
+  openReturn(): void {
+    if (!this.canReturnDetail || !this.detail) return;
+    const id = this.detail.session.id;
+    const currency = this.detail.session.currency;
+    this.returnEntries = [];
+    this.showReturn = true;
+    this.returnReason = 'Devolución de efectivo por cierre de jornada';
+    this.modalError = '';
+    this.cashApi.cashDenominations(currency).subscribe({
+      next: rows => {
+        if (this.detail?.session.id === id && this.showReturn) {
+          this.returnEntries = denominationEntries(rows);
+          this.overview.notifyViewChange();
+        }
+      },
+      error: error => {
+        this.modalError = apiErrorMessage(error, 'No se pudieron cargar las denominaciones.');
+        this.overview.notifyViewChange();
+      }
+    });
+  }
+  get returnTotal(): number { return denominationLinesTotal(this.returnEntries); }
+  submitReturn(): void {
+    const detail = this.detail;
+    if (!detail || !this.canReturnDetail || this.saving || this.returnTotal !== detail.handoff?.amountDue
+      || this.returnReason.trim().length < 3) return;
+    const scope = `cash-return:${detail.session.id}`;
+    this.saving = true;
+    this.modalError = '';
+    this.cashApi.registerReturn({
+      cashSessionId: detail.session.id, amount: this.returnTotal,
+      lines: nonZeroDenominationLines(this.returnEntries),
+      reason: this.returnReason.trim(), idempotencyKey: this.keys.keyFor(scope)
+    }).pipe(finalize(() => { this.saving = false; this.overview.notifyViewChange(); })).subscribe({
+      next: () => {
+        this.keys.release(scope);
+        this.showReturn = false;
+        this.toast.success('Devolución registrada. El oficial debe contar y confirmar el efectivo.');
+        this.reloadDetail();
+      },
+      error: error => { this.modalError = apiErrorMessage(error, 'No se pudo registrar la devolución.'); }
+    });
+  }
+
   get canAddMovementDetail(): boolean {
     return this.session.canWriteModule('cash') && canAddCashMovement(
       this.detail,
@@ -99,7 +154,7 @@ export class CashSessionWorkflowFacade {
     return canFormalAdjust(
       this.session.hasPermission('cash.reconciliation.approve-exception'),
       this.isResponsibleDetail,
-      isCashOwner(this.session.session()?.role)
+      isCashOwner(this.session.session()?.isTenantOwner)
     );
   }
 
@@ -117,7 +172,7 @@ export class CashSessionWorkflowFacade {
     const session = this.session.session();
     return this.session.canWriteModule('cash') && canSubmitCashDetail(
       this.detail,
-      session?.role,
+      session?.isTenantOwner,
       session?.user.id,
       this.session.hasPermission('cash.sessions.operate')
     );
@@ -127,7 +182,7 @@ export class CashSessionWorkflowFacade {
     const session = this.session.session();
     return this.session.canWriteModule('cash') && canReviewCashDetail(
       this.detail,
-      session?.role,
+      session?.isTenantOwner,
       session?.user.id,
       this.session.hasPermission('cash.sessions.review')
     );
@@ -137,7 +192,7 @@ export class CashSessionWorkflowFacade {
     const session = this.session.session();
     return this.session.canWriteModule('cash') && canApproveCashDetail(
       this.detail,
-      session?.role,
+      session?.isTenantOwner,
       session?.user.id,
       this.session.hasPermission('cash.sessions.approve')
     );
@@ -147,7 +202,7 @@ export class CashSessionWorkflowFacade {
     const session = this.session.session();
     return this.session.canWriteModule('cash') && canCloseCashDetail(
       this.detail,
-      session?.role,
+      session?.isTenantOwner,
       session?.user.id,
       this.session.hasPermission('cash.sessions.approve')
     );
@@ -169,7 +224,7 @@ export class CashSessionWorkflowFacade {
     const session = this.session.session();
     return isOwnerResponsibleForCashDetail(
       this.detail,
-      session?.role,
+      session?.isTenantOwner,
       session?.user.id
     );
   }
@@ -202,6 +257,7 @@ export class CashSessionWorkflowFacade {
     this.loadingDetail = true;
     this.modalError = '';
     this.closureResult = null;
+    this.showReturn = false;
     this.loadMyPendingDifferences();
     const orgCurrency = this.session.session()?.organization.currency;
     if (orgCurrency) this.ensureDenominationsCached(orgCurrency);
@@ -307,6 +363,7 @@ export class CashSessionWorkflowFacade {
 
   closeDetail(): void {
     this.detail = null;
+    this.showReturn = false;
     this.actionKind = null;
     this.modalError = '';
     this.closureResult = null;
@@ -632,7 +689,7 @@ export class CashSessionWorkflowFacade {
     });
   }
 
-  private reloadDetail(): void {
+  reloadDetail(): void {
     const id = this.detail?.session.id;
     if (!id) return;
     this.actionKind = null;

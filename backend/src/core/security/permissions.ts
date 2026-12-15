@@ -872,9 +872,9 @@ export function grantsPermission(permissions: string[], permission: string): boo
 
 /** Administrative authority over a role is distinct from permission to use its functions. */
 export function canAdministerRolePermissions(
-  actor: { role: string; roleCode: string; permissions: string[] },
+  actor: { isTenantOwner?: boolean; permissions: string[] },
   permissions: readonly string[]
 ): boolean {
-  return (actor.role === 'OWNER' && actor.roleCode === 'OWNER')
+  return actor.isTenantOwner === true
     || permissions.every((permission) => grantsPermission(actor.permissions, permission));
 }

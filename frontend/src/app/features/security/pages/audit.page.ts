@@ -382,7 +382,7 @@ export class AuditPage implements OnInit {
     return fieldLabel(value);
   }
   get canViewTechnicalDetails(): boolean {
-    return this.session.session()?.role === 'OWNER';
+    return this.session.session()?.isTenantOwner === true;
   }
   /*
    * Claves que no son «información del cambio» sino tubería: identificadores

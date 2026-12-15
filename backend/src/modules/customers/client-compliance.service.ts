@@ -60,7 +60,7 @@ export async function complianceProfile(req: Request) {
       FROM memberships m JOIN users u ON u.id=m.user_id
       WHERE m.tenant_id=$1 AND m.is_active AND u.is_active AND ($2::uuid IS NULL OR m.user_id<>$2)
       AND (ARRAY['*','clients.compliance.review']::text[] && membership_effective_permissions_058(m.tenant_id,m.id))
-      AND (m.role='OWNER' OR ARRAY['*','branches.view-all']::text[] && membership_effective_permissions_058(m.tenant_id,m.id)
+      AND (membership_is_owner_237(m.tenant_id,m.id) OR ARRAY['*','branches.view-all']::text[] && membership_effective_permissions_058(m.tenant_id,m.id)
         OR EXISTS(SELECT 1 FROM user_branch_assignments a WHERE a.tenant_id=m.tenant_id AND a.user_id=m.user_id AND a.branch_id=$4 AND a.revoked_at IS NULL))
       AND NOT user_client_conflicted_161(m.tenant_id,m.user_id,$3) ORDER BY u.name,u.id LIMIT 50`,
       [auth.tenantId,latest?.preparedBy??null,owner.rows[0].id,owner.rows[0].branchId]);

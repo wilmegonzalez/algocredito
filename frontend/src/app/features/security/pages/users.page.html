@@ -117,7 +117,7 @@
         @case ('CARDS') {
           <section class="team-grid">
             @for (member of visibleMembers; track member.id) {
-              <article class="member-card" [class.owner-card]="member.roleCode === 'OWNER'">
+              <article class="member-card" [class.owner-card]="member.isTenantOwner">
                 <div class="member-card-header">
                   <span class="cell-avatar">{{ initials(member.name) }}</span>
                   <span class="member-title">
@@ -213,7 +213,7 @@
                           <small>{{ member.email }}</small>
                           <small class="cell-subtle">
                             &#64;{{ member.username }}
-                            @if (member.roleCode === 'OWNER') { · cuenta propietaria }
+                            @if (member.isTenantOwner) { · cuenta propietaria }
                           </small>
                           @if (member.mustChangePassword) {
                             <small class="password-pending">Cambio de clave pendiente</small>
@@ -465,27 +465,17 @@
                 <small class="field-hint">{{ passwordHelp }}</small>
               </label>
               <p class="full form-section-title"><span>2 · Roles de seguridad</span><small>Qué puede hacer. Los permisos salen de aquí.</small></p>
-              <label>Rol principal *
-                <select name="roleId" [(ngModel)]="model.roleId" required>
-                  @for (role of roleOptions; track role.id) {
-                    <option [value]="role.id" [disabled]="!canGrantRole(role)">{{ role.name }}{{ role.isSystem ? ' · Sistema' : ' · Personalizado' }}{{ canGrantRole(role) ? '' : ' · Requiere permisos superiores' }}</option>
-                  }
-                </select>
-              </label>
-              <div class="role-options full">
-                <strong>Roles adicionales</strong>
-                <small>Se cargan desde los roles reales de esta empresa.</small>
+              <fieldset class="role-options full">
+                <legend>Roles asignados</legend>
+                <small>Selecciona al menos un rol. Los permisos se combinan entre los roles seleccionados.</small>
                 @for (role of roleOptions; track role.id) {
-                  @if (role.id !== model.roleId) {
-                    <label>
-                      <input type="checkbox" [checked]="model.additionalRoleIds.includes(role.id)"
-                        [disabled]="!canGrantRole(role)"
-                        (change)="toggleCreateAdditionalRole(role.id, $event)">
-                      <span>{{ role.name }} <small>{{ role.isSystem ? 'Rol del sistema' : 'Rol personalizado' }}</small></span>
-                    </label>
-                  }
+                  <label>
+                    <input type="checkbox" [checked]="model.roleId === role.id || model.additionalRoleIds.includes(role.id)"
+                      [disabled]="!canGrantRole(role)" (change)="toggleCreateRole(role.id, $event)">
+                    <span>{{ role.name }}</span>
+                  </label>
                 }
-              </div>
+              </fieldset>
               @if (canAssignBranches) {
                 <p class="full form-section-title"><span>3 · Lugar de trabajo y función</span><small>Dónde opera y de qué responde. Es independiente de los roles.</small></p>
                 <label>Sucursal principal *
@@ -813,23 +803,8 @@
 
               @if(!editingOperationalOnly){
               <section class="profile-section roles full">
-                <header>
-                  <strong>2. Roles y permisos</strong>
-                  <small>
-                    Determinan qué acciones está autorizado a realizar. Un usuario puede tener
-                    varios roles a la vez; cambiarlos nunca modifica su perfil operativo.
-                  </small>
-                </header>
-
-                <label>Rol principal
-                  <select name="editRoleId" [(ngModel)]="editModel.roleId" required>
-                    @for (role of roleOptions; track role.id) {
-                      <option [value]="role.id" [disabled]="!canGrantRole(role)">{{ role.name }}{{ role.isSystem ? ' · Sistema' : ' · Personalizado' }}{{ canGrantRole(role) ? '' : ' · Requiere permisos superiores' }}</option>
-                    }
-                  </select>
-                </label>
-
-                <p>Los roles adicionales se administran desde «Ver detalles → Roles asignados», con altas y bajas individuales. Se conservan al guardar otros datos del usuario.</p>
+                <header><strong>2. Roles y permisos</strong></header>
+                <p>Para modificar accesos, abre «Ver detalles → Roles asignados» y revisa los permisos ganados y perdidos.</p>
               </section>
               <label class="full">Horario asignado
                 <select name="editAccessScheduleId" [(ngModel)]="editModel.accessScheduleId">

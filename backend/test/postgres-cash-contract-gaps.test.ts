@@ -56,9 +56,9 @@ test('PostgreSQL: huecos del contrato de Caja cerrados por ejecución', {
   const setup = await pool.connect();
   try {
     await assertSchemaIncludes(setup, 118);
-    h = await seedCashTenant(setup, { label: 'Huecos' });
-    v = await seedCashTenant(setup, { label: 'Guardas' });
-    k = await seedCashTenant(setup, { label: 'Apagado' });
+    h = await seedCashTenant(setup, { label: 'Huecos', cashFunctions: true });
+    v = await seedCashTenant(setup, { label: 'Guardas', cashFunctions: true });
+    k = await seedCashTenant(setup, { label: 'Apagado', cashFunctions: true });
     await setup.query(`SELECT set_config('app.tenant_id', $1, false)`, [h.tenantId]);
     await setup.query(
       `UPDATE organizations

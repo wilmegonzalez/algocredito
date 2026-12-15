@@ -48,7 +48,7 @@ test('every role read, update and delete is scoped by the authenticated tenant',
 });
 
 test('Owner can delegate explicit compliance permissions without acquiring operational access', () => {
-  const owner = { role: 'OWNER', roleCode: 'OWNER', permissions: ['*'] };
+  const owner = { role: 'CUSTOM', roleCode: 'CUSTOM_COMPAT', isTenantOwner: true, permissions: ['*'] };
   const operator = { role: 'CUSTOM', roleCode: 'CUSTOM_OPERATOR', permissions: ['roles.manage', '*'] };
   for (const permission of ['compliance.reports.export', 'compliance.program.manage', 'compliance.investigations.decide']) {
     assert.equal(grantsPermission(owner.permissions, permission), false);

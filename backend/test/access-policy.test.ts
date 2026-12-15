@@ -30,12 +30,10 @@ const collectorSchedule: ScheduleWindow = {
 test('owner always bypasses schedule restrictions', () => {
   assert.equal(mayBypassSchedule({
     isOwner: true,
-    roleCode: 'OWNER',
     bypassScheduleRestrictions: false
   }), true);
   const resolved = resolveEffectiveSchedule({
     isOwner: true,
-    roleCode: 'OWNER',
     bypassScheduleRestrictions: false,
     defaultSchedule: companyDefault,
     legacySchedule: companyDefault
@@ -44,21 +42,14 @@ test('owner always bypasses schedule restrictions', () => {
   assert.equal(resolved.window.restrictionsEnabled, false);
 });
 
-test('only an administrator with owner-enabled bypass skips schedules', () => {
+test('only an explicit schedule bypass or legal ownership skips schedules', () => {
   assert.equal(mayBypassSchedule({
     isOwner: false,
-    roleCode: 'ADMIN',
     bypassScheduleRestrictions: true
   }), true);
   assert.equal(mayBypassSchedule({
     isOwner: false,
-    roleCode: 'ADMIN',
     bypassScheduleRestrictions: false
-  }), false);
-  assert.equal(mayBypassSchedule({
-    isOwner: false,
-    roleCode: 'COLLECTOR',
-    bypassScheduleRestrictions: true
   }), false);
 });
 
@@ -67,32 +58,35 @@ test('administrators cannot change their own or another administrator schedule',
     isOwner: false,
     actorMembershipId: 'admin-a',
     targetMembershipId: 'admin-a',
-    targetRoleCode: 'ADMIN'
+    targetIsOwner: false,
+    targetOwnerManagedSchedule: true
   }), false);
   assert.equal(mayManageMemberSchedule({
     isOwner: false,
     actorMembershipId: 'admin-a',
     targetMembershipId: 'admin-b',
-    targetRoleCode: 'ADMIN'
+    targetIsOwner: false,
+    targetOwnerManagedSchedule: true
   }), false);
   assert.equal(mayManageMemberSchedule({
     isOwner: false,
     actorMembershipId: 'admin-a',
     targetMembershipId: 'collector-a',
-    targetRoleCode: 'COLLECTOR'
+    targetIsOwner: false,
+    targetOwnerManagedSchedule: false
   }), true);
   assert.equal(mayManageMemberSchedule({
     isOwner: true,
     actorMembershipId: 'owner',
     targetMembershipId: 'admin-a',
-    targetRoleCode: 'ADMIN'
+    targetIsOwner: false,
+    targetOwnerManagedSchedule: true
   }), true);
 });
 
 test('an individual exception takes precedence over an assigned schedule', () => {
   const resolved = resolveEffectiveSchedule({
     isOwner: false,
-    roleCode: 'COLLECTOR',
     bypassScheduleRestrictions: false,
     exception: {
       id: 'exception',
@@ -115,7 +109,6 @@ test('an individual exception takes precedence over an assigned schedule', () =>
 test('normal users use their active assignment and inactive assignments fall back safely', () => {
   const assigned = resolveEffectiveSchedule({
     isOwner: false,
-    roleCode: 'COLLECTOR',
     bypassScheduleRestrictions: false,
     assignedSchedule: collectorSchedule,
     defaultSchedule: companyDefault,
@@ -126,7 +119,6 @@ test('normal users use their active assignment and inactive assignments fall bac
 
   const fallback = resolveEffectiveSchedule({
     isOwner: false,
-    roleCode: 'VIEWER',
     bypassScheduleRestrictions: false,
     assignedSchedule: { ...collectorSchedule, isActive: false },
     defaultSchedule: companyDefault,

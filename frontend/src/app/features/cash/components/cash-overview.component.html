@@ -42,7 +42,15 @@
         }
       </article>
 
-      @if (!myActiveSession && !isOwner && (assignedRegister || openingDelivery)) {
+      @if (myClosingSession; as closing) {
+        <article class="cash-opening">
+          <p><app-status-badge [value]="closing.status" /> · {{ closing.cashRegisterName }}. Completa la revisión o entrega de efectivo antes de abrir otra jornada.</p>
+          <button class="button primary" type="button" (click)="sessionSelected.emit(closing.id)">Continuar cierre de caja</button>
+        </article>
+      }
+
+      @if ((!myActiveSession || myActiveSession.status === 'PENDING_FUNDING') && !myClosingSession
+        && (openingDelivery || (!isOwner && assignedRegister))) {
         <!--
           Apertura: caja, sucursal, fecha y el fondo que espera recuento. Con
           cajero asignado la caja se abre confirmando la entrega del oficial;
@@ -94,7 +102,7 @@
     @if (canRequestTransfers) {<button class="button secondary" type="button" (click)="transferRequested.emit()" [disabled]="loading"><lucide-icon [img]="icons.ArrowLeftRight" [size]="17" /> Transferir</button>}
     @if (canRequestAudits) {<button class="button secondary" type="button" (click)="auditRequested.emit()" [disabled]="loading"><lucide-icon [img]="icons.Calculator" [size]="17" /> Arqueo</button>}
     @if (myActiveSession && activeSessionOperable && canOperateSessions) {<button class="button secondary danger-action" type="button" (click)="closureRequested.emit()" [disabled]="loading">Cerrar caja</button>}
-    @if (canOpen && !myActiveSession) {<button class="button secondary" type="button" (click)="openingRequested.emit()" [disabled]="loading">Abrir jornada</button>}
+    @if (canOpen && !myActiveSession && !myClosingSession) {<button class="button secondary" type="button" (click)="openingRequested.emit()" [disabled]="loading">Abrir jornada</button>}
   </section>
 
   <article class="surface recent-activity">

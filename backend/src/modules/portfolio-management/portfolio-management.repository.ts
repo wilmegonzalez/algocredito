@@ -524,8 +524,8 @@ export async function listAssignmentUsers(
      WHERE membership.tenant_id = $1
        AND membership.is_active = true
        AND (
-         role.code = 'COLLECTOR'
-         OR 'portfolio.assigned' = ANY(role.permissions)
+         membership.assigned_portfolio_scope
+         OR 'portfolio.assigned' = ANY(membership_effective_permissions_058(membership.tenant_id,membership.id))
        )
      ORDER BY user_account.name`,
     [tenantId]

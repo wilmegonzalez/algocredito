@@ -60,7 +60,7 @@ test('PostgreSQL174/181: a savings request under review is read-only until AlgoC
   for(const variant of [{action:'ENABLED',legalReference:'Changed while in review'},{action:'DRAFT',accepted:false,identityConfirmed:false},{action:'ENABLED'}])
    await assert.rejects(save({...body,...variant,expectedVersion:1,idempotencyKey:randomUUID()}),(e:any)=>e.status===409&&e.code==='ACCOUNT_DECLARATION_UNDER_REVIEW');
   assert.deepEqual(await revisions(),[{version:1,action:'ENABLED'}]);
-  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.classAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),false,'the OWNER never grants itself');
+  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.legalClassAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),false,'the OWNER never grants itself');
  });
  await t.test('concurrent resubmissions during review do not duplicate the request',async()=>{
   const results=await Promise.allSettled([1,2,3].map(i=>save({...body,expectedVersion:1,idempotencyKey:randomUUID(),reason:'Concurrent '+i})));
@@ -98,7 +98,7 @@ test('PostgreSQL174/181: a savings request under review is read-only until AlgoC
   assert.equal((await savings()).request?.underReview,true);
   await grantPlatformEligibility(f.tenantId,ownerUrl);
   const s=await savings();assert.equal(s.request?.underReview,false);assert.equal(s.request?.canEdit,true);
-  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.classAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),true);
+  assert.equal(await call(()=>withTenant(f.tenantId,c=>gates.legalClassAuthorized(c,f.tenantId,'DEPOSIT_TAKING'))),true);
   // Renovación (concesión vigente, RENEWAL_REVIEW): conserva el contrato 174 de actualización.
   const renewal=await save({...body,expectedVersion:4,legalReference:'Renewal',idempotencyKey:randomUUID(),reason:'Renewal'});
   assert.equal(renewal.version,5);assert.equal((await savings()).request?.underReview,false);

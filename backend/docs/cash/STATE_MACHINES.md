@@ -41,9 +41,9 @@ Condiciones de cada transición:
 | `OPEN`/`REOPENED` → `CLOSED` | `submit` | responsable es `OWNER`: cierre directo (`CLOSED_DIRECT`) |
 | `SUBMITTED` → `UNDER_REVIEW` | `review` | no el responsable |
 | → `APPROVED`/`REJECTED` | `decide` | no el responsable; diferencias pendientes solo con excepción autorizada |
-| `APPROVED` → `CLOSED` | `close` | sin entrega pendiente; con cajero, efectivo devuelto (`HANDOFF_PENDING`) |
+| `APPROVED` → `CLOSED` | `close` | sin entrega ni traspaso pendiente; con cajero, efectivo devuelto (`CASH_SESSION_HANDOFF_PENDING`) |
 | `SUBMITTED`/`UNDER_REVIEW`/`APPROVED` → `CLOSED` | `close` | propietario, directo |
-| → `REOPENED` | `reopen` | permiso `cash.sessions.reopen`; sin devolución confirmada (`CASH_SESSION_HANDED_OFF`); fecha abierta en bóveda y en corte operativo |
+| → `REOPENED` | `reopen` | permiso `cash.sessions.reopen`; sin entrega ni traspaso pendiente (`CASH_SESSION_HANDOFF_IN_PROGRESS`) ni devolución confirmada (`CASH_SESSION_HANDED_OFF`); fecha abierta en bóveda y en corte operativo |
 
 Transiciones prohibidas:
 
@@ -168,7 +168,7 @@ oficial y moneda.
 Prohibido en servicio: enviar desde estados que no sean `OPEN`/`REOPENED`
 (`CASH_CUSTODY_NOT_OPERABLE`); revisar o aprobar el propio cuadre; cerrar sin
 `APPROVED` (salvo propietario), con jornadas de cajero vivas o entregas
-pendientes; reabrir `OPEN`, `REOPENED`, `CANCELLED` o `CLOSED`
+pendientes o traspasos sin completar; enviar también exige resolver estos pendientes; reabrir `OPEN`, `REOPENED`, `CANCELLED` o `CLOSED`
 (`CASH_CUSTODY_REOPEN_INVALID`); reabrir sobre una fecha cerrada en bóveda
 o en el corte operativo (`CASH_VAULT_DAY_NOT_OPEN`, `CASH_VAULT_DAY_CLOSED`,
 `CASH_OPERATIONAL_DAY_CLOSED`). `CANCELLED` está declarado y **ningún

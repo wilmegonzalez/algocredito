@@ -676,7 +676,7 @@ export const getLoansById: RequestHandler = async (req, res, next) => {
          LEFT JOIN users disburser ON disburser.id = l.disbursed_by
          WHERE l.tenant_id = $1 AND l.id = $2
            AND ($3::boolean = false OR l.assigned_to = $4)`,
-        [auth.tenantId, loanId, assignedOnly, auth.userId, auth.role === 'OWNER']
+        [auth.tenantId, loanId, assignedOnly, auth.userId, auth.isTenantOwner === true]
       );
       if (!summary.rowCount) return null;
       const installments = await client.query(
@@ -1027,7 +1027,7 @@ export const postLoans: RequestHandler = async (req, res, next) => {
       });
       const automaticallyApproved = canAutomaticallyApproveLoan({
         policy,
-        isOwner: auth.role === 'OWNER',
+        isOwner: auth.isTenantOwner === true,
         requirement: approvalRequirement
       });
       const initialStatus = automaticallyApproved
@@ -1138,15 +1138,16 @@ export const postLoans: RequestHandler = async (req, res, next) => {
         await client.query(
           `INSERT INTO loan_approval_decisions (
              tenant_id, loan_id, terms_revision, policy_version_id,
-             decision, approver_user_id, approver_role_code, reason
+             decision, approver_user_id, approver_role_code, approver_is_tenant_owner, reason
            )
-           VALUES ($1, $2, 1, $3, 'APPROVE', $4, $5, $6)`,
+           VALUES ($1, $2, 1, $3, 'APPROVE', $4, $5, $6, $7)`,
           [
             auth.tenantId,
             loan.id,
             policyVersion.id,
             auth.userId,
             auth.roleCode,
+            auth.isTenantOwner === true,
             approvalRequirement.required
               ? 'Aprobación automática del propietario según la política empresarial.'
               : 'La política empresarial no requiere aprobación de préstamos.'

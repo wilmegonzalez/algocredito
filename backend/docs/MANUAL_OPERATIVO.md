@@ -158,17 +158,27 @@ Para **pago externo de intereses**, usa los canales visibles solo tras confirmar
 
 ### Preparar ventanillas y custodias
 
-En **Caja y Bóveda → Administración → Nueva caja**, elige sucursal, nombre, código, tipo y moneda. Marca una caja predeterminada si corresponde. Confirma que está activa y revisa las asignaciones de cajeros y oficiales. Crear una caja configura la ventanilla.
+En **Caja y Bóveda → Administración → Nueva caja**, elige sucursal, nombre, código, tipo y moneda. Marca una caja predeterminada si corresponde. Confirma que está activa y revisa las asignaciones de cajeros y oficiales. Crear una caja configura la ventanilla. El nombramiento operativo como Cajero u Oficial de caja y la asignación física vigente son distintos del permiso del rol. Una persona con permiso pero sin nombramiento no aparece como participante válido de una operación nueva. Para administrar la bóveda se conserva el acceso directo del propietario comprobado o del oficial asignado con el permiso correspondiente.
 
-Desde **Bóveda y efectivo**, abre el día cuando corresponda y usa **Fondear bóveda** con origen, motivo y denominaciones. El oficial abre su custodia, declara el conteo al recibir y registra la entrega al cajero. El cajero confirma el fondo desde su jornada. Para un traslado, usa **Nueva transferencia**, tramita aprobación si aplica, despacha y confirma la recepción con el conteo del destinatario. Concluye con la conciliación cuando se exija.
+### Jornada normal, desde apertura hasta cierre
 
-### Operar y cerrar
+| Paso | Quién | Qué hacer en AlgoCrédito |
+|---|---|---|
+| 1 | Responsable de bóveda | En **Bóveda y efectivo → Efectivo**, abrir día y contar físicamente. Si hay efectivo nuevo, registrarlo con origen y denominaciones; no fondear de nuevo para desbloquear un cierre. |
+| 2 | Oficial de caja | Abrir **Mi custodia** y contar lo recibido. En **Cajas bajo esta custodia**, elegir la caja asignada y **Entregar fondo inicial**. |
+| 3 | Cajero | En **Caja → Operación**, seleccionar **Abrir caja: confirmar fondo** y hacer su propio conteo. La jornada empieza al confirmar. |
+| 4 | Cajero | Operar desde Pagos, Préstamos, Ahorros y Caja según los permisos. Para más efectivo, el oficial usa **Fondo adicional**; el cajero lo cuenta y confirma. Un arqueo documenta un conteo, no mueve fondos. |
+| 5 | Cajero y oficial | El cajero selecciona **Cerrar caja**, cuenta y envía a revisión. El oficial revisa y aprueba o devuelve con motivo. Resolver diferencias según corresponda. |
+| 6 | Cajero | En **Caja → Operación → Continuar cierre de caja**, o **Jornadas → Ver detalle**, seleccionar **Devolver efectivo al oficial**. La jornada aprobada indica el monto pendiente y oficial de origen. Registrar denominaciones reales. No necesita el permiso general de solicitar transferencias. |
+| 7 | Oficial | En la misma jornada o **Bóveda y efectivo → Efectivo por recibir y contar**, confirmar la devolución con su propio recuento. Volver al detalle y seleccionar **Cierre definitivo** cuando no quede efectivo por entregar. |
+| 8 | Oficial y supervisor autorizado | Cuando todas las cajas de la custodia estén cerradas y no haya entregas o traspasos pendientes, declarar el cuadre de custodia, revisar/aprobar de forma independiente y cerrar. El remanente declarado retorna a Bóveda al cerrar custodia. |
+| 9 | Responsable de bóveda y supervisor | Cerrar el día de Bóveda cuando no haya pendientes; finalmente cerrar **Centro operativo → Fecha operativa**. El período contable se cierra por separado. |
 
-1. **Preparación.** El oficial comprueba existencias y denominaciones de Bóveda, y registra la entrega autorizada. El destinatario confirma la recepción cuando corresponda. El cajero comprueba jornada, fondo inicial y denominaciones antes de cobrar o pagar.
-2. **Operación.** Registra cobros, desembolsos, depósitos, retiros y egresos permitidos desde su flujo de origen. Verifica fecha, moneda, denominaciones y comprobante. Usa los flujos de traslado para mover fondos entre custodios. Conserva el estado pendiente hasta que se confirme la recepción.
-3. **Arqueo.** Cuenta lo físico por denominación. Contrasta con lo esperado y revisa operaciones, traslados y reversos que expliquen diferencias. El arqueo documenta el conteo. Las diferencias siguen el flujo de investigación y resolución autorizado.
-4. **Cuadre.** El cajero cuenta, declara, informa diferencias y envía para revisión. El oficial aprueba o devuelve con observaciones según la pantalla. Si se devuelve, identifica la causa y reenvía con el conteo correcto. Completa las devoluciones de fondos y custodias pendientes. Confirma el estado final de la jornada.
-5. **Cierre operativo.** En **Centro operativo → Fecha operativa**, revisa jornadas, cuadres, diferencias, traslados y demás bloqueos. Cierra la fecha cuando el sistema habilite la acción. Reapertura requiere permiso y motivo auditado. El período contable se cierra desde Contabilidad, como control separado.
+**Si trabajan varios cajeros:** cada uno opera su caja y jornada, aunque compartan oficial. El oficial ve las jornadas pendientes en la custodia y abre su detalle sin mezclar conteos. La custodia permanece abierta hasta completar cada cierre de caja.
+
+**Si aparece un bloqueo:** si la custodia receptora no está abierta, pulsa **Revisar custodia original** si estás autorizado. Una custodia enviada, en revisión, aprobada o rechazada puede reabrirse solo con permiso, motivo y fecha aún abierta. Una custodia definitivamente cerrada y un día de Bóveda cerrado son terminales: no se reabren ni se reemplazan con dinero ficticio. Si la situación histórica impide la recuperación por el flujo normal, debe investigarse y conciliarse. Cuando exista efectivo real y una custodia abierta elegible, el responsable autorizado puede tramitar la devolución formal de cajero a oficial por Transferencias de efectivo, con el despacho y recuento de recepción correspondientes. Nunca reabras una custodia terminal ni inventes un fondo.
+
+Si registraste mal una devolución y el efectivo todavía no cambió de manos, usa **Cancelar devolución pendiente**, indica el motivo y vuelve a contar. Una entrega confirmada no se cancela. Si existen traspasos en curso, resuélvelos desde **Bóveda y efectivo → Transferencias de efectivo**. Las transferencias ordinarias solo ofrecen participantes de Caja vigentes según sucursal, moneda y estado; los traslados entre bóvedas mantienen su circuito autorizado.
 
 **Controles del supervisor.** Usa los reportes 31 a 34 para conciliar movimiento, jornada, documentos y custodias. Comprueba el signo y el alcance de cada total. Por ejemplo, un fondo trasladado desde Bóveda disminuye una custodia y aumenta otra cuando se completa el traslado. Sumar ambos como ingresos del negocio duplicaría el movimiento.
 

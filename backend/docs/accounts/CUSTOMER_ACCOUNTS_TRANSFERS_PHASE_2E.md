@@ -124,6 +124,12 @@ por defecto. El destino se busca por número exacto dentro del alcance de sucurs
 el nombre del beneficiario viaja enmascarado y nunca su documento ni saldos.
 `monetaryOperations` pasa a `CASH_DEPOSITS_WITHDRAWALS_AND_TRANSFERS`.
 
+Con el alcance por cartera, una transferencia puede ser visible mientras
+el expediente de la contraparte queda fuera del alcance del actor. Los
+campos de identificador, nombre y apellido de ese titular devuelven
+`null`. Las guardas de ambas cuentas y del permiso de cada transición
+se siguen aplicando.
+
 ## 7. Interfaz, comprobantes y estados de cuenta
 
 Detalle de cuenta → «Transferencias internas»: buscar destino, importe, concepto,

@@ -8,19 +8,15 @@
       <div class="modal-body form-grid">
         @if (kind === 'SUBMIT') {
           <div class="full form-note">
-            Fondo bajo custodia esperado (efectivo restante + fondos entregados a cajeros pendientes/confirmados + movimientos justificados): <strong>{{ expectedTotal | number:'1.2-2' }} {{ currency }}</strong>
+            Efectivo físico esperado bajo tu custodia: <strong>{{ expectedTotal | number:'1.2-2' }} {{ currency }}</strong>
           </div>
-          <label class="full">Total declarado por conteo físico *
-            <input
-              type="number"
-              name="declaredTotal"
-              step="0.01"
-              min="0"
-              required
-              [ngModel]="declaredTotal"
-              (ngModelChange)="declaredTotalChange.emit($event)"
-            >
-          </label>
+          <div class="full">
+            <app-cash-denomination-grid [entries]="countLines" [currency]="currency"
+               [expectedAmount]="expectedTotal" (totalChanged)="declaredTotalChange.emit($event)" />
+          </div>
+          @if (declaredTotal === 0 && countLines.length) {
+            <label class="full check-row"><input type="checkbox" name="zeroCashConfirmed" [(ngModel)]="zeroCashConfirmed"> Confirmo que he contado y no tengo efectivo físico.</label>
+          }
           @if (difference !== 0) {
             <div class="full form-error">
               Diferencia: {{ difference > 0 ? '+' : '' }}{{ difference | number:'1.2-2' }} {{ currency }}
@@ -53,7 +49,7 @@
       </div>
       <footer class="modal-footer">
         <button class="button secondary" type="button" (click)="closed.emit()">Cancelar</button>
-        <button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Procesando…' : title }}</button>
+        <button class="button primary" type="submit" [disabled]="saving || (kind === 'SUBMIT' && (!countLines.length || (declaredTotal === 0 && !zeroCashConfirmed)))">{{ saving ? 'Procesando…' : title }}</button>
       </footer>
     </form>
   </section>

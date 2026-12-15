@@ -81,6 +81,60 @@
         }
       </div>
 
+      @if (detail.handoff; as h) {
+        <section class="declaration">
+          <h3>Entrega de efectivo para cerrar</h3>
+          <p>Cuadre registrado. Pendiente de entregar: <strong>{{ money(h.amountDue, detail.session.currency) }}</strong>.</p>
+          @if (h.officerName) { <p>Oficial que recibe: <strong>{{ h.officerName }}</strong>.</p> }
+          @if (h.pendingDelivery; as delivery) {
+            <p class="form-note">La entrega está pendiente de confirmación por quien recibe.</p>
+            @if (canCancelReturn && delivery.direction === 'CASHIER_TO_OFFICER' && delivery.registeredByUserId === currentUserId) {
+              <button class="button secondary" type="button" [disabled]="saving" (click)="cancelPendingReturnRequested.emit(delivery.id)">Cancelar devolución pendiente</button>
+            }
+            @if ((delivery.direction === 'CASHIER_TO_OFFICER' && delivery.officerUserId === currentUserId)
+              || (delivery.direction === 'OFFICER_TO_CASHIER' && delivery.cashierUserId === currentUserId)) {
+              <button class="button primary" type="button" (click)="deliveryConfirmRequested.emit(delivery.id)">Contar y confirmar recepción</button>
+            }
+          } @else if (h.pendingTransfer) {
+            <p class="form-note">Hay una transferencia de efectivo pendiente. Resuélvela en Traspasos antes de cerrar.</p>
+          } @else if (h.amountDue > 0) {
+            @if (h.custodyStatus !== 'OPEN' && h.custodyStatus !== 'REOPENED') {
+              @if (h.custodyStatus === 'CLOSED' || h.custodyStatus === 'CANCELLED') {
+                <p class="form-error">La custodia original ya terminó. El efectivo pendiente debe recuperarse hacia una custodia abierta, con aprobación independiente y recuento de quien recibe.</p>
+                @if (canRequestHistoricalRecovery) {
+                  <button class="button primary" type="button" (click)="historicalRecoveryRequested.emit()">Solicitar recuperación de efectivo</button>
+                }
+              } @else {
+                <p class="form-error">La custodia que debe recibir el efectivo no está abierta. El supervisor debe revisar esa custodia; no abras otra ni agregues fondos para desbloquearla.</p>
+              }
+              @if (canReviewHandoffCustody && h.custodyId) {
+                <button class="button secondary" type="button" (click)="handoffCustodyRequested.emit(h.custodyId)">Revisar custodia original</button>
+              }
+            } @else if (canReturn && !showReturn) {
+              <button class="button primary" type="button" (click)="returnRequested.emit()">Devolver efectivo al oficial</button>
+            } @else if (!canReturn) {
+              <p>El cajero debe registrar la devolución desde esta jornada después de la aprobación.</p>
+            }
+          } @else if (h.amountDue === 0) {
+            <p class="form-note">Efectivo entregado o sin saldo pendiente. Puede finalizar la jornada cuando los demás controles estén en orden.</p>
+          } @else {
+            <p class="form-error">Hay una inconsistencia en el saldo pendiente. Revisa la conciliación antes de cerrar.</p>
+          }
+          @if (showReturn && canReturn) {
+            <p>Cuenta el efectivo que vas a entregar. No se toma automáticamente el inventario registrado como conteo físico.</p>
+            <app-cash-denomination-grid [entries]="returnEntries" [currency]="detail.session.currency"
+              [targetAmount]="h.amountDue" />
+            <label>Motivo <input [ngModel]="returnReason" (ngModelChange)="returnReasonChange.emit($event)" maxlength="1000"></label>
+            <div class="action-row">
+              <button class="button secondary" type="button" (click)="returnCancelled.emit()">Cancelar</button>
+              <button class="button primary" type="button" (click)="returnSubmitted.emit()"
+                [disabled]="saving || returnTotal !== h.amountDue || returnReason.trim().length < 3">Registrar devolución</button>
+            </div>
+          }
+          <button class="button secondary small" type="button" (click)="refreshRequested.emit()">Actualizar estado de entrega</button>
+        </section>
+      }
+
       @if (canSubmit && !closureResult) {
         <section class="declaration">
           <h3>Antes de cerrar</h3>
@@ -280,8 +334,14 @@
         <!-- Tiene el permiso pero la regla se lo impide: se dice por qué. -->
         <app-blocked-action label="Aprobar cierre" [reason]="workflow!.approveBlockedReason" />
       }
-      @if (canClose) { <button class="button primary" type="button" (click)="actionRequested.emit('CLOSE')">{{ ownerResponsible ? 'Cerrar jornada directamente' : 'Cierre definitivo' }}</button> }
-      @if (canReopen) { <button class="button secondary" type="button" (click)="actionRequested.emit('REOPEN')">Reabrir jornada</button> }
+      @if (canClose) { <button class="button primary" type="button" [disabled]="handoffBlocked" [attr.title]="handoffBlocked ? 'Primero completa la devolución del efectivo' : null" (click)="actionRequested.emit('CLOSE')">{{ ownerResponsible ? 'Cerrar jornada directamente' : 'Cierre definitivo' }}</button> }
+      @if (canReopen) {
+        @if (reopenBlockedReason) {
+          <small class="form-note">{{ reopenBlockedReason }}</small>
+        } @else {
+          <button class="button secondary" type="button" (click)="actionRequested.emit('REOPEN')">Reabrir jornada</button>
+        }
+      }
     </footer>
   </section>
 </div>

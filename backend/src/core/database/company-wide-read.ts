@@ -19,9 +19,16 @@ export async function companyWideRead<T>(
     `SELECT current_setting('app.branch_all', true) AS value`
   );
   await client.query(`SELECT set_config('app.branch_all', 'true', true)`);
+  let result: T;
   try {
-    return await read();
-  } finally {
-    await client.query(`SELECT set_config('app.branch_all', $1, true)`, [scope.rows[0]?.value ?? 'false']);
+    result = await read();
+  } catch (error) {
+    // Si PostgreSQL abortó la transacción, el rollback del llamador restaura
+    // el ámbito. Conserva el fallo original para diagnosticar la consulta.
+    await client.query(`SELECT set_config('app.branch_all', $1, true)`,
+      [scope.rows[0]?.value ?? 'false']).catch(() => undefined);
+    throw error;
   }
+  await client.query(`SELECT set_config('app.branch_all', $1, true)`, [scope.rows[0]?.value ?? 'false']);
+  return result;
 }

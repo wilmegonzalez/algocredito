@@ -26,9 +26,9 @@ export function canManageAccessScheduleExceptions(
   actorIsOwner: boolean,
   actorMembershipId: string | undefined
 ): boolean {
-  if (!canManage || member.roleCode === 'OWNER') return false;
+  if (!canManage || member.isTenantOwner) return false;
   if (actorIsOwner) return true;
-  return member.roleCode !== 'ADMIN'
+  return !member.ownerManagedSchedule
     && member.id !== actorMembershipId;
 }
 
@@ -38,6 +38,6 @@ export function canAssignAccessSchedule(
   actorIsOwner: boolean
 ): boolean {
   return canManage
-    && member.roleCode !== 'OWNER'
-    && (actorIsOwner || member.roleCode !== 'ADMIN');
+    && !member.isTenantOwner
+    && (actorIsOwner || !member.ownerManagedSchedule);
 }

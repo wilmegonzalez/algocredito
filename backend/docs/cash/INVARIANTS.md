@@ -66,21 +66,23 @@ altera el cierre ya declarado.
   sin política y `LATE_ADJUSTMENT` con `POST_CLOSURE_ADJUSTMENT`, sin tocar el
   estado ni el cierre).
 
-### CASH-INV-003 — No hay reapertura tras la entrega del efectivo · OK
+### CASH-INV-003 — No hay reapertura tras la entrega del efectivo · PARCIAL (ampliación pendiente de recertificación)
 
 Una jornada no se reabre si ya existe una devolución `CASHIER_TO_OFFICER`
-confirmada (el efectivo ya no está en la gaveta), ni desde `CLOSED`,
+confirmada por entrega o traspaso formal (el efectivo ya no está en la gaveta),
+ni mientras exista una entrega o un traspaso pendiente de resolución, ni desde `CLOSED`,
 `OPEN`, `REOPENED`, `PENDING_FUNDING` o `CANCELLED`, ni si la fecha ya está
 cerrada en bóveda o en el corte operativo. Reabrir exige el permiso
 `cash.sessions.reopen` y deja auditoría `CASH_SESSION_REOPENED`.
 
 - Servicio: `cash.service.ts:reopen` (`CASH_SESSION_HANDED_OFF`,
-  `CASH_SESSION_REOPEN_INVALID`, `CASH_SESSION_REOPEN_DENIED`,
+  `CASH_SESSION_HANDOFF_IN_PROGRESS`, `CASH_SESSION_REOPEN_INVALID`, `CASH_SESSION_REOPEN_DENIED`,
   `assertBusinessDayOpen`).
 - Base: no guarda la transición (ver CASH-INV-002); sí impide que la
   fecha cerrada reciba movimientos posteriores (VAULT-INV-002).
 - Test: `postgres-cash-services §6` (`CASH_SESSION_HANDED_OFF` tras la
-  devolución confirmada; `CASH_SESSION_REOPEN_INVALID` tras `CLOSED`).
+  devolución confirmada; `CASH_SESSION_REOPEN_INVALID` tras `CLOSED`; nueva
+  cobertura de devolución pendiente y cancelación, por ejecutar en PostgreSQL).
 
 ### CASH-INV-004 — La fecha de negocio es independiente de `created_at` · OK
 

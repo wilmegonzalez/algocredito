@@ -20,6 +20,13 @@ La fuente de verdad, en orden:
    `test/postgres-vault-inventory-day.test.ts`, `test/cash-module.test.ts`,
    `test/accounting-module.test.ts`.
 
+## Certificación del cierre guiado
+
+Ver [Certificación integral de Caja — 2026-12-13](CASH_INTEGRAL_CERTIFICATION_2026-12-13.md)
+para el expediente de ADR-016, resultados disponibles, matriz PostgreSQL,
+pruebas de navegador y compuertas pendientes. El estado vigente se conserva
+en [PROJECT_STATE](../../../docs/PROJECT_STATE.md).
+
 ## Índice
 
 | Documento | Qué contiene |

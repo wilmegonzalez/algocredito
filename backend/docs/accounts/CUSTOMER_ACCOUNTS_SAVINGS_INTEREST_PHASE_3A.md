@@ -213,6 +213,18 @@ impresión), reversos y la liquidación anticipada. Los estados de cuenta distin
 
 ## 11. Límites y pendientes
 
+### Corrección del candidato 238
+
+Las fases 224 a 227 reutilizan la clase del catálogo `account_product_types`.
+La orden bancaria valida la cuenta fiscal de la retención al preparar y al
+enviar, cuando ya conoce la regla aprobada. El simulador genera su clave
+local en la primera observación autorizada. El rol público conserva sus
+permisos acotados y la instalación limpia sigue excluyendo claves.
+
+La admisión operativa de Ahorro ordinario por suscripción conserva el
+contrato de 234. La remuneración y la liquidación externa conservan la
+revisión jurídica y fiscal, las suspensiones y la decisión independiente.
+
 - Sin retención fiscal ni contrato fiscal; sin tasas escalonadas, promociones, depósitos a plazo,
   comisiones, autoservicio ni móvil.
 - Sin corrección formal retroactiva de tasas ni re-acreditación automática tras un reverso.

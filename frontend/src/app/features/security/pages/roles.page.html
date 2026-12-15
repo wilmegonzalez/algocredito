@@ -3,6 +3,14 @@
   @if (canManage) { <button class="button primary" type="button" (click)="openCreate()"><lucide-icon [img]="icons.Plus" [size]="17" /> Nuevo rol</button> }
 </app-page-header>
 
+@if (canAuditPermissions) {
+  <button class="button secondary" type="button" [attr.aria-expanded]="showPermissionAudit"
+    (click)="showPermissionAudit = !showPermissionAudit">{{ showPermissionAudit ? 'Cerrar permisos' : 'Consultar permisos' }}</button>
+  @if (showPermissionAudit) {
+    <app-permission-audit [catalog]="permissionCatalog" (roleSelected)="viewPermissionRole($event)" />
+  }
+}
+
 <div class="roles-overview">
   <p role="status">{{loading ? 'Cargando perfiles…' : visibleRoles.length + ' de ' + roles.length + ' roles'}}</p>
   <details class="protected-help"><summary><lucide-icon [img]="icons.LockKeyhole" [size]="14" /> Propietario protegido</summary><p>No puede editarse ni eliminarse. La propiedad se transfiere desde Usuarios mediante el procedimiento confirmado.</p></details>

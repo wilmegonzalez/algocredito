@@ -88,12 +88,11 @@ export const postBootstrap: RequestHandler = async (req, res, next) => {
       const owner = await client.query(
         `SELECT 1
          FROM memberships m
-         JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
          JOIN users u ON u.id = m.user_id
          WHERE m.tenant_id = $1
            AND m.is_active = true
            AND u.is_active = true
-           AND r.is_owner = true
+           AND membership_is_owner_237(m.tenant_id,m.id)
          FOR UPDATE OF m`,
         [tenantId]
       );
@@ -138,13 +137,15 @@ export const postBootstrap: RequestHandler = async (req, res, next) => {
         [data.name, data.username, data.email, passwordHash]
       );
       userId = user.rows[0].id;
-      await client.query(
+      const ownerMembership = await client.query(
         `INSERT INTO memberships (tenant_id, user_id, role, role_id)
-         SELECT $1, $2, 'OWNER', id
-         FROM roles
-         WHERE tenant_id = $1 AND code = 'OWNER'`,
-        [tenantId, userId]
+         SELECT $1, $2, 'OWNER', id FROM roles WHERE tenant_id=$1 AND is_owner
+         RETURNING id,role_id`,
+        [tenantId,userId]
       );
+      await client.query(`INSERT INTO membership_roles(tenant_id,membership_id,user_id,role_id)
+        VALUES ($1,$2,$3,$4) ON CONFLICT (tenant_id,membership_id,role_id) DO NOTHING`,
+        [tenantId,ownerMembership.rows[0].id,userId,ownerMembership.rows[0].role_id]);
       await createDefaultLoanProduct(client, tenantId, userId);
       await seedDefaultAccounting(client, tenantId, userId);
       const defaultSchedule = await client.query(

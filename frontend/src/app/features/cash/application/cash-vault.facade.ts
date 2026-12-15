@@ -1,6 +1,8 @@
 import { inject, Injectable, NgZone } from '@angular/core';
 import { IdempotencyKeysService } from '../../../shared/services/idempotency-keys.service';
 import { finalize, Subject } from 'rxjs';
+import { ConfirmationService } from '../../../core/confirmation.service';
+import { REASON_MIN_LENGTH } from '../../../shared/utils/reason';
 import { SessionService } from '../../../core/session.service';
 import { ToastService } from '../../../core/toast.service';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
@@ -14,6 +16,7 @@ import {
 } from '../domain/cash-page.types';
 import type {
   CashCustodyOpenForm,
+  CashDenominationEntry,
   CashCustodyPolicyForm,
   CashDeliveryConfirmForm,
   CashDeliveryForm,
@@ -70,6 +73,8 @@ export class CashVaultFacade {
   private readonly overview = inject(CashOverviewFacade);
   private readonly zone = inject(NgZone);
   private readonly toast = inject(ToastService);
+  private readonly confirmation = inject(ConfirmationService);
+  private confirmingCancellation = false;
 
   readonly viewChanges = new Subject<void>();
 
@@ -77,6 +82,8 @@ export class CashVaultFacade {
   vaults: CashVault[] = [];
   custodies: CashOfficerCustody[] = [];
   myCustodyDetail: CashCustodyDetail | null = null;
+  private selectedCustodyId: string | null = null;
+  private custodyRequest = 0;
   pendingDeliveries: CashFundDeliveryDetail[] = [];
   denominationsByCurrency: Record<string, CashDenomination[]> = {};
 
@@ -114,10 +121,11 @@ export class CashVaultFacade {
   custodyActionKind: 'SUBMIT' | 'REVIEW' | 'APPROVE' | 'REJECT' | 'CLOSE' | 'REOPEN' | null = null;
   custodyActionReason = '';
   custodyDeclaredTotal = 0;
+  custodyCountLines: CashDenominationEntry[] = [];
   allowDifferenceException = false;
 
   get isOwner(): boolean {
-    return this.session.session()?.role === 'OWNER';
+    return this.session.session()?.isTenantOwner === true;
   }
 
   get canWriteCash(): boolean { return this.session.canWriteModule('cash'); }
@@ -142,14 +150,24 @@ export class CashVaultFacade {
       && (this.isOwner || this.session.hasPermission('cash.sessions.fund'));
   }
 
+  get canReopenCustody(): boolean {
+    return this.canWriteCash && (this.isOwner || this.session.hasPermission('cash.custody.reopen'));
+  }
+  get canApproveCustody(): boolean {
+    return this.canWriteCash && (this.isOwner || this.session.hasPermission('cash.custody.approve'));
+  }
+  get currentUserId(): string { return this.session.session()?.user.id ?? ''; }
+
   get pendingToConfirm(): CashFundDeliveryDetail[] {
-    const userId = this.session.session()?.user.id;
-    return this.pendingDeliveries.filter((delivery) => delivery.cashierUserId === userId);
+    const userId = this.currentUserId;
+    return this.pendingDeliveries.filter(d => d.direction === 'OFFICER_TO_CASHIER'
+      ? d.cashierUserId === userId : d.officerUserId === userId);
   }
 
   get pendingSent(): CashFundDeliveryDetail[] {
-    const userId = this.session.session()?.user.id;
-    return this.pendingDeliveries.filter((delivery) => delivery.officerUserId === userId);
+    const userId = this.currentUserId;
+    return this.pendingDeliveries.filter(d => d.direction === 'OFFICER_TO_CASHIER'
+      ? d.officerUserId === userId : d.cashierUserId === userId);
   }
 
   get deliveryTotal(): number {
@@ -175,20 +193,24 @@ export class CashVaultFacade {
       next: (policy) => { this.policy = policy; },
       error: (error) => { this.error = apiErrorMessage(error, 'No pudimos cargar la política de custodia.'); }
     });
-    if (this.canManageVault || this.canOpenCustody) {
+    if (this.canManageVault || this.canOpenCustody || this.canReviewCustody) {
       this.cashApi.vaults().pipe(finalize(() => this.notifyViewChange())).subscribe({
         next: (vaults) => { this.vaults = vaults; }
       });
       this.cashApi.custodies().pipe(finalize(() => this.notifyViewChange())).subscribe({
         next: (custodies) => {
           this.custodies = custodies;
-          const mine = custodies.find((custody) =>
-            ['OPEN', 'REOPENED', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED'].includes(custody.status));
-          if (mine) this.loadCustodyDetail(mine.id);
+          const unfinished = custodies.filter(c => !['CLOSED', 'CANCELLED'].includes(c.status));
+          const selected = custodies.find(c => c.id === this.selectedCustodyId)
+            ?? unfinished.find(c => c.id === this.myCustodyDetail?.custody.id)
+            ?? unfinished.find(c => c.officerUserId === this.currentUserId) ?? unfinished[0];
+          if (selected) this.loadCustodyDetail(selected.id);
+          else this.myCustodyDetail = null;
         }
       });
     }
     this.loadPendingDeliveries();
+    if (this.canFund || this.canReviewCustody) this.overview.loadCashiers();
     const orgCurrency = this.session.session()?.organization.currency;
     if (orgCurrency) this.loadDenominations(orgCurrency, () => undefined);
   }
@@ -202,9 +224,14 @@ export class CashVaultFacade {
   }
 
   loadCustodyDetail(custodyId: string): void {
+    if (this.myCustodyDetail?.custody.id !== custodyId) this.myCustodyDetail = null;
+    this.selectedCustodyId = custodyId;
+    const request = ++this.custodyRequest;
     this.cashApi.custodyDetail(custodyId).pipe(finalize(() => this.notifyViewChange())).subscribe({
-      next: (detail) => { this.myCustodyDetail = detail; },
-      error: (error) => { this.error = apiErrorMessage(error, 'No pudimos cargar la custodia.'); }
+      next: (detail) => { if (request === this.custodyRequest) this.myCustodyDetail = detail; },
+      error: (error) => {
+        if (request === this.custodyRequest) this.error = apiErrorMessage(error, 'No pudimos cargar la custodia.');
+      }
     });
   }
 
@@ -390,8 +417,10 @@ export class CashVaultFacade {
     this.modalError = '';
     this.showOpenCustody = true;
     this.loadDenominations(vault.currency, () => {
-      this.custodyOpenDraft.denominationLines =
-        denominationEntries(this.denominationsFor(vault.currency));
+      this.custodyOpenDraft = {
+        ...this.custodyOpenDraft,
+        denominationLines: denominationEntries(this.denominationsFor(vault.currency))
+      };
       this.notifyViewChange();
     });
   }
@@ -409,6 +438,7 @@ export class CashVaultFacade {
       next: (custody) => {
         this.keys.release(custodyScope);
         this.showOpenCustody = false;
+        this.selectedCustodyId = custody.id;
         this.toast.success(`Custodia ${custody.custodyCode} abierta correctamente.`);
         this.load();
       },
@@ -418,6 +448,7 @@ export class CashVaultFacade {
 
   openDeliveryDialog(cashier: CashCashierAssignment, deliveryType: 'OPENING' | 'ADDITIONAL'): void {
     this.deliveryDraft = createDeliveryForm(cashier.cashierUserId, cashier.cashRegisterId, deliveryType);
+    this.deliveryDraft.reason = deliveryType === 'OPENING' ? 'Fondo inicial de apertura de caja' : '';
     this.deliveryCurrency = cashier.currency;
     this.deliveryCashierName = cashier.cashierName;
     this.deliveryRegisterName = cashier.cashRegisterName;
@@ -430,6 +461,7 @@ export class CashVaultFacade {
 
   saveDelivery(): void {
     if (this.saving) return;
+    this.syncDeliveryAmount();
     const lines = nonZeroDenominationLines(this.deliveryDraft.denominationLines);
     if (!lines.length) {
       this.modalError = 'Indica al menos una denominación con cantidad mayor a cero.';
@@ -475,17 +507,11 @@ export class CashVaultFacade {
       next: (detail) => {
         this.confirmingDelivery = detail;
         this.confirmDraft = createConfirmForm();
-        this.confirmDraft.confirmedAmount = detail.amount;
         this.loadDenominations(detail.currency, () => {
-          const registered = new Map(
-            detail.lines.map((line) => [line.denominationId, line.quantity])
-          );
-          this.confirmDraft.denominationLines = denominationEntries(
-            this.denominationsFor(detail.currency)
-          ).map((entry) => ({
-            ...entry,
-            quantity: registered.get(entry.denominationId) ?? 0
-          }));
+          this.confirmDraft = {
+            ...this.confirmDraft,
+            denominationLines: denominationEntries(this.denominationsFor(detail.currency))
+          };
         });
       },
       error: (error) => {
@@ -506,8 +532,9 @@ export class CashVaultFacade {
     this.confirmDraft.confirmedAmount = this.confirmTotal;
   }
 
-  submitConfirmation(): void {
+  submitConfirmation(onComplete?: () => void): void {
     if (!this.confirmingDelivery || this.saving) return;
+    this.syncConfirmAmount();
     const lines = nonZeroDenominationLines(this.confirmDraft.denominationLines);
     if (!lines.length) {
       this.modalError = 'Cuenta e indica al menos una denominación recibida.';
@@ -522,34 +549,54 @@ export class CashVaultFacade {
       next: (result: CashFundDeliveryConfirmationResult) => {
         this.confirmingDelivery = null;
         if (result?.matched === false) {
-          this.toast.error('Las denominaciones declaradas no coinciden. La entrega quedó rechazada; pide al oficial que registre una nueva.');
+          this.toast.error('El recuento no coincide. La entrega quedó rechazada; quien entrega debe verificar y registrar una nueva.');
         } else {
-          this.toast.success('Recepción confirmada. La caja ya puede operar.');
+          this.toast.success(this.confirmDraft.confirmedAmount > 0 ? 'Recepción confirmada. El efectivo quedó registrado en la custodia de destino.' : 'Recepción confirmada.');
         }
         this.load();
+        onComplete?.();
       },
       error: (error) => { this.modalError = apiErrorMessage(error, 'No fue posible confirmar la entrega.'); }
     });
   }
 
-  cancelDelivery(delivery: CashFundDeliveryDetail): void {
-    if (this.saving) return;
+  async cancelDelivery(delivery: Pick<CashFundDeliveryDetail, 'id'>, onComplete?: () => void): Promise<void> {
+    if (this.saving || this.confirmingCancellation) return;
+    this.confirmingCancellation = true;
+    let reason: string | null;
+    try {
+      reason = await this.confirmation.askReason({
+        title: 'Cancelar entrega pendiente',
+        message: 'Solo cancela si el efectivo aún no cambió de manos. Se conservará el historial.',
+        confirmLabel: 'Cancelar entrega', cancelLabel: 'Volver', tone: 'danger',
+        reason: { label: 'Motivo de cancelación', minLength: REASON_MIN_LENGTH, maxLength: 1000 }
+      });
+    } finally { this.confirmingCancellation = false; }
+    if (!reason || this.saving) return;
     this.saving = true;
-    this.cashApi.cancelDelivery(delivery.id, 'Entrega cancelada por el oficial antes de la confirmación.').pipe(
+    this.cashApi.cancelDelivery(delivery.id, reason).pipe(
       finalize(() => { this.saving = false; this.notifyViewChange(); })
     ).subscribe({
       next: () => {
-        this.toast.success('Entrega cancelada.');
+        this.toast.success('Entrega cancelada. Puedes registrar el recuento correcto.');
         this.load();
+        onComplete?.();
       },
-      error: (error) => { this.error = apiErrorMessage(error, 'No fue posible cancelar la entrega.'); }
+      error: (error) => { this.toast.error(apiErrorMessage(error, 'No fue posible cancelar la entrega.')); }
     });
   }
 
   beginCustodyAction(kind: 'SUBMIT' | 'REVIEW' | 'APPROVE' | 'REJECT' | 'CLOSE' | 'REOPEN'): void {
     this.custodyActionKind = kind;
     this.custodyActionReason = '';
-    this.custodyDeclaredTotal = this.myCustodyDetail?.available.remainingCash ?? 0;
+    const closure = this.myCustodyDetail?.closures[0];
+    this.custodyDeclaredTotal = kind === 'SUBMIT' ? 0 : (closure?.declaredTotal ?? 0);
+    this.custodyCountLines = [];
+    if (kind === 'SUBMIT' && this.myCustodyDetail) {
+      this.loadDenominations(this.myCustodyDetail.custody.currency, () => {
+        if (this.myCustodyDetail) this.custodyCountLines = denominationEntries(this.denominationsFor(this.myCustodyDetail.custody.currency));
+      });
+    }
     this.allowDifferenceException = false;
     this.modalError = '';
     this.showCustodyAction = true;
@@ -562,7 +609,7 @@ export class CashVaultFacade {
     const request = this.custodyActionKind === 'SUBMIT'
       ? this.cashApi.submitCustody(custodyId, {
           declaredTotal: Number(this.custodyDeclaredTotal),
-          denominationLines: [],
+          denominationLines: nonZeroDenominationLines(this.custodyCountLines),
           observations: this.custodyActionReason || ''
         })
       : this.custodyActionKind === 'REVIEW'
@@ -577,6 +624,7 @@ export class CashVaultFacade {
     request.pipe(finalize(() => { this.saving = false; this.notifyViewChange(); })).subscribe({
       next: () => {
         this.showCustodyAction = false;
+        if (this.custodyActionKind === 'CLOSE') { this.selectedCustodyId = null; this.myCustodyDetail = null; }
         this.custodyActionKind = null;
         this.toast.success('Acción de custodia completada.');
         this.load();

@@ -8,10 +8,10 @@
  */
 export function selfReviewBlocked(
   requesterId: string | null | undefined,
-  reviewer: { role?: string | null; userId?: string | null }
+  reviewer: { isTenantOwner?: boolean; userId?: string | null }
 ): boolean {
   if (!requesterId || !reviewer.userId) return false;
-  return reviewer.role !== 'OWNER' && requesterId === reviewer.userId;
+  return reviewer.isTenantOwner !== true && requesterId === reviewer.userId;
 }
 
 /** Texto común cuando la revisión corresponde a otra persona. */

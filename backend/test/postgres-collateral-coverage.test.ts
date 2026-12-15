@@ -4,6 +4,7 @@ import test from 'node:test';
 import { runWithBranchContext } from '../src/core/database/branch-request-context.js';
 import { seedAccountsUiLoan } from './fixtures/accounts-e2e-seed.js';
 import { seedCashTenant, withBranch } from './helpers/cash-fixture.js';
+import { withRestrictedRuntime } from './helpers/restricted-runtime.js';
 
 test('219: approval, shared coverage, lien priority, denomination, expiry and RLS', {
   skip: process.env.COLLATERAL_COVERAGE_TEST !== '1' || process.env.RUN_POSTGRES_TESTS !== '1'
@@ -125,5 +126,6 @@ test('219: approval, shared coverage, lien priority, denomination, expiry and RL
   const read=(db:import('pg').PoolClient)=>db.query('SELECT id FROM collateral_valuations WHERE id=$1',[snapshot]);
   assert.equal((await withBranch(foreign,()=>withTenant(foreign.tenantId,read))).rowCount,0);
   assert.equal((await runWithBranchContext({...local.branchContext,mode:'BRANCH',branchId:local.branchId},()=>withTenant(local.tenantId,read))).rowCount,0);
-  await assert.rejects(withLocal(db=>db.query('DELETE FROM collateral_valuations WHERE id=$1',[snapshot])),/permission denied/);
+  await assert.rejects(withBranch(local,()=>withRestrictedRuntime(local.tenantId,
+    db=>db.query('DELETE FROM collateral_valuations WHERE id=$1',[snapshot]))),/permission denied/);
 });

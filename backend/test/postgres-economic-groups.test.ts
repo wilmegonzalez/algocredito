@@ -4,6 +4,7 @@ import test from 'node:test';
 import { runWithBranchContext } from '../src/core/database/branch-request-context.js';
 import { seedAccountsUiLoan } from './fixtures/accounts-e2e-seed.js';
 import { seedCashTenant, withBranch } from './helpers/cash-fixture.js';
+import { withRestrictedRuntime } from './helpers/restricted-runtime.js';
 
 test('218: graph review, concurrent overlap, immutable history and concentration at runtime', {
   skip: process.env.ECONOMIC_GROUP_PG_TEST !== '1' || process.env.RUN_POSTGRES_TESTS !== '1'
@@ -85,7 +86,7 @@ test('218: graph review, concurrent overlap, immutable history and concentration
   assert.equal((await withBranch(other, () => withTenant(other.tenantId, queryGroup))).rowCount, 0);
   assert.equal((await runWithBranchContext({ ...local.branchContext, mode: 'BRANCH', branchId: local.branchId,
     canViewAll: false }, () => withTenant(local.tenantId, queryGroup))).rowCount, 0);
-  await assert.rejects(withBranch(local, () => withTenant(local.tenantId, db =>
+  await assert.rejects(withBranch(local, () => withRestrictedRuntime(local.tenantId, db =>
     db.query('DELETE FROM economic_group_versions WHERE id=$1',[pending]))), /permission denied/);
 
   for (const member of [a!, b!, d!]) await seedAccountsUiLoan(local.tenantId, local.ownerId, member.clientId);

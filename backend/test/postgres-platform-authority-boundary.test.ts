@@ -27,6 +27,9 @@ const RUNTIME_DEFINER_ALLOWLIST = new Set([
   'business_savings_mandate_ok_211(uuid,uuid,uuid,uuid,numeric,text)',
   // Predicado de RLS sobre stored_files; evalúa el tenant y el oficial vigente.
   'compliance_investigation_file_visible_202(uuid,text)',
+  // Both commands require a live actor, branch scope and the authorized request/order.
+  'external_interest_reservation_command_226(uuid,uuid,uuid,uuid,timestamp with time zone,text)',
+  'interest_bank_simulate_227(uuid,uuid,uuid,uuid,text)',
   'platform_installation_id_161()'
 ]);
 
@@ -86,6 +89,7 @@ test('frontera de autoridad de plataforma frente al runtime público', { skip: !
     await assert.rejects(runtime.query('INSERT INTO account_signed_authorizations SELECT * FROM account_signed_authorizations WHERE false'), { message: denied });
     await assert.rejects(runtime.query('UPDATE account_signed_authorizations SET tenant_id=tenant_id WHERE false'), { message: denied });
     await assert.rejects(runtime.query('UPDATE platform_installation_identity SET installation_id=installation_id WHERE false'), { message: denied });
+    await assert.rejects(runtime.query('SELECT 1 FROM interest_bank_sim_key_227 WHERE false'), { message: denied });
     await assert.rejects(runtime.query('UPDATE account_movement_types SET code=code WHERE false'), { message: denied });
     for (const table of ['account_type_declarations', 'account_enablement_documents', 'tenant_operator_versions']) {
       assert.equal((await owner.query("SELECT has_table_privilege($1,$2,'UPDATE') OR has_table_privilege($1,$2,'DELETE') AS ok", [runtimeRole, table])).rows[0].ok, false, table);
@@ -115,5 +119,24 @@ test('frontera de autoridad de plataforma frente al runtime público', { skip: !
           WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='e')
         AND EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')`)).rows;
     assert.deepEqual(publicRoutines, []);
+  });
+
+  await t.test('la reserva y el simulador de intereses exigen un expediente y autoridad del mismo tenant', async () => {
+    await runtime.query('BEGIN');
+    try {
+      await runtime.query("SELECT set_config('app.tenant_id', $1, true)", [tenant]);
+      const foreign = '00000000-0000-4000-8000-000000000181';
+      await assert.rejects(runtime.query(
+        'SELECT external_interest_reservation_command_226($1,$1,$1,$1,NULL,NULL)', [foreign]
+      ), /EXTERNAL_INTEREST_FORBIDDEN_226/);
+      await runtime.query('ROLLBACK');
+      await runtime.query('BEGIN');
+      await runtime.query("SELECT set_config('app.tenant_id', $1, true)", [tenant]);
+      await assert.rejects(runtime.query(
+        "SELECT interest_bank_simulate_227($1,$1,$1,$1,'CONFIRMED')", [foreign]
+      ), /BANK_INTEREST_FORBIDDEN_227/);
+    } finally {
+      await runtime.query('ROLLBACK');
+    }
   });
 });

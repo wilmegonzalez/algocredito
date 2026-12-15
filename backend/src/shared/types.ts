@@ -11,6 +11,9 @@ export interface SessionUser {
   roleId: string;
   roleCode: string;
   roleName: string;
+  roleIds?: string[];
+  isTenantOwner?: boolean;
+  assignedPortfolioScope?: boolean;
   permissions: string[];
   authVersion: number;
   requiresPasswordChange: boolean;

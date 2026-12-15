@@ -34,13 +34,14 @@ export function readRoleListView(raw: string | null | undefined): RoleListView {
 }
 
 /** Familias de rol por las que se filtra. */
-export type RoleFilter = '' | 'SYSTEM' | 'CUSTOM' | 'ASSIGNED';
+export type RoleFilter = '' | 'SYSTEM' | 'CUSTOM' | 'ASSIGNED' | 'UNASSIGNED';
 
 export const ROLE_FILTERS: readonly { label: string; value: RoleFilter }[] = [
   { label: 'Todos', value: '' },
   { label: 'Roles base', value: 'SYSTEM' },
   { label: 'Personalizados', value: 'CUSTOM' },
-  { label: 'Con usuarios', value: 'ASSIGNED' }
+  { label: 'Con usuarios', value: 'ASSIGNED' },
+  { label: 'Sin usuarios', value: 'UNASSIGNED' }
 ];
 
 export function matchesRoleFilter(
@@ -49,6 +50,7 @@ export function matchesRoleFilter(
   if (filter === 'SYSTEM') return role.isSystem;
   if (filter === 'CUSTOM') return !role.isSystem;
   if (filter === 'ASSIGNED') return role.userCount > 0;
+  if (filter === 'UNASSIGNED') return role.userCount === 0;
   return true;
 }
 
@@ -59,7 +61,7 @@ export function roleSearchHaystack(
   return [
     role.name,
     role.description ?? '',
-    ...role.permissions.map(permissionLabel)
+    ...role.permissions.flatMap((permission) => [permission, permissionLabel(permission)])
   ].join(' ').toLowerCase();
 }
 

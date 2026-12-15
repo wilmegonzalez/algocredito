@@ -48,7 +48,7 @@ test('PostgreSQL: búsqueda global', { skip: !enabled }, async (t) => {
     }
   });
 
-  const ALL = ['clients.view', 'loans.view', 'payments.view', 'team.view', 'cash.view', 'loans.create', 'payments.create'];
+  const ALL = ['clients.view', 'clients.sensitive.view', 'loans.view', 'payments.view', 'team.view', 'cash.view', 'loans.create', 'payments.create'];
   const find = (fixture: CashFixture, q: string, permissions = ALL, userId = fixture.ownerId) => {
     const request = fakeRequest(fixture, userId, { permissions }) as any;
     request.query = { q };

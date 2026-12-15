@@ -277,7 +277,7 @@ cashRouter.post(
   allowAnyPermission('cash.sessions.fund', 'cash.sessions.operate'),
   controller.postDeliveryConfirm
 );
-cashRouter.post('/cash/fund-deliveries/:deliveryId/cancel', allowPermission('cash.sessions.fund'), controller.postDeliveryCancel);
+cashRouter.post('/cash/fund-deliveries/:deliveryId/cancel', allowAnyPermission('cash.sessions.fund', 'cash.sessions.operate'), controller.postDeliveryCancel);
 
 /*
  * Efectivo histórico anterior al módulo de Caja (128, M-legacy). Consultarlo

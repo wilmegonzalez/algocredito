@@ -16,14 +16,13 @@
           <app-cash-denomination-grid
             [entries]="draft.denominationLines"
             [currency]="currency"
-            [targetAmount]="draft.amount || 0"
+            (totalChanged)="quantitiesChanged.emit()"
           />
         </div>
         @if (error) { <div class="form-error full">{{ error }}</div> }
       </div>
       <footer class="modal-footer">
         <button class="button secondary" type="button" (click)="closed.emit()">Cancelar</button>
-        <button class="button primary" type="button" [disabled]="saving" (click)="quantitiesChanged.emit()">Recalcular monto</button>
         <button class="button primary" type="submit" [disabled]="saving">{{ saving ? 'Registrando…' : 'Registrar entrega' }}</button>
       </footer>
     </form>

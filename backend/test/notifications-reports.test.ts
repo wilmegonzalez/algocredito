@@ -20,9 +20,9 @@ test('in-app channel resolves owner, role, assigned and affected recipients with
       if (sql.includes('FROM memberships')) {
         return {
           rows: [
-            { userId: '11111111-1111-4111-8111-111111111111', roleId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', roleCode: 'OWNER', isOwner: true },
-            { userId: '22222222-2222-4222-8222-222222222222', roleId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', roleCode: 'ADMIN', isOwner: false },
-            { userId: '33333333-3333-4333-8333-333333333333', roleId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', roleCode: 'COLLECTOR', isOwner: false }
+            { userId: '11111111-1111-4111-8111-111111111111', roleIds: ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'], adminAudience: false, isOwner: true },
+            { userId: '22222222-2222-4222-8222-222222222222', roleIds: ['bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'], adminAudience: true, isOwner: false },
+            { userId: '33333333-3333-4333-8333-333333333333', roleIds: ['cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'], adminAudience: false, isOwner: false }
           ]
         };
       }
@@ -58,6 +58,7 @@ test('in-app channel resolves owner, role, assigned and affected recipients with
   }, [
     { type: 'OWNER' },
     { type: 'ADMIN' },
+    { type: 'ROLE', roleId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' },
     { type: 'ASSIGNED_COLLECTOR' },
     { type: 'AFFECTED_USER' },
     { type: 'ACTOR' },
@@ -77,8 +78,8 @@ test('optional user preferences suppress delivery but mandatory events override 
         return {
           rows: [{
             userId,
-            roleId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-            roleCode: 'OWNER',
+            roleIds: ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'],
+            adminAudience: false,
             isOwner: true
           }]
         };

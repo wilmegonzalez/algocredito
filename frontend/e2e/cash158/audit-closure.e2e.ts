@@ -32,7 +32,7 @@ async function openSection(page: Page, link: RegExp) {
 }
 
 test('Cierre del día de bóveda bloqueado por un arqueo en curso', async ({ page }, info) => {
-  const account = ready.accounts[info.project.name];
+  const account = ready.accounts[`cash-audit-closure-${info.project.name}`];
   const activeCode = account.cash158.audits?.active;
   test.skip(!activeCode, 'Requiere CASH_AUDITS_UI_E2E=1');
   if (!activeCode) return;

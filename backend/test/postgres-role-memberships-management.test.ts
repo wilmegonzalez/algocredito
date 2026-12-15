@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import test from 'node:test';
 import pg from 'pg';
-import {SYSTEM_ROLE_CODES} from '../src/shared/system-actors.js';
+import {AUTODEBIT_EXECUTOR_ID, ensureAutoDebitExecutor, ensureAutoDebitExecutorMembership} from '../src/shared/system-actors.js';
 import type {Request,Response,RequestHandler} from 'express';
 import {seedCashTenant,withBranch} from './helpers/cash-fixture.js';
 import {purgeAsOwner} from './helpers/owner-cleanup.js';
@@ -58,16 +58,25 @@ test('PostgreSQL: membresías bidireccionales, deltas atómicos y controles exis
    assert.equal((await withBranch(scoped,()=>call(handlers.deleteMemberRole,request(a)))).status,200);
    assert.deepEqual(await branchAssignments(),original);
  });
- await t.test('no retira rol principal ni propietario ni autoasigna',async()=>{assert.equal((await run(handlers.deleteMemberRole,request(target.role_id))).status,409);assert.equal((await run(handlers.putMemberRole,request(owner.role_id))).status,400);assert.equal((await run(handlers.deleteMemberRole,request(owner.role_id,owner.id))).status,403);assert.equal((await run(handlers.putMemberRole,request(a,actor.id,f.officerId))).status,400);});
- await t.test('las identidades técnicas no admiten cambios desde Usuarios',async()=>{
-  const id=randomUUID(),role=randomUUID();extraUsers.push(id);
-  const technical=await withTenant(f.tenantId,async c=>{
-   await c.query("INSERT INTO roles(id,tenant_id,code,name,permissions,is_system) VALUES($1,$2,$3,'Identidad técnica',ARRAY[]::text[],true)",[role,f.tenantId,SYSTEM_ROLE_CODES[0]]);
-   await c.query("INSERT INTO users(id,name,username,email,password_hash) VALUES($1,'Técnico sintético',$2,$3,'integration-test')",[id,id,`${id}@example.test`]);
-   return (await c.query("INSERT INTO memberships(tenant_id,user_id,role,role_id) VALUES($1,$2,'CUSTOM',$3) RETURNING id",[f.tenantId,id,role])).rows[0].id;
+ await t.test('retira el rol heredado si queda otro, conserva el último y protege propietario y autoasignación', async () => {
+  assert.equal((await run(handlers.deleteMemberRole, request(target.role_id))).status, 200);
+  assert.deepEqual(await roles(), [b]);
+  assert.equal((await run(handlers.deleteMemberRole, request(b))).status, 409);
+  assert.deepEqual(await roles(), [b]);
+  assert.equal((await run(handlers.putMemberRole, request(owner.role_id))).status, 400);
+  assert.equal((await run(handlers.deleteMemberRole, request(owner.role_id, owner.id))).status, 403);
+  assert.equal((await run(handlers.putMemberRole, request(a, actor.id, f.officerId))).status, 400);
+  assert.equal((await run(handlers.putMemberRole, request(target.role_id))).status, 200);
+ });
+ await t.test('las identidades técnicas no admiten cambios desde Usuarios', async () => {
+  const technical = await withTenant(f.tenantId, async client => {
+   await ensureAutoDebitExecutor(client);
+   await ensureAutoDebitExecutorMembership(client, f.tenantId);
+   return (await client.query('SELECT id FROM memberships WHERE tenant_id=$1 AND user_id=$2',
+    [f.tenantId, AUTODEBIT_EXECUTOR_ID])).rows[0].id;
   });
-  assert.equal((await run(handlers.putMemberRole,request(a,technical))).status,403);
-  assert.equal((await run(handlers.deleteMemberRole,request(a,technical))).status,403);
+  assert.equal((await run(handlers.putMemberRole, request(a, technical))).status, 403);
+  assert.equal((await run(handlers.deleteMemberRole, request(a, technical))).status, 403);
  });
  await t.test('sin team.manage denegado en middleware',async()=>{assert.equal((await run(handlers.putMemberRole,request(a,target.id,f.officerId,['team.view']))).status,403);});
  await t.test('IDOR: membresía y rol de otra empresa invisibles',async()=>{const foreign=(await withTenant(other.tenantId,c=>c.query('SELECT id,role_id FROM memberships WHERE tenant_id=$1 LIMIT 1',[other.tenantId]))).rows[0];assert.equal((await run(handlers.putMemberRole,request(a,foreign.id))).status,404);assert.equal((await run(handlers.putMemberRole,request(foreign.role_id))).status,400);});

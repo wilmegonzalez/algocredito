@@ -22,6 +22,9 @@ export interface Session {
   role: 'OWNER' | 'ADMIN' | 'COLLECTOR' | 'VIEWER' | 'CUSTOM';
   roleId: string;
   roleCode: string;
+  roleIds?: string[];
+  isTenantOwner?: boolean;
+  assignedPortfolioScope?: boolean;
   roleName: string;
   permissions: string[];
   authVersion: number;

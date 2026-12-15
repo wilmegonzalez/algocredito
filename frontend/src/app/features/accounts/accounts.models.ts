@@ -409,8 +409,8 @@ export interface TransferCapabilities {
 }
 export interface AccountTransfer {
   id: string; originAccountId: string; originAccountNumber: string; destinationAccountId: string; destinationAccountNumber: string;
-  originClientId: string; originHolderFirstName: string; originHolderLastName: string;
-  destinationClientId: string; destinationHolderFirstName: string; destinationHolderLastName: string;
+  originClientId: string | null; originHolderFirstName: string | null; originHolderLastName: string | null;
+  destinationClientId: string | null; destinationHolderFirstName: string | null; destinationHolderLastName: string | null;
   branchId: string; branchName: string; destinationBranchId?: string; destinationBranchName?: string;
   status: TransferStatus; effectiveStatus: TransferStatus; requiresApproval: boolean;
   approvalThreshold: string | null; currency: string; amount: string; concept: string; holdId: string | null; expiresAt: string | null;

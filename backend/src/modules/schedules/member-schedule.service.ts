@@ -29,9 +29,8 @@ export const patchTeamByMembershipIdAccessSchedule: RequestHandler = async (req,
         if (!schedule.rowCount) return { error: 'INVALID_SCHEDULE' } as const;
       }
       const current = await client.query(
-        `SELECT m.id, m.access_schedule_id, r.code, r.is_owner
+        `SELECT m.id, m.access_schedule_id, m.owner_managed_schedule, membership_is_owner_237(m.tenant_id,m.id) AS is_owner
            FROM memberships m
-           JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
            WHERE m.tenant_id = $1 AND m.id = $2
            FOR UPDATE OF m`,
         [auth.tenantId, membershipId]
@@ -39,10 +38,11 @@ export const patchTeamByMembershipIdAccessSchedule: RequestHandler = async (req,
       if (!current.rowCount) return { error: 'NOT_FOUND' } as const;
       if (current.rows[0].is_owner) return { error: 'OWNER_BYPASS' } as const;
       if (!mayManageMemberSchedule({
-        isOwner: auth.role === 'OWNER',
+        isOwner: auth.isTenantOwner === true,
         actorMembershipId: auth.membershipId,
         targetMembershipId: membershipId,
-        targetRoleCode: current.rows[0].code
+        targetIsOwner: current.rows[0].is_owner,
+        targetOwnerManagedSchedule: current.rows[0].owner_managed_schedule
       })) {
         return { error: 'OWNER_REQUIRED' } as const;
       }
@@ -84,7 +84,7 @@ export const patchTeamByMembershipIdAccessSchedule: RequestHandler = async (req,
         : updated.error === 'OWNER_BYPASS'
           ? 'El propietario no necesita un horario porque siempre puede acceder.'
           : updated.error === 'OWNER_REQUIRED'
-            ? 'Solo el propietario puede cambiar el horario de un administrador.'
+            ? 'Solo el propietario puede cambiar el horario de un usuario con horario reservado al propietario.'
             : 'Selecciona un horario activo de esta empresa.';
       res.status(
         updated.error === 'NOT_FOUND'
@@ -107,23 +107,31 @@ export const patchTeamByMembershipIdScheduleBypass: RequestHandler = async (req,
     const membershipId = uuid.parse(req.params.membershipId);
     const data = scheduleBypassSchema.parse(req.body);
     const updated = await repository.withTenant(auth.tenantId, async (client) => {
+      const actor = await client.query(
+        `SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id
+         WHERE m.tenant_id=$1 AND m.id=$2 AND m.user_id=$3 AND m.is_active AND u.is_active
+           AND membership_is_owner_237(m.tenant_id,m.id) FOR SHARE OF m`,
+        [auth.tenantId,auth.membershipId,auth.userId]
+      );
+      if (!actor.rowCount) return {error: 'OWNER_REQUIRED'} as const;
       const current = await client.query(
-        `SELECT m.id, m.bypass_schedule_restrictions, r.code, r.is_owner
+        `SELECT m.id, m.bypass_schedule_restrictions, m.owner_managed_schedule, membership_is_owner_237(m.tenant_id,m.id) AS is_owner
            FROM memberships m
-           JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
            WHERE m.tenant_id = $1 AND m.id = $2
            FOR UPDATE OF m`,
         [auth.tenantId, membershipId]
       );
       if (!current.rowCount) return { error: 'NOT_FOUND' } as const;
-      if (current.rows[0].is_owner || current.rows[0].code !== 'ADMIN') {
+      const previous = current.rows[0];
+      const ownerManagedSchedule = data.ownerManagedSchedule ?? previous.owner_managed_schedule;
+      if (previous.is_owner || (data.bypassScheduleRestrictions && !ownerManagedSchedule)) {
         return { error: 'ADMIN_REQUIRED' } as const;
       }
       await client.query(
         `UPDATE memberships
-           SET bypass_schedule_restrictions = $3
+           SET bypass_schedule_restrictions = $3, owner_managed_schedule = $4
            WHERE tenant_id = $1 AND id = $2`,
-        [auth.tenantId, membershipId, data.bypassScheduleRestrictions]
+        [auth.tenantId, membershipId, data.bypassScheduleRestrictions, ownerManagedSchedule]
       );
       await audit(
         client,
@@ -134,19 +142,23 @@ export const patchTeamByMembershipIdScheduleBypass: RequestHandler = async (req,
         membershipId,
         {
           previousValue: current.rows[0].bypass_schedule_restrictions,
-          newValue: data.bypassScheduleRestrictions
+          newValue: data.bypassScheduleRestrictions,
+          previousOwnerManagedSchedule: previous.owner_managed_schedule,
+          ownerManagedSchedule
         }
       );
       return {
         membershipId,
+        ownerManagedSchedule,
         bypassScheduleRestrictions: data.bypassScheduleRestrictions
       };
     });
     if ('error' in updated) {
-      res.status(updated.error === 'NOT_FOUND' ? 404 : 400).json({
+      res.status(updated.error === 'NOT_FOUND' ? 404 : updated.error === 'OWNER_REQUIRED' ? 403 : 400).json({
         message: updated.error === 'NOT_FOUND'
           ? 'Usuario no encontrado.'
-          : 'El bypass de horario solo puede asignarse a un administrador.'
+          : updated.error === 'OWNER_REQUIRED' ? 'Solo el propietario puede administrar esta política.'
+          : 'El bypass de horario solo puede autorizarse para un horario reservado al propietario.'
       });
       return;
     }
@@ -199,9 +211,8 @@ export const postTeamByMembershipIdScheduleExceptions: RequestHandler = async (r
     const data = accessExceptionSchema.parse(req.body);
     const created = await repository.withTenant(auth.tenantId, async (client) => {
       const target = await client.query(
-        `SELECT m.id, r.code, r.is_owner
+        `SELECT m.id, m.owner_managed_schedule, membership_is_owner_237(m.tenant_id,m.id) AS is_owner
            FROM memberships m
-           JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
            WHERE m.tenant_id = $1 AND m.id = $2 AND m.is_active = true`,
         [auth.tenantId, membershipId]
       );
@@ -209,10 +220,11 @@ export const postTeamByMembershipIdScheduleExceptions: RequestHandler = async (r
       const targetRole = target.rows[0];
       if (targetRole.is_owner) return { error: 'OWNER_BYPASS' } as const;
       if (!mayManageMemberSchedule({
-        isOwner: auth.role === 'OWNER',
+        isOwner: auth.isTenantOwner === true,
         actorMembershipId: auth.membershipId,
         targetMembershipId: membershipId,
-        targetRoleCode: targetRole.code
+        targetIsOwner: targetRole.is_owner,
+        targetOwnerManagedSchedule: targetRole.owner_managed_schedule
       })) {
         return { error: 'OWNER_REQUIRED' } as const;
       }
@@ -292,12 +304,11 @@ export const patchTeamByMembershipIdScheduleExceptionsByExceptionId: RequestHand
     const data = accessExceptionSchema.parse(req.body);
     const updated = await repository.withTenant(auth.tenantId, async (client) => {
       const current = await client.query(
-        `SELECT exception_row.*, r.code, r.is_owner
+        `SELECT exception_row.*, m.owner_managed_schedule, membership_is_owner_237(m.tenant_id,m.id) AS is_owner
            FROM access_schedule_exceptions exception_row
            JOIN memberships m
              ON m.tenant_id = exception_row.tenant_id
             AND m.id = exception_row.membership_id
-           JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
            WHERE exception_row.tenant_id = $1
              AND exception_row.membership_id = $2
              AND exception_row.id = $3
@@ -306,10 +317,11 @@ export const patchTeamByMembershipIdScheduleExceptionsByExceptionId: RequestHand
       );
       if (!current.rowCount) return { error: 'NOT_FOUND' } as const;
       if (!mayManageMemberSchedule({
-        isOwner: auth.role === 'OWNER',
+        isOwner: auth.isTenantOwner === true,
         actorMembershipId: auth.membershipId,
         targetMembershipId: membershipId,
-        targetRoleCode: current.rows[0].code
+        targetIsOwner: current.rows[0].is_owner,
+        targetOwnerManagedSchedule: current.rows[0].owner_managed_schedule
       })) {
         return { error: 'OWNER_REQUIRED' } as const;
       }
@@ -393,12 +405,11 @@ export const deleteTeamByMembershipIdScheduleExceptionsByExceptionId: RequestHan
     const exceptionId = uuid.parse(req.params.exceptionId);
     const deactivated = await repository.withTenant(auth.tenantId, async (client) => {
       const target = await client.query(
-        `SELECT exception_row.*, r.code, r.is_owner
+        `SELECT exception_row.*, m.owner_managed_schedule, membership_is_owner_237(m.tenant_id,m.id) AS is_owner
            FROM access_schedule_exceptions exception_row
            JOIN memberships m
              ON m.tenant_id = exception_row.tenant_id
             AND m.id = exception_row.membership_id
-           JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
            WHERE exception_row.tenant_id = $1
              AND exception_row.membership_id = $2
              AND exception_row.id = $3
@@ -407,10 +418,11 @@ export const deleteTeamByMembershipIdScheduleExceptionsByExceptionId: RequestHan
       );
       if (!target.rowCount) return { error: 'NOT_FOUND' } as const;
       if (!mayManageMemberSchedule({
-        isOwner: auth.role === 'OWNER',
+        isOwner: auth.isTenantOwner === true,
         actorMembershipId: auth.membershipId,
         targetMembershipId: membershipId,
-        targetRoleCode: target.rows[0].code
+        targetIsOwner: target.rows[0].is_owner,
+        targetOwnerManagedSchedule: target.rows[0].owner_managed_schedule
       })) {
         return { error: 'OWNER_REQUIRED' } as const;
       }

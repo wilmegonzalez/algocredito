@@ -756,8 +756,16 @@ export const cashTransferRequestSchema = z.object({
     emptyToUndefined,
     notesText(1000).optional()
   ),
+  recoverySessionId: uuid.optional(),
   idempotencyKey: uuid
 }).strict().superRefine((data, context) => {
+  if (data.recoverySessionId && (data.transferType !== 'CASHIER_TO_OFFICER' || !data.isExtraordinary)) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['recoverySessionId'],
+      message: 'La recuperación exige una devolución extraordinaria de cajero a oficial.'
+    });
+  }
   // Una transferencia extraordinaria rompe el circuito habitual y por eso
   // exige su propia justificación, además del motivo general.
   if (data.isExtraordinary && !data.extraordinaryReason) {
@@ -788,6 +796,14 @@ export const cashTransferRequestSchema = z.object({
       code: z.ZodIssueCode.custom,
       path: ['receiverUserId'],
       message: 'Indica quién recibe el efectivo.'
+    });
+  }
+  if (['VAULT_TO_OFFICER', 'OFFICER_TO_VAULT', 'OFFICER_TO_CASHIER', 'CASHIER_TO_OFFICER'].includes(data.transferType)
+    && data.sourceBranchId !== data.destinationBranchId) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['destinationBranchId'],
+      message: 'Este flujo exige la misma sucursal. Para otra sucursal utiliza el traslado entre bóvedas.'
     });
   }
   if (data.transferType === 'VAULT_TO_VAULT'

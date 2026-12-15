@@ -153,6 +153,10 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       const result = await client.query(
         `SELECT m.role, m.role_id AS "roleId", r.code AS "roleCode",
                 r.name AS "roleName",
+                ARRAY(SELECT link.role_id FROM membership_roles link
+                  WHERE (link.tenant_id,link.membership_id)=(m.tenant_id,m.id) ORDER BY link.role_id) AS "roleIds",
+                membership_is_owner_237(m.tenant_id,m.id) AS "isTenantOwner",
+                m.assigned_portfolio_scope AS "assignedPortfolioScope",
                 -- Permisos efectivos: la unión de todos los roles del usuario
                 -- (un usuario puede tener varios a la vez). El rol principal
                 -- sigue siendo el que identifica la sesión.
@@ -374,6 +378,9 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       roleId: membership.roleId,
       roleCode: membership.roleCode,
       roleName: membership.roleName,
+      roleIds: membership.roleIds,
+      isTenantOwner: membership.isTenantOwner === true,
+      assignedPortfolioScope: membership.assignedPortfolioScope === true,
       permissions: membership.permissions,
       authVersion: membership.authVersion,
       requiresPasswordChange: membership.requiresPasswordChange,
@@ -432,15 +439,13 @@ export function requirePasswordChangeResolved(
   next();
 }
 
-export function allowRoles(...roles: SessionUser['role'][]) {
-  return (req: Request, res: Response, next: NextFunction): void => {
-    const auth = (req as AuthenticatedRequest).auth;
-    if (!roles.includes(auth.role)) {
-      res.status(403).json({ message: 'No tienes permiso para realizar esta acción.' });
-      return;
-    }
-    next();
-  };
+export function allowTenantOwner(req: Request, res: Response, next: NextFunction): void {
+  const auth = (req as AuthenticatedRequest).auth;
+  if (auth.isTenantOwner !== true) {
+    res.status(403).json({ message: 'Esta acción requiere la titularidad de la empresa.' });
+    return;
+  }
+  next();
 }
 
 export function hasPermission(auth: SessionUser, permission: string): boolean {

@@ -51,10 +51,10 @@ test('compatibility roster preserves effective permissions from additional roles
     source.indexOf('const teamMemberCompatibilityQuery'),
     source.indexOf('const TEAM_SCHEMA_COMPATIBILITY_CODES')
   );
-  assert.match(compatibility, /membership_roles AS permission_link/);
-  assert.match(compatibility, /array_agg\(DISTINCT granted\.permission\)/);
-  assert.match(compatibility, /\), r\.permissions\) AS permissions/);
-  assert.match(compatibility, /AS "effectivePermissions"/);
+  assert.match(compatibility, /membership_effective_permissions_058\(m\.tenant_id,m\.id\) AS permissions/);
+  assert.match(compatibility, /membership_effective_permissions_058\(m\.tenant_id,m\.id\) AS "effectivePermissions"/);
+  assert.match(compatibility, /membership_is_owner_237\(m\.tenant_id,m\.id\)/);
+  assert.doesNotMatch(compatibility, /r\.permissions\) AS permissions/);
 });
 
 test('team roster does not hide non-schema database errors', async () => {

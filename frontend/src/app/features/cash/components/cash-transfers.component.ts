@@ -89,7 +89,9 @@ export class CashTransfersComponent {
   }
 
   needsApproval(transfer: CashTransfer): boolean {
-    return cashTransferNeedsApproval(transfer) && this.canApprove;
+    return cashTransferNeedsApproval(transfer) && this.canApprove
+      && (!transfer.historicalRecovery || ![transfer.requestedByUserId, transfer.senderUserId, transfer.receiverUserId]
+        .includes(this.currentUserId));
   }
 
   /** Solo quien entrega despacha; el backend lo vuelve a validar. */
@@ -109,7 +111,7 @@ export class CashTransfersComponent {
   }
 
   canReverse(transfer: CashTransfer): boolean {
-    return this.canApprove && ['RECEIVED', 'RECONCILED'].includes(transfer.status);
+    return !transfer.historicalRecovery && this.canApprove && ['RECEIVED', 'RECONCILED'].includes(transfer.status);
   }
 
   canCancel(transfer: CashTransfer): boolean {

@@ -150,9 +150,9 @@ async function recordCashPaymentDenominations(
 
 /** Quien registra el cobro: lo que el motor necesita de la sesión. */
 export interface PaymentActor {
+  isTenantOwner?: boolean;
   tenantId: string;
   userId: string;
-  role: string;
   permissions: string[];
 }
 
@@ -271,7 +271,7 @@ export const postPayments: RequestHandler = async (req, res, next) => {
       paymentChannel: data.paymentChannel
     });
     const payment = await repository.withTenant(auth.tenantId, (client) => registerPayment(client, {
-      actor: { tenantId: auth.tenantId, userId: auth.userId, role: auth.role, permissions: auth.permissions },
+      actor: { tenantId: auth.tenantId, userId: auth.userId, isTenantOwner: auth.isTenantOwner, permissions: auth.permissions },
       collectionBranchId, assignedOnly, data, idempotencyKey, requestFingerprint, expectedIntent: data.expectedIntent ?? null
     }));
     if ('error' in payment) {
@@ -608,7 +608,7 @@ export async function registerPayment(client: PoolClient, input: RegisterPayment
   const cashContext = funding ? accountDebitCashContext(funding) : await resolvePaymentCashContext(client, {
     tenantId: auth.tenantId,
     actorUserId: auth.userId,
-    roleCode: auth.role,
+    isTenantOwner: auth.isTenantOwner,
     permissions: auth.permissions,
     collectionBranchId,
     currency: loan.currency,

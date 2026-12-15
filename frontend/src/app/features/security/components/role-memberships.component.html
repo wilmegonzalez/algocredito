@@ -1,11 +1,11 @@
 <section class="memberships" aria-label="Membresías de roles" [attr.aria-busy]="loading || busy" appAccessibleTables>
   <div class="membership-heading">
-    <div><h3 data-members-heading tabindex="-1">{{role ? 'Usuarios asignados' : 'Roles asignados'}}</h3><p>{{role ? 'Personas que tienen acceso mediante este rol.' : 'El principal identifica el acceso; los adicionales suman permisos.'}}</p></div>
+    <div><h3 data-members-heading tabindex="-1">{{role ? 'Usuarios asignados' : 'Roles asignados'}}</h3><p>{{role ? 'Personas que tienen acceso mediante este rol.' : 'Los permisos se combinan entre los roles asignados.'}}</p></div>
     @if(canAssignToRole && !picking && loaded){<button type="button" class="button primary" data-open-picker [disabled]="loading || busy" (click)="openPicker()"><lucide-icon [img]="icons.Plus" [size]="16" /> Agregar usuarios</button>}
   </div>
-  @if(role?.isOwner || currentMember?.roleCode === 'OWNER'){<p class="membership-notice">Propietario está protegido. Su cambio requiere el procedimiento de transferencia de propiedad.</p>}
+  @if(role?.isOwner || currentMember?.isTenantOwner){<p class="membership-notice">Propietario está protegido. Su cambio requiere el procedimiento de transferencia de propiedad.</p>}
   @if (role && !role.isOwner && canManage) {
-    <p class="membership-note">Puedes quitar un rol adicional de un usuario autorizado. Si aparece como Principal, sustitúyelo en Equipo → Usuarios → Editar usuario.</p>
+    <p class="membership-note">Selecciona usuarios para retirar el rol o trasladarlos a otro. Para retirar el último rol, indica un reemplazo.</p>
   }
   @if(canReadMembers && assignmentBlockReason){
     <p class="membership-notice">{{ assignmentBlockReason }}</p>
@@ -20,6 +20,40 @@
     </div>
   }
   @if(currentMember && currentMember.id === sessionId){<p class="membership-notice">No puedes modificar tus propios privilegios desde esta sección.</p>}
+  @if (canManage && role && selectedRemovals.size) {
+    <div class="membership-add">
+      <label>Rol de destino <select [(ngModel)]="destination"><option value="">Selecciona un rol</option>
+        @for (option of destinationRoles; track option.id) { <option [value]="option.id">{{ option.name }}</option> }
+      </select></label>
+      <button type="button" class="button secondary" [disabled]="busy || !destination" (click)="transfer()">Trasladar selección</button>
+      <button type="button" class="button secondary" [disabled]="busy" (click)="editRoleSet()">Editar conjunto de roles</button>
+      @if (editingSet) {
+        <label>Nuevo conjunto de roles <select multiple [(ngModel)]="replacement">
+          @for (option of destinationRoles; track option.id) { <option [value]="option.id">{{ option.name }}</option> }
+          <option [value]="role.id">{{ role.name }}</option>
+        </select></label>
+        <button type="button" class="button primary" [disabled]="busy || !replacement.length" (click)="replaceRoles()">Reemplazar roles de la selección</button>
+      }
+    </div>
+  }
+  @if (!role && currentMember && canChange(currentMember)) {
+    <div class="membership-add">
+      <button type="button" class="button secondary" (click)="editRoleSet()">Editar conjunto de roles</button>
+      @if (editingSet) {
+        <label>Roles asignados <select multiple [(ngModel)]="replacement">
+          @for (option of destinationRoles; track option.id) { <option [value]="option.id">{{ option.name }}</option> }
+        </select></label>
+        <button type="button" class="button primary" [disabled]="busy || !replacement.length" (click)="replaceRoles()">Reemplazar roles</button>
+      }
+      <label>Rol de origen <select [(ngModel)]="transferFrom"><option value="">Selecciona un rol</option>
+        @for (option of assignedRoles; track option.roleId) { <option [value]="option.roleId">{{ option.roleName }}</option> }
+      </select></label>
+      <label>Rol de destino <select [(ngModel)]="destination"><option value="">Selecciona un rol</option>
+        @for (option of destinationRoles; track option.id) { <option [value]="option.id">{{ option.name }}</option> }
+      </select></label>
+      <button type="button" class="button secondary" [disabled]="busy || !transferFrom || !destination || transferFrom === destination" (click)="transfer()">Trasladar rol</button>
+    </div>
+  }
   @if(error){<div class="notice danger membership-error" role="alert"><span>{{error}}</span><button type="button" class="button secondary" [disabled]="loading || busy" (click)="load(true)">Reintentar</button></div>}
   @if(result){<p class="membership-result" role="status">{{result}}</p>}
   @if(failures.length){
@@ -89,8 +123,8 @@
                 @for(m of assignedMembers; track m.id){
                   <tr class="membership-row" [class.selected]="selectedRemovals.has(m.id)">
                     @if(canManage){<td class="member-select">
-                      @if(canRemoveFromRole(m)){
-                        <input #removalCheck type="checkbox" [checked]="selectedRemovals.has(m.id)" [attr.aria-label]="'Seleccionar a ' + m.name + ' para quitar del rol'"
+                      @if(canChange(m, role)){
+                        <input #removalCheck type="checkbox" [checked]="selectedRemovals.has(m.id)" [attr.aria-label]="'Seleccionar a ' + m.name"
                           [disabled]="busy || loading" (change)="selectMember(selectedRemovals, m, removalCheck.checked)">
                       }
                     </td>}
@@ -112,7 +146,6 @@
                     </th>
                     <td>{{m.primaryBranchName || 'Sin sucursal principal'}}</td>
                     <td><div class="member-state"><app-status-badge [label]="m.isActive ? 'Activo' : 'Inactivo'" [tone]="m.isActive ? 'POSITIVE' : 'NEUTRAL'" />
-                      @if(isPrimary(m)){<app-status-badge class="primary-badge" label="Principal" tone="NEUTRAL" title="Es su rol principal. Para sustituirlo utiliza Editar usuario." />}
                     </div></td>
                     <td><app-row-actions-menu [label]="'Acciones de ' + m.name" [actions]="memberActions(m)" (selected)="memberAction($event,m)" /></td>
                   </tr>
@@ -134,9 +167,9 @@
         }
       }
     }@else{
-      <div class="membership-list">@for(r of assignedRoles;track r.roleId){<div class="membership-row"><div class="member-copy"><strong>{{r.roleName}}</strong><small>{{roleDescription(r.roleId)}}</small></div>@if(r.isPrimary){<app-status-badge class="primary-badge" label="Principal" tone="NEUTRAL" title="Es su rol principal. Para sustituirlo utiliza Editar usuario." />}@else if(currentMember && canChange(currentMember) && catalog.length){<button type="button" class="button secondary remove-role" [disabled]="busy || loading" (click)="removeAssigned(r.roleId)">Retirar rol</button>}</div>}@empty{<p>Sin roles asignados.</p>}</div>
+      <div class="membership-list">@for(r of assignedRoles;track r.roleId){<div class="membership-row"><div class="member-copy"><strong>{{r.roleName}}</strong><small>{{roleDescription(r.roleId)}}</small></div>@if(currentMember && canChange(currentMember) && catalog.length && assignedRoles.length > 1){<button type="button" class="button secondary remove-role" [disabled]="busy || loading" (click)="removeAssigned(r.roleId)">Retirar rol</button>}</div>}@empty{<p>Sin roles asignados.</p>}</div>
       @if(currentMember && canChange(currentMember)){<div class="membership-add"><label>Rol para agregar<select name="newRole" [(ngModel)]="selected" [disabled]="busy || loading"><option value="">Selecciona un rol</option>@for(r of availableRoles;track r.id){<option [value]="r.id">{{r.name}}</option>}</select></label><button type="button" class="button primary" [disabled]="!selected || busy || loading" (click)="add()">Agregar rol</button></div>}
-      <p class="membership-note">Para sustituir el principal, utiliza Editar usuario. Los roles no modifican funciones operativas ni sucursales autorizadas.</p>
+      <p class="membership-note">Los cambios de roles conservan las funciones operativas y las sucursales autorizadas.</p>
     }
   }
 </section>

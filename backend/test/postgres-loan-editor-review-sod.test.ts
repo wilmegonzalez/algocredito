@@ -128,7 +128,8 @@ test('PostgreSQL: quien edita condiciones materiales no las aprueba', { skip: !e
     authVersion: 1, requiresPasswordChange: false, email: 'oficial@example.test',
     sessionDurationMinutes: 240, cnf: { jkt: 'integration-test' }
   });
-  const owner = () => ({ ...officer(ownerId), role: 'OWNER', roleId: ownerRole, roleCode: 'OWNER', roleName: 'Propietario', permissions: ['*'] });
+  const owner = () => ({ ...officer(ownerId), role: 'OWNER', roleId: ownerRole, roleCode: 'OWNER',
+    roleName: 'Propietario', isTenantOwner: true, permissions: ['*'] });
 
   async function call(handler: (req: any, res: any, next: (error?: unknown) => void) => unknown,
     auth: Record<string, unknown>, branch: Record<string, unknown>, body: unknown, params: Record<string, string> = {}) {

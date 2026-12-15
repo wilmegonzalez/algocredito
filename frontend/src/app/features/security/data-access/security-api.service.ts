@@ -20,8 +20,42 @@ export interface RolePeoplePage {
   counts: Record<Exclude<RolePeopleGroup, 'MEMBERS'>, number>;
 }
 
+export type RoleAssignmentChange = { membershipId: string } & (
+  { operation: 'ADD' | 'REMOVE' | 'REPLACE'; roleIds: string[] }
+  | { operation: 'TRANSFER'; fromRoleId: string; toRoleId: string }
+);
+export interface RoleAssignmentPreview {
+  confirmation: string;
+  applied: boolean;
+  users: { membershipId: string; name: string; gained: string[]; lost: string[] }[];
+}
+
+export interface PermissionAuditResult {
+  roles: { id: string; name: string; isOwner: boolean }[];
+  users: { id: string; userId: string; name: string; username: string; active: boolean;
+    requiresPasswordChange: boolean; mfaEnrollmentPending: boolean;
+    scope?: string; schedule?: string | null; restrictions?: string[];
+    conflicts?: Array<{ code:string; label:string; classification:'POTENTIAL'; enforcement?: 'CASE_GUARD' | 'OBSERVATION'; restriction:string|null }>;
+    roles: { id: string; name: string }[]; branches: { id: string; name: string }[] }[];
+  page: number;
+  hasMore: boolean;
+  canExport?: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SecurityApiService extends ApiClient {
+  permissionAudit(query: { permission: string; search: string; page: number }) {
+    return this.http.get<PermissionAuditResult>(`${this.base}/roles/permissions/audit`, { params: query });
+  }
+
+  exportPermissionAudit(permission: string, search: string, format: 'csv' | 'xlsx') {
+    return this.http.get(`${this.base}/roles/permissions/audit`, {params:{permission,search,format},responseType:'blob'});
+  }
+
+  changeRoleAssignments(changes: RoleAssignmentChange[], confirmation?: string) {
+    return this.http.post<RoleAssignmentPreview>(`${this.base}/users/role-assignments`, { changes, confirmation });
+  }
+
   users() {
       return this.http.get<TeamMember[]>(`${this.base}/users`);
     }
@@ -126,14 +160,16 @@ export class SecurityApiService extends ApiClient {
 
   setMemberScheduleBypass(
       membershipId: string,
-      bypassScheduleRestrictions: boolean
+      bypassScheduleRestrictions: boolean,
+      ownerManagedSchedule?: boolean
     ) {
       return this.http.patch<{
         membershipId: string;
         bypassScheduleRestrictions: boolean;
+        ownerManagedSchedule: boolean;
       }>(
         `${this.base}/users/${membershipId}/schedule-bypass`,
-        { bypassScheduleRestrictions }
+        { bypassScheduleRestrictions, ownerManagedSchedule }
       );
     }
 

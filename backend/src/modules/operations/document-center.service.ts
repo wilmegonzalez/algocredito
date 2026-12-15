@@ -387,7 +387,7 @@ const loaders: Record<DocumentKind, {
 
 function can(req: Request, permission: string) {
   const auth = authOf(req);
-  return auth.role === 'OWNER' || hasPermission(auth, permission);
+  return auth.isTenantOwner === true || hasPermission(auth, permission);
 }
 
 export async function listDocuments(req: Request) {

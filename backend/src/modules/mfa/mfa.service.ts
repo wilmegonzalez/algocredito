@@ -1155,9 +1155,8 @@ export async function resetMemberMfa(
       throw new MfaError(403, 'MFA_SELF_RESET_FORBIDDEN', 'No puedes usar el restablecimiento administrativo sobre tu propia cuenta.');
     }
     const targetResult = await client.query(
-      `SELECT m.user_id AS "userId", r.code AS "roleCode"
+      `SELECT m.user_id AS "userId", membership_is_owner_237(m.tenant_id,m.id) AS "isTenantOwner"
        FROM memberships m
-       JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
        WHERE m.tenant_id = $1 AND m.id = $2
        FOR UPDATE OF m`,
       [auth.tenantId, membershipId]
@@ -1165,7 +1164,7 @@ export async function resetMemberMfa(
     if (!targetResult.rowCount) {
       throw new MfaError(404, 'MEMBERSHIP_NOT_FOUND', 'Usuario no encontrado.');
     }
-    if (auth.role !== 'OWNER' && targetResult.rows[0].roleCode === 'OWNER') {
+    if (auth.isTenantOwner !== true && targetResult.rows[0].isTenantOwner) {
       throw new MfaError(403, 'OWNER_MFA_RESET_FORBIDDEN', 'Ningún administrador puede restablecer el MFA del propietario.');
     }
     const targetPermissions = await effectivePermissions(

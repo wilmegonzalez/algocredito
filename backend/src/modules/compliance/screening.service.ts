@@ -269,10 +269,10 @@ export function startPeriodicScreening() {
           LEFT JOIN LATERAL (SELECT nationality FROM client_compliance_profiles WHERE tenant_id=c.tenant_id AND client_id=c.id
             ORDER BY version DESC LIMIT 1) p ON true
           WHERE c.tenant_id=$1 AND c.id=ANY($2::uuid[]) AND NOT c.is_archived AND NOT c.is_anonymized
-          AND (m.role='OWNER' OR compliance_risk_permission_198(c.tenant_id,$3,'branches.view-all')
+          AND (membership_is_owner_237(m.tenant_id,m.id) OR compliance_risk_permission_198(c.tenant_id,$3,'branches.view-all')
               OR EXISTS (SELECT 1 FROM user_branch_assignments ba
                 WHERE (ba.tenant_id,ba.user_id,ba.branch_id)=(c.tenant_id,$3,coalesce(c.servicing_branch_id,c.origin_branch_id)) AND ba.revoked_at IS NULL))
-          AND ((r.code<>'COLLECTOR' AND NOT ('portfolio.assigned'=ANY(membership_effective_permissions_058(m.tenant_id,m.id)))) OR ${scope})
+          AND ((NOT m.assigned_portfolio_scope AND NOT ('portfolio.assigned'=ANY(membership_effective_permissions_058(m.tenant_id,m.id)))) OR ${scope})
           AND NOT user_client_conflicted_161(c.tenant_id,$3,c.id)
           AND NOT EXISTS (SELECT 1 FROM compliance_screening_checks a
             WHERE (a.tenant_id,a.client_id,a.policy_version_id)=(c.tenant_id,c.id,$4)

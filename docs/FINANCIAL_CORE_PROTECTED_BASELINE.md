@@ -1,5 +1,49 @@
 # Financial Core Protected Baseline
 
+## Recertificación local del candidato 238 — 2026-12-14
+
+**FINANCIAL CORE READY / PROTECTED en el candidato local 238.** PostgreSQL
+17 desechable pasó 1903/1903, con cero fallos, omisiones y cancelaciones.
+Se ejecutaron P0-1 a P0-4, incluido Financial E2E 31/31. La selección
+focal P0 pasó 113/113. La recuperación de Caja preservó las custodias, el
+asiento original, el efectivo en tránsito y el estado del período.
+Chromium y WebKit validaron el flujo guiado. El migrador y la instalación
+limpia de 238 pasaron en entornos desechables. La actualización posterior de
+la base local conservó los datos, las políticas y el historial previo.
+[Dictamen y evidencia](../backend/docs/cash/CASH_INTEGRAL_CERTIFICATION_2026-12-13.md#11-jornadas-históricas-y-regresión-de-postgresql--2026-12-14).
+
+## Guardas de autorización por membresías (237) — 2026-12-13
+
+El propietario autorizó adaptar las guardas de módulos financieros al modelo
+de membresías, conservando reglas de negocio, cálculos y movimientos contables.
+En Crédito se preserva el dato de propiedad vigente cuando se registró cada
+decisión. Caja usa propiedad comprobada, permisos y custodia; cartera combina
+asignaciones y alcance efectivo. Pasaron las regresiones focalizadas de Caja,
+cartera, cuentas y préstamos. El alcance del ensayo no recertifica el Financial
+Core completo. [Evidencia 237](ROLE_MEMBERSHIP_237.md).
+
+
+## Integración autorizada Caja/237 (2026-12-14)
+
+**Corte histórico de 237.** Nuevas comprobaciones de elegibilidad, custodia,
+fecha, idempotencia y concurrencia. No se altera el SQL histórico ni la
+fórmula contable. El [expediente de Caja](../backend/docs/cash/CASH_INTEGRAL_CERTIFICATION_2026-12-13.md)
+conserva el resultado y las compuertas sin aprobar. Pasaron las pruebas focales
+en PostgreSQL 17, incluidas las carreras de Caja y Financial E2E. El barrido
+canónico de ese corte encontró defectos de liquidación que quedaron
+resueltos y recertificados localmente en el candidato 238.
+
+## Extensión autorizada — cierre guiado de Caja (2026-12-13)
+
+**PENDING RECERTIFICATION.** Autorización directa del propietario para
+resolver el bloqueo de devolución y custodia, limitar participantes y
+simplificar el flujo. Guardas operativas reforzadas sin cambios de SQL
+histórico, fórmula de saldo o asiento. La evidencia previa sigue siendo
+histórica; no certifica esta revisión. Consultar
+[ADR-016](../backend/docs/cash/adr/ADR-016-cierre-guiado-y-recepcion-de-efectivo.md)
+y PROJECT_STATE para validación y bloqueos: falta PG/P0 y navegador completos.
+
+
 ## Extensión autorizada — distintos titulares entre sucursales194 —2026-11-14
 
 Autorización concreta del propietario: retirar la condición de titular único entre

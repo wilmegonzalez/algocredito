@@ -233,8 +233,8 @@ export async function expireAccountTransfers(tenantId: string) {
 
 const transferColumns = `t.id, t.origin_account_id AS "originAccountId", oa.account_number AS "originAccountNumber",
   t.destination_account_id AS "destinationAccountId", da.account_number AS "destinationAccountNumber",
-  t.origin_client_id AS "originClientId", oc.first_name AS "originHolderFirstName", oc.last_name AS "originHolderLastName",
-  t.destination_client_id AS "destinationClientId", dc.first_name AS "destinationHolderFirstName",
+  oc.id AS "originClientId", oc.first_name AS "originHolderFirstName", oc.last_name AS "originHolderLastName",
+  dc.id AS "destinationClientId", dc.first_name AS "destinationHolderFirstName",
   dc.last_name AS "destinationHolderLastName", t.branch_id AS "branchId", b.name AS "branchName",
   da.branch_id AS "destinationBranchId", db.name AS "destinationBranchName",
   t.status, CASE WHEN t.status IN ('PENDING','APPROVED') AND t.expires_at <= CURRENT_TIMESTAMP THEN 'EXPIRED'
@@ -253,8 +253,8 @@ const transferColumns = `t.id, t.origin_account_id AS "originAccountId", oa.acco
 const transferJoins = `FROM customer_account_transfers t
   JOIN customer_accounts oa ON oa.tenant_id=t.tenant_id AND oa.id=t.origin_account_id
   JOIN customer_accounts da ON da.tenant_id=t.tenant_id AND da.id=t.destination_account_id
-  JOIN clients oc ON oc.tenant_id=t.tenant_id AND oc.id=t.origin_client_id
-  JOIN clients dc ON dc.tenant_id=t.tenant_id AND dc.id=t.destination_client_id
+  LEFT JOIN clients oc ON oc.tenant_id=t.tenant_id AND oc.id=t.origin_client_id
+  LEFT JOIN clients dc ON dc.tenant_id=t.tenant_id AND dc.id=t.destination_client_id
   JOIN branches b ON b.tenant_id=t.tenant_id AND b.id=t.branch_id
   JOIN branches db ON db.tenant_id=t.tenant_id AND db.id=da.branch_id
   LEFT JOIN accounting_journal_entries e ON e.tenant_id=t.tenant_id AND e.id=t.journal_entry_id
@@ -283,7 +283,8 @@ function presentTransfer(row: Record<string, unknown>, auth: ReturnType<typeof a
 }
 
 async function transferById(client: PoolClient, auth: ReturnType<typeof authOf>, transferId: string) {
-  // Ambas cuentas respetan su alcance de sucursal: una transferencia ajena responde 404.
+  // Ambas cuentas respetan el alcance de sucursal. Los datos del titular de
+  // la contraparte quedan vacíos cuando RLS impide consultar su expediente.
   const result = await client.query(`SELECT ${transferColumns} ${transferJoins} WHERE t.tenant_id=$1 AND t.id=$2`,
     [auth.tenantId, transferId]);
   if (!result.rows[0]) fail(404, 'ACCOUNT_TRANSFER_NOT_FOUND', 'Transferencia no encontrada.');

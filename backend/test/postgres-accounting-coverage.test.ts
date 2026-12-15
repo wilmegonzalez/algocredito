@@ -67,12 +67,15 @@ test('PostgreSQL: cobertura contable de los hechos de negocio (121)', {
   const setup = await pool.connect();
   try {
     await assertSchemaIncludes(setup, 121);
-    f = await seedCashTenant(setup, { label: 'Cobertura' });
-    g = await seedCashTenant(setup, { label: 'Mora' });
+    f = await seedCashTenant(setup, { label: 'Cobertura', cashFunctions: true });
+    g = await seedCashTenant(setup, { label: 'Mora', cashFunctions: true });
     // Interés, mora y cargos "solo al cobro": la base de efectivo (140).
     for (const fixture of [f, g]) await useCashRecognition(setup, fixture.tenantId, fixture.ownerId);
     for (const fixture of [f, g]) {
       await setup.query(`SELECT set_config('app.tenant_id', $1, false)`, [fixture.tenantId]);
+      await setup.query(`UPDATE roles SET permissions=permissions||ARRAY['workouts.approve','portfolio.all']
+        WHERE tenant_id=$1 AND id=(SELECT role_id FROM memberships WHERE tenant_id=$1 AND user_id=$2)`,
+      [fixture.tenantId, fixture.officerId]);
       await setup.query(
         `INSERT INTO subscriptions (tenant_id, plan_id, status, trial_ends_at)
          SELECT $1, id, 'TRIALING', CURRENT_TIMESTAMP + interval '14 days'
@@ -324,9 +327,13 @@ test('PostgreSQL: cobertura contable de los hechos de negocio (121)', {
     assert.equal(requested.status, 201, JSON.stringify(requested.body));
     const workoutId = requested.body.id as string;
     const documentId = await signedDocument(fixture, loanId);
-    const reviewed = await invoke(workouts.postWorkoutReview, handlerRequest(fixture, fixture.ownerId, {
+    const review = handlerRequest(fixture, fixture.officerId, {
       action: 'APPROVE', reason: 'Aprobada con documento firmado', signedDocumentId: documentId
-    }, { id: workoutId }));
+    }, { id: workoutId });
+    Object.assign((review as import('../src/shared/types.js').AuthenticatedRequest).auth, {
+      role: 'CUSTOM', roleCode: 'CASH_OFFICER', permissions: ['workouts.approve', 'portfolio.all']
+    });
+    const reviewed = await invoke(workouts.postWorkoutReview, review);
     assert.equal(reviewed.status, 200, JSON.stringify(reviewed.body));
     assert.equal(reviewed.body.status, 'READY_TO_APPLY');
     const key = randomUUID();

@@ -45,7 +45,7 @@ export const postRoles: RequestHandler = async (req, res, next) => {
     const data = rolePayloadSchema.parse(req.body);
     const permissions = [...new Set(data.permissions)];
     if (
-      (auth.role !== 'OWNER' || auth.roleCode !== 'OWNER')
+      auth.isTenantOwner !== true
       && permissions.some((permission) =>
         OWNER_ONLY_GRANT_PERMISSIONS.includes(permission as never)
       )
@@ -94,7 +94,7 @@ export const patchRolesByRoleId: RequestHandler = async (req, res, next) => {
     const data = rolePayloadSchema.parse(req.body);
     const permissions = [...new Set(data.permissions)];
     if (
-      (auth.role !== 'OWNER' || auth.roleCode !== 'OWNER')
+      auth.isTenantOwner !== true
       && permissions.some((permission) =>
         OWNER_ONLY_GRANT_PERMISSIONS.includes(permission as never)
       )

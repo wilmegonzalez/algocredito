@@ -10,7 +10,7 @@ import { LucidePlus as Plus, LucideSearch as Search, LucideX as X } from '@lucid
 import { SessionService } from '../../../core/session.service';
 import { ConfirmationService } from '../../../core/confirmation.service';
 import { ToastService } from '../../../core/toast.service';
-import { SecurityApiService, type RolePeoplePage, type RolePeopleGroup } from '../data-access/security-api.service';
+import { SecurityApiService, type RoleAssignmentChange, type RolePeoplePage, type RolePeopleGroup } from '../data-access/security-api.service';
 import { PaginationBarComponent } from '../../../shared/ui/pagination-bar.component';
 import { apiErrorMessage } from '../../../shared/utils/ui-error';
 import { IconComponent } from '../../../shared/ui/icon.component';
@@ -57,6 +57,10 @@ export class RoleMembershipsComponent implements OnInit {
   search = '';
   memberStatus = 'ALL';
   selected = '';
+  destination = '';
+  transferFrom = '';
+  replacement: string[] = [];
+  editingSet = false;
   readonly selectedCandidates = new Map<string, TeamMember>();
   readonly selectedRemovals = new Map<string, TeamMember>();
   loaded = false;
@@ -96,7 +100,7 @@ export class RoleMembershipsComponent implements OnInit {
     return this.session.hasPermission('compliance.view');
   }
   private canManagePermissions(permissions: readonly string[]): boolean {
-    return this.session.session()?.roleCode === 'OWNER'
+    return this.session.session()?.isTenantOwner === true
       || permissions.every(permission => this.session.hasRolePermission(permission));
   }
   roleDescription(id: string) {
@@ -120,11 +124,11 @@ export class RoleMembershipsComponent implements OnInit {
       const permissions = this.catalog.find(role => role.id === assignment.roleId)?.permissions
         ?? (assignment.isPrimary ? member.permissions : []);
       return permissions.includes(key);
-    }).map(assignment => assignment.isPrimary ? `${assignment.roleName} (principal)` : assignment.roleName);
+    }).map(assignment => assignment.roleName);
     return sources.length ? `${label} por ${sources.join(', ')}` : label;
   }
   canChange(member: TeamMember, role?: RoleDefinition) {
-    return this.canManage && member.id !== this.sessionId && member.roleCode !== 'OWNER'
+    return this.canManage && member.id !== this.sessionId && !member.isTenantOwner
       && this.canManagePermissions(member.effectivePermissions ?? member.permissions)
       && (!role || (!role.isOwner && this.canManagePermissions(role.permissions)));
   }
@@ -137,9 +141,8 @@ export class RoleMembershipsComponent implements OnInit {
     const m = this.currentMember;
     return this.catalog.filter(r => m && this.canChange(m, r) && !this.rolesOf(m).some(a => a.roleId === r.id));
   }
-  isPrimary(member: TeamMember) { return this.rolesOf(member).some(r => r.roleId === this.role?.id && r.isPrimary); }
   canRemoveFromRole(member: TeamMember) {
-    return !!this.role && this.canChange(member, this.role) && !this.isPrimary(member);
+    return !!this.role && this.canChange(member, this.role) && this.rolesOf(member).length > 1;
   }
   selectMember(selection: Map<string, TeamMember>, member: TeamMember, checked: boolean) {
     if (this.busy || this.loading) return;
@@ -153,16 +156,16 @@ export class RoleMembershipsComponent implements OnInit {
   get candidates() { return this.loading ? [] : this.members; }
   candidateCount(filter: CandidateFilter) { return this.pagination?.counts[filter] ?? 0; }
   candidateReason(member: TeamMember) {
-    if (this.candidateState(member) === 'ASSIGNED') return this.isPrimary(member) ? 'Rol principal' : 'Ya tiene este rol';
+    if (this.candidateState(member) === 'ASSIGNED') return 'Ya tiene este rol';
     if (!member.isActive) return 'Cuenta inactiva';
     if (member.id === this.sessionId) return 'No puedes cambiar tu propio acceso';
-    if (member.roleCode === 'OWNER') return 'Propietario protegido';
+    if (member.isTenantOwner) return 'Propietario protegido';
     return 'Requiere permisos superiores';
   }
   memberActions(member: TeamMember): RowAction[] {
     return [{id: 'remove', label: 'Quitar del rol', danger: true,
       disabled: this.busy || this.loading || !this.canRemoveFromRole(member),
-      disabledReason: this.isPrimary(member) ? 'Es su rol principal. Sustitúyelo desde Editar usuario.'
+      disabledReason: this.rolesOf(member).length === 1 ? 'Reemplaza o traslada el último rol antes de retirarlo.'
         : !this.canManage ? 'No tienes permiso para administrar usuarios.'
         : member.id === this.sessionId ? 'No puedes cambiar tu propio acceso.'
         : 'No puedes administrar permisos superiores a los tuyos.'}];
@@ -267,64 +270,87 @@ export class RoleMembershipsComponent implements OnInit {
   }
   async removeSelected() {
     if (!this.role) return;
-    for (const [id, member] of this.selectedRemovals) {
-      if (!this.canRemoveFromRole(member)) this.selectedRemovals.delete(id);
+    const selected = [...this.selectedRemovals.values()];
+    if (selected.some(member => !this.canRemoveFromRole(member))) {
+      this.error = 'El lote incluye usuarios que conservarían cero roles o están protegidos. Usa un reemplazo o traslado.';
+      return;
     }
-    await this.mutate([...this.selectedRemovals.values()], this.role, true);
+    await this.mutate(selected, this.role, true);
   }
   async remove(member: TeamMember, role: RoleDefinition) { await this.mutate([member], role, true); }
   removeAssigned(roleId: string) {
     const member = this.currentMember, role = this.catalog.find(r => r.id === roleId);
     if (member && role) void this.remove(member, role);
   }
+  get destinationRoles() {
+    return this.catalog.filter(role => !role.isOwner && role.id !== this.role?.id && this.canManagePermissions(role.permissions));
+  }
+
+  async transfer() {
+    if (!this.destination) return;
+    const selected = this.role ? [...this.selectedRemovals.values()] : this.currentMember ? [this.currentMember] : [];
+    const from = this.role?.id ?? this.transferFrom;
+    if (!from || from === this.destination) return;
+    await this.confirmChanges(selected.map(member=>({
+      membershipId:member.id,operation:'TRANSFER',fromRoleId:from,toRoleId:this.destination
+    })), 'Trasladar usuarios');
+  }
+
+  editRoleSet() {
+    this.replacement = this.currentMember ? this.rolesOf(this.currentMember).map(role=>role.roleId) : [];
+    this.editingSet = true;
+  }
+
+  async replaceRoles() {
+    if (!this.replacement.length) return;
+    const selected = this.role ? [...this.selectedRemovals.values()] : this.currentMember ? [this.currentMember] : [];
+    await this.confirmChanges(selected.map(member => ({membershipId:member.id,operation:'REPLACE',roleIds:this.replacement})),
+      'Reemplazar roles');
+  }
+
   private async mutate(members: TeamMember[], role: RoleDefinition, remove: boolean) {
-    if (this.busy || this.loading || !this.loaded || !members.length) return;
-    if (members.some(member => !this.canChange(member, role)
-      || (remove && this.rolesOf(member).some(assigned => assigned.roleId === role.id && assigned.isPrimary)))) return;
-    this.busy = true; this.pending.emit(true);
-    const single = members.length === 1;
-    const action = remove ? 'Retirar' : 'Agregar';
+    if (members.some(member=>!this.canChange(member,role))) return;
+    if (remove && members.some(member => this.rolesOf(member).length <= 1)) {
+      this.error = 'Reemplaza o traslada el último rol antes de retirarlo.';
+      return;
+    }
+    const label = remove ? 'Retirar rol' : 'Agregar rol';
+    await this.confirmChanges(members.map(member=>({
+      membershipId: member.id, operation:remove ? 'REMOVE' : 'ADD', roleIds:[role.id]
+    })), label);
+  }
+
+  private async confirmChanges(changes: RoleAssignmentChange[], title: string) {
+    if (this.busy || this.loading || !this.loaded || !changes.length) return;
+    this.busy = true;
+    this.pending.emit(true);
+    this.error = '';
+    this.result = '';
+    this.failures = [];
     try {
-      const label = single ? `${action} rol` : `${action} ${members.length} usuarios`;
-      const target = single ? members[0].name : `${members.length} usuarios seleccionados`;
-      if (!await this.confirmation.ask({title: label,
-        message: `${remove ? 'Retirar' : 'Asignar'} «${role.name}» ${remove ? 'de' : 'a'} ${target}.`,
-        detail: 'Se conservarán los demás roles. El cambio se aplica por usuario y cierra sus sesiones en esta empresa.',
-        confirmLabel: label, tone: remove ? 'danger' : 'primary'}) || this.destroy.destroyed) return;
-      this.error = '';
-      this.result = '';
-      this.failures = [];
-      const updates = new Map<string, TeamMember>();
-      const failures: typeof this.failures = [];
-      for (const member of members) {
-        try {
-          const updated = await firstValueFrom(this.api.changeMemberRole(member.id, role.id, remove).pipe(
-            takeUntilDestroyed(this.destroy)), {defaultValue: null});
-          if (this.destroy.destroyed) return;
-          if (updated) {
-            updates.set(updated.id, updated);
-            this.selectedCandidates.delete(member.id);
-            this.selectedRemovals.delete(member.id);
-          }
-        } catch (error) {
-          failures.push({name: member.name, message: apiErrorMessage(error, 'No pudimos confirmar el cambio.')});
-        }
-      }
-      if (this.destroy.destroyed) return;
-      if (single && failures.length) this.error = failures[0].message;
-      else this.failures = failures;
-      if (updates.size) {
-        this.members = this.members.map(member => updates.get(member.id) ?? member);
-        this.selected = '';
-        if (!failures.length) this.picking = false;
-        this.changed.emit({members: [...updates.values()], roles: []});
-        if (single) this.toast.success(remove ? 'Rol retirado.' : 'Rol agregado.');
-        else this.result = `${updates.size} de ${members.length} cambios aplicados.`;
-        await this.load(true);
-        this.focus(failures.length ? '[data-membership-failures]' : '[data-members-heading]');
-      } else if (!single && failures.length) {
-        this.focus('[data-membership-failures]');
-      }
-    } finally { this.busy = false; this.pending.emit(false); this.cdr.markForCheck(); }
+      const preview = await firstValueFrom(this.api.changeRoleAssignments(changes));
+      const labels = new Map(this.permissionCatalog.flatMap(group=>group.permissions).map(item=>[item.key,item.label]));
+      const describe = (keys: string[]) => keys.map(key=>labels.get(key) ?? key).join(', ') || 'ninguno';
+      const detail = preview.users.map(user=>`${user.name} · gana ${describe(user.gained)} · pierde ${describe(user.lost)}`).join('\n');
+      if (!await this.confirmation.ask({title,message:`Se aplicarán juntos los cambios de ${preview.users.length} usuarios.`,
+        detail,confirmLabel:title,tone:'primary'}) || this.destroy.destroyed) return;
+      const result = await firstValueFrom(this.api.changeRoleAssignments(changes,preview.confirmation));
+      this.selectedCandidates.clear();
+      this.selectedRemovals.clear();
+      this.selected = '';
+      this.destination = '';
+      this.picking = false;
+      this.editingSet = false;
+      this.result = `Accesos actualizados para ${result.users.length} usuarios.`;
+      this.toast.success(this.result);
+      await this.load(true);
+      this.focus('[data-members-heading]');
+    } catch(error) {
+      this.error = apiErrorMessage(error,'No pudimos confirmar el lote de cambios.');
+    } finally {
+      this.busy = false;
+      this.pending.emit(false);
+      this.cdr.markForCheck();
+    }
   }
 }

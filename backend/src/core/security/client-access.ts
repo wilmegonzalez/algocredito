@@ -1,9 +1,15 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 export type ClientScope = 'none' | 'own' | 'portfolio' | 'branches' | 'institution' | 'legacy';
-type ClientActor = { tenantId: string; userId: string; permissions: readonly string[] };
+type ClientActor = { tenantId: string; userId: string; permissions: readonly string[]; assignedPortfolioScope?: boolean };
 
-export function resolveClientScope(permissions: readonly string[]): ClientScope {
+export function resolveClientScope(permissions: readonly string[], assignedPortfolioScope = false): ClientScope {
+  const granted = resolveGrantedClientScope(permissions);
+  if (assignedPortfolioScope && granted !== 'none' && granted !== 'own') return 'portfolio';
+  return granted;
+}
+
+function resolveGrantedClientScope(permissions: readonly string[]): ClientScope {
   const assigned = permissions.includes('portfolio.assigned');
   if ((permissions.includes('*') && !assigned)
       || (permissions.includes('clients.scope.institution') && permissions.includes('branches.view-all'))) {

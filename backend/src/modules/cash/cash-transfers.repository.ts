@@ -36,6 +36,10 @@ const TRANSFER_COLUMNS = `
        transfer.reason,
        transfer.evidence_urls AS "evidenceUrls",
        transfer.is_extraordinary AS "isExtraordinary",
+       CASE WHEN transfer.transfer_type='CASHIER_TO_OFFICER' AND transfer.is_extraordinary THEN EXISTS (
+         SELECT 1 FROM audit_logs a WHERE a.tenant_id=transfer.tenant_id AND a.entity_id=transfer.id
+           AND a.entity_type='cash-transfer' AND a.action='ACCOUNTING_CASH_HISTORICAL_RECOVERY_REQUESTED'
+       ) ELSE false END AS "historicalRecovery",
        transfer.extraordinary_reason AS "extraordinaryReason",
        transfer.requires_approval AS "requiresApproval",
        transfer.requested_by AS "requestedByUserId",

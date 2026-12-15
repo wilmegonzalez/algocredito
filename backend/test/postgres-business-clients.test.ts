@@ -4,6 +4,9 @@ import test from 'node:test';
 import pg from 'pg';
 import type { Request, RequestHandler, Response } from 'express';
 import { purgeAsOwner } from './helpers/owner-cleanup.js';
+import { runWithClientActor } from '../src/core/security/client-access.js';
+import { runWithBranchContext } from '../src/core/database/branch-request-context.js';
+import type { AuthenticatedRequest } from '../src/shared/types.js';
 
 /**
  * K1: clientes empresa en el modelo único de clientes.
@@ -32,6 +35,8 @@ test('PostgreSQL: clientes empresa (K1)', { skip: !enabled }, async (t) => {
   const otherTenant = randomUUID();
   const owner = randomUUID();
   const officer = randomUUID();
+  const officerPermissions = ['clients.view', 'clients.scope.legacy', 'clients.create',
+    'clients.edit', 'clients.company.manage', 'clients.company.review'];
   const users = [owner, officer];
   let branchId = '';
   let personId = '';
@@ -49,7 +54,7 @@ test('PostgreSQL: clientes empresa (K1)', { skip: !enabled }, async (t) => {
     const ownerRole = randomUUID();
     const officerRole = randomUUID();
     await setup.query(`INSERT INTO roles (id, tenant_id, code, name, permissions, is_system, is_owner) VALUES ($1, $2, 'OWNER', 'Propietaria', ARRAY['*'], true, true)`, [ownerRole, tenantId]);
-    await setup.query(`INSERT INTO roles (id, tenant_id, code, name, permissions, is_system, is_owner) VALUES ($1, $2, 'K1_OFFICER', 'Oficial', ARRAY['clients.view','clients.create','clients.edit','clients.company.manage','clients.company.review'], false, false)`, [officerRole, tenantId]);
+    await setup.query(`INSERT INTO roles (id, tenant_id, code, name, permissions, is_system, is_owner) VALUES ($1, $2, 'K1_OFFICER', 'Oficial', $3, false, false)`, [officerRole, tenantId, officerPermissions]);
     await setup.query(`INSERT INTO memberships (tenant_id, user_id, role, role_id) VALUES ($1, $2, 'OWNER', $3)`, [tenantId, owner, ownerRole]);
     await setup.query(`INSERT INTO memberships (tenant_id, user_id, role, role_id) VALUES ($1, $2, 'ADMIN', $3)`, [tenantId, officer, officerRole]);
     await setup.query(`INSERT INTO subscriptions (tenant_id, plan_id, status, billing_authority) SELECT $1, id, 'ACTIVE', 'LOCAL_LEGACY' FROM plans WHERE code = 'ADVANCED'`, [tenantId]);
@@ -59,14 +64,15 @@ test('PostgreSQL: clientes empresa (K1)', { skip: !enabled }, async (t) => {
   }
   t.after(() => purgeAsOwner(pool, [tenantId, otherTenant], users));
 
-  const ownerAuth = { tenantId, userId: owner, role: 'OWNER', roleCode: 'OWNER', permissions: ['*'] };
+  const ownerAuth = { tenantId, userId: owner, role: 'OWNER', roleCode: 'OWNER', isTenantOwner: true, permissions: ['*'] };
   const officerAuth = { tenantId, userId: officer, role: 'ADMIN', roleCode: 'K1_OFFICER',
-    permissions: ['clients.view', 'clients.create', 'clients.edit', 'clients.company.manage', 'clients.company.review'] };
+    isTenantOwner: false, permissions: officerPermissions };
   type Auth = typeof ownerAuth;
   const request = (auth: Auth, body: unknown = {}, params: Record<string, string> = {},
     query: Record<string, string> = {}, headers: Record<string, string> = {}) => ({
     auth, body, params, query, headers,
-    branchContext: { branchId, branches: [{ id: branchId, isMain: true, isPrimary: true }] },
+    branchContext: { mode: 'BRANCH', branchId, allowedBranchIds: [branchId],
+      branches: [{ id: branchId, isMain: true, isPrimary: true }] },
     get: (name: string) => headers[name.toLowerCase()]
   }) as unknown as Request;
   /** Llama al manejador como Express: devuelve el estado y el cuerpo, o el error que pasó a next. */
@@ -78,7 +84,9 @@ test('PostgreSQL: clientes empresa (K1)', { skip: !enabled }, async (t) => {
       set() { return res; },
       send(body: unknown) { resolve({ status, body }); return res; }
     } as unknown as Response;
-    void handler(req, res, (error?: unknown) => (error ? reject(error) : resolve({ status, body: null })));
+    const { auth, branchContext } = req as AuthenticatedRequest;
+    void runWithClientActor(auth, () => runWithBranchContext(branchContext!, () => handler(req, res,
+      (error?: unknown) => (error ? reject(error) : resolve({ status, body: null })))));
   });
   const rejects = async (work: Promise<unknown>, code: string, status?: number) => {
     let caught: any;

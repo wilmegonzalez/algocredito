@@ -24,7 +24,7 @@ export async function readOnboarding(client: PoolClient, tenantId: string, lock 
   (SELECT count(*)::int FROM branches WHERE tenant_id=$1 AND status='ACTIVE') AS "activeBranches",
   (SELECT name FROM branches WHERE tenant_id=$1 AND status='ACTIVE' AND is_main=true LIMIT 1) AS "mainBranchName",
   (SELECT count(*)::int FROM memberships WHERE tenant_id=$1 AND is_active) AS "activeMembers",
-  (SELECT count(*)::int FROM memberships WHERE tenant_id=$1 AND is_active AND role='OWNER') AS "activeOwners",
+  (SELECT count(*)::int FROM memberships WHERE tenant_id=$1 AND is_active AND membership_is_owner_237(memberships.tenant_id,memberships.id)) AS "activeOwners",
   (SELECT count(*)::int FROM roles WHERE tenant_id=$1) AS roles`, [tenantId]);
   return { ...org.rows[0], ...counts.rows[0]!, operatorSetupReady:await financialOperatorSetupReady(client,tenantId) };
 }

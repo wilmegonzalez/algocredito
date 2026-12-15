@@ -20,7 +20,7 @@ describe('estado, bloqueos y errores', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: SessionService, useValue: { session: () => ({ role }), hasPermission: (p: string) => permissions.includes(p) } }
+        { provide: SessionService, useValue: { session: () => ({ role, isTenantOwner: role === 'OWNER' }), hasPermission: (p: string) => permissions.includes(p) } }
       ]
     });
   });

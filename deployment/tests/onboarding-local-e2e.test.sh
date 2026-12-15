@@ -15,6 +15,10 @@ if [[ "${COMPLIANCE_SPLIT_UI_E2E:-0}" == 1 || "${BUSINESS_STRUCTURE_UI_E2E:-0}" 
   # Otros runners conservan los límites reales, incluidas las pruebas de rate limit.
   export API_RATE_LIMIT_MAX=2500 AUTH_RATE_LIMIT_MAX=150
 fi
+if [[ "${CASH_GUIDED_UI_E2E:-0}" == 1 ]]; then
+  # Tres sesiones y varios perfiles de pantalla comparten la IP del arnés.
+  export API_RATE_LIMIT_MAX=2500 AUTH_RATE_LIMIT_MAX=150
+fi
 cleanup(){ if [[ -n "$SERVER_PID" ]];then kill "$SERVER_PID" 2>/dev/null||true;wait "$SERVER_PID" 2>/dev/null||true;fi;pg_ctl -D "$WORK/pg" stop -m immediate >/dev/null 2>&1||true;rm -rf "$WORK"; }
 trap cleanup EXIT INT TERM
 for tool in initdb pg_ctl createdb pg_restore psql node openssl;do command -v "$tool" >/dev/null || { echo "Falta $tool";exit 1; };done

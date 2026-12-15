@@ -37,7 +37,7 @@ import {
   type AccessState
 } from './access-matrix.rules.js';
 import { evaluatePlanResource } from '../subscriptions/plan-limits.repository.js';
-import { SYSTEM_ROLE_CODES } from '../../shared/system-actors.js';
+import { SYSTEM_ACTOR_IDS, SYSTEM_ROLE_CODES } from '../../shared/system-actors.js';
 
 const isSystemRole = (code: string) => (SYSTEM_ROLE_CODES as readonly string[]).includes(code);
 import { resourceLimitError } from '../subscriptions/plan-limits.service.js';
@@ -272,6 +272,9 @@ export const postTeam: RequestHandler = async (req, res, next) => {
         ]
       );
 
+      await client.query(`INSERT INTO membership_roles(tenant_id,membership_id,user_id,role_id,assigned_by)
+        VALUES ($1,$2,$3,$4,$5) ON CONFLICT (tenant_id,membership_id,role_id) DO NOTHING`,
+        [auth.tenantId,membership.rows[0].id,user.id,role.id,auth.userId]);
       await usersRepository.replaceAdditionalRoles(client, {
         tenantId: auth.tenantId,
         membershipId: membership.rows[0].id,
@@ -297,6 +300,8 @@ export const postTeam: RequestHandler = async (req, res, next) => {
           requirePasswordChange: user.mustChangePassword
         }
       );
+      const effectivePermissions = await usersRepository.effectivePermissions(client, auth.tenantId, membership.rows[0].id);
+      const assignedRoles = await usersRepository.membershipRoles(client, auth.tenantId, membership.rows[0].id);
       await client.query('COMMIT');
       res.status(201).json({
         id: membership.rows[0].id,
@@ -310,7 +315,12 @@ export const postTeam: RequestHandler = async (req, res, next) => {
         roleId: role.id,
         roleCode: role.code,
         roleName: role.name,
-        permissions: role.permissions,
+        permissions: effectivePermissions,
+        effectivePermissions,
+        roles: assignedRoles,
+        isTenantOwner: false,
+        ownerManagedSchedule: false,
+        assignedPortfolioScope: false,
         accessScheduleId: data.accessScheduleId ?? null,
         accessScheduleName: null,
         defaultAccessScheduleName: null,
@@ -345,7 +355,8 @@ function memberUpdate(roleMutation?: 'ADD' | 'REMOVE'): RequestHandler { return 
     const updated = await repository.withTenant(auth.tenantId, async (client) => {
       const currentResult = await client.query(
         `SELECT m.id, m.user_id, m.role, m.role_id, m.is_active,
-                m.access_schedule_id, r.code AS role_code, r.is_owner,
+                m.access_schedule_id, m.owner_managed_schedule, r.code AS role_code,
+                membership_is_owner_237(m.tenant_id,m.id) AS is_owner,
                 u.name, u.given_name, u.family_name, u.username, u.email
          FROM memberships m
          JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
@@ -358,30 +369,35 @@ function memberUpdate(roleMutation?: 'ADD' | 'REMOVE'): RequestHandler { return 
 
       const current = currentResult.rows[0];
       if (current.is_owner) return { error: 'OWNER_PROTECTED' } as const;
-      if (isSystemRole(current.role_code)) return { error: 'SYSTEM_PROTECTED' } as const;
+      if ((SYSTEM_ACTOR_IDS as readonly string[]).includes(current.user_id)) return { error: 'SYSTEM_PROTECTED' } as const;
       if (membershipId === auth.membershipId) return { error: 'SELF_PROTECTED' } as const;
       if (roleMutation) {
         // Revalidar tras esperar el lock: una sesión/actor retirado no puede
         // aprovechar permisos capturados por el middleware antes de la espera.
         const actor = await client.query(
-          `SELECT m.is_active AND u.is_active AS active, r.code
+          `SELECT m.is_active AND u.is_active AS active,
+                  membership_is_owner_237(m.tenant_id,m.id) AS "isTenantOwner"
            FROM memberships m JOIN users u ON u.id=m.user_id
-           JOIN roles r ON r.tenant_id=m.tenant_id AND r.id=m.role_id
            WHERE m.tenant_id=$1 AND m.id=$2 AND m.user_id=$3`,
           [auth.tenantId, auth.membershipId, auth.userId]);
         const livePermissions = await usersRepository.effectivePermissions(client, auth.tenantId, auth.membershipId);
-        auth = {...auth, permissions: livePermissions};
+        auth = {...auth, permissions: livePermissions, isTenantOwner: actor.rows[0]?.isTenantOwner === true};
         if (!actor.rows[0]?.active || !hasPermission(auth, 'team.manage')) return {error: 'ACTOR_FORBIDDEN'} as const;
-        if (roleMutation === 'REMOVE' && current.role_id === mutationRoleId) return {error: 'PRIMARY_PROTECTED'} as const;
         await client.query(
           `SELECT id FROM roles WHERE tenant_id=$1 AND
            (id=$2 OR id IN (SELECT role_id FROM membership_roles WHERE tenant_id=$1 AND membership_id=$3))
            ORDER BY id FOR SHARE`, [auth.tenantId, mutationRoleId, membershipId]);
         const assigned = await usersRepository.membershipRoles(client, auth.tenantId, membershipId);
-        const additional = assigned.filter(row => !row.isPrimary).map(row => row.roleId as string);
-        data = {...data, additionalRoleIds: roleMutation === 'ADD'
-          ? [...new Set([...additional, mutationRoleId!])]
-          : additional.filter(id => id !== mutationRoleId)};
+        const next = new Set(assigned.map(row => row.roleId as string));
+        if (roleMutation === 'ADD') next.add(mutationRoleId!);
+        else next.delete(mutationRoleId!);
+        if (!next.size) return {error: 'LAST_ROLE_PROTECTED'} as const;
+        const displayRoleId = next.has(current.role_id) ? current.role_id : [...next].sort()[0]!;
+        data = {
+          ...data,
+          roleId: displayRoleId === current.role_id ? undefined : displayRoleId,
+          additionalRoleIds: [...next].filter(roleId => roleId !== displayRoleId)
+        };
         // Validar también el rol retirado/no asignado: no aceptar IDs ajenos,
         // protegidos o superiores aunque el reintento no tenga efecto.
         const selected = await usersRepository.rolesById(client, auth.tenantId, [mutationRoleId!]);
@@ -423,8 +439,8 @@ function memberUpdate(roleMutation?: 'ADD' | 'REMOVE'): RequestHandler { return 
       }
       if (
         data.accessScheduleId !== undefined
-        && current.role_code === 'ADMIN'
-        && auth.role !== 'OWNER'
+        && current.owner_managed_schedule
+        && auth.isTenantOwner !== true
       ) {
         return { error: 'OWNER_REQUIRED_SCHEDULE' } as const;
       }
@@ -515,11 +531,7 @@ function memberUpdate(roleMutation?: 'ADD' | 'REMOVE'): RequestHandler { return 
          SET role = $3::member_role,
              role_id = $4,
              is_active = $5,
-             access_schedule_id = $7,
-             bypass_schedule_restrictions = CASE
-               WHEN $6::text = 'ADMIN' THEN bypass_schedule_restrictions
-               ELSE false
-             END
+             access_schedule_id = $6
          WHERE tenant_id = $1 AND id = $2`,
         [
           auth.tenantId,
@@ -527,7 +539,6 @@ function memberUpdate(roleMutation?: 'ADD' | 'REMOVE'): RequestHandler { return 
           legacyRole,
           roleId,
           isActive,
-          roleCode,
           accessScheduleId
         ]
       );
@@ -632,8 +643,8 @@ function memberUpdate(roleMutation?: 'ADD' | 'REMOVE'): RequestHandler { return 
         res.status(403).json({ message: 'La cuenta propietaria solo puede cambiarse mediante una transferencia.' });
       } else if (updated.error === 'SYSTEM_PROTECTED') {
         res.status(403).json({ message: 'Esta identidad técnica no se administra desde Usuarios.' });
-      } else if (updated.error === 'PRIMARY_PROTECTED') {
-        res.status(409).json({ message: 'Este es el rol principal. Cámbialo desde Editar usuario antes de retirarlo.' });
+      } else if (updated.error === 'LAST_ROLE_PROTECTED') {
+        res.status(409).json({ message: 'Agrega o reemplaza el último rol antes de retirarlo.' });
       } else if (updated.error === 'ACTOR_FORBIDDEN') {
         res.status(403).json({ message: 'Tu acceso ya no autoriza administrar usuarios.' });
       } else if (updated.error === 'INVALID_ROLE') {
@@ -683,7 +694,7 @@ export const postTeamByMembershipIdResetPassword: RequestHandler = async (req, r
     }
     const reset = await repository.withTenant(auth.tenantId, async (client) => {
       const targetResult = await client.query(
-        `SELECT m.id, m.user_id, m.is_active, r.is_owner,
+        `SELECT m.id, m.user_id, m.is_active, membership_is_owner_237(m.tenant_id,m.id) AS is_owner,
                   u.is_active AS "userIsActive", u.email, u.name
            FROM memberships m
            JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
@@ -825,9 +836,8 @@ export const postTeamTransferOwnership: RequestHandler = async (req, res, next) 
         [auth.tenantId]
       );
       const currentOwner = await client.query(
-        `SELECT m.id, m.user_id, r.is_owner
+        `SELECT m.id,m.user_id,membership_is_owner_237(m.tenant_id,m.id) AS is_owner
            FROM memberships m
-           JOIN roles r ON r.id = m.role_id AND r.tenant_id = m.tenant_id
            WHERE m.tenant_id = $1 AND m.id = $2 AND m.is_active = true
            FOR UPDATE OF m`,
         [auth.tenantId, auth.membershipId]
@@ -846,28 +856,43 @@ export const postTeamTransferOwnership: RequestHandler = async (req, res, next) 
       if (!target.rowCount) return { error: 'TARGET_NOT_FOUND' } as const;
 
       const systemRoles = await client.query(
-        `SELECT id, code FROM roles
-           WHERE tenant_id = $1 AND code IN ('OWNER', 'ADMIN')`,
+        `SELECT id, code, is_owner FROM roles
+           WHERE tenant_id = $1 AND (is_owner OR (is_system AND code='ADMIN'))
+           ORDER BY id FOR SHARE`,
         [auth.tenantId]
       );
-      const ownerRoleId = systemRoles.rows.find((role) => role.code === 'OWNER')?.id;
+      const ownerRoleId = systemRoles.rows.find((role) => role.is_owner)?.id;
       const adminRoleId = systemRoles.rows.find((role) => role.code === 'ADMIN')?.id;
       if (!ownerRoleId || !adminRoleId) return { error: 'ROLE_CONFIGURATION' } as const;
 
+      // Move the ownership membership explicitly, independent of the display
+      // role retained for older sessions and the platform directory.
+      await client.query(`DELETE FROM membership_roles WHERE tenant_id=$1 AND membership_id=$2 AND role_id=$3`,
+        [auth.tenantId,auth.membershipId,ownerRoleId]);
+
       await client.query(
         `UPDATE memberships
-           SET role = 'ADMIN', role_id = $3,
+           SET role = 'ADMIN', role_id = $3, owner_managed_schedule = true,
                bypass_schedule_restrictions = false
            WHERE tenant_id = $1 AND id = $2`,
         [auth.tenantId, auth.membershipId, adminRoleId]
       );
       await client.query(
         `UPDATE memberships
-           SET role = 'OWNER', role_id = $3, is_active = true,
+           SET role = 'OWNER', role_id = $3, is_active = true, owner_managed_schedule = false,
                bypass_schedule_restrictions = false
            WHERE tenant_id = $1 AND id = $2`,
         [auth.tenantId, data.targetMembershipId, ownerRoleId]
       );
+      await client.query(`INSERT INTO membership_roles(tenant_id,membership_id,user_id,role_id,assigned_by)
+        VALUES ($1,$2,$3,$4,$7),($1,$5,$6,$8,$7)
+        ON CONFLICT (tenant_id,membership_id,role_id) DO NOTHING`, [
+        auth.tenantId,auth.membershipId,currentOwner.rows[0].user_id,adminRoleId,
+        data.targetMembershipId,target.rows[0].user_id,auth.userId,ownerRoleId
+      ]);
+      await client.query(`UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP,revoked_reason='OWNERSHIP_TRANSFERRED'
+        WHERE tenant_id=$1 AND membership_id=ANY($2::uuid[]) AND revoked_at IS NULL`,
+        [auth.tenantId,[auth.membershipId,data.targetMembershipId]]);
       await audit(
         client,
         auth.tenantId,

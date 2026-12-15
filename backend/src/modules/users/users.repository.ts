@@ -9,9 +9,7 @@ const HIDDEN_ROLES = SYSTEM_ROLE_CODES.map(code => `'${code}'`).join(', ');
 export const usersRepository = repository;
 
 /**
- * Roles asignados a una membresía. La relación es muchos-a-muchos: el rol
- * principal (memberships.role_id) queda marcado con is_primary y es el que
- * identifica la sesión; los demás suman permisos sin sustituirlo.
+ * Asignaciones que aportan permisos. is_primary se presenta solo a clientes anteriores.
  */
 export async function membershipRoles(
   client: PoolClient,
@@ -63,9 +61,9 @@ export async function replaceAdditionalRoles(
   await client.query(
     `DELETE FROM membership_roles
      WHERE tenant_id = $1 AND membership_id = $2
-       AND is_primary = false
+       AND role_id <> $4
        AND role_id <> ALL($3::uuid[])`,
-    [input.tenantId, input.membershipId, input.roleIds]
+    [input.tenantId, input.membershipId, input.roleIds, input.primaryRoleId]
   );
   for (const roleId of input.roleIds) {
     if (roleId === input.primaryRoleId) continue;
@@ -98,6 +96,9 @@ const teamMemberQuery = (paged = false) => `
          (u.is_active AND m.is_active) AS "isActive",
          m.role, m.role_id AS "roleId", r.code AS "roleCode",
          r.name AS "roleName",
+         membership_is_owner_237(m.tenant_id,m.id) AS "isTenantOwner",
+         m.owner_managed_schedule AS "ownerManagedSchedule",
+         m.assigned_portfolio_scope AS "assignedPortfolioScope",
          membership_effective_permissions_058(m.tenant_id, m.id) AS permissions,
          COALESCE(operational_function.function_code, m.operational_type, 'GENERAL') AS "operationalType",
          cashier_identity.cashier_code AS "cashierCode",
@@ -269,6 +270,9 @@ const teamMemberCompatibilityQuery = (paged = false) => `
          (u.is_active AND m.is_active) AS "isActive",
          m.role, m.role_id AS "roleId", r.code AS "roleCode",
          r.name AS "roleName",
+         membership_is_owner_237(m.tenant_id,m.id) AS "isTenantOwner",
+         m.owner_managed_schedule AS "ownerManagedSchedule",
+         m.assigned_portfolio_scope AS "assignedPortfolioScope",
          COALESCE(m.operational_type, 'GENERAL') AS "operationalType",
          COALESCE((
            SELECT json_agg(json_build_object(
@@ -283,34 +287,9 @@ const teamMemberCompatibilityQuery = (paged = false) => `
               AND linked_role.id = link.role_id
             WHERE link.tenant_id = m.tenant_id
               AND link.membership_id = m.id
-         ), json_build_array(json_build_object(
-              'roleId', r.id,
-              'roleCode', r.code,
-              'roleName', r.name,
-              'isPrimary', true
-            ))) AS roles,
-         COALESCE((
-           SELECT array_agg(DISTINCT granted.permission)
-           FROM membership_roles AS permission_link
-           JOIN roles AS permission_role
-             ON permission_role.tenant_id = permission_link.tenant_id
-            AND permission_role.id = permission_link.role_id
-           CROSS JOIN LATERAL unnest(permission_role.permissions)
-             AS granted(permission)
-           WHERE permission_link.tenant_id = m.tenant_id
-             AND permission_link.membership_id = m.id
-         ), r.permissions) AS permissions,
-         COALESCE((
-           SELECT array_agg(DISTINCT granted.permission)
-           FROM membership_roles AS permission_link
-           JOIN roles AS permission_role
-             ON permission_role.tenant_id = permission_link.tenant_id
-            AND permission_role.id = permission_link.role_id
-           CROSS JOIN LATERAL unnest(permission_role.permissions)
-             AS granted(permission)
-           WHERE permission_link.tenant_id = m.tenant_id
-             AND permission_link.membership_id = m.id
-         ), r.permissions) AS "effectivePermissions",
+         ), '[]'::json) AS roles,
+         membership_effective_permissions_058(m.tenant_id,m.id) AS permissions,
+         membership_effective_permissions_058(m.tenant_id,m.id) AS "effectivePermissions",
          0::int AS "assignedClients",
          0::int AS "assignedActiveLoans",
          u.must_change_password AS "mustChangePassword",
@@ -452,13 +431,15 @@ export async function rolePeoplePage(
   }>(`
     WITH visible AS (
       SELECT m.id, u.name, m.is_active AND u.is_active AS active,
-             m.role_id=$2 OR EXISTS (
+             EXISTS (
                SELECT FROM membership_roles link
                WHERE link.tenant_id=$1 AND link.membership_id=m.id AND link.role_id=$2
              ) AS assigned,
              CASE WHEN $3='MEMBERS' THEN false ELSE
-               m.id<>$4 AND m.is_active AND u.is_active AND NOT primary_role.is_owner
-               AND primary_role.code NOT IN (${HIDDEN_ROLES})
+               m.id<>$4 AND m.is_active AND u.is_active AND NOT membership_is_owner_237(m.tenant_id,m.id)
+               AND NOT EXISTS (SELECT FROM membership_roles hidden JOIN roles hr
+                 ON (hr.tenant_id,hr.id)=(hidden.tenant_id,hidden.role_id)
+                 WHERE (hidden.tenant_id,hidden.membership_id)=(m.tenant_id,m.id) AND hr.code IN (${HIDDEN_ROLES}))
                AND NOT target.is_owner AND target.code NOT IN (${HIDDEN_ROLES})
                AND ('*'=ANY($5::text[]) OR (
                  target.permissions <@ $5::text[]
@@ -472,7 +453,6 @@ export async function rolePeoplePage(
                  AND assignment.revoked_at IS NULL AND strpos(lower(b.name),lower($6))>0
              )) AS matches
       FROM memberships m JOIN users u ON u.id=m.user_id
-      JOIN roles primary_role ON primary_role.tenant_id=m.tenant_id AND primary_role.id=m.role_id
       JOIN roles target ON target.tenant_id=m.tenant_id AND target.id=$2
       WHERE m.tenant_id=$1 AND m.user_id NOT IN (${HIDDEN_ACTORS})
     ), filtered AS (

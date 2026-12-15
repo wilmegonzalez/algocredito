@@ -325,7 +325,10 @@ test('PostgreSQL: supervisión de segregación de funciones (C-07, fase 3)', { s
     for (const table of ['accounting_operational_expenses', 'accounting_operational_expense_payments', 'accounting_bank_reconciliations',
       'accounting_periods', 'accounting_period_transitions', 'accounting_fiscal_year_closes', 'accounting_journal_entries', 'payments',
       'loan_disbursements', 'loans', 'payroll_periods', 'cash_movements', 'audit_logs']) {
-      prints[table] = (await client.query(`SELECT count(*) || ':' || coalesce(md5(string_agg(t::text, '|' ORDER BY t::text)), '') AS p FROM ${table} t WHERE tenant_id = $1`, [f.tenantId])).rows[0].p;
+      const exportEvidence = table === 'audit_logs'
+        ? "AND (action='REPORT_EXPORTED' AND metadata->>'reportCode'='SOD_SUPERVISION') IS NOT TRUE" : '';
+      prints[table] = (await client.query(`SELECT count(*) || ':' || coalesce(md5(string_agg(t::text, '|' ORDER BY t::text)), '') AS p
+        FROM ${table} t WHERE tenant_id = $1 ${exportEvidence}`, [f.tenantId])).rows[0].p;
     }
     return prints;
   }));
@@ -432,6 +435,11 @@ test('PostgreSQL: supervisión de segregación de funciones (C-07, fase 3)', { s
     assert.ok(csv.text.includes(CLOSER));
     const formula = lines.find((line) => line.includes('HYPERLINK'))!;
     assert.ok(formula && !/;=HYPERLINK|^=HYPERLINK/.test(formula), formula);
+    const { rows } = await withTenant(f.tenantId, client => client.query(
+      `SELECT metadata->>'format' AS format, (metadata->>'rowCount')::int AS "rowCount"
+         FROM audit_logs WHERE tenant_id=$1 AND action='REPORT_EXPORTED' AND metadata->>'reportCode'='SOD_SUPERVISION'`,
+      [f.tenantId]));
+    assert.deepEqual(rows, [{ format: 'CSV', rowCount: lines.length - 1 }]);
   });
 
   await t.test('solo lectura: consultar y exportar no cambia nada guardado', async () => {

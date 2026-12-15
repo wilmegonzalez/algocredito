@@ -55,6 +55,7 @@ export interface CashCashierAssignment {
   currency: string;
   cashierUserId: string;
   cashierName: string;
+  operationallyEligible?: boolean;
   status: 'ACTIVE' | 'INACTIVE';
   reason: string;
   effectiveFrom: string;
@@ -136,6 +137,16 @@ export interface CashSessionPayment {
 }
 
 export interface CashSessionDetail {
+  handoff?: {
+    amountDue: number;
+    officerName: string | null;
+    custodyId?: string | null;
+    custodyOfficerUserId?: string | null;
+    custodyStatus: string | null;
+    pendingTransfer?: boolean;
+    confirmedReturn?: boolean;
+    pendingDelivery: { id: string; direction: string; officerUserId: string; cashierUserId: string; registeredByUserId?: string } | null;
+  } | null;
   session: CashSession & {
     openedBy?: string;
     registerType?: string;
@@ -276,6 +287,10 @@ export interface CashCustodyPolicy {
 }
 
 export interface CashVault {
+  canOpenCustodyForActor?: boolean;
+  dayStatus?: 'OPEN' | 'CLOSED' | 'NOT_OPEN';
+  dayDate?: string;
+  closingBlockers?: { openSessions: number; openCustodies: number; pendingDeliveries: number; pendingTransfers: number; openDifferences: number } | null;
   id: string;
   branchId: string;
   branchName: string;
@@ -318,6 +333,12 @@ export interface CashCustodyAvailable {
 }
 
 export interface CashCustodyDetail {
+  blockers?: {
+    sessions: Array<{ id: string; status: string; operationalDate: string; registerName: string; cashierName: string }>;
+    openSessions: number;
+    pendingDeliveries: number;
+    pendingTransfers: number;
+  };
   custody: CashOfficerCustody;
   available: CashCustodyAvailable;
   closures: Array<{
@@ -395,6 +416,7 @@ export interface CashierCodeChange {
 // --- Oficial de caja (asignación operativa, independiente de RBAC) --------
 
 export interface CashOfficerAssignment {
+  custodyStatus?: string | null;
   id: string;
   branchId: string;
   branchName: string;
@@ -402,6 +424,7 @@ export interface CashOfficerAssignment {
   currency: string;
   officerUserId: string;
   officerName: string;
+  operationallyEligible?: boolean;
   status: 'ACTIVE' | 'INACTIVE';
   reason: string;
   effectiveFrom: string;
@@ -571,6 +594,7 @@ export type CashTransferStatus =
   | 'REVERSED';
 
 export interface CashTransfer {
+  historicalRecovery?: boolean;
   id: string;
   transferCode: string;
   transferType: CashTransferType;

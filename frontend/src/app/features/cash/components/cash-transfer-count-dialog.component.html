@@ -10,6 +10,8 @@
           @if (mode === 'DISPATCH') {
             Declara las denominaciones exactas que entregas. El efectivo queda en tránsito
             hasta que quien recibe lo confirme.
+          } @else if (transfer.historicalRecovery) {
+            Cuenta físicamente y declara tu propio desglose. El efectivo sigue en tránsito hasta que coincidan todas las denominaciones.
           } @else {
             Cuenta físicamente y declara tu propio desglose. Si el monto o alguna denominación
             no coincide con lo despachado, la transferencia queda rechazada.

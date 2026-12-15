@@ -138,7 +138,8 @@ test('PostgreSQL: centro único de tareas', { skip: !enabled }, async (t) => {
       [loanId, a.tenantId, clientId, a.ownerId, a.policyVersionId, a.branchId, officerUser]);
     await client.query(
       `INSERT INTO installments (tenant_id, loan_id, installment_number, due_date, principal_amount, interest_amount, total_amount, paid_amount, balance_after, status, is_active)
-       VALUES ($1,$2,1,CURRENT_DATE-30,5000,0,5000,0,5000,'PENDING',true), ($1,$2,2,CURRENT_DATE,5000,0,5000,0,0,'PENDING',true)`,
+       VALUES ($1,$2,1,(CURRENT_TIMESTAMP AT TIME ZONE 'America/Santo_Domingo')::date-30,5000,0,5000,0,5000,'PENDING',true),
+              ($1,$2,2,(CURRENT_TIMESTAMP AT TIME ZONE 'America/Santo_Domingo')::date,5000,0,5000,0,0,'PENDING',true)`,
       [a.tenantId, loanId]);
     await client.query(
       `INSERT INTO payment_promises (tenant_id, loan_id, client_id, promised_amount, promised_date, status, recorded_by, servicing_branch_id)

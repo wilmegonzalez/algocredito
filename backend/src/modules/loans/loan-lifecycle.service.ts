@@ -150,7 +150,7 @@ export const postLoanReview: RequestHandler = async (req, res, next) => {
        * ninguna decisión, así que un intento rechazado no deja rastro en
        * `loan_approval_decisions`.
        */
-      if (auth.role !== 'OWNER' && row.createdBy === auth.userId) {
+      if (auth.isTenantOwner !== true && row.createdBy === auth.userId) {
         return { error: 'SELF_REVIEW_FORBIDDEN', status: row.status } as const;
       }
       /*
@@ -165,7 +165,7 @@ export const postLoanReview: RequestHandler = async (req, res, next) => {
         const restriction = await client.query<{ restriction: string | null }>(
           `SELECT ${loanReviewRestrictionSql('loan', '$3', '$4')} AS restriction
              FROM loans loan WHERE loan.tenant_id = $1 AND loan.id = $2`,
-          [auth.tenantId, loanId, auth.userId, auth.role === 'OWNER']
+          [auth.tenantId, loanId, auth.userId, auth.isTenantOwner === true]
         );
         const reason = restriction.rows[0]?.restriction;
         if (reason === 'MATERIAL_EDITOR') {
@@ -183,9 +183,9 @@ export const postLoanReview: RequestHandler = async (req, res, next) => {
       const decision = await client.query(
         `INSERT INTO loan_approval_decisions (
            tenant_id, loan_id, terms_revision, policy_version_id,
-           decision, approver_user_id, approver_role_code, reason
+           decision, approver_user_id, approver_role_code, approver_is_tenant_owner, reason
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          ON CONFLICT (
            tenant_id, loan_id, terms_revision, approver_user_id
          ) DO NOTHING
@@ -198,6 +198,7 @@ export const postLoanReview: RequestHandler = async (req, res, next) => {
           data.action,
           auth.userId,
           auth.roleCode,
+          auth.isTenantOwner === true,
           data.reason
         ]
       );
@@ -242,7 +243,7 @@ export const postLoanReview: RequestHandler = async (req, res, next) => {
       const approvals = await client.query(
         `SELECT COUNT(*)::int AS count,
                 COALESCE(
-                  bool_or(approver_role_code = 'OWNER'),
+                  bool_or(approver_is_tenant_owner),
                   false
                 ) AS "hasOwnerApproval"
          FROM loan_approval_decisions

@@ -31,9 +31,9 @@ function fixture(t: TestContext) {
         if (sql.includes('FROM branches AS branch')) return { rows: [{ id: branchId, isPrimary: true }] };
         if (sql.includes('set_config')) return { rows: [] };
         if (sql.includes('JOIN auth_sessions')) {
-          assert.deepEqual(params, ['tenant', 'membership', 'officer', 'session', 'CUSTOM', 1]);
+          assert.deepEqual(params, ['tenant', 'membership', 'officer', 'session', 1]);
           state.membershipReads++;
-          return { rows: !state.active || (state.invalidAfterFirst && state.membershipReads > 1) ? [] : [{ permissions }] };
+          return { rows: !state.active || (state.invalidAfterFirst && state.membershipReads > 1) ? [] : [{ permissions, isTenantOwner: false, assignedPortfolioScope: false }] };
         }
         if (sql.includes('FROM organizations WHERE id')) return { rows: [{ name: 'Prueba', currency: 'DOP',
           timezone: 'America/Santo_Domingo', day: '2026-12-01' }] };

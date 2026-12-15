@@ -40,7 +40,7 @@ test('R3.1-C distribuye archivos con PostgreSQL y la cola canónica', {
       const outsider = await seedCashTenant(seed, { label: 'Otra' });
       const north = (await seed.query(`INSERT INTO branches (tenant_id,code,name,currency,timezone,is_main,status)
         VALUES ($1,'NORTE','Norte','DOP','America/Santo_Domingo',false,'ACTIVE') RETURNING id`, [f.tenantId])).rows[0].id;
-      await seed.query(`UPDATE roles r SET permissions=permissions||ARRAY['reports.view','reports.export','clients.view','portfolio.assigned']
+      await seed.query(`UPDATE roles r SET permissions=permissions||ARRAY['reports.view','reports.export','clients.view','clients.scope.portfolio','clients.export','portfolio.assigned']
         FROM memberships m WHERE m.tenant_id=$1 AND m.user_id=$2 AND m.role_id=r.id`,
       [f.tenantId, f.officerId]);
       await seed.query("SELECT set_config('app.tenant_id',$1,false)", [f.tenantId]);

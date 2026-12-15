@@ -10,7 +10,7 @@ import { openDifference } from '../../src/modules/cash/cash-differences.service.
 
 export async function seedCashAuditsUi(sql: PoolClient, input: {
   tenantId: string; branchId: string; vaultId: string; currency: string; today: string;
-  ownerId: string; custodianId: string;
+  ownerId: string; custodianId: string; closureOnly: boolean;
 }) {
   const denomination = (await sql.query(
     `SELECT id FROM currency_denominations WHERE currency=$1 AND face_value=2000.00`, [input.currency]
@@ -20,6 +20,7 @@ export async function seedCashAuditsUi(sql: PoolClient, input: {
   for (const [kind, declared, result] of [
     ['exact', 10, 'APPROVED'], ['overage', 11, 'OBSERVED'], ['shortage', 9, 'ESCALATED']
   ] as const) {
+    if (input.closureOnly) break;
     const auditCode = `ARQ-E2E-${kind.toUpperCase()}-${suffix}`;
     const created = await audits.createAudit(sql, {
       tenantId: input.tenantId, auditCode, auditType: 'VAULT', branchId: input.branchId,
